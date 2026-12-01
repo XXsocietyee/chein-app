@@ -126,10 +126,10 @@ extension WalletScreen where Value == WithdrawalBalance {
         } actions: { CYStateActions {
             if canRetry {
                 Button("wallet.retry", action: retry)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
             } else if needsSignIn, let signIn = signInAction {
                 Button(action: signIn) { Text("mp.common.signIn") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("wallet.signIn")
             }
         } }
@@ -330,7 +330,7 @@ enum WalletPayoutCapability {
                 Spacer()
                 NavigationLink { incomeDestination } label: {
                     Text(verbatim: monthTitle + " ") + Text("wallet.all")
-                }.buttonStyle(.borderless).accessibilityIdentifier("wallet.month.all")
+                }.buttonStyle(.cy(.link)).accessibilityIdentifier("wallet.month.all")
             }.textCase(nil)
         }
     }
@@ -902,7 +902,7 @@ enum WalletIncomeSegment: Hashable {
                 Label("g6.revenue.unavailable", systemImage: "exclamationmark.circle")
             } actions: { CYStateActions {
                 Button("action.retry") { Task { await revenue.load(g6) } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("g6.revenue.retry")
             } }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -917,7 +917,7 @@ enum WalletIncomeSegment: Hashable {
                 Button(action: onCooperationFinance) {
                     Text("wallet.clubFinance").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered).controlSize(.large)
+                .buttonStyle(.cy(.secondary))
                 .padding(.horizontal)
             }
             ZStack(alignment: .top) {
@@ -1324,8 +1324,8 @@ private struct WalletQuickAction: View {
     }
     var body: some View {
         Group {
-            if isPrimary { control.buttonStyle(.borderedProminent) }
-            else { control.buttonStyle(.bordered) }
+            if isPrimary { control.buttonStyle(.cy(.primary)) }
+            else { control.buttonStyle(.cy(.secondary)) }
         }
         .accessibilityIdentifier(id)
     }
@@ -1432,7 +1432,7 @@ extension EnvironmentValues {
                 ContentUnavailableView {
                     Label("wallet.withdraw.permissionFailed", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
-                    Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
+                    Button("action.retry") { Task { await load() } }.buttonStyle(.cy(.secondary))
                 } }
             }
         }

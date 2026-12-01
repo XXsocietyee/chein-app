@@ -617,7 +617,7 @@ struct MemberMerchantNPCChatSheet<Content: View>: View {
                             Text(verbatim: appLocalized("memberPopup.merchantNPCChatSheet.1", locale: locale))
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("merchant.npcChat.export")
                     }
                     if onClear != nil {
@@ -627,7 +627,7 @@ struct MemberMerchantNPCChatSheet<Content: View>: View {
                             Text(verbatim: appLocalized("memberPopup.merchantNPCChatSheet.2", locale: locale))
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.cy(.destructive))
                         .accessibilityIdentifier("merchant.npcChat.clear")
                     }
                 }
@@ -928,8 +928,7 @@ struct MemberConfirmSheet: View {
                 } label: {
                     Text(verbatim: confirmTitle).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(isDestructive ? .destructive : .primary))
                 .disabled(confirmDisabled)
                 .memberOptionalIdentifier(confirmIdentifier)
                 Button {
@@ -941,13 +940,11 @@ struct MemberConfirmSheet: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(.cy(.secondary))
                 .memberOptionalIdentifier(cancelIdentifier)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(.bar)
         }
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)

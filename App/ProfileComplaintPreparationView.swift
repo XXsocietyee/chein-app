@@ -135,11 +135,11 @@ private struct ProfileComplaintPresentationKey: Hashable {
                         } actions: { CYStateActions {
                             if issue == .failed || issue == .denied {
                                 Button("action.retry") { Task { await model.load() } }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.cy(.secondary))
                                     .disabled(model.isLoading).accessibilityIdentifier("profile.complaint.retry")
                             } else if issue == .signIn, let onSignIn {
                                 Button("auth.signIn", action: onSignIn)
-                                    .buttonStyle(.borderedProminent)
+                                    .buttonStyle(.cy(.primary))
                                     .accessibilityIdentifier("profile.complaint.signIn")
                             }
                         } }
@@ -282,7 +282,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
                     Text(LocalizedStringKey(sending.isConfigured ? "profile.complaint.submit.action" : "profile.complaint.review"))
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 // PLY-27-6: MP complaint/index.js:283-287 keeps 提交投诉 disabled until a topic is chosen and the reason
                 // has 5 characters; over-limit text still reaches the inline message on tap.
                 .disabled({
@@ -328,14 +328,14 @@ private struct ProfileComplaintPresentationKey: Hashable {
                             Text(LocalizedStringKey(sending.state == .sending ? "profile.complaint.submit.sending" : "profile.complaint.submit.action"))
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.cy(.primary))
                         .disabled(!sending.canSend(review: model.review))
                         .accessibilityIdentifier("profile.complaint.submit.action")
                     }
                     Button { model.continueEditing() } label: {
                         Text("profile.complaint.continueEditing").frame(maxWidth: .infinity)
                     }
-                        .buttonStyle(.bordered).controlSize(.large)
+                        .buttonStyle(.cy(.secondary))
                         .disabled(sending.state == .sending)
                         .accessibilityIdentifier("profile.complaint.continueEditing")
                 }

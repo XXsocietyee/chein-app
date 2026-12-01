@@ -85,12 +85,12 @@ import SwiftUI
             ToolbarItemGroup(placement: .bottomBar) {
                 if model.overview != nil {
                     Button { openTitles = true } label: { Text("manageTitlesShort", tableName: "InvoiceLaunchUI") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("invoice.titles.entry")
                     Spacer()
                     if model.allows(.apply) {
                         Button { openApply = true } label: { Text("apply", tableName: "InvoiceLaunchUI") }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("invoice.apply.entry")
                     }
                 }

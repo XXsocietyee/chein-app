@@ -454,7 +454,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         } actions: { CYStateActions {
             if let retry = cancellationIssueRetry {
                 Button(action: retry) { Text("fixr3.common.retry") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("compliance.error.retry")
             }
         } }
@@ -473,7 +473,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         } actions: { CYStateActions {
             if !model.state.marketingLoaded {
                 Button(action: retryMarketingRead) { Text("fixr3.common.retry") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("compliance.error.retry")
             }
         } }
@@ -571,6 +571,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     }
                     // Source content stays exact; availability is not release approval.
                     Toggle("fixr3.deregister.agreeNotice", isOn: $agreement)
+                        .tint(CYDS.Tone.success)
                         .disabled(!model.state.localCancellationConsent.allowsNewConsent)
                         .accessibilityIdentifier("compliance.agreeNotice")
                 } else { Text("compliance.legalMissing") }
@@ -582,7 +583,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     // B-DR-04: the notice step only reads the precheck; AGREE is recorded in apply(), after SMS (MP order).
                     Task { await model.precheckOnContract(documentRead: documentWasRead, explicitAgreement: explicitlyAgreed, expectedConsentVersion: displayedVersion, intent: intent) }
                 }
-                    .buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.capsule)
+                    .buttonStyle(.cy(.primary))
                     .disabled(document?.version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false
                         || !agreement || !model.state.localCancellationConsent.allowsNewConsent
                         || !model.entryBlockers.isEmpty)
@@ -619,7 +620,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     model.rememberContractCode(code)
                     model.coordinator.prepareReview(code: code); code = ""
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.capsule)
+                .buttonStyle(.cy(.primary))
                 .disabled(!model.state.smsSent || !model.state.localCancellationConsent.allowsNewConsent).accessibilityIdentifier("compliance.review")
             }
         case .verificationUnavailable:
@@ -648,7 +649,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     guard model.cancellationIntent() != nil else { return }
                     model.coordinator.backToVerification()
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.link))
             }
         case .pending:
             Text("compliance.pending.submitted").font(.headline).accessibilityIdentifier("compliance.pending.submitted")
@@ -665,14 +666,14 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 Label { Text("fixr3.deregister.signedOut").accessibilityIdentifier("compliance.freshLogin") } icon: { Image(systemName: "person.crop.circle") }
             } description: {
                 Text("compliance.freshLogin")
-            } actions: {
+            } actions: { CYStateActions {
                 Button {
                     dismiss()
                     PlayerJourneySignInBridge.shared.request()
                 } label: { Text("compliance.signIn") }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("compliance.signIn")
-            }
+            } }
         case .denied:
             ContentUnavailableView {
                 Label { Text("compliance.denied.identity").accessibilityIdentifier("compliance.denied") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
@@ -684,7 +685,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         }
         if model.state.step != .blocked {
             Button("compliance.refresh") { requestCancellationRead() }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.link))
         }
         // B-DR-01: the on-device consent record is support detail, folded under 详情 instead of a permanent section.
         Section {
@@ -756,7 +757,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                         }
                         Spacer(minLength: 8)
                         Button { performRoamRevoke() } label: { Text("fixr3.common.retry") }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.link))
                             .accessibilityIdentifier("compliance.revoke.retry")
                     }
                     .accessibilityElement(children: .contain)

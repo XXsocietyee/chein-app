@@ -62,8 +62,7 @@ import SwiftUI
                                 Label { Text(verbatim: c.t("出示票券", "Present pass")) } icon: { Image(systemName: "qrcode") }
                                     .frame(maxWidth: .infinity)
                             }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.large)
+                                .buttonStyle(.cy(.primary))
                                 .accessibilityIdentifier("ticketWallet.present.open")
                                 .listRowBackground(Color.clear).listRowSeparator(.hidden)
                         }
@@ -280,7 +279,7 @@ extension TicketWalletTicket {
 private struct TicketWalletPlayButtonStyle: ViewModifier {
     let secondary: Bool
     @ViewBuilder func body(content: Content) -> some View {
-        if secondary { content.buttonStyle(.bordered).controlSize(.large) } else { content.buttonStyle(.borderedProminent).controlSize(.large) }
+        if secondary { content.buttonStyle(.cy(.secondary)) } else { content.buttonStyle(.cy(.primary)) }
     }
 }
 

@@ -124,14 +124,14 @@ import SwiftUI
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.link))
                     .accessibilityLabel(Text(verbatim: copy("卸下称号：", "Unequip title: ") + title.display(chinese: chinese)))
                     .disabled(model.loading)
                 } else {
                     Button {
                         Task { await model.equip(titleCode: title.code) }
                     } label: { Text(verbatim: copy("佩戴", "Equip")) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityLabel(Text(verbatim: copy("佩戴称号：", "Equip title: ") + title.display(chinese: chinese)))
                     .disabled(model.loading)
                 }
