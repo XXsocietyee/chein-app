@@ -1,0 +1,10 @@
+{
+  "g8.im.chat.sendBlocked.loading": ["Loading messages…", "消息加载中…"],
+  "g8.im.chat.sendBlocked.closed": ["This meetup has ended, so you can't keep chatting.", "组局已结束，不能继续聊天"],
+  "g8.im.chat.sendBlocked.denied": ["You can't send messages in this conversation.", "不能在这个会话发消息"],
+  "g8.im.chat.sendBlocked.error": ["Messages didn't load. Tap Retry above to try again.", "消息加载失败，点上方「重试」再试"],
+  "g8.square.detail.ageHoursMinutes %lld %lld": ["%1$lld h %2$lld min ago", "%1$lld时%2$lld分前"],
+  "g8.square.detail.ageHours %lld": ["%lld h ago", "%lld时前"],
+  "g8.square.detail.ageMinutes %lld": ["%lld min ago", "%lld分前"],
+  "club.community.repostedBy %@": ["Reposted by %@", "%@ 转发了"]
+}
