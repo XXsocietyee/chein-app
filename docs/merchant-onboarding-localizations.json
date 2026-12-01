@@ -97,17 +97,17 @@
   {
     "key": "merchant.onboarding.required.name",
     "en": "Enter your brand name",
-    "zh-Hans": "请填写品牌名称"
+    "zh-Hans": "请填写店铺名称"
   },
   {
     "key": "merchant.onboarding.required.phone",
     "en": "Enter a contact phone number",
-    "zh-Hans": "请填写联系手机号"
+    "zh-Hans": "请填写联系电话"
   },
   {
     "key": "merchant.onboarding.required.address",
     "en": "Enter your store address",
-    "zh-Hans": "请填写门店地址"
+    "zh-Hans": "请填写店铺地址"
   },
   {
     "key": "merchant.onboarding.required.hours",
@@ -117,7 +117,7 @@
   {
     "key": "merchant.onboarding.required.license",
     "en": "Upload a business license before continuing",
-    "zh-Hans": "请先上传营业执照"
+    "zh-Hans": "请上传营业执照"
   },
   {
     "key": "merchant.onboarding.licenseHint",

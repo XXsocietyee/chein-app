@@ -4,6 +4,9 @@ import SwiftUI
 // 合作分润 entry (finance), the 全部/待结算/已结算/零现金 filter (finance), the 本月核销 · 待结算 · 已入账 strip, then the
 // day rows (verifiers see no amounts) — instead of the settlement entries, which now sit under 结算.
 // MC7-06-5: rows append on reaching the last one, with 正在加载更多… / 已经到底了 rows instead of a pager.
+// G2 pages-ops (ledger/index.js:306-400, UI-06 / PG-031 / L07-032): for an aftercare reader on the store-wide ledger,
+// refund and 人工退款工单 rows from the three aftercare buckets merge into the same list (待处理 = PENDING + PROCESSING,
+// 已处理 = COMPLETED, none under 不结现金), newest first; a filter switch reuses the refund rows already read.
 // Without a topic the read stays `.redemptions(filter:page:)`, which omits `topicId`. A ledger link that
 // carried one uses `MerchantFinanceRedemptionList` so the body includes `topicId`. Nothing here writes.
 
@@ -18,6 +21,9 @@ import SwiftUI
     @Published private(set) var hasMore = false
     @Published private(set) var loadingMore = false
     @Published private(set) var filter: MerchantRedemptionFilter = .all
+    @Published private(set) var refunds: [MerchantLedgerRefundEntry] = []
+    private var refundsScope: MerchantBusinessScope?
+    private var reuseRefundsOnce = false
     private var page = 1
     private var generation = 0
     private var scope: MerchantBusinessScope?
@@ -25,6 +31,23 @@ import SwiftUI
     init(reader: any MerchantBusinessReading, topicID: Int? = nil) { self.reader = reader; self.topicID = topicID }
 
     var canReadFinance: Bool { access?.allows(MerchantAccess.Permission.finance.rawValue) == true }
+    var canReadAftercare: Bool { access?.allows("merchant:aftercare:read") == true }
+
+    /// Redemption rows plus the refund rows the current filter admits, newest first (stable for equal keys).
+    var items: [MerchantLedgerItem] {
+        let admitted: [MerchantLedgerRefundEntry] = refunds.filter { entry in
+            switch filter {
+            case .noCash: return false
+            case .pending: return entry.bucket != .completed
+            case .handled: return entry.bucket == .completed
+            case .all: return true
+            }
+        }
+        let merged = rows.map { MerchantLedgerItem(record: $0, isRefund: false) } + admitted.map { MerchantLedgerItem(record: $0.record, isRefund: true) }
+        return merged.enumerated().sorted { lhs, rhs in
+            lhs.element.sortKey != rhs.element.sortKey ? lhs.element.sortKey > rhs.element.sortKey : lhs.offset < rhs.offset
+        }.map(\.element)
+    }
 
     func appear() {
         guard phase == .idle || scope != reader.scope else { return }
@@ -34,6 +57,7 @@ import SwiftUI
     func select(_ next: MerchantRedemptionFilter) {
         guard next != filter, canReadFinance else { return }
         filter = next
+        reuseRefundsOnce = true
         Task { await reload() }
     }
 
@@ -41,6 +65,8 @@ import SwiftUI
         generation += 1
         let ticket = generation
         scope = reader.scope
+        let reuseRefunds = reuseRefundsOnce && refundsScope == reader.scope
+        reuseRefundsOnce = false
         page = 1; loadingMore = false
         if rows.isEmpty { phase = .loading }
         do {
@@ -48,7 +74,12 @@ import SwiftUI
             guard generation == ticket else { return }
             rows = snapshot.document.rows; summary = snapshot.document.summary
             access = snapshot.access; hasMore = snapshot.document.hasMore
+            if !reuseRefunds { refunds = []; refundsScope = nil }
             phase = .loaded
+            // 售后退款列表是全店的、不带主题: a topic ledger never mixes refunds in.
+            if topicID == nil, canReadAftercare, filter != .noCash, !reuseRefunds {
+                try await loadRefunds(ticket: ticket)
+            }
         } catch {
             guard generation == ticket, !(error is CancellationError) else { return }
             rows = []; hasMore = false
@@ -66,6 +97,24 @@ import SwiftUI
         rows += snapshot.document.rows.filter { !known.contains($0.id) }
         hasMore = snapshot.document.hasMore
         page = next
+    }
+
+    /// All three buckets are read before the list re-sorts once, so rows do not jump bucket by bucket.
+    private func loadRefunds(ticket: Int) async throws {
+        var entries: [MerchantLedgerRefundEntry] = []
+        for bucket in MerchantAftercareBucket.allCases {
+            let snapshot = try await reader.snapshot(.aftercare(bucket, page: 1), isCurrent: { [weak self] in
+                self?.generation == ticket && !Task.isCancelled
+            })
+            guard generation == ticket else { throw CancellationError() }
+            for row in snapshot.document.rows where row.kind == .refund && (row.isManualCase || row.destination != nil)
+                && !entries.contains(where: { $0.record.id == row.id }) {
+                entries.append(MerchantLedgerRefundEntry(bucket: bucket, record: row))
+            }
+        }
+        guard generation == ticket else { throw CancellationError() }
+        refunds = entries
+        refundsScope = reader.scope
     }
 
     /// `topicId` is sent only when this ledger was opened with one. Otherwise the query omits it.
@@ -121,12 +170,15 @@ struct MerchantLedgerRedemptionsSections: View {
                 if let strip = MerchantLedgerParity.summary(model.summary, canReadFinance: model.canReadFinance) {
                     MerchantLedgerSummaryStrip(summary: strip)
                 }
-                if model.rows.isEmpty {
+                let items = model.items
+                if items.isEmpty {
                     CYEmptyState(systemImage: "tray", "merchant.ledger.redemptions.empty", messageIdentifier: "merchant.ledger.redemptions.empty")
                 }
-                ForEach(model.rows) { row in
-                    rowView(row)
-                        .onAppear { if row.id == model.rows.last?.id { Task { await model.loadMore() } } }
+                ForEach(items) { item in
+                    Group {
+                        if item.isRefund { refundRowView(item.record) } else { rowView(item.record) }
+                    }
+                    .onAppear { if item.id == items.last?.id { Task { await model.loadMore() } } }
                 }
                 if model.loadingMore {
                     HStack(spacing: CYSpacing.sm) {
@@ -142,6 +194,27 @@ struct MerchantLedgerRedemptionsSections: View {
                 }
             }
         } header: { Text("merchant.ledger.redemptions.header") }
+    }
+
+    /// Refund rows reuse the aftercare list label; a refund opens the aftercare detail, a 人工退款工单 its read-only case view.
+    @ViewBuilder private func refundRowView(_ row: MerchantBusinessRecord) -> some View {
+        if let line = MerchantAftercareParity.ListRow(row) {
+            if row.isManualCase {
+                let reader = model.reader
+                NavigationLink {
+                    MerchantManualCaseDetailView(row: line, loadDetail: { try await reader.manualCaseDetail(id: Int(line.title.drop(while: { !$0.isNumber })) ?? 0) })
+                } label: { MerchantAftercareRowLabel(row: line) }
+                    .accessibilityIdentifier("merchant.ledger.refund.manualCase.\(row.id)")
+            } else if let journal, let destination = row.destination {
+                NavigationLink {
+                    MerchantBusinessPage(reader: model.reader, journal: journal, query: destination)
+                        .cyPushedChrome(domain: .merchant)
+                } label: { MerchantAftercareRowLabel(row: line) }
+                    .accessibilityIdentifier("merchant.ledger.refund.\(row.id)")
+            } else {
+                MerchantAftercareRowLabel(row: line)
+            }
+        }
     }
 
     @ViewBuilder private func rowView(_ row: MerchantBusinessRecord) -> some View {
@@ -192,5 +265,23 @@ extension EnvironmentValues {
     var merchantCoopSettlementDetailDestination: (@MainActor (Int) -> AnyView)? {
         get { self[MerchantCoopSettlementDetailDestinationKey.self] }
         set { self[MerchantCoopSettlementDetailDestinationKey.self] = newValue }
+    }
+}
+
+/// One aftercare row merged into the 核销与退款 ledger, tagged with the bucket it was read from.
+struct MerchantLedgerRefundEntry: Equatable {
+    let bucket: MerchantAftercareBucket
+    let record: MerchantBusinessRecord
+}
+
+/// A ledger list item: a redemption row or a merged refund row. Ids are prefixed so the two kinds never collide.
+struct MerchantLedgerItem: Identifiable, Equatable {
+    let record: MerchantBusinessRecord
+    let isRefund: Bool
+    var id: String { (isRefund ? "refund:" : "redemption:") + record.id }
+    /// ledger/index.js L07-035: redemption keys may carry 'T', refund keys a space; normalise before comparing.
+    var sortKey: String {
+        let raw = record.fields.mbText(isRefund ? "createTime" : "occurredAt") ?? ""
+        return raw.replacingOccurrences(of: "T", with: " ")
     }
 }

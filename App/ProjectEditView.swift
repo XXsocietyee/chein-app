@@ -598,9 +598,10 @@ import SwiftUI
             if model.coordinator.state == .blocked || (model.coordinator.isReadOnly && model.coordinator.acknowledgedContinuation == nil) {
                 Section {
                     ContentUnavailableView {
-                        Label { Text("projectEdit.reload") } icon: { Image(systemName: "exclamationmark.triangle") }
+                        // MP fabu/index.wxml:35: title 这份主题加载失败, single bottom action 重新加载.
+                        Label { Text("fixr3.projectEdit.notLoaded") } icon: { Image(systemName: "exclamationmark.triangle") }
                     }
-                    Button("projectEdit.reload") { Task { await model.load(force: true) } }
+                    Button("action.reload") { Task { await model.load(force: true) } }
                         .accessibilityIdentifier("projectEdit.reload")
                 }
             }
@@ -729,7 +730,17 @@ import SwiftUI
             lastToastCloudSaved = cloudSaved
             let acknowledged = model.coordinator.state == .acknowledged && !cloudSaved
             if acknowledged && !lastToastAcknowledged {
-                toastMessage = MerchantCloseCopy.text("已提交审核", "Submitted for review", locale)
+                // MP fabu/index.js:7975, 8511-8516: 已提交审核 only while review is pending; a published route says
+                // 自由探索已发布 / 城市路线已发布. An unknown acknowledgement keeps the cautious 已提交审核.
+                let ack = model.coordinator.pending?.bundleAcknowledgment
+                let pendingReview = ack.map { $0.commercialAwaitingReview == true || (!$0.published && ["PENDING", "ESCALATED"].contains($0.reviewState)) } ?? true
+                if pendingReview {
+                    toastMessage = MerchantCloseCopy.text("已提交审核", "Submitted for review", locale)
+                } else if model.draft.product == .freeExplore {
+                    toastMessage = MerchantCloseCopy.text("自由探索已发布", "Free explore published", locale)
+                } else {
+                    toastMessage = MerchantCloseCopy.text("城市路线已发布", "City route published", locale)
+                }
             }
             lastToastAcknowledged = acknowledged
         }

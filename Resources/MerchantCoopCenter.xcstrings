@@ -294,13 +294,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Official events did not load"
+            "value": "Couldn't load official events"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方活动没有加载出来"
+            "value": "官方活动加载失败"
           }
         }
       }
@@ -422,13 +422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Routes did not load"
+            "value": "Couldn't load routes"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "路线没有加载出来"
+            "value": "路线加载失败"
           }
         }
       }

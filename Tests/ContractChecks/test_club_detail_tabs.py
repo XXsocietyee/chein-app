@@ -34,7 +34,7 @@ class ClubDetailTabContracts(unittest.TestCase):
         # CLB-detail-14 r10 (MP detail wxml:96-158): 帖文 is the feed itself; the feed List carries the same page header.
         self.assertIn('ZStack { if tab == .posts, let community {\n                postsFeed(club: club', view)
         for marker, tab in [('club.chat.entry', '.overview'), ('SessionClubPublicActivityListView(clubID: id', '.events'),
-                            ('club.openManagement', '.manage'), ('club.statsOverview.open', '.manage'), ('club.openMembers', '.overview'),
+                            ('club.openManagement', '.manage'), ('ClubStatsInlineSummary(', '.manage'), ('club.openMembers', '.overview'),
                             ('ClubMerchantDiscoveryView(', '.manage'), ('club.projectLaunch.entry', '.manage'),
                             ('club.detail.leaderboard.open', '.overview')]:
             head = view[:view.index(marker)]

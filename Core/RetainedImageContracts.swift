@@ -42,7 +42,8 @@ public struct RetainedImageScope: Equatable {
         self.accountID = accountID; self.epoch = epoch; self.realm = realm; self.destination = destination; self.accessRevision = accessRevision; self.resourceID = resourceID; self.namespace = namespace
     }
 }
-public enum MerchantImageField: String, Equatable { case logo, coverImage, gallery, avatar, imgUrl }
+/// `wechatQrcode`: G2 pages-ops 门店二维码 (MP decor chooseQrcode → /api/merchant/update, free ratio, no crop).
+public enum MerchantImageField: String, Equatable { case logo, coverImage, gallery, avatar, imgUrl, wechatQrcode }
 /// Constructed only by the native decode/redraw adapter (or @testable tests).
 public struct RetainedSelectedImage: Equatable {
     public static let maximumInputBytes = 20 * 1024 * 1024

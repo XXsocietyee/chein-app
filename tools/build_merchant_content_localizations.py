@@ -61,7 +61,7 @@ copy = {
 'registrationPreservation': ('Route, station, template, award and settlement fields can\'t be changed. The original dates stay the same. Leave capacity empty for unlimited.', '路线、站点、模板、中标和结算字段不可更改；保留原日期。人数留空表示不限。'),
 'approve': ('Approve', '通过'), 'auditWarning': ('Approval means admission only; it isn\'t an endorsement by Questify.', '通过仅代表准入，不代表平台背书。'),
 'completeFields': ('Complete the required fields before review', '请先填写必填项再预览'),
-'review': ('Review frozen request', '预览冻结请求'), 'confirm': ('Run offline test request', '执行离线测试请求'),
+'review': ('Continue', '下一步'), 'confirm': ('Confirm', '确认'),  # G2 pages-ops: match the shipped Localizable copy
 'immutableReview': ('Your changes are locked for review. Permissions and the latest details are checked again before sending.', '当前修改内容已锁定，提交前会再次核对权限和最新信息。'),
 'reviewWarning': ('Submitting doesn\'t mean it\'s published, reviewed or that any payment went through. If the result is unclear, it stays locked.', '提交成功不代表已发布、已通过审核或款项已处理；结果不明确时将保持锁定。'),
 'discardTitle': ('Discard local edits?', '放弃本地修改？'), 'discard': ('Discard and leave', '放弃并退出'), 'keepEditing': ('Keep editing', '继续编辑'),

@@ -377,7 +377,7 @@
   },
   "merchant.operations.discardTitle": {
     "en": "Discard local changes?",
-    "zh-Hans": "放弃本地修改？"
+    "zh-Hans": "还没有保存"
   },
   "merchant.operations.discard": {
     "en": "Discard changes",
@@ -389,7 +389,7 @@
   },
   "merchant.operations.discardBody": {
     "en": "These changes have not been sent to your store.",
-    "zh-Hans": "这些修改尚未发送到门店。"
+    "zh-Hans": "离开后，本次修改不会保留。"
   },
   "merchant.operations.exampleBoundary": {
     "en": "Example content. Edits won't change any real store, review result, order or resource.",

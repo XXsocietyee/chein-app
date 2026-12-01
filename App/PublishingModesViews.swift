@@ -285,8 +285,8 @@ extension QuickPublishingView {
         .cyHaptic(.warning, trigger: submitFailed, where: CYHapticTransition.turnedOn)
         .sheet(isPresented: $showResultSheet) {
             PlayCloseResultSheet(
-                title: MerchantCloseCopy.text("活动已提交发布", "Activity Submitted", locale),
-                message: MerchantCloseCopy.text("可在项目管理查看活动状态与审核进度。", "Track activity status in your project list.", locale),
+                title: MerchantCloseCopy.text("活动已发布", "Activity published", locale),
+                message: MerchantCloseCopy.text("发布成功，活动已进入项目列表。", "Published. The activity is now in your project list.", locale),
                 detail: nil,
                 closeIdentifier: cyAccessibilityID(id: "publishModes.activity.result.close"),
                 onClose: {

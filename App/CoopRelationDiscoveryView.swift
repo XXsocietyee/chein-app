@@ -54,7 +54,7 @@ extension EnvironmentValues {
         Picker("cooprelation.kind", selection: Binding(get: { section }, set: { selectedSection = $0 })) {
             ForEach(CoopRelationSection.available(feedAvailable: postFeed != nil), id: \.self) { item in
                 switch item {
-                case .posts: Text(verbatim: ChannelCopy.text("帖子", "Posts", locale: locale)).tag(item)
+                case .posts: Text(verbatim: ChannelCopy.text("帖文", "Posts", locale: locale)).tag(item) // MP relation/index.js:110
                 case .merchants: Text("cooprelation.merchants").tag(item)
                 case .clubs: Text("cooprelation.clubs").tag(item)
                 }
@@ -119,7 +119,7 @@ extension EnvironmentValues {
                         .cyText(.sectionTitle)
                         .foregroundStyle(CYColor.warningText)
                         .accessibilityHidden(true)
-                    Text("coopflow.read.failed")
+                    Text("cooprelation.loadFailed") // MP relation/index.wxml:57
                         .cyText(.body)
                         .foregroundStyle(CYColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)

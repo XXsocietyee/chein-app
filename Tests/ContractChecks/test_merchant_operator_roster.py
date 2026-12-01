@@ -94,7 +94,8 @@ class MerchantOperatorRosterContracts(unittest.TestCase):
         en = lambda name: fragment['merchant.operatorRoster.' + name]['localizations']['en']['stringUnit']['value']
         self.assertIn('latest loaded', en('loadedScope'))
         self.assertIn('aren\'t counted', en('historyScope'))
-        self.assertIn('in this list', en('membersEmpty'))
+        # G2 pages-ops: members empty state is MP team/index.wxml verbatim 还没有员工.
+        self.assertEqual('No staff yet', en('membersEmpty'))
         self.assertIn('in this list', en('invitesEmpty'))
 
     def test_existing_journal_and_scope_cancellation_remain_on_the_owner(self):

@@ -421,7 +421,7 @@ import SwiftUI
             label
         } footer: {
             if let error {
-                Text(verbatim: error)
+                Text(verbatim: ClubBadgeValidationCopy.localized(error, locale: locale))
                     .foregroundStyle(CYColor.dangerText)
             }
         }
@@ -429,5 +429,18 @@ import SwiftUI
     private func httpsURL(_ raw: String?) -> URL? {
         guard let raw, let url = URL(string: raw), url.scheme?.lowercased() == "https" else { return nil }
         return url
+    }
+}
+
+/// G2 pages-ops: the Core draft returns the MP sentence (pages/club/utils/club-badge.js:59-61); show it in the reader's
+/// language through the catalog. An unknown sentence is shown as given.
+enum ClubBadgeValidationCopy {
+    static func localized(_ message: String, locale: Locale) -> String {
+        switch message {
+        case "请填写勋章名": return appLocalized("clubBadge.validation.nameRequired", locale: locale)
+        case "勋章名最多 120 个字": return appLocalized("clubBadge.validation.nameTooLong", locale: locale)
+        case "说明最多 255 个字": return appLocalized("clubBadge.validation.descTooLong", locale: locale)
+        default: return message
+        }
     }
 }

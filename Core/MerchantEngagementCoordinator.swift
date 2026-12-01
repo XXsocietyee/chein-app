@@ -85,6 +85,8 @@ public struct MerchantEngagementReview: Equatable, Identifiable {
     public private(set) var exportScope: MerchantBusinessScope?
     public private(set) var exportMerchantID: Int?
     public private(set) var failure: MerchantBusinessFailure?
+    /// The command the last `confirm` ran, so a failure can be titled by what failed (MP 保存分群失败). Cleared on prepare.
+    public private(set) var lastConfirmedCommand: MerchantEngagementCommand?
     public private(set) var busy = false
     public private(set) var locked = false
     private var generation = 0
@@ -97,12 +99,14 @@ public struct MerchantEngagementReview: Equatable, Identifiable {
     public func cancelReview() { generation += 1; review = nil; busy = false }
     public func invalidate() {
         generation += 1; review = nil; receipt = nil; receiptScope = nil; receiptMerchantID = nil; receiptAuthorizationGeneration = nil; exportTicket = nil; exportScope = nil; exportMerchantID = nil; failure = nil; busy = false
+        lastConfirmedCommand = nil
     }
     public func clearSensitiveReceipt() { receipt = nil; receiptScope = nil; receiptMerchantID = nil; receiptAuthorizationGeneration = nil }
     public func prepare(_ command: MerchantEngagementCommand) async {
         guard !busy else { return }
         generation += 1; let stamp = generation, scope = reader.scope, authorizationGeneration = reader.authorizationGeneration
         review = nil; receipt = nil; receiptScope = nil; receiptMerchantID = nil; receiptAuthorizationGeneration = nil; failure = nil; busy = true
+        lastConfirmedCommand = nil
         defer { if generation == stamp { busy = false } }
         do {
             guard let scope else { throw MerchantBusinessFailure.stale }
@@ -124,6 +128,7 @@ public struct MerchantEngagementReview: Equatable, Identifiable {
         } catch { if generation == stamp, reader.scope == scope { failure = error as? MerchantBusinessFailure ?? .invalid } }
     }
     public func confirm(_ frozen: MerchantEngagementReview) async {
+        lastConfirmedCommand = frozen.command
         guard !busy, review == frozen, reader.scope == frozen.scope else { failure = .stale; return }
         guard reader.canExecute(frozen.command, merchantID: frozen.proof.access.merchantID ?? 0),
               reader.isSyntheticEnabled || journal.isDurable else { failure = .disabled; return }
