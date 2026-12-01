@@ -46,6 +46,8 @@ import UIKit
     @State private var submittedKeyword = ""
     /// MP wave2 首页 chips: a local filter over the loaded 主题 rows (no request).
     @State private var topicChip: HomeTopicChip = .all
+    /// MP wave2 首页 local search (≤ 32 characters): filters the loaded 主题 rows, no request.
+    @State private var topicQuery = ""
     @State private var localSelectedCity: String? = nil
     @State private var localIsNationwide: Bool = false
     private var hasHeroHeader: Bool { showsHeroBanners || viewerNickname != nil || selectedCity != nil || onActionBanner != nil }
@@ -227,9 +229,9 @@ import UIKit
     }
     /// The stream rows after the 首页 chip (topics only; activities are never filtered).
     private var visibleStreamItems: [HomeFeedItem] {
-        guard kind == .topics, topicChip != .all else { return model.pagination.items }
+        guard kind == .topics, topicChip != .all || !topicQuery.isEmpty else { return model.pagination.items }
         return model.pagination.items.filter { item in
-            if case .topic(let topic) = item { return topicChip.matches(topic) }
+            if case .topic(let topic) = item { return topicChip.matches(topic, query: topicQuery) }
             return true
         }
     }
@@ -247,7 +249,21 @@ import UIKit
             .cyAdaptiveSegmented()
             .accessibilityIdentifier("homeFeed.kind")
             .accessibilityLabel(Text("homeFeed.content"))
-            if kind == .topics, !model.pagination.items.isEmpty {
+            if kind == .topics, !model.pagination.items.isEmpty || !topicQuery.isEmpty {
+                HStack(spacing: CYSpacing.sm) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                    TextField("homeFeed.localSearch.prompt", text: Binding(get: { topicQuery }, set: { topicQuery = String($0.prefix(32)) }))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .accessibilityIdentifier("homeFeed.localSearch")
+                    if !topicQuery.isEmpty {
+                        Button { topicQuery = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(Text("homeFeed.localSearch.clear"))
+                            .accessibilityIdentifier("homeFeed.localSearch.clear")
+                    }
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CYSpacing.sm) {
                         ForEach(HomeTopicChip.allCases, id: \.self) { chip in
@@ -260,7 +276,7 @@ import UIKit
             ForEach(visibleStreamItems) { item in
                 row(item, section: "stream")
             }
-            if kind == .topics, topicChip != .all, visibleStreamItems.isEmpty, !model.pagination.items.isEmpty {
+            if kind == .topics, topicChip != .all || !topicQuery.isEmpty, visibleStreamItems.isEmpty, !model.pagination.items.isEmpty {
                 // MP wave2: 没有匹配的路线 when the chip filters every loaded route out.
                 ContentUnavailableView { Label { Text("homeFeed.noMatchingRoutes") } icon: { Image(systemName: "line.3.horizontal.decrease.circle") } }
                     .accessibilityIdentifier("homeFeed.noMatchingRoutes")
