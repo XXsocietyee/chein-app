@@ -119,14 +119,26 @@ struct CityOrientationArrivalCard: View {
     let total: Int
     let nextName: String?
     let nextMeters: Double?
+    /// MP `post-row` (index.wxml:1171-1174): 「+N 分」 in the accent beside 这一关你已通关.
+    var points: Int? = nil
     @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("nativeR2.city.arrival.cleared", systemImage: "checkmark.seal.fill")
-                .font(.headline)
-                .foregroundStyle(CYColor.successText)
-                .nativeR2BounceOnAppear()
+            HStack(alignment: .firstTextBaseline) {
+                Label("nativeR2.city.arrival.cleared", systemImage: "checkmark.seal.fill")
+                    .font(.headline)
+                    .foregroundStyle(CYColor.successText)
+                    .nativeR2BounceOnAppear()
+                Spacer(minLength: 8)
+                if let points, points > 0 {
+                    Text("nativeR2.city.arrival.points \(points)")
+                        .font(.headline)
+                        .monospacedDigit()
+                        .foregroundStyle(CYColor.brand)
+                        .accessibilityIdentifier("nativeR2.city.arrival.points")
+                }
+            }
             if total > 0 {
                 ProgressView(value: Double(min(doneCount, total)), total: Double(total)) {
                     Text("nativeR2.city.arrival.progress \(min(doneCount, total)) \(total)")
