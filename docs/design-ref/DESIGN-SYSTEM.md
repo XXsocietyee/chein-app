@@ -15,6 +15,16 @@ Owner: "The app as a whole feels like a hodgepodge, lacking a standardized and c
 - **Typography:** SF for UI. Story body uses the single story font (Song) with `[手写]` paragraphs in Long Cang. No ad-hoc font sizes: use the type scale only.
 - **Motion:** spring for sheets, matchedGeometry for card → detail, sensoryFeedback on meaningful moments, Reduce Motion fallbacks.
 
+
+## 2b. Page templates and pop-up styles (owner, 2026-12-01: "the format of a first-level page, the format of a second-level page, different styles of pop-ups, variations of various pages, etc. (refer to the mini-program)")
+Derive every template from the MINI-PROGRAM: read chengyinhub-xcx components/cy/* (cy-nav-bar, cy-sheet, cy-modal, cy-option-sheet, cy-toast, cy-empty, cy-tabs, tabBar), style/tokens.wxss, app.wxss, and the tab-root pages (pages/index, pages/template, pages/roam, pages/member) versus pushed pages. Then build ONE SwiftUI template per kind in App/DesignSystem and make every screen use one of them:
+- **L1 first-level page (tab root):** the MP's tab-root layout. Big left-aligned title (or the MP's custom header where the MP has one), no back button, the tab bar visible, content in grouped sections, top-right round glass actions.
+- **L2 second-level page (pushed):** the MP's cy-nav-bar equivalent. Back chevron, centred title, optional right actions; the tab bar hidden; bottom primary action pinned (one at most); the overlay nav variant over hero photos and maps (transparent bar, glass back button).
+- **L3 full-screen flow / overlay** (play, roam live, camera, finish): no tab bar, a close ✕ on glass, immersive.
+- **Pop-up styles,** one implementation each and named after the MP component: (1) cy-sheet peek/half/full (hug content; fixed only when content changes) with grab bar, title and ✕, and pinned footer buttons; (2) cy-modal centred, at most 60% height, with pinned buttons; (3) cy-option-sheet action list (destructive items red: 删除/移出/退出/注销/撤回/拉黑…); (4) cy-toast, including toast.undo for undoable destructive actions; (5) in theme play, the look-styled pop-up (STARDUST jelly glass, PAPER paper, SURVIVAL plate, CYBER cut panel). Timings come from the approved overlay spec (sheet peek 260/200, half 300/250, full 340/280 ms in/out; alert 220/140; toast 220/150; one pop-up moves at a time; no bounce).
+- **Page variants,** each a template state: list, grouped detail, form (errors as red text under the field), map + bottom sheet, gallery/feed, empty (owner illustration), loading (skeleton, same shape as loaded), error + retry, guest (login prompt on write).
+Write docs/design-system.md with a table: template | MP source file | SwiftUI type | example screens.
+
 ## 3. Modes share the system
 City orienteering (城市定向), free explore (自由探索), roam (漫游) with fog (迷雾), and City Monopoly (城市大富翁) all use the player shell above, with route looks only inside their play surfaces.
 
