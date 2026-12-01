@@ -12,11 +12,18 @@ final class AcceptanceR2TestHostRouteTests: XCTestCase {
     /// G7-routes (a1fc77109, docs/parity-g7/routes-confirmed-missing.txt): /api/topic/edit-requests/* has no
     /// controller on chengyin master or feature/wave2-integrated-1130 (ApiTopicController maps no edit-requests),
     /// so production refuses them. Only the DEBUG/TEST E2E host admission (constant false in Release) opens them.
+    /// G9-ct2: /api/topic/publish-status IS served (chengyin master and wave2-1130 ApiTopicStateKeyController.java:267,
+    /// `@GetMapping("/publish-status")` under `/api/topic`), is not in routes-confirmed-missing.txt, and stays
+    /// .liveInProduction (P2-6, f85a43975), so production admits it with or without the TEST host.
     func testTopicEditRequestRoutesAreRefusedOnProductionWithoutABackend() {
         TestHostOnlyRouteAdmission.testHostActive = false
-        for path in TestHostOnlyRouteAdmission.rawPaths {
+        let served = "/api/topic/publish-status"
+        for path in TestHostOnlyRouteAdmission.rawPaths where path != served {
+            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), .missing, path)
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: served), .liveInProduction)
+        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(served))
         TestHostOnlyRouteAdmission.testHostActive = true
         for path in TestHostOnlyRouteAdmission.rawPaths {
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)

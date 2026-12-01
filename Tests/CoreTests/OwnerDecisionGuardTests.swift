@@ -130,10 +130,12 @@ final class OwnerDecisionGuardTests: XCTestCase {
         let governance = try source("App/ClubGovernanceViews.swift")
         XCTAssertTrue(governance.contains("ClubPayoutReceiverLink(clubID: clubID)"))
         XCTAssertFalse(governance.contains("ClubPayoutReceiverEntry"))
-        // G4-wp10: the hand-off sends nothing, so it is not behind the payout area. The native bind button needs a
-        // WeChat code and the payout area; unbind stays behind the payout area.
+        // G4-wp10: the hand-off sends nothing. The native bind button needs a WeChat code and the payout area;
+        // unbind stays behind the payout area. Owner 2026-12-01 (v1 without IAP, f3c8ef282, docs/parity-g9/noiap.md
+        // row 37): with payouts off there is no mini-program hand-off either, so it now sits behind the payout area too.
         let receiver = try source("App/ClubPayoutReceiverView.swift")
-        let handoff = try XCTUnwrap(receiver.range(of: "if status.bindKey != nil, PayoutReceiverBridge.weChatCode == nil { Section {"))
+        let handoffLine = "if PayoutReceiverBridge.payoutOpen(session), status.bindKey != nil, PayoutReceiverBridge.weChatCode == nil { Section {"
+        let handoff = try XCTUnwrap(receiver.range(of: handoffLine))
         let gated = try XCTUnwrap(receiver.range(of: "if PayoutReceiverBridge.payoutOpen(session) { Section {"))
         XCTAssertLessThan(handoff.lowerBound, gated.lowerBound)
         let handoffBody = String(receiver[handoff.upperBound..<gated.lowerBound])

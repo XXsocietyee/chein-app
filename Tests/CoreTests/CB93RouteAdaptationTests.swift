@@ -10,6 +10,9 @@ final class CB93RouteAdaptationTests: XCTestCase {
         URL(string: ReviewedMarketLaunch.chinaProductionBaseURL + path)!
     }
 
+    /// Adapted source paths that no app call site sends, so `ChinaReviewedRouteCapability.marks` has no row for them.
+    private static let uncatalogued: Set<String> = ["/api/topic/detail", "/api/club/update"]
+
     func testAdaptedRoutesAreTheLiveChinaPathsOnly() {
         let expected: [String: String] = [
             "/api/topic/detail": "/api/topic/info-to-user",
@@ -21,8 +24,13 @@ final class CB93RouteAdaptationTests: XCTestCase {
         XCTAssertEqual(Set(ChinaReviewedRouteAdaptation.routes.map(\.missing)), Set(expected.keys))
         for (missing, production) in expected {
             // G7-routes (a1fc77109): the original paths have no controller on chengyin master or wave2-1130
-            // (ApiClubController serves /join, /quit, /settlement/summary only), so they are .missing; the adaptation stays.
-            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: missing), .missing, missing)
+            // (ApiClubController serves /join, /quit, /settlement/summary, /update-mine only; ApiTopicController
+            // serves /info-to-user, no /detail). Three are catalogued call sites marked .missing. G9-ct2:
+            // /api/topic/detail and /api/club/update have no call site in the app (only this table names them),
+            // so they were never in `marks` (callSiteCount 996) and stay unmarked. Either way production refuses them.
+            let expectedMark: ChinaReviewedRouteMark? = Self.uncatalogued.contains(missing) ? nil : .missing
+            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: missing), expectedMark, missing)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(missing), missing)
             XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: production), .liveInProduction, production)
             XCTAssertEqual(ChinaReviewedRouteAdaptation.productionPath(forMissing: missing), production, missing)
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(production), production)
