@@ -89,7 +89,7 @@ import SwiftUI
                     Text("social.incompleteLink")
                 } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("profile.incompleteLink.backHome") }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("social.incompleteLink.backHome")
                 } }
                 .accessibilityIdentifier("social.incompleteLink").listRowBackground(Color.clear)
@@ -197,7 +197,7 @@ import SwiftUI
                                     }
                                 }
                             }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary))
                         }
                         if reader.identity.accountID != profile.id, profile.id > 0 {
                             UGCProfileSafetyActionsSection(memberID: profile.id, displayName: profile.nickname)

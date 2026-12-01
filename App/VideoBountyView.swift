@@ -141,7 +141,7 @@ struct VideoBountyView: View {
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("videoBounty.signIn")
                     }
                 } }
@@ -225,7 +225,7 @@ struct VideoBountyView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .disabled(state.submitting)
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             .accessibilityIdentifier("videoBounty.form.submit")
@@ -343,7 +343,7 @@ private struct VideoBountyAppealSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("action.cancel", action: onClose) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("mp.vb.appeal.submit") {
+                    CYTextPill("mp.vb.appeal.submit") {
                         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !trimmed.isEmpty else { showsRequired = true; return }
                         onSubmit(trimmed)

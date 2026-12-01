@@ -101,7 +101,7 @@ import SwiftUI
                             }.accessibilityIdentifier("channel.text.retryOriginal")
                         }
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false)).cyText(.button)
+                    .buttonStyle(.cy(.secondary)).cyText(.button)
                 }
             } else {
                 Text("channelText.unavailable", tableName: "NativeChannelText").fixedSize(horizontal: false, vertical: true).cyText(.bodyCompact).foregroundStyle(.secondary)

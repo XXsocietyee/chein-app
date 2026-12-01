@@ -63,18 +63,18 @@ import SwiftUI
                 }
             } else if model.canRecover && model.notice == .unknown {
                 Button { Task { await model.recover() } } label: { Text("teamPool.keepChecking") }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("teamPool.recover")
             } else {
                 rowLayout {
                     Button { Task { await model.requestHint() } } label: { Text("teamPool.useHint") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .disabled(!model.canRequestHint)
                         .accessibilityIdentifier("teamPool.useHint")
                         .accessibilityLabel(Text("teamPool.useHint"))
                         .accessibilityHint(hintCountHint)
                     Button { confirmingSkip = true } label: { Text(verbatim: appLocalized("teamPool.teamSkip", locale: locale)) }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .disabled(!model.canRequestSkip)
                         .accessibilityIdentifier("teamPool.useSkip")
                         .accessibilityLabel(Text(verbatim: appLocalized("teamPool.teamSkip", locale: locale)))
@@ -133,7 +133,7 @@ import SwiftUI
                     Button { Task { await model.startTimer() } } label: {
                         Text(verbatim: line)
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("teamPool.timerStart")
                     .accessibilityLabel(Text(verbatim: line))
                     .accessibilityHint(Text(verbatim: appLocalized("teamPool.rules", locale: locale)))

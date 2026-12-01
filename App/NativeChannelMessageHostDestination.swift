@@ -45,7 +45,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("d7.channelChat.openFailed", systemImage: "bubble.left")
                 } actions: { CYStateActions {
-                    Button("messaging.retry") { resume() }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    Button("messaging.retry") { resume() }.buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
             }
         }

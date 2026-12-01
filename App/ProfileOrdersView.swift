@@ -97,13 +97,13 @@ struct ProfileOrdersView: View {
                     Button(role: .destructive) { cardExit = ProfileOrderCardExit(id: order.id) } label: {
                         Text(LocalizedStringKey(key))
                     }
-                    .buttonStyle(.cy(.destructive, .m, fullWidth: false))
+                    .buttonStyle(.cy(.destructive))
                     .accessibilityIdentifier("profile.order.rowCancel.\(order.id)")
                 }
                 Button { cardExit = ProfileOrderCardExit(id: order.id) } label: {
                     Text("profile.orderExit.payNow")
                 }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("profile.order.rowPay.\(order.id)")
             }
             // a11y-dt r3: the DS M button keeps each button at least 44 pt, stacked at accessibility sizes.
@@ -181,11 +181,11 @@ struct ProfileOrdersView: View {
                 } actions: { CYStateActions {
                     if let discoverRoutes {
                         Button("profile.orderParity.discover") { discoverRoutes() }
-                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("profile.orders.discover")
                     } else if rootTabSwitch.isAvailable {
                         Button("profile.orderParity.discover") { rootTabSwitch(.home) }
-                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("profile.orders.discover")
                     }
                 } }
@@ -255,7 +255,7 @@ struct ProfileOrdersView: View {
                     OrderLifecycleView(id: exit.id, coordinator: lifecycleCoordinator).id(lifecycleCoordinator.scope)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("action.done") { cardExit = nil }
+                                CYTextPill("action.done") { cardExit = nil }
                             }
                         }
                 }
@@ -468,7 +468,7 @@ private struct ProfileOrderRow: View {
                     // FIN-16-7: MP onAddressTap opens the address in the map app; the card tap still opens the detail.
                     if let mapURL = Self.mapURL(location) {
                         Button { openURL(mapURL) } label: { meta(Text(verbatim: location), mp: MPAsset.FeatureIcon.dOrderIcon2) }
-                            .buttonStyle(.cy(.text, .s, fullWidth: false))
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             .frame(minHeight: 44, alignment: .leading)
                             .accessibilityLabel(Text(verbatim: c.t("在地图中打开 ", "Open in Maps: ") + location))
                             .accessibilityIdentifier("profile.orderRow.address")

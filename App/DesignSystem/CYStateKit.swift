@@ -253,7 +253,7 @@ struct CYStateActionButton<ButtonLabel: View>: View {
 
     var body: some View {
         Button(action: action, label: label)
-            .buttonStyle(CYDSButtonStyle(kind: style.kind, size: .m, fullWidth: false))
+            .buttonStyle(CYDSButtonStyle(kind: style.kind, fullWidth: false))
     }
 }
 

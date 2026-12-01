@@ -116,7 +116,7 @@ import Observation
                     } actions: { CYStateActions {
                         if let signIn = signInAction {
                             Button("mp.common.signIn", action: signIn)
-                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("profile.weekly.signIn.action")
                         }
                     } }
@@ -132,7 +132,7 @@ import Observation
                         EmptyView()
                     } actions: { CYStateActions {
                         Button("action.retry") { model.refresh() }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("profile.weekly.retry")
                     } }
                 case .content(let value):

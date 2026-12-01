@@ -48,7 +48,7 @@ struct WorkshopPurchasedAccountLink: View {
                     Label { purchasedText("failed") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button { if paymentsOpen { navigation.scheduleList(rendered) } } label: { purchasedText("retry") }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("workshopPurchased.retry")
                 } }
                 .listRowBackground(Color.clear)
@@ -143,7 +143,7 @@ struct WorkshopPurchasedAccountLink: View {
                 } actions: { CYStateActions {
                     if issue != .staleSession {
                         Button { if paymentsOpen { navigation.scheduleDetail(rendered, licenseId: licenseId) } } label: { purchasedText("retry") }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("workshopPurchased.detailRetry")
                     }
                 } }

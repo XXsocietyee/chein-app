@@ -81,7 +81,7 @@ import SwiftUI
                             Label(status(model.state), systemImage: "exclamationmark.triangle")
                         } actions: { CYStateActions {
                             Button(reloadTitle(model)) { reload(model) }
-                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                                 .disabled(reloadDisabled(model))
                         } }
                     } else {

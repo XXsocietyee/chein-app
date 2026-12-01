@@ -89,7 +89,7 @@ struct ProfileReadScreen<Value, Content: View>: View {
                 } actions: { CYStateActions {
                     if let signIn {
                         Button("auth.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier(accessibilityPrefix + ".signIn.action")
                     }
                 } }
@@ -111,7 +111,7 @@ struct ProfileReadScreen<Value, Content: View>: View {
                 } actions: { CYStateActions {
                     if issue.canRetry {
                         Button("action.retry") { loadOwner.start { await reload() } }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier(accessibilityPrefix + ".retry")
                     }
                 } }

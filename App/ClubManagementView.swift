@@ -69,7 +69,7 @@ struct ClubManagementView: View {
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("club.management.signIn")
                     }
                 } }
@@ -298,7 +298,7 @@ struct ClubManagementView: View {
             if let message = failure.message { Text(verbatim: message).font(.footnote).foregroundStyle(.secondary) }
             if let row = failedRow {
                 Button("clubR8b.retry") { Task { await prepare(row.action, memberID: request.id, attachment: attachment, source: source) } }
-                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .disabled(busy)
                     .accessibilityIdentifier("club.management.row.retry.\(request.id)")
             }
@@ -315,13 +315,13 @@ struct ClubManagementView: View {
             Button {
                 Task { await prepare(.reject, memberID: request.id, attachment: attachment, source: source) }
             } label: { Text(verbatim: clubR1("request.reject", locale)) }
-            .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+            .buttonStyle(.cy(.text, fullWidth: false))
             .accessibilityIdentifier("club.management.row.reject.\(request.id)")
             Button {
                 Task { await prepare(.approve, memberID: request.id, attachment: attachment, source: source) }
             } label: { Text(verbatim: clubR1("request.approve", locale)) }
             // CLB-r10-nat-join-requests-01 (MP join-requests wxml: 通过 is the primary action): small `.borderedProminent`.
-            .buttonStyle(.cy(.primary, .s, fullWidth: false))
+            .buttonStyle(.cy(.text, fullWidth: false))
             .accessibilityIdentifier("club.management.row.approve.\(request.id)")
         }
         .disabled(busy)
@@ -481,7 +481,7 @@ struct ClubManagementView: View {
                 ClubOpsJoinRequestActionLabel(action: action, progressKey: progressKey(action, memberID: memberID))
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .disabled(loading || stale || !contextMatches || state.preventsNewAction)
             .accessibilityIdentifier("club.management.\(action.rawValue).\(memberID)")
         } else {
@@ -499,7 +499,7 @@ struct ClubManagementView: View {
                         ClubOpsJoinRequestActionLabel(action: action, progressKey: progressKey(action, memberID: memberID))
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.destructive, .l, fullWidth: false))
+                    .buttonStyle(.cy(.destructive))
                 }
             }
             .disabled(loading || stale || !contextMatches || state.preventsNewAction)
@@ -516,7 +516,7 @@ struct ClubManagementView: View {
                 ClubOpsJoinRequestActionLabel(action: pending.action, progressKey: progressKey(pending.action, memberID: pending.memberID))
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .disabled(pending.action == .reject && !ClubOpsJoinReviewReason.isValid(reviewReasonDraft))
             .accessibilityIdentifier("club.management.confirm")
         } else {
@@ -528,7 +528,7 @@ struct ClubManagementView: View {
                 ClubOpsJoinRequestActionLabel(action: pending.action, progressKey: progressKey(pending.action, memberID: pending.memberID))
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.destructive, .l, fullWidth: false))
+            .buttonStyle(.cy(.destructive))
             .disabled(pending.action == .reject && !ClubOpsJoinReviewReason.isValid(reviewReasonDraft))
             .accessibilityIdentifier("club.management.confirm")
         }

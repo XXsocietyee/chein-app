@@ -256,7 +256,7 @@ private struct MessagingConversationListView: View {
                     if let emptyFeedAction { emptyFeedAction(); return }
                     showsSquare = true
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("messaging.list.emptySquare")
             }
         } }

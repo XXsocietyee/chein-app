@@ -378,7 +378,7 @@ struct ParticipantFormView: View {
                 } actions: { CYStateActions {
                     if rootSignIn.isAvailable {
                         Button("mp.common.signIn") { signInFromSheet() }
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("participantForm.signIn")
                     }
                 } }
@@ -494,7 +494,7 @@ struct ParticipantLoadFailureView: View {
             else { Text("participant.form.sessionChanged") }
         } actions: { CYStateActions {
             Button("action.retry", action: retry)
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("participant.form.reload")
         } }
     }
@@ -526,7 +526,7 @@ struct ParticipantOperationSections: View {
                     } else { Text("participant.form.rejectedHint") }
                 } actions: { CYStateActions {
                     Button("participant.form.retrySave") { saveRetry?() }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("participant.form.retrySave")
                 } }
                 .accessibilityIdentifier("participant.form.saveRejected")

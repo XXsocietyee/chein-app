@@ -122,7 +122,7 @@ import UIKit
                         } icon: { Image(systemName: "exclamationmark.triangle") }
                     } actions: { CYStateActions {
                         Button("settingsNative.retry") { Task { await model.load() } }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .disabled(model.state.isBusy)
                             .accessibilityIdentifier("settingsNative.sound.retry")
                     } }

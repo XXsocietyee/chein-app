@@ -93,10 +93,10 @@ struct MerchantCorrectionSheet: View {
                             if !message.isEmpty { Text(verbatim: message) }
                         } actions: { CYStateActions {
                             Button(PlayerCapabilityCopy.text("重试", "Retry", locale)) { Task { await load() } }
-                                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                                .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("merchant.correction.retry")
                             Button(PlayerCapabilityCopy.text("取消", "Cancel", locale)) { dismiss() }
-                                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                         } }
                     case .done:
                         VStack(spacing: CYSpacing.md) {

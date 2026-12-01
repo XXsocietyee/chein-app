@@ -90,7 +90,7 @@ enum WorkshopLicenseLibraryPresentation {
                             Label { licenseLibraryText("library.unavailable") } icon: { Image(systemName: "icloud.slash") }
                         } actions: { CYStateActions {
                             Button { Task { await read() } } label: { licenseLibraryText("library.reopen") }
-                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                         } }
                     }
                 }

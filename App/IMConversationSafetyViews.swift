@@ -160,7 +160,7 @@ struct IMSafetyCopy {
                 Button(action: close) {
                     Text("action.close").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("im.safety.doneClose")
             }
         case .rejected(let action, let message):
@@ -190,7 +190,7 @@ struct IMSafetyCopy {
                     Button { run { await model.owner.verify() } } label: {
                         Label("im.safety.verify", systemImage: "checkmark.shield").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("im.safety.verify")
                 }
                 retryButton(primary: isReport)
@@ -232,13 +232,13 @@ struct IMSafetyCopy {
             Button { run { await model.owner.retryUnchanged() } } label: {
                 Label("im.safety.retrySame", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("im.safety.retry")
         } else {
             Button { run { await model.owner.retryUnchanged() } } label: {
                 Label("im.safety.retrySame", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+            .buttonStyle(.cy(.secondary))
             .accessibilityIdentifier("im.safety.retry")
         }
     }

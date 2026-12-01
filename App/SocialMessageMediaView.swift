@@ -31,7 +31,7 @@ import ImageIO
                             Button { Task { await load(media) } } label: {
                                 Label(LocalizedStringKey(requested ? "action.retry" : "social.media.load"), systemImage: "arrow.down.circle")
                             }
-                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.primary))
                             .disabled(loading).accessibilityIdentifier("social.media.load")
                         }
                         if loading { ProgressView().accessibilityLabel(Text("social.loading")) }

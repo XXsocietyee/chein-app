@@ -303,7 +303,7 @@ public struct CYTabs<ID: Hashable>: View {
                 ForEach(items) { item in
                     CYFilterChip(
                         verbatim: item.title,
-                        systemImage: item.systemImage,
+                        systemImage: item.systemImage ?? CYChipIcons.all,
                         count: item.badgeCount,
                         isSelected: item.id == selection
                     ) {

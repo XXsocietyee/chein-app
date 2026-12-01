@@ -172,7 +172,7 @@ extension View {
     func cyThemeLook(_ look: CYThemeLook?) -> some View {
         modifier(CYThemeLookScope(look: look))
     }
-    /// `.lk-card` / `.lk-pop`: card face, hairline ink border, look corner radius; stardust gets glass.
+    /// `.lk-card` / `.lk-pop`: card face in the look corner radius, no border (owner verdict §6.7).
     func cyLookCard(pop: Bool = false, padding: CGFloat = CYSpacing.lg) -> some View {
         modifier(CYLookCardModifier(pop: pop, padding: padding))
     }
@@ -206,10 +206,8 @@ private struct CYLookCardModifier: ViewModifier {
             content
                 .padding(padding)
                 .foregroundStyle(colors.ink.swiftUIColor)
-                // Native r2: no glass, gradient or shadow; the look's own card colour (creator theme content).
+                // The look's own card colour. G11 v2 (§6.7): theme play cards and pop-ups carry NO outline or stroke.
                 .background((pop ? colors.pop : colors.card).swiftUIColor, in: shape)
-                // MP look-tokens.wxss:49-50: `.lk-card` / `.lk-pop` 1rpx ink border at 20 %.
-                .overlay(shape.strokeBorder(colors.ink.swiftUIColor.opacity(0.2), lineWidth: 0.5))
         } else {
             content.cyCardSurface(padding: padding)
         }

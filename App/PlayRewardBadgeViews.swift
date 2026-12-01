@@ -114,7 +114,7 @@ import SwiftUI
         } actions: { CYStateActions {
             if rootSignIn.isAvailable {
                 Button("mp.common.signIn") { rootSignIn() }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("playBadge.signIn.action")
             }
         } }

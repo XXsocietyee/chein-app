@@ -334,7 +334,7 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
             } description: { invoiceText("session") } actions: { CYStateActions {
                 if let onSignIn {
                     Button(action: onSignIn) { Text("mp.common.signIn") }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("invoice.signIn")
                 }
             } }
@@ -359,7 +359,7 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
                 Label { invoiceText(issue == "loadFailed" ? loadFailedKey : issue) } icon: { Image(systemName: "exclamationmark.circle") }
             } actions: { CYStateActions {
                 Button { Task { if let retry { await retry() } else { await model.refresh() } } } label: { Text("retry", tableName: "InvoiceLaunchUI") }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .disabled(model.busy)
             } }
         } else if model.busy && model.overview == nil {
@@ -389,7 +389,7 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
             }
             if notice.offersReselect, let onReselect {
                 Button(action: onReselect) { Text("reselect", tableName: "InvoiceLaunchUI") }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("invoice.reselect")
             }
         }

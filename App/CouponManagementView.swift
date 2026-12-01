@@ -53,7 +53,7 @@ import SwiftUI
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("couponManagement.signIn")
                     }
                 } }
@@ -65,7 +65,7 @@ import SwiftUI
                     Label("couponManagement.denied", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
                     Button(denyAction.title, action: denyAction.action)
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("couponManagement" + (isMerchantMember ? ".denied.back" : ".denied.apply"))
                 } }
                 .accessibilityIdentifier("couponManagement.denied")
@@ -175,7 +175,7 @@ import SwiftUI
                 CouponManagementDetailView(model: model, id: item.id, scope: scope)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("action.done") { detailItem = nil }
+                            CYTextPill("action.done") { detailItem = nil }
                                 .accessibilityIdentifier("couponManagement.detail.done")
                         }
                     }
@@ -372,7 +372,6 @@ private struct CouponManagementDetailItem: Identifiable {
             if page.phase == .ready, model.core.review == nil {
                 // System bottom bar (toolbar material) with the one prominent action.
                 VStack(spacing: 0) {
-                    Divider()
                     let isAX = dynamicTypeSize.isAccessibilitySize
                     let layout = isAX ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
                     layout {
@@ -381,14 +380,14 @@ private struct CouponManagementDetailItem: Identifiable {
                         } label: {
                             Text("couponManagement.cancel").frame(maxWidth: isAX ? .infinity : nil)
                         }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .disabled(model.working)
 
                         if page.publishGranted, page.editingID == nil {
                             Button { model.run { await model.core.preparePublish() } } label: {
                                 Text("couponManagement.reviewPublish").frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.primary))
                             .disabled(model.working || !page.showsPublishAction)
                             .accessibilityIdentifier("couponManagement.publish.review")
                         }
@@ -396,7 +395,7 @@ private struct CouponManagementDetailItem: Identifiable {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                 }
-                .background(.bar)
+                // G11 §6.3: the page primary floats; no bar or background behind it.
             }
         }
         .cySheet(isPresented: $discard) {

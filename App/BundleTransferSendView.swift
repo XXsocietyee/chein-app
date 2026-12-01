@@ -173,31 +173,31 @@ import SwiftUI
                 Label { text("transfer.confirm") } icon: { Image(systemName: "paperplane.fill") }
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .disabled(phone.isEmpty)
             .accessibilityLabel(text("transfer.confirm"))
             .padding(.horizontal)
             .padding(.vertical, CYSpacing.sm)
-            .background(.bar)
+            // G11 §6.3: the page primary floats; no bar or background behind it.
         case .shown, .recovered:
             Button(role: .destructive) { Task { await model.revoke() } } label: {
                 text("transfer.revoke").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.destructive, .l, fullWidth: false))
+            .buttonStyle(.cy(.destructive))
             .accessibilityLabel(text("transfer.revoke"))
             .padding(.horizontal)
             .padding(.vertical, CYSpacing.sm)
-            .background(.bar)
+            // G11 §6.3: the page primary floats; no bar or background behind it.
         case .outcomeUnknown:
             Button { Task { await model.recover() } } label: {
                 Label { text("transfer.recover") } icon: { Image(systemName: "arrow.clockwise") }
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .accessibilityLabel(text("transfer.recover"))
             .padding(.horizontal)
             .padding(.vertical, CYSpacing.sm)
-            .background(.bar)
+            // G11 §6.3: the page primary floats; no bar or background behind it.
         default:
             EmptyView()
         }

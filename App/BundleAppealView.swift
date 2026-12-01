@@ -162,7 +162,7 @@ import SwiftUI
             Label(phrase("bundle.appeal.submit"), systemImage: "paperplane")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+        .buttonStyle(.cy(.primary))
         .disabled(locked)
     }
 

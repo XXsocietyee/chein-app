@@ -23,7 +23,7 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
         } actions: { CYStateActions {
             if let signIn {
                 Button("mp.common.signIn", action: signIn)
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("roam.serverHistory.signIn")
             }
         } }
@@ -58,7 +58,7 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
                         }
                         .accessibilityIdentifier("roam.serverHistory.open")
                     if !offered.configured { Text(LocalizedStringKey(reader.identity == nil ? "roam.signInRequired" : "roam.notConfigured")).cyText(.meta) }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding().background(.regularMaterial)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding().cyGlass(in: Rectangle())
             }
             .onChange(of: offered) { _, _ in target = nil }
             // The destination belongs to the outer page, never a lazy list row.
@@ -240,7 +240,7 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
             }
         }.cyGroupedSurface()
         .navigationTitle(passportText("recordTitle")).navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.close") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.close") { dismiss() } } }
         .task {
             guard scenePhase == .active, owner == RoamPassportHistoryOwner(reader), !Task.isCancelled else { return }
             model.activate(); await model.read(model.intent())

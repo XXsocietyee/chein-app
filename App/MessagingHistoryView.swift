@@ -184,7 +184,7 @@ struct MessagingHistoryView: View {
                     // This is the one primary action on the closed screen. Retry stays secondary.
                     if issue.titleKey == "messaging.closed" {
                         Button("im.chat.returnToList") { dismissHistory() }
-                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("im.chat.returnToList")
                     }
                 }
@@ -1068,11 +1068,11 @@ private struct ChatHistoryStatus: View {
         } actions: { CYStateActions {
             if issue.canRetry {
                 Button("messaging.retry", action: retry)
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".retry")
             } else if let backKey {
                 Button(LocalizedStringKey(backKey)) { dismiss() }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".back")
             }
         } }

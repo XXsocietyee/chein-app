@@ -189,7 +189,7 @@ import SwiftUI
                         if !commentsLoading && comments.hasMore && commentIssue == nil {
                             // C-S9 (MP onReachBottom): reaching the end loads the next page; the button stays for VoiceOver.
                             Button { Task { await loadComments(operation: generation, captured: key) } } label: { Text("square.moreComments").frame(maxWidth: .infinity) }
-                                .buttonStyle(.cy(.text, .m, fullWidth: false))
+                                .buttonStyle(.cy(.text, fullWidth: false))
                                 .accessibilityIdentifier("square.moreComments")
                                 .onAppear { Task { await loadComments(operation: generation, captured: key) } }
                         }
@@ -215,7 +215,7 @@ import SwiftUI
                         Label("square.xcx.commentPlaceholder", systemImage: "text.bubble")
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .padding(.horizontal)
                     .padding(.vertical, 8)
                     .accessibilityIdentifier("square.commentBar.signIn")
@@ -235,7 +235,7 @@ import SwiftUI
                             Label("square.xcx.commentPlaceholder", systemImage: "text.bubble")
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .disabled(!post.viewerCanComment)
                         .accessibilityIdentifier("square.commentBar")
                     }
@@ -646,14 +646,14 @@ import SwiftUI
                     if let actions, actions.identity.accountID != nil, comment.memberID == actions.identity.accountID, let post,
                        let target = SquareDeletionTarget(post: post, comment: comment), deletion?.isAllowed(target) == true {
                         Button(role: .destructive) { deletion?.prepare(target) } label: { Text("square.xcx.delete.comment").font(.caption) }
-                            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+                            .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                             .accessibilityLabel(Text("square.xcx.delete.commentConfirm"))
                             .accessibilityIdentifier("square.delete.commentEntry.\(comment.id)")
                     }
                     if comment.generation == .legacySquare, let actions, let viewer = actions.identity.accountID, comment.memberID == viewer {
                         Button(role: .destructive) { legacyCommentTarget = comment } label: { Text("square.xcx.delete.comment").font(.caption) }
-                            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+                            .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                             .disabled(legacyCommentDeleting)
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                             .accessibilityLabel(Text("square.xcx.delete.commentConfirm"))
@@ -919,7 +919,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
                 case .failed:
                     Text("square.authorDelete.failed").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Button { Task { await reload() } } label: { Text("square.retry") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                 case .ready:
                     if let highlightedPostID, !ids.contains(highlightedPostID) {
                         Text("square.authorDelete.missing").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -947,7 +947,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
             Button(role: .destructive) { Task { await delete(id) } } label: {
                 Text("square.authorDelete.delete")
             }
-            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+            .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
             .disabled(removing)
         }
     }
@@ -1057,14 +1057,14 @@ struct SquareDetailIssueView: View {
                 }
             } actions: { CYStateActions {
                 if kind == .failed {
-                    Button("square.retry", action: retry).buttonStyle(.cy(.primary, .m, fullWidth: false)).accessibilityIdentifier("square.retry")
+                    Button("square.retry", action: retry).buttonStyle(.cy(.primary, fullWidth: false)).accessibilityIdentifier("square.retry")
                 }
                 // MP gone state's CTA is 返回; every other shell says 返回上一页.
                 if kind == .gone {
-                    Button(LocalizedStringKey("common.back"), action: back).buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    Button(LocalizedStringKey("common.back"), action: back).buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("square.detail.back")
                 } else {
-                    Button("square.detail.back", action: back).buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    Button("square.detail.back", action: back).buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("square.detail.back")
                 }
             } }

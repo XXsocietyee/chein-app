@@ -48,11 +48,11 @@ public struct FreeExploreBundleReceiptView: View {
                                 HStack(spacing: CYSpacing.sm) {
                                     if unit.canReserve {
                                         Button("bundle.unit.reserve") { onReserveUnit(unit) }
-                                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                            .buttonStyle(.cy(.secondary))
                                     }
                                     if unit.canSwapMerchant {
                                         Button("bundle.unit.swap") { onSwapMerchant(unit) }
-                                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                            .buttonStyle(.cy(.secondary))
                                     }
                                 }
                                 .padding(.top, CYSpacing.xs)

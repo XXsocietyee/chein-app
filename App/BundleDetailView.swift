@@ -159,7 +159,7 @@ import SwiftUI
                         text("detail.buyNow")
                     }
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .disabled(paying)
             }
             .padding(.horizontal)

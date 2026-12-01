@@ -454,7 +454,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         } actions: { CYStateActions {
             if let retry = cancellationIssueRetry {
                 Button(action: retry) { Text("fixr3.common.retry") }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("compliance.error.retry")
             }
         } }
@@ -473,7 +473,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         } actions: { CYStateActions {
             if !model.state.marketingLoaded {
                 Button(action: retryMarketingRead) { Text("fixr3.common.retry") }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("compliance.error.retry")
             }
         } }
@@ -582,7 +582,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     // B-DR-04: the notice step only reads the precheck; AGREE is recorded in apply(), after SMS (MP order).
                     Task { await model.precheckOnContract(documentRead: documentWasRead, explicitAgreement: explicitlyAgreed, expectedConsentVersion: displayedVersion, intent: intent) }
                 }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .disabled(document?.version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false
                         || !agreement || !model.state.localCancellationConsent.allowsNewConsent
                         || !model.entryBlockers.isEmpty)
@@ -619,7 +619,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     model.rememberContractCode(code)
                     model.coordinator.prepareReview(code: code); code = ""
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .disabled(!model.state.smsSent || !model.state.localCancellationConsent.allowsNewConsent).accessibilityIdentifier("compliance.review")
             }
         case .verificationUnavailable:
@@ -648,7 +648,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     guard model.cancellationIntent() != nil else { return }
                     model.coordinator.backToVerification()
                 }
-                .buttonStyle(.cy(.text, .s, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
             }
         case .pending:
             Text("compliance.pending.submitted").font(.headline).accessibilityIdentifier("compliance.pending.submitted")
@@ -670,7 +670,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     dismiss()
                     PlayerJourneySignInBridge.shared.request()
                 } label: { Text("compliance.signIn") }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary, fullWidth: false))
                 .accessibilityIdentifier("compliance.signIn")
             } }
         case .denied:
@@ -684,7 +684,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         }
         if model.state.step != .blocked {
             Button("compliance.refresh") { requestCancellationRead() }
-                .buttonStyle(.cy(.text, .s, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
         }
         // B-DR-01: the on-device consent record is support detail, folded under 详情 instead of a permanent section.
         Section {
@@ -756,7 +756,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                         }
                         Spacer(minLength: 8)
                         Button { performRoamRevoke() } label: { Text("fixr3.common.retry") }
-                            .buttonStyle(.cy(.text, .s, fullWidth: false))
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             .accessibilityIdentifier("compliance.revoke.retry")
                     }
                     .accessibilityElement(children: .contain)

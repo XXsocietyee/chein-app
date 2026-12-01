@@ -134,7 +134,7 @@ struct ClubTopicQuickActionRow: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("club.topic.quick." + item.id)
             }
         }
@@ -213,7 +213,7 @@ struct ClubTopicCustomersEmpty: View {
             } actions: { CYStateActions {
                 if let onClearFilter {
                     Button("club.topic.customers.clearFilter", action: onClearFilter)
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("club.topic.customers.clearFilter")
                 }
             } }

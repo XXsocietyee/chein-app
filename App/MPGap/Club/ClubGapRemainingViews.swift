@@ -40,7 +40,7 @@ struct ClubGapPlayRecordPickerRow: View {
             } label: {
                 Label("club.postRef.pick", systemImage: "flag")
             }
-            .buttonStyle(.cy(.text, .s, fullWidth: false))
+            .buttonStyle(.cy(.text, fullWidth: false))
             .frame(minHeight: 44)
             .accessibilityIdentifier("club.community.postRef")
         }
@@ -135,11 +135,11 @@ public struct ClubGapActivityAndScanActions: View {
         HStack(spacing: 8) {
             if showsUndertake {
                 Button(ClubScanCopy.undertakeTitle, action: onTapUndertake)
-                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
             }
             if showsScanVerify {
                 Button(ClubScanCopy.scanActionTitle, action: onTapScanVerify)
-                    .buttonStyle(.cy(.primary, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
             }
         }
     }
@@ -159,7 +159,7 @@ struct ClubGapFollowAuthorButton: View {
         .disabled(isFollowing)
         .accessibilityIdentifier("club.community.follow")
         // Follow is prominent; the followed state is the quieter bordered button (Podcasts / Music follow buttons).
-        if isFollowing { button.buttonStyle(.cy(.secondary, .s, fullWidth: false)) } else { button.buttonStyle(.cy(.primary, .s, fullWidth: false)) }
+        if isFollowing { button.buttonStyle(.cy(.text, fullWidth: false)) } else { button.buttonStyle(.cy(.text, fullWidth: false)) }
     }
 }
 
@@ -212,7 +212,7 @@ public struct ClubGapEventOpsExtrasSection: View {
                         Label(LocalizedStringKey(ClubEventOpsGapCopy.emptyTopicsTitle), systemImage: "sparkles")
                     } actions: { CYStateActions {
                         Button(LocalizedStringKey(ClubEventOpsGapCopy.publishTopicCTA), action: onTapPublishTopic)
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                     } }
                 }
             }

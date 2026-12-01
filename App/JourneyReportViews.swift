@@ -236,7 +236,7 @@ struct JourneyRankBoardView: View {
                         .cyText(.label)
                         .frame(minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.cy(scopeInMore ? .primary : .secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(scopeInMore ? .primary : .secondary, fullWidth: false))
                     .accessibilityIdentifier("rankBoard.more")
                 }
             }
@@ -1082,7 +1082,7 @@ struct JourneySettleView: View {
                 } label: {
                     Text("mp.settle.toShare").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("journeySettle.thanks.share")
             }
             .padding(24)
@@ -1293,7 +1293,7 @@ struct JourneySettleView: View {
                             Label { Text(Self.tagKeys[index]) } icon: { if on { Image(systemName: "checkmark") } }
                         }
                         // N-JOURNEY-3 (r10): DS pill buttons; selected = primary + checkmark.
-                        .buttonStyle(.cy(on ? .primary : .secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(on ? .primary : .secondary, fullWidth: false))
                         .accessibilityAddTraits(on ? [.isSelected] : [])
                         .accessibilityIdentifier("journeySettle.tag.\(index)")
                     }
@@ -1337,7 +1337,7 @@ struct JourneySettleView: View {
                     icon: { Image(systemName: "square.and.arrow.down") }
                     .frame(minHeight: CYSpacing.minTouchTarget)
             }
-            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+            .buttonStyle(.cy(.secondary))
             .disabled(posterSaver.busy)
             .accessibilityLabel(G5J.text("g5j.settle.savePoster"))
             .accessibilityIdentifier("journeySettle.savePoster")
@@ -1746,7 +1746,7 @@ struct JourneyShareCard: View {
         } label: {
             Text("mp.common.share").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+        .buttonStyle(.cy(.primary))
         .disabled(issuing)
         .accessibilityIdentifier(identifier)
         .sheet(item: $shared) { link in

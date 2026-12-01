@@ -36,7 +36,7 @@ import UniformTypeIdentifiers
                 }
                 Section {
                     Button { model.dismissSheet() } label: { Text(verbatim: nativeWebhookLocalized("d7.webhook.done")).frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary))
                         .accessibilityIdentifier("webhook.credential.clear")
                 }
             } else {
@@ -46,7 +46,7 @@ import UniformTypeIdentifiers
                     Text(verbatim: nativeWebhookLocalized("d7.webhook.secret.gone.message"))
                 } actions: { CYStateActions {
                     Button { model.dismissSheet() } label: { Text(verbatim: nativeWebhookLocalized("d7.webhook.close")) }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                 } }.listRowBackground(Color.clear)
             }
         }

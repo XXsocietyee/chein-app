@@ -138,9 +138,9 @@ extension View {
     /// Native r2: the system prominent (or bordered) button, large control size, centred in its row.
     @ViewBuilder func imScreenPrimary(_ isPrimary: Bool = true) -> some View {
         if isPrimary {
-            buttonStyle(.cy(.primary, .l, fullWidth: false)).frame(maxWidth: .infinity)
+            buttonStyle(.cy(.primary)).frame(maxWidth: .infinity)
         } else {
-            buttonStyle(.cy(.secondary, .l, fullWidth: false)).frame(maxWidth: .infinity)
+            buttonStyle(.cy(.secondary)).frame(maxWidth: .infinity)
         }
     }
 }
@@ -504,7 +504,7 @@ struct IMMutationSummary: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .accessibilityLabel(action.label.hasPrefix("im.full.") ? Text(LocalizedStringKey(action.label)) : Text(verbatim: shown.isEmpty ? "—" : shown))
         } else {
             Button(role: action.isReject ? .destructive : nil) { onDestination(action.destination) } label: {
@@ -513,7 +513,7 @@ struct IMMutationSummary: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+            .buttonStyle(.cy(.secondary))
             .accessibilityLabel(action.label.hasPrefix("im.full.") ? Text(LocalizedStringKey(action.label)) : Text(verbatim: shown.isEmpty ? "—" : shown))
         }
     }

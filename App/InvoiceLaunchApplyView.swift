@@ -143,7 +143,6 @@ struct InvoiceLaunchApplyGroup: Identifiable {
             if model.overview != nil, applyPage.showsApplyAction {
                 // System bottom bar (toolbar material), as Mail/Wallet pin their one action.
                 VStack(spacing: 0) {
-                    Divider()
                     VStack(spacing: 8) {
                         if overMax {
                             // Source 一次最多合并 50 笔订单 · 重新选择 (FIN-13-7).
@@ -166,14 +165,14 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                             } label: {
                                 Text("submit", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.primary))
                             .disabled(!canSubmit).accessibilityIdentifier("invoice.submit")
                         }
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                 }
-                .background(.bar)
+                // G11 §6.3: the page primary floats; no bar or background behind it.
             }
         }
         .cyPushedChrome(domain: .player)
@@ -222,7 +221,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
             // Source 全选本单位: only for an opened issuer that matches the current selection (FIN-13-4).
             if let issuer = group.issuerID, activeIssuer == nil || activeIssuer == issuer, model.allows(.apply) {
                 Button { pickAll(issuer: issuer, orders: orders) } label: { invoiceText("pickAll") }
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .textCase(nil)
                     .accessibilityIdentifier("invoice.pickAll.\(issuer)")
             }

@@ -17,7 +17,7 @@ import SwiftUI
                             CYPillButton(verbatim: "Change session", style: .tertiary, fullWidth: false) { reader.rotateScope(); revision += 1 }.accessibilityIdentifier("objects.fixture.session")
                             CYPillButton(verbatim: "Deny next read", style: .tertiary, fullWidth: false) { reader.denyNext = true }.accessibilityIdentifier("objects.fixture.deny")
                         }.cyText(.meta)
-                    }.padding(8).background(.regularMaterial)
+                    }.padding(8).cyGlass(in: Rectangle())
                 }
         }
     }

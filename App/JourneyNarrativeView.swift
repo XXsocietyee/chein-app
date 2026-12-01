@@ -67,7 +67,7 @@ import SwiftUI
                 Text(LocalizedStringKey(Self.failureKey(issue, query: model.query)))
             } actions: { CYStateActions {
                 Button("action.retry") { Task { await model.load() } }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .disabled(!model.available)
                     .accessibilityIdentifier("journey.record.refresh")
             } }
@@ -101,7 +101,7 @@ import SwiftUI
                 .accessibilityIdentifier(identifier)
             if retry {
                 Button("journey.record.refresh") { Task { await model.load() } }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .disabled(model.busy || !model.available)
             }
         }
@@ -161,7 +161,7 @@ import SwiftUI
                         if let answer = question.answer { Text(verbatim: answer) }
                     } else {
                         Button("journey.record.ask") { model.prepare(question.id) }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false)).disabled(!model.canAsk || model.pending.contains(question.id)).accessibilityIdentifier("journey.record.ask." + question.id)
+                            .buttonStyle(.cy(.secondary)).disabled(!model.canAsk || model.pending.contains(question.id)).accessibilityIdentifier("journey.record.ask." + question.id)
                     }
                 }
             }

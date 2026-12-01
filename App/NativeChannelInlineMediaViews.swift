@@ -44,7 +44,7 @@ import ImageIO
                     Label("channel.image.show", systemImage: "photo")
                         .frame(maxWidth: .infinity, minHeight: placeholderHeight)
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary))
                 .disabled(!live || !flow.enabled)
                 .accessibilityHint(Text("channel.image.show.hint"))
                 .accessibilityIdentifier("attachmentPreview.load")

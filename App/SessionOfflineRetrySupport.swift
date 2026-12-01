@@ -556,7 +556,7 @@ struct SessionOfflineBannerModifier: ViewModifier {
                     Text(syncModel.isSyncing ? "cy.state.offline.queue.syncing" : "cy.state.offline.queue.syncNow")
                         .cyText(.caption, weight: .semibold)
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .disabled(syncModel.isSyncing)
                 .accessibilityIdentifier("cy.offlineQueue.syncNow")
                 .accessibilityLabel(Text(LocalizedStringKey(syncModel.isSyncing ? "cy.state.offline.queue.syncing" : "cy.state.offline.queue.syncNow")))

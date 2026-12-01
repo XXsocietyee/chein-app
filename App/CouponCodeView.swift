@@ -178,7 +178,7 @@ extension EnvironmentValues {
                 Label("couponCode.notMine", systemImage: "tray")
             } actions: { CYStateActions {
                 Button("couponCode.notMine.back") { dismiss() }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("couponCode.notMine.back")
             } }
                 .accessibilityIdentifier("couponCode.notMine")
@@ -192,7 +192,7 @@ extension EnvironmentValues {
                     appearance.actionTask?.cancel()
                     appearance.actionTask = Task { await model.retry(permit: offer) }
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("couponCode.retry")
             } }
             .accessibilityIdentifier("couponCode.failed")
@@ -224,7 +224,7 @@ extension EnvironmentValues {
             } actions: { CYStateActions {
                 if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                     Button("mp.common.signIn", action: signIn)
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("couponCode.signIn")
                 }
             } }

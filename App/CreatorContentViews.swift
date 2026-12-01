@@ -61,12 +61,12 @@ private struct CreatorContentIssueView: View {
         } actions: { CYStateActions {
             if issue == .login, let onLogin {
                 Button(action: onLogin) { Text("auth.signIn") }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("projects.signInAction")
             }
             if issue != .login && issue != .notConfigured && !isDenied {
                 Button(action: retry) { Text("creatorContent.retry") }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("creatorContent.retry")
             }
         } }

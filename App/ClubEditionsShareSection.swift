@@ -67,7 +67,7 @@ import SwiftUI
                 ShareLink(item: url) {
                     Text("club.editions.share")
                 }
-                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .accessibilityIdentifier("club.editions.share.\(row.topicID)")
             }
         }

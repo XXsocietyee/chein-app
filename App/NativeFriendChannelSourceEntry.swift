@@ -18,7 +18,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("d7.channelMembers.unavailable", systemImage: "person.2.slash")
                 } actions: { CYStateActions {
-                    Button { Task { await open() } } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    Button { Task { await open() } } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
             }
         }.cyText(.body)
@@ -102,7 +102,7 @@ import SwiftUI
                         case .pendingIncoming:
                             if row.actionAvailable {
                                 Button { selected = row; message = ""; Task { await source.prepareAccept(row) } } label: { Text("friend.accept", tableName: "NativeFriend") }
-                                    .buttonStyle(.cy(.secondary, .s, fullWidth: false)).disabled(!friend.canWrite)
+                                    .buttonStyle(.cy(.text, fullWidth: false)).disabled(!friend.canWrite)
                             }
                         case .none:
                             if row.actionAvailable {
@@ -111,7 +111,7 @@ import SwiftUI
                                     // Sent as the request text, so it keeps the original wording; the player can edit it before review.
                                     message = "我们在《" + String(String.UnicodeScalarView(source.channelName.unicodeScalars.prefix(36))) + "》频道认识"
                                 } label: { Text("d7.channelMembers.add") }
-                                    .buttonStyle(.cy(.secondary, .s, fullWidth: false)).disabled(!friend.canWrite)
+                                    .buttonStyle(.cy(.text, fullWidth: false)).disabled(!friend.canWrite)
                             }
                         }
                     }

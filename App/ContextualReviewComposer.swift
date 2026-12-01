@@ -143,7 +143,7 @@ import SwiftUI
                 Button { publish() } label: {
                     CYBusyLabel(busy: busy) { Text("context.review.publish").frame(maxWidth: .infinity) }
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
                 .disabled(!draft.isValid || busy || uploadingPhotos || owner?.canSubmit != true)
@@ -179,7 +179,7 @@ import SwiftUI
             Text(reason)
         } actions: { CYStateActions {
             Button { publish() } label: { Text("action.retry") }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .disabled(!draft.isValid || busy || uploadingPhotos || owner?.canSubmit != true)
                 .accessibilityIdentifier("context.review.retry")
         } }

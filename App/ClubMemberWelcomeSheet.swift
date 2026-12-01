@@ -88,18 +88,18 @@ import SwiftUI
                         Text("welcome.events", tableName: "ClubMemberWelcome")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("club.welcome.events")
                     Button(action: close) {
                         Text("welcome.gotIt", tableName: "ClubMemberWelcome")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.text, .m, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .accessibilityIdentifier("club.welcome.close")
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 12)
-                .background(.bar)
+                // G11 §6.3: the page primary floats; no bar or background behind it.
             }
             .navigationBarTitleDisplayMode(.inline)
             // CLB-detail-29: two exits are enough (去看活动 / 知道了, plus the drag); no toolbar 关闭.

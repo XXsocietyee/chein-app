@@ -66,7 +66,7 @@ extension EnvironmentValues {
                 } label: {
                     Label(titleKey, systemImage: "map")
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("square.openRelatedTopic")
             }
         }

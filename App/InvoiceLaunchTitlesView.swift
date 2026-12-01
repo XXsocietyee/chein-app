@@ -61,16 +61,15 @@ import SwiftUI
             // MP keeps 新增发票抬头 visible once loaded and only disables it while a save is pending or writing.
             if facts.showsAdd {
                 VStack(spacing: 0) {
-                    Divider()
                     Button { adding = true } label: {
                         Text("addTitleLong", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .disabled(!facts.canAdd)
                     .accessibilityIdentifier("invoice.title.add")
                     .padding()
                 }
-                .background(.bar)
+                // G11 §6.3: the page primary floats; no bar or background behind it.
             }
         }
         .navigationDestination(isPresented: $adding) { InvoiceLaunchTitleEditor(model: model, title: nil) }

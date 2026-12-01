@@ -68,7 +68,7 @@ import UIKit
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("action.done") { dismiss() }.accessibilityIdentifier("share.card.done")
+                    CYTextPill("action.done") { dismiss() }.accessibilityIdentifier("share.card.done")
                 }
             }
             .onChange(of: style) { _, _ in machine.send(.styleChanged) }
@@ -92,7 +92,7 @@ import UIKit
                 Label("share.card.share", systemImage: "square.and.arrow.up")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .simultaneousGesture(TapGesture().onEnded { shareTick += 1 })
             .accessibilityIdentifier("share.card.share")
             if let link { shareLinkButton(link) }
@@ -113,7 +113,7 @@ import UIKit
             Label("share.card.shareLink", systemImage: "link")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+        .buttonStyle(.cy(.secondary))
         .accessibilityIdentifier("share.card.shareLink")
     }
 

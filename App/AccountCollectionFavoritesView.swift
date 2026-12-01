@@ -333,7 +333,7 @@ private struct AccountCollectionFavoriteCard: View {
                     Label("accountCollection.favorites.unknown", systemImage: "questionmark.circle")
                 } actions: { CYStateActions {
                     Button("accountCollection.retry") { Task { await refresh() } }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("accountCollection.retry")
                 } }
                 .accessibilityIdentifier("accountCollection.posts.unknown").listRowBackground(Color.clear)

@@ -362,7 +362,7 @@ import UIKit
             } actions: { CYStateActions {
                 if let signIn = signInAction {
                     Button("mp.common.signIn", action: signIn)
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("club.settlementDetail.signIn")
                 }
             } }
@@ -373,7 +373,7 @@ import UIKit
                 Label(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
             } actions: { CYStateActions {
                 Button("common.back") { dismiss() }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("club.settlementDetail.back")
             } }
         default:
@@ -383,7 +383,7 @@ import UIKit
                 failureDetail(failure)
             } actions: { CYStateActions {
                 Button("mp.common.reload") { reload(expected) }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .disabled(model.loading || model.permit(in: expected) == nil)
                     .accessibilityIdentifier("club.settlementDetail.retry")
             } }
@@ -402,7 +402,7 @@ import UIKit
             Text("club.settlementDetail.missing")
         } actions: { CYStateActions {
             Button("common.back") { dismiss() }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("club.settlementDetail.back")
         } }
         .accessibilityIdentifier("club.settlementDetail.missing")

@@ -110,7 +110,7 @@ struct IMConversationReadAllButtonToken: Equatable {
                     } actions: { CYStateActions {
                         if rootSignIn.isAvailable {
                             Button("mp.common.signIn") { signInFromSheet() }
-                                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                                .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("messaging.readAll.signIn")
                         }
                     } }
@@ -147,7 +147,7 @@ struct IMConversationReadAllButtonToken: Equatable {
                     Label("d7.readAll.confirm", systemImage: "checkmark")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .disabled(model.isActionPending)
                 .accessibilityIdentifier("im.readAll.confirmButton")
             } else {

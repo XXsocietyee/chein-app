@@ -173,20 +173,20 @@ struct CYInviteAnswers: View {
         Button(action: onPrimary) {
             primary.lineLimit(2).frame(minWidth: 72)
         }
-        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+        .buttonStyle(.cy(.primary))
         .disabled(primaryDisabled)
         .accessibilityIdentifier(primaryIdentifier)
         if let secondary, let onSecondary {
             Button(role: secondaryIsDestructive ? .destructive : nil, action: onSecondary) {
                 secondary.lineLimit(2).frame(minWidth: 72)
             }
-            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+            .buttonStyle(.cy(.secondary))
             .disabled(secondaryDisabled)
             .accessibilityIdentifier(secondaryIdentifier)
         }
         if showsLater, let onLater {
             Button(action: onLater) { Text("comp.social.invite.later").lineLimit(1) }
-                .buttonStyle(.plain)
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .foregroundStyle(.secondary)
                 .frame(minHeight: CYSpacing.minTouchTarget)
         }

@@ -56,7 +56,7 @@ import UIKit
                             Button(action: onReissue) {
                                 Label("clubR8b.retry", systemImage: "arrow.clockwise").frame(minHeight: 44)
                             }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityLabel(Text("clubR3b.groupCode.reissue"))
                             .accessibilityIdentifier("club.groupCode.imageRetry")
                         }
@@ -70,7 +70,7 @@ import UIKit
                         Button(action: onReissue) {
                             Label("clubR3b.groupCode.reissue", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary))
                         .accessibilityIdentifier("club.groupCode.reissue")
                     } else {
                         Text("club.gov.expiredCode.hint").font(.subheadline).foregroundStyle(.secondary)

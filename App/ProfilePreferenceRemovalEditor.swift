@@ -63,7 +63,7 @@ import SwiftUI
                 Button("action.cancel", role: .cancel, action: cancel).accessibilityIdentifier("profile.preferenceRemoval.cancel")
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("profile.fieldEdit.apply") { confirm(selection) }
+                CYTextPill("profile.fieldEdit.apply") { confirm(selection) }
                     .disabled(original == nil).accessibilityIdentifier("profile.preferenceRemoval.apply")
             }
         }

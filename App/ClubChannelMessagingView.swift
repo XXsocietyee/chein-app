@@ -282,7 +282,7 @@ public struct ClubChannelMessagingView: View {
                         refreshDirectoryProjection()
                     }
                 }
-                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .accessibilityIdentifier("club.channel.moderation.retryButton")
             }
             Button {
@@ -292,7 +292,7 @@ public struct ClubChannelMessagingView: View {
                     .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cy(.text, fullWidth: false))
             .font(.footnote)
         }
         .padding(.horizontal)
@@ -361,7 +361,7 @@ public struct ClubChannelMessagingView: View {
             Text(copy("查看公约", "Review rules"))
                 .frame(maxWidth: horizontal ? nil : .infinity)
         }
-        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+        .buttonStyle(.cy(.primary))
         .accessibilityIdentifier("club.channel.rulesGate.review")
         if horizontal {
             HStack(spacing: CYSpacing.sm) { label; Spacer(minLength: CYSpacing.sm); button }
@@ -651,7 +651,7 @@ public struct ClubChannelMessagingView: View {
                         )
                         .font(.subheadline.weight(.semibold))
                     }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .frame(minHeight: 44)
                     .padding(.bottom, 10)
                 }
@@ -1311,7 +1311,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                         unbanNote = ""
                                         pendingUnban = ban
                                     }
-                                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                    .buttonStyle(.cy(.secondary))
                                     .disabled(ban.platformOnly)
                                 }
                             }
@@ -1504,7 +1504,7 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
                     Text(verbatim: message)
                 } actions: { CYStateActions {
                     Button(retryText) { reloadRevision &+= 1 }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("club.channels.error")

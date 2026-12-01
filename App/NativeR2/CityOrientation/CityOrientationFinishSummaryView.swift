@@ -251,7 +251,7 @@ import MapKit
                         .accessibilityIdentifier("medalScreen.share")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("nativeR2.city.done", action: onClose)
+                    CYTextPill("nativeR2.city.done", action: onClose)
                         .accessibilityIdentifier("medalScreen.back")
                 }
             }

@@ -56,11 +56,11 @@ struct MessagingIssueView: View {
         } actions: { CYStateActions {
             if needsSignIn && rootSignIn.isAvailable {
                 Button("mp.common.signIn") { rootSignIn() }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".signIn")
             } else if issue.canRetry {
                 Button(action: retry) { Label("messaging.retry", systemImage: "arrow.clockwise") }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".retry")
             }
         } }

@@ -73,7 +73,7 @@ import SwiftUI
                                 }
                                     .accessibilityIdentifier("club.schedule.customDate." + item.id.uuidString)
                                 Button(role: .destructive) { pendingRemoval = item } label: { Image(systemName: "minus.circle"); Text("club.schedule.remove") }
-                                    .disabled(schedule.customDates.count <= 1).buttonStyle(.cy(.destructive, .s, fullWidth: false))
+                                    .disabled(schedule.customDates.count <= 1).buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                                     .accessibilityLabel(ClubSeriesScheduleRemovalCopy.rowLabel(position: index + 1, day: item.day, locale: locale))
                             }
                         }
@@ -132,7 +132,7 @@ import SwiftUI
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("club.gov.close") { dismiss() }.accessibilityIdentifier("club.schedule.cancel") }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("club.schedule.apply") {
+                    CYTextPill("club.schedule.apply") {
                         guard canApply(), schedule.issue(now: Date()) == nil else { stale = !canApply(); return }
                         if apply(schedule) { dismiss() } else { stale = true }
                     }.disabled(!canApply() || schedule.issue(now: clock.date) != nil).accessibilityIdentifier("club.schedule.apply")

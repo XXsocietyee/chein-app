@@ -500,7 +500,7 @@ private struct ClubDetailLeaderboardMemberOpen: Hashable, Identifiable {
                 Label("clubR8.lb.failed", systemImage: "exclamationmark.triangle")
             } actions: { CYStateActions {
                 Button("action.retry", action: retry)
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("club.detail.leaderboard.retry")
             } }
         case .ready(let rows) where rows.isEmpty:

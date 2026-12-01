@@ -334,12 +334,12 @@ import UIKit
     }
     private var previous: some View {
         Button("media.destination.previous") { index = max(0, index - 1) }
-            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+            .buttonStyle(.cy(.secondary))
             .fixedSize(horizontal: false, vertical: true).disabled(index == 0).accessibilityIdentifier("profile.currentMedia.previous")
     }
     private var next: some View {
         Button("media.destination.next") { index = min(sources.count - 1, index + 1) }
-            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+            .buttonStyle(.cy(.secondary))
             .fixedSize(horizontal: false, vertical: true).disabled(index >= sources.count - 1).accessibilityIdentifier("profile.currentMedia.next")
     }
 }
@@ -379,7 +379,7 @@ struct ProfileCurrentMediaStatusContent: View {
             // Thumbnail is already an Open button: no nested retry action.
             if state == .failed, let retry {
                 Button("action.retry", action: retry)
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(retryIdentifier)
             }

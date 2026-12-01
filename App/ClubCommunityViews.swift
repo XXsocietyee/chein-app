@@ -425,7 +425,7 @@ struct ClubCommunityFeedView: View {
                         Label(LocalizedStringKey(clubID == nil ? "club.community.feedFailed" : "club.community.postsFailed"), systemImage: "exclamationmark.triangle")
                     } actions: { CYStateActions {
                         Button("action.retry") { Task { await model.load(operation) } }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("club.community.retry")
                     } }
                     .accessibilityIdentifier("club.community.notice")
@@ -569,7 +569,7 @@ struct ClubCommunityFeedView: View {
                 Label("club.community.signInToView", systemImage: "person.crop.circle")
             } actions: { CYStateActions {
                 Button("club.signIn", action: guestSignIn)
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("club.community.signIn")
             } }
             .accessibilityIdentifier("club.community.signedOut")
@@ -1156,13 +1156,13 @@ struct ClubCommunityComposer: View {
                     } else { Button("club.community.cancel", action: cancelNewPost) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("club.community.review") {
+                    CYTextPill("club.community.review") {
                         let operation: ClubCommunityOperation = post == nil ? .create(content: content, images: images, notice: canAnnounce && asAnnouncement, ref: postRef) : .update(content: content, images: images, requestID: UUID().uuidString)
                         model.stageDraft(operation, clubID: clubID, post: post)
                         discardDraft()
                         dismiss()
                     }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .disabled(model.busy || uploading || imageBridge.isBusy || content.count > 300 || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && images.isEmpty))
                     .accessibilityIdentifier("club.community.reviewDraft")
                 }

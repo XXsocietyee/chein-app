@@ -133,7 +133,7 @@ struct IMConversationRowButtonToken: Equatable {
                     } actions: { CYStateActions {
                         if rootSignIn.isAvailable {
                             Button("mp.common.signIn") { signInFromSheet() }
-                                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                                .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("messaging.row.signIn")
                         }
                     } }
@@ -173,7 +173,7 @@ struct IMConversationRowButtonToken: Equatable {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .disabled(model.isActionPending)
             .accessibilityIdentifier("im.row.confirm")
         case .submitting:
@@ -188,7 +188,7 @@ struct IMConversationRowButtonToken: Equatable {
                 Label("d7.rowActions.retry", systemImage: "arrow.clockwise")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .disabled(model.isActionPending)
             .accessibilityIdentifier("im.row.retrySame")
         case .acknowledged:

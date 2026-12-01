@@ -52,7 +52,7 @@ struct BundleRefundApplyView: View {
                         Label(phrase("提交退款申请", "Submit refund request"), systemImage: "paperplane")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("bundleRefund.apply.submit")
                 }
             }

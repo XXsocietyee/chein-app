@@ -201,7 +201,7 @@ import SwiftUI
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("member.media.signIn")
                     }
                 } }
@@ -219,7 +219,7 @@ import SwiftUI
                     }
                 } actions: { CYStateActions {
                     Button { controller.retry() } label: { Text("member.media.refresh", tableName: "MemberProfile") }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .disabled(!controller.canRetry).accessibilityIdentifier("member.media.retry")
                 } }
                 .listRowBackground(Color.clear)

@@ -416,7 +416,7 @@ struct WorkshopLibraryPrimaryAction: ViewModifier {
     @Environment(\.themeDomain) private var domain
     func body(content: Content) -> some View {
         content
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
     }
 }
 struct WorkshopLibraryFact: View {

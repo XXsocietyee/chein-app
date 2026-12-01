@@ -215,9 +215,9 @@ import SwiftUI
     @ViewBuilder private func pill(_ title: LocalizedStringKey, image: String, primary: Bool, action: @escaping () -> Void) -> some View {
         let button = Button(action: action) { Label(title, systemImage: image).frame(maxWidth: .infinity) }
         if primary {
-            button.buttonStyle(.cy(.primary, .l, fullWidth: false))
+            button.buttonStyle(.cy(.primary))
         } else {
-            button.buttonStyle(.cy(.secondary, .l, fullWidth: false))
+            button.buttonStyle(.cy(.secondary))
         }
     }
     private func destructive(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
@@ -297,7 +297,7 @@ import SwiftUI
                         } label: {
                             Label("d7.imVoice.play", systemImage: "play.fill").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary))
                         .disabled(loading)
                         .accessibilityLabel(Text("d7.imVoice.play"))
                     }
@@ -306,9 +306,9 @@ import SwiftUI
                             Label("d7.imVoice.stop", systemImage: "stop.fill").frame(maxWidth: .infinity)
                         }
                         if canPlay {
-                            stopButton.buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            stopButton.buttonStyle(.cy(.secondary))
                         } else {
-                            stopButton.buttonStyle(.cy(.primary, .l, fullWidth: false))
+                            stopButton.buttonStyle(.cy(.primary))
                         }
                     }
                     .accessibilityLabel(Text("d7.imVoice.stop"))

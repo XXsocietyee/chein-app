@@ -302,7 +302,7 @@ import SwiftUI
                         Text("square.workspace.draftDeleted.toast")
                         Spacer(minLength: 0)
                         Button { restore(pending) } label: { Text("square.compose.undo") }
-                            .buttonStyle(.cy(.text, .s, fullWidth: false))
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             .accessibilityIdentifier("square.cloud.draft.undo")
                     }
                     .accessibilityIdentifier("square.cloud.draft.undoBar")
@@ -372,7 +372,7 @@ import SwiftUI
         } actions: { CYStateActions {
             if rootSignIn.isAvailable {
                 Button { signInFromSheet() } label: { Text("mp.common.signIn") }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("square.cloud.signIn")
             }
         } }

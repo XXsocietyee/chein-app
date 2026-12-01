@@ -53,7 +53,7 @@ struct ClubGroupCodeSessionStep: View {
                 Text(LocalizedStringKey(title))
             } actions: { CYStateActions {
                 Button("clubR3b.groupCode.retry") { attempt += 1 }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
             } }
                 .accessibilityIdentifier("club.groupCode.sessions.failed")
         case .sessions(let sessions) where sessions.count == 1:
@@ -123,7 +123,7 @@ struct ClubGroupCodeMissingLinkView: View {
             } label: {
                 Text("gap.club.groupCode.enterManage")
             }
-            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+            .buttonStyle(.cy(.primary, fullWidth: false))
             .accessibilityIdentifier("club.groupCode.enterManage")
         } }
         .accessibilityIdentifier("club.groupCode.invalid")

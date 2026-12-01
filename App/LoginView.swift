@@ -196,7 +196,7 @@ struct LoginView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .disabled(!showsPasswordForm || working || username.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || password.isEmpty)
                     .accessibilityIdentifier("auth.signIn")
                     .listRowInsets(EdgeInsets())
@@ -380,9 +380,9 @@ private struct LoginOtherChannelsStyle: ViewModifier {
     let prominent: Bool
     @ViewBuilder func body(content: Content) -> some View {
         if prominent {
-            content.buttonStyle(.cy(.primary, .l, fullWidth: false))
+            content.buttonStyle(.cy(.primary))
         } else {
-            content.buttonStyle(.cy(.secondary, .l, fullWidth: false))
+            content.buttonStyle(.cy(.secondary))
         }
     }
 }

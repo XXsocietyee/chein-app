@@ -87,7 +87,7 @@ private func ncmPermissionText(_ key: String) -> Text { Text(LocalizedStringKey(
                         } label: {
                             ncmPermissionText("refresh")
                         }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                     } }
                 }
             } else {

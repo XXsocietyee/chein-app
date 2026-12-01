@@ -87,12 +87,12 @@ import SwiftUI
         if signedOut {
             if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button("mp.common.signIn", action: signIn)
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("profile.selfMedals.signIn")
             }
         } else {
             Button("action.retry") { Task { await load() } }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary))
                 .disabled(model.isLoading)
                 .accessibilityIdentifier("profile.selfMedals.retry")
         }

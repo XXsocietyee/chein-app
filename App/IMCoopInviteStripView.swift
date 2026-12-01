@@ -104,7 +104,7 @@ import SwiftUI
                 .foregroundStyle(.secondary)
             if issue.canRetry {
                 Button { Task { await load() } } label: { Text(verbatim: copy("action.retry")) }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("im.coopStrip.retry")
             }
         }

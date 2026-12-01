@@ -617,7 +617,7 @@ struct MemberMerchantNPCChatSheet<Content: View>: View {
                             Text(verbatim: appLocalized("memberPopup.merchantNPCChatSheet.1", locale: locale))
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("merchant.npcChat.export")
                     }
                     if onClear != nil {
@@ -627,7 +627,7 @@ struct MemberMerchantNPCChatSheet<Content: View>: View {
                             Text(verbatim: appLocalized("memberPopup.merchantNPCChatSheet.2", locale: locale))
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+                        .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                         .accessibilityIdentifier("merchant.npcChat.clear")
                     }
                 }
@@ -928,7 +928,7 @@ struct MemberConfirmSheet: View {
                 } label: {
                     Text(verbatim: confirmTitle).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .disabled(confirmDisabled)
                 .memberOptionalIdentifier(confirmIdentifier)
                 Button {
@@ -940,12 +940,12 @@ struct MemberConfirmSheet: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                .buttonStyle(.cy(.secondary))
                 .memberOptionalIdentifier(cancelIdentifier)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(.bar)
+            // G11 §6.3: the page primary floats; no bar or background behind it.
         }
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)

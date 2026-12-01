@@ -167,7 +167,7 @@ import SwiftUI
                 } actions: { CYStateActions {
                     if let signIn = signInAction {
                         Button("action.goSignIn", action: signIn)
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("roam.experience.album.signIn")
                     }
                 } }
@@ -177,7 +177,7 @@ import SwiftUI
                     // MP scene-roam-stamp-album cy-error title 集邮册无法打开 (retry 重试).
                     Label("stampAlbum.openFailed", systemImage: "exclamationmark.circle")
                 } actions: { CYStateActions {
-                    Button("action.retry", action: read).buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    Button("action.retry", action: read).buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("roam.experience.retry")
                 } }
                 .accessibilityIdentifier("roam.experience.error")
@@ -195,7 +195,7 @@ import SwiftUI
             } actions: { CYStateActions {
                 if album.allowsCapture {
                     NavigationLink { album.captureDestination } label: { Label("stampAlbum.openCamera", systemImage: "camera") }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("roam.experience.album.openCamera")
                 }
             } }

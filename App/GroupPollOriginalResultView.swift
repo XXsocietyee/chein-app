@@ -75,7 +75,7 @@ import SwiftUI
                     Button(action: reload) {
                         Label { Text("poll.original.reload") } icon: { Image(systemName: "arrow.clockwise") }
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .disabled(model.loading)
                     .accessibilityLabel(Text("poll.original.reload"))
                 } }.listRowBackground(Color.clear)

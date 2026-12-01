@@ -49,11 +49,11 @@ struct SocialIssueView: View {
             // k60-states F28: signed out / expired shows one 登录 (root sheet, else the 我的 tab), not a retry that can't load.
             if needsSignIn, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button(action: signIn) { Text("mp.common.signIn") }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier(identifierPrefix + "signIn")
             } else if let retry {
                 Button("action.retry", action: retry)
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier(identifierPrefix + "retry")
             }
         } }

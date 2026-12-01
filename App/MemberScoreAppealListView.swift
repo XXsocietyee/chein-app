@@ -101,7 +101,7 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                     Label { memberScoreText("score.mine.signIn") } icon: { Image(systemName: "person.crop.circle") }
                 } actions: { CYStateActions {
                     Button { showsSignIn = true } label: { Text("mp.common.signIn") }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("score.mine.signIn")
                 } }.listRowBackground(Color.clear)
             } else {
@@ -145,7 +145,7 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
             } icon: { Image(systemName: "exclamationmark.triangle") }
         } actions: { CYStateActions {
             Button(action: retry) { memberScoreText("score.mine.retry") }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("score.mine.retry")
         } }
     }
@@ -200,7 +200,7 @@ private struct MemberScoreReputationSheet: View {
             .listStyle(.insetGrouped)
             .navigationTitle(memberScoreText("score.reputation.sheet.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.done") { dismiss() } } }
         }
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)

@@ -295,7 +295,7 @@ struct PhoneSignInForm<AppleContent: View>: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+        .buttonStyle(.cy(.primary))
         .disabled(!canStart || !validPhone || !validCode || isSigningIn)
         .accessibilityIdentifier("auth.channels.phoneSignIn")
     }

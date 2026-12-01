@@ -53,7 +53,7 @@ import SwiftUI
                             Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
                         } actions: { CYStateActions {
                             Button(copy.text("p23.reload")) { reload() }
-                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                                 .disabled(!coordinator.pins.isCurrent || phase != .active)
                                 .accessibilityLabel(Text(verbatim: copy.text("p23.reload")))
                         } }
@@ -72,7 +72,7 @@ import SwiftUI
         .navigationTitle(Text("pins.title", tableName: "NativeChannelMessage"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { CYTextPill("action.done") { dismiss() } }
             if coordinator.client.allows(.mutate(.sort)) {
                 ToolbarItem(placement: .primaryAction) {
                     EditButton().disabled(!coordinator.canStart || !coordinator.pins.isCurrent || coordinator.pins.loading)

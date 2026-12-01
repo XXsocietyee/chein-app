@@ -36,7 +36,7 @@ import SwiftUI
                         Label { Text("settingsNative.legal.loadFailed").accessibilityIdentifier("settingsNative.legal.error") } icon: { Image(systemName: "exclamationmark.triangle") }
                     } actions: { CYStateActions {
                         Button { Task { await model.load(type: type, market: market) } } label: { Text("settingsNative.retry") }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier(SettingsLegalAgreementPage.retryAccessibilityIdentifier)
                     } }
                 case .loaded(.missing(let reason)):
@@ -56,7 +56,7 @@ import SwiftUI
                             Text(verbatim: SettingsLegalAgreementPage.unknownDisplay)
                         } actions: { CYStateActions {
                             Button { Task { await model.load(type: type, market: market) } } label: { Text("settingsNative.retry") }
-                                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                                 .accessibilityIdentifier(SettingsLegalAgreementPage.retryAccessibilityIdentifier)
                         } }
                     }

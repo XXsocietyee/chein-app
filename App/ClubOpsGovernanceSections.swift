@@ -168,7 +168,7 @@ struct ClubOpsGovernanceMembersSection: View {
                         if roster.viewerIsOwner {
                             transfer(member).accessibilityLabel(Text("club.gov.a11y.transfer \(member.nickname ?? "#\(member.id)")"))
                         }
-                    }.buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                    }.buttonStyle(.cy(.text, fullWidth: false))
                 }.accessibilityIdentifier("clubOpsGov.member.\(member.id)")
             }
         } header: { ClubOpsGovernanceCopy.text("clubOpsGov.members.title") } footer: {
@@ -396,7 +396,7 @@ struct ClubOpsGovernanceDeniedNote: View {
             } actions: { CYStateActions {
                 // CLB-governance-08 / CLB-roles-06 (parity r2): the MP denial offers 返回 (cta="返回").
                 Button { dismiss() } label: { ClubOpsGovernanceCopy.text("clubOpsGov.back") }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("clubOpsGov.denied.back")
             } }
             .accessibilityIdentifier("clubOpsGov.denied." + operation.rawValue)

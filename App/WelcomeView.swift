@@ -95,7 +95,7 @@ struct WelcomeView: View {
             }
         } actions: { CYStateActions {
             Button { destination = .login(.player) } label: { Text("fixr9.ap.mine.signIn") }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary, fullWidth: false))
                 .accessibilityIdentifier("welcome.player")
         } }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -221,11 +221,11 @@ struct WelcomeView: View {
             } label: {
                 Text("onboarding.createAccount").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("welcome.player")
             if Self.showsMerchantChoice && PlayerLaunch.merchantCenterEnabled { // Lane G
                 Button { destination = .login(.merchant) } label: { Text("role.merchant").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("welcome.merchant")
             }
             if let onBrowse {
@@ -233,7 +233,7 @@ struct WelcomeView: View {
                     onboardingCompleted = true
                     onBrowse()
                 }
-                .buttonStyle(.cy(.text, .m, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .accessibilityIdentifier("welcome.browse")
             }
         }

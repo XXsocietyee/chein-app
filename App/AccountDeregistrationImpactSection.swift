@@ -88,7 +88,7 @@ struct AccountDeregistrationImpactConfirmation: View {
                 Text("compliance.submit", tableName: "AccountCompliance")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.destructive, .l, fullWidth: false))
+            .buttonStyle(.cy(.destructive))
             .disabled(!matches).accessibilityIdentifier("compliance.submit")
             .sensoryFeedback(.warning, trigger: confirming, condition: CYHapticTransition.isOn)
         }

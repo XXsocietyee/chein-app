@@ -653,7 +653,7 @@ struct ProfileEditView: View {
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("profile.edit.signIn")
                     }
                 } }
@@ -675,7 +675,7 @@ struct ProfileEditView: View {
                             Label("profile.edit.loadUnavailable", systemImage: "person.crop.circle.badge.exclamationmark")
                         } description: { Text("profile.edit.loadUnavailableHint") } actions: { CYStateActions {
                             Button(action: reloadTapped) { Text("mp.common.reload") }
-                                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                                .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("profile.edit.loadRetry")
                         } }
                         .listRowBackground(Color.clear)
@@ -774,7 +774,7 @@ struct ProfileEditView: View {
                     Button { Task { await saveProfile() } } label: {
                         Text("profile.edit.retrySave").frame(maxWidth: .infinity)
                     }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .disabled(model.busy || model.textEdit != nil)
                         .accessibilityIdentifier("profile.edit.retrySave")
                 }
@@ -783,7 +783,7 @@ struct ProfileEditView: View {
                         Text(LocalizedStringKey(model.coordinator.isLocked ? "profile.edit.check" : "profile.edit.reload"))
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .disabled(model.busy || model.textEdit != nil).accessibilityIdentifier("profile.edit.reload")
                 }
                 if model.busy, model.coordinator.snapshot != nil { CYLoadingState(messageIdentifier: "profile.edit.busy").listRowBackground(Color.clear) }
@@ -797,18 +797,17 @@ struct ProfileEditView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.coordinator.identity != nil, model.coordinator.isConfigured, model.coordinator.snapshot != nil {
                 VStack(spacing: 0) {
-                    Divider()
                     Button { Task { await saveProfile() } } label: {
                         Text("profile.edit.review").frame(maxWidth: .infinity)
                     }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary))
                         .disabled(model.busy || model.coordinator.isLocked || !model.draft.isValid
                                   || model.textEdit != nil || !(model.coordinator.snapshot.map { model.draft.hasChanges(comparedTo: $0) } ?? false))
                         .accessibilityIdentifier("profile.edit.review")
                         .sensoryFeedback(.selection, trigger: model.confirmation?.id)
                         .padding()
                 }
-                .background(.bar)
+                // G11 §6.3: the page primary floats; no bar or background behind it.
             }
         }
         .background(ProfileAvatarOwnerAnchor(model: model).frame(width: 0, height: 0))

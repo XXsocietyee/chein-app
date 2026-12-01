@@ -182,7 +182,7 @@ import SwiftUI
                     .fixedSize(horizontal: fixedLabel, vertical: false)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("member.card.startExplore")
         }
     }
@@ -700,7 +700,7 @@ private struct MemberAssetRoll: ViewModifier {
                     Spacer(minLength: 8)
                     if let onOpenPointsHelp {
                         Button(action: onOpenPointsHelp) { Text("member.card.pointsHelp") }
-                            .buttonStyle(.cy(.text, .s, fullWidth: false))
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             .font(.subheadline)
                             .accessibilityIdentifier("member.achievements.pointsHelp")
                     }
@@ -791,9 +791,9 @@ struct MemberCardActionStyle: ViewModifier {
     let secondary: Bool
     func body(content: Content) -> some View {
         if secondary {
-            content.buttonStyle(.cy(.secondary, .l, fullWidth: false))
+            content.buttonStyle(.cy(.secondary))
         } else {
-            content.buttonStyle(.cy(.primary, .l, fullWidth: false))
+            content.buttonStyle(.cy(.primary))
         }
     }
 }

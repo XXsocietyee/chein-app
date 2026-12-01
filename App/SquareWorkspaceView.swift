@@ -100,7 +100,7 @@ import UniformTypeIdentifiers
                                     .frame(minHeight: 44, alignment: .leading)
                                     .contentShape(.rect)
                             }
-                            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+                            .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                             .accessibilityLabel(Text("a11y.label.removeImage \(mediaPosition(item))"))
                         }.accessibilityIdentifier("squareWorkspace.media.\(item.id)")
                     }
@@ -186,16 +186,16 @@ import UniformTypeIdentifiers
                             Button { run { draft = try post.editableDraft(); lane = .communityV1 } } label: {
                                 Text("squareWorkspace.resume").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             Button { readHistory(postID: post.id) } label: {
                                 Text("squareWorkspace.revisions").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cy(.text, fullWidth: false))
                                 .accessibilityIdentifier("squareWorkspace.revisions.\(post.id)")
                             Button(role: .destructive) { locationReview = post } label: {
                                 Text("squareWorkspace.withdrawLocation").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+                            .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                         }
                     }
                     if coordinator.hasMore { CYLoadMoreRow("squareWorkspace.more", isLoading: coordinator.busy) { run { try await coordinator.loadServer(more: true) } } }

@@ -73,7 +73,7 @@ import SwiftUI
                 } label: {
                     Text(LocalizedStringKey(selected == .arrived ? "clubOpsEvent.roster.markAbsent" : "clubOpsEvent.roster.markArrived"), tableName: "ClubOpsEvent")
                 }
-                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .fixedSize()
                 .disabled(roster.correctionOperable == false)
                 .accessibilityIdentifier("clubOpsEvent.roster.correct.\(member.id)")

@@ -65,7 +65,7 @@ import SwiftUI
                             Label("d7.checkin.loadFailed", systemImage: "calendar.badge.exclamationmark")
                         } actions: { CYStateActions {
                             Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
-                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                                 .disabled(!flow.service.canRead || flow.review != nil)
                         } }
                     }
@@ -217,7 +217,7 @@ import SwiftUI
                             Label("d7.checkinRank.loadFailed", systemImage: "exclamationmark.circle")
                         } actions: { CYStateActions {
                             Button("d7.channelActivity.retry") { Task { await load(10) } }
-                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                                 .disabled(busy)
                                 .accessibilityIdentifier("checkinRank.retry")
                         } }

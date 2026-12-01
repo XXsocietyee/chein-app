@@ -99,7 +99,7 @@ struct ProfileParticipantsView: View {
                                     Text("participant.list.editShort")
                                         .frame(minWidth: 44, minHeight: 44)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.cy(.text, fullWidth: false))
                                 .pageTemplateControl(label: Text("participant.list.editShort"), traits: .isButton)
                                 .accessibilityValue(card.fullName.isEmpty ? Text("profile.participants.unnamed") : Text(verbatim: card.fullName))
                                 .accessibilityIdentifier("participant.list.editInline.\(card.id)")
@@ -210,7 +210,7 @@ enum ProfileParticipantDisplay {
         } actions: { CYStateActions {
             if rootSignIn.isAvailable {
                 Button("mp.common.signIn") { rootSignIn() }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".action")
             }
         } }
@@ -277,7 +277,7 @@ enum ProfileParticipantDisplay {
                         Text("profile.retryHint")
                     } actions: { CYStateActions {
                         Button("action.retry") { loadOwner.start { await reload() } }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("profile.participants.retry")
                     } }
                     .accessibilityIdentifier("profile.participants.unknown")
@@ -311,7 +311,7 @@ enum ProfileParticipantDisplay {
                 Text(LocalizedStringKey(Self.failureDetailKey(result)))
             } actions: { CYStateActions {
                 Button("action.retry") { loadOwner.start { await reload() } }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("profile.participants.retry")
             } }
             .accessibilityIdentifier("profile.participants.error")

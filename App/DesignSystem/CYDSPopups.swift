@@ -1,168 +1,277 @@
 import SwiftUI
 
-// G11 design system: pop-up surfaces, the bottom sheet (`CYSheet`) and the centred modal panel (`CYModalPanel`).
+// G11 design system v2 (owner verdicts, DESIGN-SYSTEM.md §6): pop-up surfaces, the floating bottom sheet
+// (`CYSheet`) and the centred modal panel (`CYModalPanel`).
 //
 // Pop-up styles, one implementation each, named after the mini-program component:
-//   cy-sheet         `CYSheet`  (peek / half / full or hug; grab bar, title + ✕, pinned footer buttons)
+//   cy-sheet         `CYSheet`: a FLOATING sheet, inset about 10 pt from both sides and the bottom, all four
+//                    corners rounded 32, grab bar, title, NO ✕ (swipe down, tap outside, or a Cancel button)
+//   cy-option-sheet  `CYOptionSheet`: the same floating sheet with an action list and a Cancel button
 //   cy-modal         `CYModalPanel` (generic) and `CYModal` (confirm preset), centred, at most 60 % height
-//   cy-option-sheet  `CYOptionSheet`
 //   cy-toast         `CYToast` via `.cyToast(...)`
-//   look pop-up      the same `CYSheet` / `CYModalPanel` inside `cyThemePlay(_:)`: STARDUST transparent jelly
-//                    glass, PAPER paper, SURVIVAL plate, CYBER cut panel (`CYPopSurface`).
+//   look pop-up      the same `CYSheet` / `CYModalPanel` inside `cyThemePlay(_:)` (`CYPopSurface`):
+//                    STARDUST native glass, PAPER aged paper, SURVIVAL brushed metal, CYBER panel. No strokes.
 
 // MARK: - Pop-up surface
 
+/// Which pop-up a surface is drawn for; it decides the corner radius.
+enum CYPopForm {
+    /// Floating bottom sheet: radius 32.
+    case sheet
+    /// Centred modal and in-play card: radius 24.
+    case modal
+}
+
 /// Background of a sheet or modal: the scheme card colour, or the look's own surface inside theme play.
-struct CYPopSurface<S: InsettableShape>: View {
-    let shape: S
+/// Theme surfaces carry NO outline or stroke (§6.7).
+struct CYPopSurface: View {
+    var form: CYPopForm = .modal
 
     @Environment(\.cyThemeLook) private var look
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let surface = CYDSSurface(look: look)
-        return ZStack {
-            fill(surface: surface)
-            rim(surface: surface)
+        let shape = CYPopSurface.shape(form: form, surface: surface)
+        return fill(surface: surface, shape: shape)
+            .accessibilityHidden(true)
+    }
+
+    /// The outline of the pop-up: rounded (or the look's cut); PAPER has uneven deckle edges.
+    static func shape(form: CYPopForm, surface: CYDSSurface) -> AnyShape {
+        if surface.popKind == .paper {
+            return AnyShape(CYDeckleShape())
         }
-        .accessibilityHidden(true)
+        switch form {
+        case .sheet: return AnyShape(surface.sheetShape)
+        case .modal: return AnyShape(surface.popShape)
+        }
     }
 
     @ViewBuilder
-    private func fill(surface: CYDSSurface) -> some View {
+    private func fill(surface: CYDSSurface, shape: AnyShape) -> some View {
         switch surface.popKind {
         case .plain:
             shape.fill(surface.card)
         case .stardustGlass:
-            stardust(surface: surface)
+            // STARDUST: Apple's native glass, no rim, no hand-drawn sheen.
+            Color.clear.cyGlass(in: shape)
         case .paper:
-            paper(surface: surface)
+            CYPaperSurface(shape: shape, paper: popColor(surface), ink: surface.text)
         case .survivalPlate:
-            plate(surface: surface)
+            CYMetalSurface(shape: shape, base: popColor(surface), ink: surface.text)
         case .cyberPanel:
-            shape.fill(popColor(surface))
-        }
-    }
-
-    @ViewBuilder
-    private func rim(surface: CYDSSurface) -> some View {
-        switch surface.popKind {
-        case .plain:
-            EmptyView()
-        case .stardustGlass:
-            // Bright 1 pt rim.
-            shape.strokeBorder(surface.text.opacity(0.34), lineWidth: 1)
-        case .paper:
-            shape.strokeBorder(surface.text.opacity(0.2), lineWidth: CYDS.Size.hairline)
-        case .survivalPlate:
-            shape.strokeBorder(surface.text.opacity(0.26), lineWidth: 1)
-        case .cyberPanel:
-            let neon = look?.colors.a.swiftUIColor ?? surface.accent
-            // Neon line with a soft inner line instead of a glow shadow.
-            ZStack {
-                shape.strokeBorder(neon.opacity(0.35), lineWidth: 3)
-                shape.strokeBorder(neon, lineWidth: 1)
-            }
+            CYCyberSurface(shape: shape, base: popColor(surface), neon: look?.colors.a.swiftUIColor ?? surface.accent)
         }
     }
 
     private func popColor(_ surface: CYDSSurface) -> Color {
         look?.colors.pop.swiftUIColor ?? surface.card
     }
+}
 
-    /// STARDUST: almost fully transparent, light blur, one diagonal sheen; the scene and star field show through.
-    @ViewBuilder
-    private func stardust(surface: CYDSSurface) -> some View {
-        if reduceTransparency {
-            shape.fill(popColor(surface))
-        } else {
-            let ink = surface.text
-            let accent = look?.colors.a.swiftUIColor ?? ink
-            ZStack {
-                shape.fill(.ultraThinMaterial).opacity(0.45)
-                shape.fill(
-                    LinearGradient(
-                        stops: [
-                            .init(color: ink.opacity(0.10), location: 0),
-                            .init(color: ink.opacity(0.02), location: 0.4),
-                            .init(color: accent.opacity(0.06), location: 1)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                // One diagonal sheen.
-                shape.fill(
-                    LinearGradient(
-                        stops: [
-                            .init(color: ink.opacity(0.26), location: 0),
-                            .init(color: .clear, location: 0.22),
-                            .init(color: .clear, location: 0.7),
-                            .init(color: ink.opacity(0.12), location: 1)
-                        ],
-                        startPoint: UnitPoint(x: 0, y: 0.1),
-                        endPoint: UnitPoint(x: 1, y: 0.9)
-                    )
-                )
-            }
+/// PAPER: aged paper. Yellowed ground, two stains, fibres, uneven deckle edges, and a slight curl at the
+/// bottom-trailing corner with a soft shadow.
+private struct CYPaperSurface: View {
+    let shape: AnyShape
+    let paper: Color
+    let ink: Color
+
+    var body: some View {
+        let stain = CYRGB(hex: 0x8A6A3A).swiftUIColor
+        return ZStack {
+            shape.fill(paper)
+            shape.fill(RadialGradient(colors: [stain.opacity(0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 160))
+            shape.fill(RadialGradient(colors: [stain.opacity(0.12), .clear], center: UnitPoint(x: 0.8, y: 0.7), startRadius: 0, endRadius: 110))
+            shape.fill(LinearGradient(colors: [.clear, stain.opacity(0.10)], startPoint: .top, endPoint: .bottom))
+            fibres.clipShape(shape)
+            CYPaperCurl(paper: paper)
         }
     }
 
-    /// PAPER: the look's pop colour with a fibre grain.
-    private func paper(surface: CYDSSurface) -> some View {
-        let ink = surface.text
-        return shape.fill(popColor(surface))
-            .overlay {
-                Canvas { context, size in
-                    var seed: UInt64 = 0x9E3779B9
-                    for _ in 0..<160 {
-                        seed = seed &* 6364136223846793005 &+ 1442695040888963407
-                        let x = CGFloat(seed >> 40 & 0xFFFF) / 65535 * size.width
-                        seed = seed &* 6364136223846793005 &+ 1442695040888963407
-                        let y = CGFloat(seed >> 40 & 0xFFFF) / 65535 * size.height
-                        let fibre = CGRect(x: x, y: y, width: 7, height: 0.5)
-                        context.fill(Path(fibre), with: .color(ink.opacity(0.06)))
-                    }
-                }
-                .clipShape(shape)
-                .allowsHitTesting(false)
+    private var fibres: some View {
+        Canvas { context, size in
+            var seed: UInt64 = 0x9E3779B9
+            for _ in 0..<180 {
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                let x = CGFloat(seed >> 40 & 0xFFFF) / 65535 * size.width
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                let y = CGFloat(seed >> 40 & 0xFFFF) / 65535 * size.height
+                let fibre = CGRect(x: x, y: y, width: 7, height: 0.5)
+                context.fill(Path(fibre), with: .color(ink.opacity(0.07)))
             }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The folded corner of a PAPER surface: a small lighter triangle lifting off the sheet, with a soft shadow.
+private struct CYPaperCurl: View {
+    let paper: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let curl = CYDeckleShape.curl
+            Path { path in
+                path.move(to: CGPoint(x: size.width - curl, y: size.height))
+                path.addLine(to: CGPoint(x: size.width, y: size.height - curl))
+                path.addLine(to: CGPoint(x: size.width - curl * 0.82, y: size.height - curl * 0.82))
+                path.closeSubpath()
+            }
+            .fill(paper)
+            .brightness(0.08)
+            .shadow(color: Color.black.opacity(0.28), radius: 3, x: -2, y: -2)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Uneven deckle / torn edges, with the bottom-trailing corner cut away for the curl. Deterministic.
+struct CYDeckleShape: Shape {
+    static let curl: CGFloat = 22
+
+    func path(in rect: CGRect) -> Path {
+        guard rect.width > 60, rect.height > 60 else { return Path(rect) }
+        var seed: UInt64 = 0x51ED270B
+        func jitter() -> CGFloat {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return CGFloat(seed >> 40 & 0xFF) / 255 * 2.6
+        }
+        let step: CGFloat = 13
+        let curl = CYDeckleShape.curl
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + jitter(), y: rect.minY + jitter()))
+        var x = rect.minX + step
+        while x < rect.maxX {
+            path.addLine(to: CGPoint(x: x, y: rect.minY + jitter()))
+            x += step
+        }
+        var y = rect.minY + step
+        while y < rect.maxY - curl {
+            path.addLine(to: CGPoint(x: rect.maxX - jitter(), y: y))
+            y += step
+        }
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - curl))
+        path.addLine(to: CGPoint(x: rect.maxX - curl, y: rect.maxY))
+        x = rect.maxX - curl - step
+        while x > rect.minX {
+            path.addLine(to: CGPoint(x: x, y: rect.maxY - jitter()))
+            x -= step
+        }
+        y = rect.maxY - step
+        while y > rect.minY {
+            path.addLine(to: CGPoint(x: rect.minX + jitter(), y: y))
+            y -= step
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// SURVIVAL: minimal brushed metal. A flat metallic gradient and fine horizontal brush lines. No rust.
+private struct CYMetalSurface: View {
+    let shape: AnyShape
+    let base: Color
+    let ink: Color
+
+    var body: some View {
+        ZStack {
+            shape.fill(base)
+            shape.fill(
+                LinearGradient(
+                    stops: [
+                        .init(color: ink.opacity(0.10), location: 0),
+                        .init(color: ink.opacity(0.02), location: 0.45),
+                        .init(color: ink.opacity(0.07), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            brush.clipShape(shape)
+        }
     }
 
-    /// SURVIVAL: weathered metal plate (ink-tinted ground, rust in two corners, darker foot).
-    private func plate(surface: CYDSSurface) -> some View {
-        let rust = CYRGB(hex: 0x8A4A22).swiftUIColor
-        return ZStack {
-            shape.fill(surface.bg)
-            shape.fill(surface.text.opacity(0.09))
-            shape.fill(RadialGradient(colors: [rust.opacity(0.4), .clear], center: .topTrailing, startRadius: 0, endRadius: 120))
-            shape.fill(RadialGradient(colors: [rust.opacity(0.4), .clear], center: .bottomLeading, startRadius: 0, endRadius: 100))
-            shape.fill(LinearGradient(colors: [.clear, Color.black.opacity(0.25)], startPoint: .center, endPoint: .bottom))
+    private var brush: some View {
+        Canvas { context, size in
+            var y: CGFloat = 0
+            while y < size.height {
+                let line = CGRect(x: 0, y: y, width: size.width, height: 0.5)
+                context.fill(Path(line), with: .color(ink.opacity(0.035)))
+                y += 3
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// CYBER: the look's panel colour in its cut-corner shape, with one short neon bar at the top. No outline.
+private struct CYCyberSurface: View {
+    let shape: AnyShape
+    let base: Color
+    let neon: Color
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            shape.fill(base)
+            shape.fill(LinearGradient(colors: [neon.opacity(0.08), .clear], startPoint: .top, endPoint: .center))
+            Rectangle()
+                .fill(neon)
+                .frame(width: 44, height: 2)
+                .padding(.leading, CYDS.Space.x5)
         }
     }
 }
 
 extension View {
-    /// Draws the pop-up surface behind a floating panel (modal, in-play card) in the panel shape.
-    func cyPopSurface() -> some View {
-        modifier(CYPopSurfaceModifier())
+    /// Draws the pop-up surface behind a floating panel (sheet card, modal, in-play card) and clips to its shape.
+    func cyPopSurface(_ form: CYPopForm = .modal) -> some View {
+        modifier(CYPopSurfaceModifier(form: form))
     }
 }
 
 private struct CYPopSurfaceModifier: ViewModifier {
+    let form: CYPopForm
     @Environment(\.cyThemeLook) private var look
 
     func body(content: Content) -> some View {
-        let shape = CYDSSurface(look: look).popShape
+        let surface = CYDSSurface(look: look)
+        let shape = CYPopSurface.shape(form: form, surface: surface)
         return content
-            .background { CYPopSurface(shape: shape) }
+            .background { CYPopSurface(form: form) }
             .clipShape(shape)
     }
 }
 
-// MARK: - Close control
+extension View {
+    /// Makes sheet content a floating card (§6.4): the pop-up surface with all four corners rounded, inset
+    /// 10 pt from both sides and the bottom, over a clear sheet background.
+    func cyFloatingSheetCard() -> some View {
+        cyPopSurface(.sheet)
+            .padding(.horizontal, CYDS.Size.sheetInset)
+            .padding(.bottom, CYDS.Size.sheetInset)
+            .presentationBackground(.clear)
+            .presentationDragIndicator(.hidden)
+    }
+}
 
-/// The ✕ of a sheet or modal header: a 32 pt raised circle in a 44 pt touch target.
+/// The grab bar of a floating sheet.
+struct CYSheetGrabBar: View {
+    @Environment(\.cyThemeLook) private var look
+
+    var body: some View {
+        Capsule()
+            .fill(CYDSSurface(look: look).text.opacity(0.3))
+            .frame(width: CYDS.Size.grabWidth, height: CYDS.Size.grabHeight)
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x2)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Close control (modal only)
+
+/// The ✕ of a centred modal header: a 32 pt raised circle in a 44 pt touch target. Sheets have no ✕ (§6.4).
 struct CYPopCloseButton: View {
     let action: () -> Void
     @Environment(\.cyThemeLook) private var look
@@ -173,7 +282,7 @@ struct CYPopCloseButton: View {
             Image(systemName: "xmark")
                 .cyText(.meta, weight: .bold)
                 .foregroundStyle(surface.text)
-                .frame(width: CYDS.Size.buttonS, height: CYDS.Size.buttonS)
+                .frame(width: CYDS.Size.chip, height: CYDS.Size.chip)
                 .background(look == nil ? surface.raised : surface.text.opacity(0.16), in: Circle())
                 .frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
                 .contentShape(Rectangle())
@@ -183,25 +292,25 @@ struct CYPopCloseButton: View {
     }
 }
 
-// MARK: - Bottom sheet (cy-sheet)
+// MARK: - Floating bottom sheet (cy-sheet)
 
-/// Bottom sheet content: grab bar, title + ✕, body, and the action buttons pinned at the bottom.
+/// Floating bottom sheet content: grab bar, centred title, body, and the action buttons pinned at the bottom.
+/// There is no ✕: the sheet is dismissed by swiping down, tapping outside, or a Cancel button in the footer.
 ///
 /// Use as the root of `.cySheet(isPresented:) { CYSheet(...) }`. With `detents` nil the sheet hugs its content;
 /// pass `[.peek]`, `[.half, .full]` … only when the content changes height. Inside theme play the surface is the
-/// look's (STARDUST transparent jelly glass, PAPER paper, SURVIVAL plate, CYBER panel).
+/// look's (STARDUST native glass, PAPER aged paper, SURVIVAL brushed metal, CYBER panel), with no stroke.
 struct CYSheet<Content: View, Footer: View>: View {
     private let title: LocalizedStringKey?
     private let verbatimTitle: String?
     private let detents: [CYSheetDetent]?
-    private let onClose: (() -> Void)?
     private let content: Content
     private let footer: Footer
 
     @Environment(\.cyThemeLook) private var look
-    @Environment(\.dismiss) private var dismiss
     @State private var hugHeight: CGFloat = 0
 
+    /// `onClose` is ignored since v2 (sheets have no ✕); it stays so v1 call sites compile.
     init(
         _ title: LocalizedStringKey? = nil,
         detents: [CYSheetDetent]? = nil,
@@ -212,7 +321,6 @@ struct CYSheet<Content: View, Footer: View>: View {
         self.title = title
         self.verbatimTitle = nil
         self.detents = detents
-        self.onClose = onClose
         self.content = content()
         self.footer = footer()
     }
@@ -228,7 +336,6 @@ struct CYSheet<Content: View, Footer: View>: View {
         self.title = nil
         self.verbatimTitle = title
         self.detents = detents
-        self.onClose = onClose
         self.content = content()
         self.footer = footer()
     }
@@ -244,72 +351,74 @@ struct CYSheet<Content: View, Footer: View>: View {
 
     var body: some View {
         let surface = CYDSSurface(look: look)
-        return layout(surface: surface)
+        return layout
             .foregroundStyle(surface.text)
             .tint(surface.accent)
             .presentationDetents(resolvedDetents)
-            // The grab bar is drawn by the sheet so it takes the look's ink.
-            .presentationDragIndicator(.hidden)
-            .presentationCornerRadius(look?.cardRadius ?? CYDS.Radius.sheet)
-            .presentationBackground { CYPopSurface(shape: Rectangle()) }
             .modifier(CYSheetSchemeScope(look: look))
     }
 
     @ViewBuilder
-    private func layout(surface: CYDSSurface) -> some View {
+    private var layout: some View {
         if hugs {
-            VStack(spacing: 0) {
-                header(surface: surface)
+            card
+                .fixedSize(horizontal: false, vertical: true)
+                .cyFloatingSheetCard()
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: CYSheetHugHeightKey.self, value: proxy.size.height)
+                    }
+                }
+                .onPreferenceChange(CYSheetHugHeightKey.self) { height in
+                    hugHeight = height
+                }
+                .frame(maxHeight: .infinity, alignment: .bottom)
+        } else {
+            scrollingCard
+                .cyFloatingSheetCard()
+        }
+    }
+
+    private var card: some View {
+        VStack(spacing: 0) {
+            header
+            content
+                .padding(.horizontal, CYDS.Space.pageX)
+            footerBar
+        }
+    }
+
+    private var scrollingCard: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
                 content
                     .padding(.horizontal, CYDS.Space.pageX)
-                footerBar
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .background {
-                GeometryReader { proxy in
-                    Color.clear.preference(key: CYSheetHugHeightKey.self, value: proxy.size.height)
-                }
-            }
-            .onPreferenceChange(CYSheetHugHeightKey.self) { height in
-                hugHeight = height
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
-        } else {
-            VStack(spacing: 0) {
-                header(surface: surface)
-                ScrollView {
-                    content
-                        .padding(.horizontal, CYDS.Space.pageX)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                footerBar
+            .scrollBounceBehavior(.basedOnSize)
+            footerBar
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 0) {
+            CYSheetGrabBar()
+            if hasTitle {
+                titleText
+                    .cyText(CYDS.TypeRole.sheetTitle)
+                    .cyLookTitle()
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x2)
+                    .padding(.bottom, CYDS.Space.x3)
+                    .accessibilityAddTraits(.isHeader)
             }
         }
     }
 
-    private func header(surface: CYDSSurface) -> some View {
-        VStack(spacing: 0) {
-            Capsule()
-                .fill(surface.text.opacity(0.3))
-                .frame(width: CYDS.Size.grabWidth, height: CYDS.Size.grabHeight)
-                .padding(.top, CYDS.Space.x2)
-                .padding(.bottom, CYDS.Space.x1)
-                .accessibilityHidden(true)
-            HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                titleText
-                    .cyText(CYDS.TypeRole.sheetTitle)
-                    .cyLookTitle()
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
-                CYPopCloseButton(action: close)
-            }
-            .padding(.leading, CYDS.Space.pageX)
-            .padding(.trailing, CYDS.Space.x2)
-            .padding(.bottom, CYDS.Space.x2)
-        }
-    }
+    private var hasTitle: Bool { title != nil || verbatimTitle != nil }
 
     @ViewBuilder
     private var titleText: some View {
@@ -317,28 +426,21 @@ struct CYSheet<Content: View, Footer: View>: View {
             Text(verbatim: verbatimTitle)
         } else if let title {
             Text(title)
-        } else {
-            Text(verbatim: "")
-                .accessibilityHidden(true)
         }
     }
 
-    /// Buttons pinned at the bottom of the sheet (M size, stacked or side by side by the caller).
+    /// Buttons pinned at the bottom of the sheet (52 pt, stacked or an equal-width pair by the caller).
     @ViewBuilder
     private var footerBar: some View {
         if Footer.self != EmptyView.self {
             footer
                 .padding(.horizontal, CYDS.Space.pageX)
                 .padding(.top, CYDS.Space.x3)
-                .padding(.bottom, CYDS.Space.x2)
-        }
-    }
-
-    private func close() {
-        if let onClose {
-            onClose()
+                .padding(.bottom, CYDS.Space.x4)
         } else {
-            dismiss()
+            Color.clear
+                .frame(height: CYDS.Space.x4)
+                .accessibilityHidden(true)
         }
     }
 }
@@ -454,7 +556,7 @@ struct CYModalPanel<Content: View, Footer: View>: View {
         .foregroundStyle(surface.text)
         .tint(surface.accent)
         .frame(maxWidth: CYDS.Size.modalMaxWidth)
-        .cyPopSurface()
+        .cyPopSurface(.modal)
     }
 
     private var bodyContent: some View {
@@ -520,7 +622,7 @@ private struct CYModalPresenter<ModalContent: View>: ViewModifier {
             .animation(animation, value: isPresented)
     }
 
-    /// look.js: the STARDUST mask is lighter so the scene shows through the glass.
+    /// game-proto page.css: the STARDUST mask is lighter so the scene shows through the glass.
     private var scrim: Color {
         look?.style == .stardust ? Color.black.opacity(0.18) : CYDS.Tone.scrim
     }

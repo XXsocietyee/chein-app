@@ -688,7 +688,7 @@ import SwiftUI
                 Label("club.notify.refresh", systemImage: "arrow.clockwise")
             }
         }
-        .buttonStyle(.cy(.text, .s, fullWidth: false))
+        .buttonStyle(.cy(.text, fullWidth: false))
         .font(.footnote)
         .textCase(nil)
         .disabled(campaignRefreshing || busy)

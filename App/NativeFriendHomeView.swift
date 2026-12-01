@@ -167,7 +167,7 @@ import SwiftUI
                             if review.state == .pending {
                                 if !stacked { Spacer(minLength: 0) }
                                 Button { flow.reviewCancellation(review) } label: { text("friend.withdraw") }
-                                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                                    .buttonStyle(.cy(.text, fullWidth: false))
                                     .disabled(!flow.canWrite)
                             }
                         }
@@ -184,7 +184,7 @@ import SwiftUI
                         Button { addingFriend = true } label: {
                             Label { Text("friend.new", tableName: "NativeFriend") } icon: { Image(systemName: "person.badge.plus") }
                         }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .disabled(!flow.canWrite)
                     } }
                 }
@@ -306,7 +306,7 @@ import SwiftUI
                                 Label(localized("friend.confirmContinue"), systemImage: "checkmark.circle")
                                     .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.primary))
                             .disabled(!flow.canWrite)
                             .accessibilityIdentifier("friend.confirmContinue")
                         }
@@ -415,7 +415,7 @@ import SwiftUI
     }
     private func action(_ key: String, _ kind: NativeFriendAction, _ item: NativeFriendItem) -> some View {
         return Button { flow.reviewAction(kind, item: item) } label: { Text(verbatim: localized(key)) }
-        .buttonStyle(.cy(friendActionKind(kind), .m, fullWidth: false))
+        .buttonStyle(.cy(friendActionKind(kind)))
         .disabled(!flow.canWrite)
         .accessibilityIdentifier("friend.\(kind.rawValue).\(item.peerID)")
     }

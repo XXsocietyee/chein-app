@@ -126,10 +126,10 @@ extension WalletScreen where Value == WithdrawalBalance {
         } actions: { CYStateActions {
             if canRetry {
                 Button("wallet.retry", action: retry)
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
             } else if needsSignIn, let signIn = signInAction {
                 Button(action: signIn) { Text("mp.common.signIn") }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("wallet.signIn")
             }
         } }
@@ -330,7 +330,7 @@ enum WalletPayoutCapability {
                 Spacer()
                 NavigationLink { incomeDestination } label: {
                     Text(verbatim: monthTitle + " ") + Text("wallet.all")
-                }.buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("wallet.month.all")
+                }.buttonStyle(.cy(.text, fullWidth: false)).accessibilityIdentifier("wallet.month.all")
             }.textCase(nil)
         }
     }
@@ -677,7 +677,7 @@ extension EnvironmentValues {
                     .privacySensitive()
                     .appNavigationTitle("wallet.income").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) {
-                        Button("action.close") { incomeDetail = nil }
+                        CYTextPill("action.close") { incomeDetail = nil }
                             .accessibilityIdentifier("wallet.income.detail.close")
                     } }
                     .accessibilityIdentifier("wallet.income.detail")
@@ -902,7 +902,7 @@ enum WalletIncomeSegment: Hashable {
                 Label("g6.revenue.unavailable", systemImage: "exclamationmark.circle")
             } actions: { CYStateActions {
                 Button("action.retry") { Task { await revenue.load(g6) } }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("g6.revenue.retry")
             } }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -917,7 +917,7 @@ enum WalletIncomeSegment: Hashable {
                 Button(action: onCooperationFinance) {
                     Text("wallet.clubFinance").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                .buttonStyle(.cy(.secondary))
                 .padding(.horizontal)
             }
             ZStack(alignment: .top) {
@@ -1324,8 +1324,8 @@ private struct WalletQuickAction: View {
     }
     var body: some View {
         Group {
-            if isPrimary { control.buttonStyle(.cy(.primary, .m, fullWidth: false)) }
-            else { control.buttonStyle(.cy(.secondary, .m, fullWidth: false)) }
+            if isPrimary { control.buttonStyle(.cy(.primary)) }
+            else { control.buttonStyle(.cy(.secondary)) }
         }
         .accessibilityIdentifier(id)
     }
@@ -1432,7 +1432,7 @@ extension EnvironmentValues {
                 ContentUnavailableView {
                     Label("wallet.withdraw.permissionFailed", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
-                    Button("action.retry") { Task { await load() } }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    Button("action.retry") { Task { await load() } }.buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
             }
         }

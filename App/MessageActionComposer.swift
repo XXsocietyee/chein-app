@@ -217,7 +217,7 @@ struct MessageComposerSubmission: Equatable {
                     .accessibilityLabel(Text("message.send.button"))
                     .accessibilityValue(model.state == .sending ? Text("message.send.sending") : Text(verbatim:""))
                     .sensoryFeedback(.impact(weight:.light),trigger:model.draft.isEmpty)
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .disabled(!canCompose || draftIsEmpty)
                     .accessibilityIdentifier("message.send.button")
                 }

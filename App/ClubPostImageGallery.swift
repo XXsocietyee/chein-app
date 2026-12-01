@@ -170,7 +170,7 @@ import UIKit
                                                     Label("media.destination.failed", systemImage: "photo.badge.exclamationmark")
                                                 } actions: { CYStateActions {
                                                     Button("action.retry") { retries[position, default: 0] += 1 }
-                                                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                                        .buttonStyle(.cy(.secondary, fullWidth: false))
                                                         .accessibilityIdentifier("club.postImages.previewRetry.\(position)")
                                                 } }
                                             case .empty:
@@ -260,7 +260,7 @@ import UIKit
                 .overlay(alignment: .topTrailing) {
                     if zoom.scale > 1 {
                         Button("club.postImages.reset") { zoom.reset() }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false)).padding(8)
+                            .buttonStyle(.cy(.secondary)).padding(8)
                             .accessibilityIdentifier("club.postImages.reset")
                     }
                 }

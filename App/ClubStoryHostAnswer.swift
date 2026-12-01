@@ -71,7 +71,7 @@ struct ClubStoryHostAnswerSheetContent: View {
                     }
                 } actions: { CYStateActions {
                     Button("action.retry") { Task { await load() } }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("club.story.hostAnswer.retry")
                 } }.listRowBackground(Color.clear)
             case .loaded(let answer):

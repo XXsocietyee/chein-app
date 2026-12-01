@@ -85,7 +85,7 @@ public struct ClubGapCoopPoolSection: View {
                 Text(verbatim: reason)
             } actions: { CYStateActions {
                 Button(action: onRetry) { Text("messaging.retry") }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("club.coopPool.retry")
             } }
         case .ready(let items):
@@ -125,13 +125,13 @@ public struct ClubGapCoopPoolSection: View {
                                     applyMessage = ""
                                     applyingItem = item
                                 }
-                                .buttonStyle(.cy(.primary, .s, fullWidth: false))
+                                .buttonStyle(.cy(.text, fullWidth: false))
                                 .disabled(isBusy)
                             } else if let applyID = item.applyID {
                                 Button(ClubCoopPoolCopy.viewApplicationButton) {
                                     onOpenApplication(applyID)
                                 }
-                                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                                .buttonStyle(.cy(.text, fullWidth: false))
                             }
                         }
                     }

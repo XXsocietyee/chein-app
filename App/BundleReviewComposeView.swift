@@ -39,7 +39,7 @@ import SwiftUI
                         Label { text("bundle.review.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
                     } actions: { CYStateActions {
                         Button { Task { await model.load() } } label: { Text("action.retry") }
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                     } }
                     .accessibilityIdentifier("bundleReview.failed")
                 }

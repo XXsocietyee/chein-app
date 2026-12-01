@@ -74,7 +74,7 @@ struct JourneySeatTransferSheet: View {
                         HStack { Spacer(); CYBusyLabel(busy: busy) { Text("mp.seats.transfer.confirm") }; Spacer() }
                             .frame(minHeight: 44)
                     }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .disabled(busy)
                     .accessibilityIdentifier("journeySeats.transfer.confirm")
                 }

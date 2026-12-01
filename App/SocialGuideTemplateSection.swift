@@ -139,7 +139,7 @@ enum SocialGuideTemplateRows {
                             guard scenePhase == .active else { return }
                             openSquare(catalogPermit)
                         }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                     } }
                 }
                 ForEach(Array(snapshot.rows.enumerated()), id: \.offset) { index, item in
@@ -184,7 +184,7 @@ enum SocialGuideTemplateRows {
                         guard scenePhase == .active else { return }
                         Task { await model.reload(reader: reader, permit: retryPermit) }
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("social.guideTemplates.retry")
                 } }
             } else {

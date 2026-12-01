@@ -134,7 +134,7 @@ struct RoamFinishReport: Equatable {
             actions
         }
         .padding(.horizontal, CYSpacing.lg).padding(.top, CYSpacing.md).padding(.bottom, CYSpacing.xs)
-        .background(.bar)
+        // G11 §6.3: the page primary floats; no bar or background behind it.
     }
     private var shareButton: some View {
         Button { showShare = true } label: {
@@ -142,7 +142,7 @@ struct RoamFinishReport: Equatable {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+        .buttonStyle(.cy(.secondary))
         .disabled(report.record == nil)
         .accessibilityLabel(Text("u10.roamFinish.shareLabel"))
         .accessibilityIdentifier("roam.finishReport.share")
@@ -151,7 +151,7 @@ struct RoamFinishReport: Equatable {
         Button { dismiss() } label: {
             Text("action.done").fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
         }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .accessibilityHint(Text("u10.roamFinish.close"))
             .accessibilityIdentifier("roam.finishReport.close")
     }
@@ -316,7 +316,7 @@ struct RoamFinishReport: Equatable {
                     Label("u10.roamFinish.data", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                         .cyText(.label).foregroundStyle(CYColor.textPrimary)
                         .padding(.horizontal, CYSpacing.lg).frame(minHeight: 44)
-                        .background(.regularMaterial, in: Capsule()) // native-r3-b: map control on a material, reads on any map style
+                        .cyGlass(in: Capsule()) // native-r3-b: map control on a material, reads on any map style
                 }
                 .buttonStyle(.plain)
                 .padding(CYSpacing.lg)

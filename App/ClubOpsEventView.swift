@@ -73,7 +73,7 @@ import SwiftUI
                     }
                 } actions: { CYStateActions {
                     Button("action.reload") { Task { await load() } }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("clubOpsEvent.retry")
                 } }
             }
@@ -103,7 +103,7 @@ import SwiftUI
         } actions: { CYStateActions {
             // MP event-ops wxml:15-16: 当前身份不能运营活动 + 返回.
             Button("action.back") { dismiss() }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("clubOpsEvent.denied.back")
         } }
         .accessibilityIdentifier("clubOpsEvent.denied")
@@ -167,7 +167,7 @@ import SwiftUI
                         } label: {
                             Text("club.detail.events.publish")
                         }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("clubOpsEvent.publishTopic")
                     }
                 } }

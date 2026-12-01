@@ -122,7 +122,7 @@ public struct WorkshopModUpgradeSheetView: View {
                 .accessibilityIdentifier("workshop.upgrade.confirmToggle")
 
                 Button(action: submitUpgradeDraft) { Text("workshopUpgrade.confirmButton").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .disabled(confirmedRequestId != nil || !presentation.canConfirmUpgrade(confirmedByBuyer: confirmedByBuyer))
                 .accessibilityIdentifier("workshop.upgrade.confirmButton")
 

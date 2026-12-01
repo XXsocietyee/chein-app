@@ -35,7 +35,7 @@ struct ClubDirectoryView<Reader: ClubReading & ObservableObject>: View {
                             } label: {
                                 Text("club.directory.clearSearch")
                             }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("club.directory.clearSearch")
                         } }.listRowBackground(Color.clear)
                     } else if rows.isEmpty {
@@ -221,12 +221,12 @@ private struct ClubDirectoryCard: View {
             Button(action: onOpen) {
                 Label("club.action.join", systemImage: "plus")
             }
-            .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+            .buttonStyle(.cy(.text, fullWidth: false))
             .fixedSize()
             .accessibilityIdentifier(identifier + ".join")
         case .apply:
             Button("club.action.apply", action: onOpen)
-                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .fixedSize()
                 .accessibilityIdentifier(identifier + ".join")
         case .pending:

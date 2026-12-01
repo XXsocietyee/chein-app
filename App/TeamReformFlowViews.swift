@@ -96,7 +96,7 @@ struct TeamReformSheetHost: View {
                         Label { Text("teamReform.invite.loadFailed").accessibilityIdentifier("teamReform.invite.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
                     } actions: { CYStateActions {
                         Button { Task { await box.run { await $0.open() } } } label: { Text("action.retry") }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("teamReform.invite.retry")
                     } }.listRowBackground(Color.clear)
                 case .ready: content
@@ -172,7 +172,7 @@ struct TeamReformSheetHost: View {
                     case .sent:
                         if flow.revokeUnknown.contains(friend.friendId) { Text("teamReform.invite.revokeUnknown").font(.subheadline).foregroundStyle(CYColor.warningText) }
                         Button("teamReform.invite.revoke", role: .destructive) { Task { await box.run { await $0.revoke(friendId: friend.friendId) } } }
-                            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+                            .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                             .disabled(flow.busy).accessibilityIdentifier("teamReform.invite.revoke.\(friend.friendId)")
                     case .revoked: Text("teamReform.invite.revokedState").font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("teamReform.invite.revoked.\(friend.friendId)")
                     case .rejected: Text("teamReform.invite.rejected").font(.subheadline).foregroundStyle(CYColor.dangerText)
@@ -215,7 +215,7 @@ struct TeamReformSheetHost: View {
                         Label { Text("teamReform.meeting.loadFailed").accessibilityIdentifier("teamReform.meeting.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
                     } actions: { CYStateActions {
                         Button { Task { await box.run { await $0.open() } } } label: { Text("action.retry") }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("teamReform.meeting.retry")
                     } }.listRowBackground(Color.clear)
                 case .active: if let meeting = flow.meeting { active(meeting) }

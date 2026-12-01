@@ -246,7 +246,7 @@ struct PassMarketView: View {
                     Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button { onReload(false) } label: { Text("action.retry") }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("passMarket.retry")
                 } }
                 .accessibilityIdentifier("passMarket.error").listRowBackground(Color.clear)
@@ -272,7 +272,7 @@ struct PassMarketView: View {
         } actions: { CYStateActions {
             if let onSignIn {
                 Button(action: onSignIn) { Text("mp.pass.signIn.action") }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("passMarket.signIn")
             }
         } }
@@ -704,11 +704,11 @@ struct PassDetailView: View {
                     // MP `market/pass` index.js:61: a server reason (off sale, not found …) takes 返回; a read failure takes 重试.
                     if reason != nil {
                         Button { dismiss() } label: { Text("action.back") }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("passDetail.back")
                     } else {
                         Button(action: onRetry) { Text("action.retry") }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("passDetail.retry")
                     }
                 } }
@@ -831,16 +831,16 @@ struct PassDetailView: View {
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             Button(action: onRetry) { Text("action.retry").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("passDetail.requote")
         case .signIn:
             Button { onSignIn?() } label: { Text("mp.pass.buy.signIn").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("passDetail.signIn")
         case .checkout(let activityID, let ticketID):
             if let activityID, let onOpenCheckout {
                 Button { onOpenCheckout(activityID, ticketID) } label: { Text("mp.pass.buy.checkout").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("passDetail.checkout")
             } else {
                 Text("mp.pass.buy.useCheckout").font(.subheadline).foregroundStyle(.secondary)
@@ -885,7 +885,7 @@ struct PassUnlockStepsView: View {
             if !isLast {
                 // MP pu__skip: 跳过 on every step but the last; it ends the reveal like 完成.
                 Button("mp.reveal.skip") { onDone() }
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .accessibilityIdentifier("passDetail.unlock.skip")
@@ -915,7 +915,7 @@ struct PassUnlockStepsView: View {
                     Text(LocalizedStringKey(index < steps.count - 1 ? "mp.pass.unlock.next" : "mp.pass.unlock.done"))
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("passDetail.unlock.next")
             }
             .padding(32)
@@ -940,7 +940,7 @@ struct PassGiftReadySheet: View {
             ShareLink(item: share.url, message: Text("mp.pass.giftReady.shareTitle \(productName)")) {
                 Text("mp.pass.giftReady.send")
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary, fullWidth: false))
             .accessibilityIdentifier("passDetail.giftReady.send")
         } }
         .presentationDetents([.medium])
@@ -1056,7 +1056,7 @@ struct PassGiftClaimView: View {
                 // MP gf__bar: 领取 / 查看 / 还在确认结果 (`market/gift/index.wxml:21-27`). MKT-3-1: no app-only gate.
                 if claimed {
                     Button(action: onOpenGifts) { Text("mp.gift.view") }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("passGift.view")
                 } else {
                     Button {
@@ -1068,13 +1068,13 @@ struct PassGiftClaimView: View {
                             if state.claiming { ProgressView() }
                         }
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("passGift.claim")
                 }
             } else {
                 // MP failed bar: secondary 返回 (`market/gift/index.wxml:18-20`).
                 Button { dismiss() } label: { Text("action.back") }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("passGift.back")
             }
         } }
@@ -1128,7 +1128,7 @@ struct PassOrderDetailView: View {
                     if let message, !message.isEmpty { Text(verbatim: message) }
                 } actions: { CYStateActions {
                     Button(action: onRetry) { Text("action.retry") }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("passOrder.retry")
                 } }
                 .accessibilityIdentifier("passOrder.error").listRowBackground(Color.clear)
@@ -1251,17 +1251,17 @@ private struct PassOrderRefusedWrites: View {
             }
             if Self.offersResume(order) {
                 Button { refuse(.resume) } label: { Text("mp.passOrder.resume").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("passOrder.resume")
             }
             if Self.offersCancel(order) {
                 Button(role: .destructive) { confirmCancel = true } label: { Text("mp.passOrder.cancel").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.destructive, .l, fullWidth: false))
+                    .buttonStyle(.cy(.destructive))
                     .accessibilityIdentifier("passOrder.cancel")
             }
             if Self.offersRefund(order) {
                 Button(role: .destructive) { refunding = true } label: { Text("mp.passOrder.refundApply").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.destructive, .l, fullWidth: false))
+                    .buttonStyle(.cy(.destructive))
                     .accessibilityIdentifier("passOrder.refund")
             }
         }
@@ -1451,7 +1451,7 @@ extension EnvironmentValues {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .disabled(working || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -1462,7 +1462,7 @@ extension EnvironmentValues {
             if claimed {
                 Section {
                     Button { play() } label: { Text("platformCode.play").frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary))
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("platformCode.play")

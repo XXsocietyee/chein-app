@@ -85,10 +85,10 @@ struct MessagingInlineCardAnswers: View {
         ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
             if index == primaryIndex {
                 Button { onAction(action) } label: { answerTitle(action.label) }
-                    .buttonStyle(.cy(.primary, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
             } else {
                 Button(role: action.isReject ? .destructive : nil) { onAction(action) } label: { answerTitle(action.label) }
-                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
             }
         }
     }
@@ -128,7 +128,7 @@ struct MessagingInlinePollAnswer: View {
                     Image(systemName: "chart.bar.xaxis")
                 }
             }
-            .buttonStyle(.cy(.primary, .s, fullWidth: false))
+            .buttonStyle(.cy(.text, fullWidth: false))
             .accessibilityIdentifier("poll.inlineEntry.\(message.id)")
             if let votedOption {
                 MessagingQuietSystemLine(symbol: "checkmark.circle") {

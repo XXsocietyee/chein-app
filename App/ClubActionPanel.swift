@@ -240,7 +240,7 @@ struct ClubActionPanel: View {
             }
             .disabled(isWorking || state.preventsNewAction || !ClubApplicationMessage.isValid(action == .apply ? joinMessage : "", for: action))
             .accessibilityIdentifier("club.action.\(action.rawValue)")
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
         } else {
             button
         }
@@ -307,7 +307,7 @@ struct ClubActionPanel: View {
                         Label(LocalizedStringKey(floatingKey(club.needsApproval ? .apply : .join)), systemImage: "person.badge.plus")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("club.action.signIn")
                 }
             } else {
@@ -347,7 +347,7 @@ struct ClubActionPanel: View {
                             Label(LocalizedStringKey(actionKey(.apply)), systemImage: "person.badge.plus")
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary))
                         .disabled(isWorking || state.preventsNewAction)
                         .accessibilityIdentifier("club.action.apply")
                     } else {
@@ -356,7 +356,7 @@ struct ClubActionPanel: View {
                 } else if !rewardPlaying, availability == .pending {
                     // MP join-btn--pending: the greyed, disabled 等待主理人审核 capsule.
                     Button {} label: { Text(LocalizedStringKey(availabilityKey)).frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary))
                         .disabled(true)
                         .accessibilityIdentifier("club.action.gated")
                 }
@@ -429,7 +429,7 @@ struct ClubActionPanel: View {
                         .accessibilityIdentifier("club.application.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("admission.submit") {
+                    CYTextPill("admission.submit") {
                         applySheet = false
                         submitsOnPrepare = true
                         prepare(.apply)

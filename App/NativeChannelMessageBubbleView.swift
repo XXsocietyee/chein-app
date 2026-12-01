@@ -72,7 +72,7 @@ import SwiftUI
                                     IMVideoPlaybackView(message: snapshot.message, owner: videoOwner, current: isCurrent)
                                         .toolbar {
                                             ToolbarItem(placement: .confirmationAction) {
-                                                Button("action.done") { presentsVideo = false }
+                                                CYTextPill("action.done") { presentsVideo = false }
                                                     .accessibilityIdentifier("channel.video.done")
                                             }
                                         }
@@ -185,7 +185,7 @@ import SwiftUI
 
     private func openButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) { Text("type.open", tableName: "NativeChannelMessage") }
-            .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+            .buttonStyle(.cy(.text, fullWidth: false))
             .accessibilityLabel(Text("type.open", tableName: "NativeChannelMessage"))
     }
 
@@ -193,7 +193,7 @@ import SwiftUI
         NavigationLink(destination: destination) {
             Text(LocalizedStringKey(key), tableName: "NativeChannelMessage")
         }
-        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+        .buttonStyle(.cy(.text, fullWidth: false))
         .accessibilityLabel(Text(LocalizedStringKey(key), tableName: "NativeChannelMessage"))
         .modifier(NativeChannelBubbleIdentifier(identifier: identifier))
     }

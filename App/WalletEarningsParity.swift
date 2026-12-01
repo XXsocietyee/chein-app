@@ -34,7 +34,7 @@ struct WalletEarningsEmptyNote: View {
         } actions: { CYStateActions {
             if rootTabSwitch.isAvailable {
                 Button { rootTabSwitch(.publish) } label: { Text("wallet.earnings.goPublish") }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("wallet.earnings.goPublish")
             }
         } }

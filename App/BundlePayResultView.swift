@@ -97,7 +97,7 @@ enum BundlePayResultPresentation: Equatable {
                 Button(action: onPrimary) {
                     Text(verbatim: resolvedPrimary).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
                 .accessibilityIdentifier("bundle.pay.primary")
@@ -105,7 +105,7 @@ enum BundlePayResultPresentation: Equatable {
                     Button(action: onSecondary) {
                         Text(verbatim: resolvedSecondary).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.text, .m, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("bundle.pay.secondary")
                 }

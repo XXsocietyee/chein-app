@@ -68,7 +68,7 @@ struct SquareCloudRouteMap: View {
                 state("square.cloud.theRouteDidNotOpen", symbol: "exclamationmark.triangle").accessibilityIdentifier("square.cloud.route.failed")
                 if let onRetry {
                     Button(action: onRetry) { Text("square.retry") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("square.cloud.route.retry")
                 }
             case .empty:
@@ -411,7 +411,7 @@ struct SquareCloudJoinedActivityList: View {
             Text(hint)
         } actions: { CYStateActions {
             Button { Task { await reload() } } label: { Text("square.retry") }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("square.cloud.activity.retry")
         } }
     }
@@ -535,7 +535,7 @@ struct SquareCloudCompletedActivityPicker: View {
             Text(hint)
         } actions: { CYStateActions {
             Button { Task { phase = await load() } } label: { Text("square.retry") }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("square.cloud.completed.retry")
         } }
     }
@@ -571,7 +571,7 @@ extension SquareXcxPostCard {
                     Button { feed?.onFollow?(post) } label: {
                         Text("fixr3.square.follow")
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("square.cloud.follow")
                 }
                 SquareCloudStravaBlock(

@@ -143,8 +143,8 @@ enum CommunityMemberReportTaxonomy {
         case .loadFailed(let why):
             result(title: "im.reportPeer.loadFailed.title", why: why, identifier: "im.reportPeer.loadFailed",
                    systemImage: "exclamationmark.triangle") {
-                Button("im.reportPeer.retry") { Task { await loadTaxonomy() } }.buttonStyle(.cy(.primary, .m, fullWidth: false))
-                Button("im.reportPeer.cancel") { dismiss() }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                Button("im.reportPeer.retry") { Task { await loadTaxonomy() } }.buttonStyle(.cy(.primary))
+                Button("im.reportPeer.cancel") { dismiss() }.buttonStyle(.cy(.secondary))
             }
         case .pick:
             Section {
@@ -164,19 +164,19 @@ enum CommunityMemberReportTaxonomy {
                    why: (receipt.isEmpty ? "" : appLocalized("im.reportPeer.ok.receiptPrefix", locale: locale) + receipt + appLocalized("im.reportPeer.ok.receiptSuffix", locale: locale))
                         + appLocalized("im.reportPeer.ok.sub", locale: locale),
                    identifier: "im.reportPeer.ok", systemImage: "checkmark.circle") {
-                Button("im.reportPeer.ok.done") { dismiss() }.buttonStyle(.cy(.primary, .m, fullWidth: false))
+                Button("im.reportPeer.ok.done") { dismiss() }.buttonStyle(.cy(.primary))
             }
         case .failed(let why):
             result(title: "im.reportPeer.failed.title", why: why, identifier: "im.reportPeer.failed",
                    systemImage: "xmark.octagon") {
-                Button("im.reportPeer.backToForm") { stage = .form }.buttonStyle(.cy(.primary, .m, fullWidth: false))
-                Button("im.reportPeer.cancel") { dismiss() }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                Button("im.reportPeer.backToForm") { stage = .form }.buttonStyle(.cy(.primary))
+                Button("im.reportPeer.cancel") { dismiss() }.buttonStyle(.cy(.secondary))
             }
         case .unknown:
             result(title: "im.reportPeer.unknown.title", why: appLocalized("im.reportPeer.unknown.why", locale: locale),
                    identifier: "im.reportPeer.unknown", systemImage: "questionmark.circle") {
-                Button("im.reportPeer.unknown.retry") { Task { await submit() } }.buttonStyle(.cy(.primary, .m, fullWidth: false))
-                Button("im.reportPeer.unknown.later") { dismiss() }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                Button("im.reportPeer.unknown.retry") { Task { await submit() } }.buttonStyle(.cy(.primary))
+                Button("im.reportPeer.unknown.later") { dismiss() }.buttonStyle(.cy(.secondary))
             }
         }
     }

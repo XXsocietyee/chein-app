@@ -58,7 +58,7 @@ import SwiftUI
                         Label("d7.chain.loadFailed", systemImage: "list.number")
                     } actions: { CYStateActions {
                         Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                     } }
                     .disabled(!flow.service.canRead || flow.review != nil).listRowBackground(Color.clear)
                 } else if flow.reference == nil, flow.pending == nil, flow.review == nil {

@@ -73,7 +73,7 @@ struct ClubTopicGenericOpsSelection: Identifiable, Equatable {
                 .accessibilityIdentifier("club.topic.genericOps.cancel")
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button("club.topic.genericOps.submit") { prepare() }
+            CYTextPill("club.topic.genericOps.submit") { prepare() }
                 .disabled(writeLocked || busy)
                 .accessibilityIdentifier("club.topic.genericOps.submit")
         }

@@ -60,9 +60,9 @@ struct ClubR1Chip: View {
 
     var body: some View {
         if isSelected {
-            button.buttonStyle(.cy(.primary, .m, fullWidth: false))
+            button.buttonStyle(.cy(.primary))
         } else {
-            button.buttonStyle(.cy(.secondary, .m, fullWidth: false))
+            button.buttonStyle(.cy(.secondary))
         }
     }
 

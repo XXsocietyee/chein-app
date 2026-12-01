@@ -13,7 +13,7 @@ private struct IMFlowFormPresentation: ViewModifier {
 private struct IMFlowPrimaryActionPresentation: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
     }
 }
 

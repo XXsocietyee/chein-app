@@ -125,10 +125,10 @@ import SwiftUI
             Button(action: action) {
                 Text(LocalizedStringKey(primary), tableName: "MpFresh")
             }
-            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+            .buttonStyle(.cy(.primary, fullWidth: false))
             if showsCancel {
                 Button { dismiss() } label: { Text("mpfresh.teamReport.cancel", tableName: "MpFresh") }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
             }
         } }
     }
@@ -145,10 +145,10 @@ import SwiftUI
             Text("mpfresh.teamReport.fail.login", tableName: "MpFresh")
         } actions: { CYStateActions {
             Button("mp.common.signIn") { dismiss(); signIn() }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary, fullWidth: false))
                 .accessibilityIdentifier("teamReport.signIn")
             Button { dismiss() } label: { Text("mpfresh.teamReport.cancel", tableName: "MpFresh") }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
         } }
         .accessibilityIdentifier("teamReport.fail")
     }

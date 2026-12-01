@@ -230,7 +230,7 @@ import SwiftUI
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("common.cancel") { editing = false } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("club.topic.planFallback.next") {
+                        CYTextPill("club.topic.planFallback.next") {
                             guard (try? PlayPlanFallbackStatus.validatedReason(draft)) != nil else {
                                 draftError = "club.topic.planFallback.reasonRequired"
                                 return

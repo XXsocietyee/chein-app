@@ -141,7 +141,7 @@ struct BundleExitSwapView: View {
             .accessibilityIdentifier("bundle.exit.empty")
         } else if units.isEmpty && error != nil && tools != nil {
             Button { Task { await reload() } } label: { Text(verbatim: copy("bundle.exit.refresh")) }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary))
                 .disabled(busy)
                 .accessibilityIdentifier("bundle.exit.reload")
         }

@@ -270,7 +270,7 @@ private struct PassportRollingCount: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+        .buttonStyle(.cy(.secondary))
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier(id)
     }
@@ -463,7 +463,7 @@ private struct PassportRollingCount: View {
     /// "See all" link under a block: one tap from the Passport root to the full list.
     private func openRow(_ title: LocalizedStringKey, id: String, perform: @escaping () -> Void) -> some View {
         Button(title, action: perform)
-            .buttonStyle(.cy(.text, .s, fullWidth: false))
+            .buttonStyle(.cy(.text, fullWidth: false))
             .accessibilityIdentifier(id)
     }
 }

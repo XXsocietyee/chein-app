@@ -118,7 +118,7 @@ import QuestifyCore
             // Mini-program 「选择其他对局」: only when this player has more than one round here.
             if model.canChooseOther, model.loadedScore != nil {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("orientScore.choose.other") { Task { await model.chooseAnother() } }
+                    CYTextPill("orientScore.choose.other") { Task { await model.chooseAnother() } }
                         .accessibilityIdentifier("orientScore.chooseOther")
                 }
             }
@@ -448,7 +448,7 @@ import QuestifyCore
                     .accessibilityElement(children: .combine)
                     Spacer(minLength: 8)
                     Button("orientScore.choose.view") { onChoose(round.sessionID) }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("orientScore.choose.\(round.sessionID)")
                 }
             }

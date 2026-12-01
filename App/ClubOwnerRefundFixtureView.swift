@@ -19,14 +19,14 @@ import SwiftUI
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: CYSpacing.sm) {
                     Button { access.markRefundRecorded() } label: { Text("club.refund.fixtureRecord").frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("club.refund.fixtureRecord")
                     Button {
                         access.identity = .init(accountID: 799, epoch: 2)
                         access.governance.readFailure = .forbidden
                         identity = access.identity
                     } label: { Text("club.gov.switchAccount") }
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .accessibilityIdentifier("club.refund.fixtureSwitch")
                 }
                 .frame(maxWidth: .infinity)

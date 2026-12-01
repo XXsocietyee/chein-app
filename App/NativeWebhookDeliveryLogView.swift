@@ -52,7 +52,7 @@ import SwiftUI
                                 Button {
                                     model.action(.retry(deliveryID: delivery.deliveryID), resource: resource, delivery: delivery)
                                 } label: { Text(verbatim: nativeWebhookLocalized("d7.webhook.deliveries.retry")) }
-                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.secondary))
                                 .disabled(!model.canMutate || resource.status != .active)
                                 .accessibilityIdentifier("webhook.delivery.retry.\(delivery.id.rawValue)")
                             }

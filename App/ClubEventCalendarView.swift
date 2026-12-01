@@ -99,7 +99,7 @@ import SwiftUI
                     Label { Text(LocalizedStringKey(failure.localizationKey)) } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button { refresh() } label: { Text("action.retry") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .disabled(model.loading)
                 } }
                 .accessibilityIdentifier("club.calendar.error").listRowBackground(Color.clear)
@@ -342,7 +342,7 @@ import SwiftUI
     @ViewBuilder private func reportButton(_ topicID: Int) -> some View {
         if ClubActivityReportExposure.playerEntryVisible, let source = reportSource(topicID) {
             Button { openReport(source) } label: { Label("club.activityReport.action", systemImage: "flag") }
-                .buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("club.activityReport.open.\(topicID)")
+                .buttonStyle(.cy(.text, fullWidth: false)).accessibilityIdentifier("club.activityReport.open.\(topicID)")
         }
     }
     private func openReport(_ source: ClubActivityReportSource) {

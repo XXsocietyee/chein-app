@@ -341,7 +341,7 @@ extension AppSession {
                         // mp-mine r3: MP shows it only when the row has a registration id (`voucherAvailable`).
                         if row.id > 0 {
                             Button("playerJourney.viewVoucher") { open(.ticket(registrationID: row.id)) }
-                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.secondary))
                                 .accessibilityLabel(Text(verbatim: voucherLabel(row)))
                             .accessibilityIdentifier("playerJourney.viewVoucher.\(row.id)")
                         }
@@ -634,13 +634,13 @@ private struct ParticipationCoverPlaceholder: View {
                                 .accessibilityIdentifier("playerJourney.start.ticketWallet")
                         }
                     }
-                    .buttonStyle(.cy(.primary, .l)).frame(maxWidth: .infinity)
+                    .buttonStyle(.cy(.primary)).frame(maxWidth: .infinity)
                     if !typeSize.isAccessibilitySize {
                         footerSecondaryActions(detail)
                     }
                 }
                 .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.sm)
-                .background(.bar)
+                // G11 §6.3: the page primary floats; no bar or background behind it.
             }
         }
         .navigationDestination(item: $merchantApplyID) { registrationID in
@@ -782,7 +782,7 @@ private struct PlayerJourneyLogin: View {
     /// mp-states r3 (MP cy-empty no-permission · 登录): the sign-in is the next step, so `.borderedProminent`.
     var body: some View {
         ContentUnavailableView { Label(key, systemImage: "lock") } actions: { CYStateActions {
-            Button("auth.signIn", action: signIn).buttonStyle(.cy(.primary, .m, fullWidth: false))
+            Button("auth.signIn", action: signIn).buttonStyle(.cy(.primary, fullWidth: false))
         } }
     }
 }
@@ -795,11 +795,11 @@ private struct PlayerJourneyIssue: View {
     var body: some View {
         if key == "playerJourney.login" {
             ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "lock") } actions: { CYStateActions {
-                if let signIn { Button("auth.signIn", action: signIn).buttonStyle(.cy(.primary, .m, fullWidth: false)) }
+                if let signIn { Button("auth.signIn", action: signIn).buttonStyle(.cy(.primary, fullWidth: false)) }
             } }
         } else {
             ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "exclamationmark.triangle") } actions: { CYStateActions {
-                if key != "playerJourney.notConfigured" { Button("action.retry", action: retry).buttonStyle(.cy(.secondary, .m, fullWidth: false)) }
+                if key != "playerJourney.notConfigured" { Button("action.retry", action: retry).buttonStyle(.cy(.secondary, fullWidth: false)) }
             } }
             .accessibilityIdentifier("playerJourney.issue")
         }

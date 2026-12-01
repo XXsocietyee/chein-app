@@ -155,7 +155,7 @@ public struct OrientScoreAppealSheetView: View {
                         let parsedNode = entryID == nil ? Int(nodeIDText.trimmingCharacters(in: .whitespacesAndNewlines)) : nil
                         onSubmit(parsedNode, reason.trimmingCharacters(in: .whitespacesAndNewlines))
                     }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .frame(maxWidth: .infinity)
                     .disabled(isBusy || !OrientAppealValidator.isValid(kind: kind, entryID: entryID, nodeIDText: nodeIDText, reason: reason))
                 }
@@ -200,7 +200,7 @@ public struct OrientScoreSettlementGapSection: View {
                     Button { confirmSync = true } label: {
                         Text("orientScore.syncTasks").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .disabled(busy)
                     .accessibilityIdentifier("orientScore.sync")
                     .cyDialogSheet("orientScore.sync.confirmTitle", isPresented: $confirmSync, titleVisibility: .visible) {
@@ -219,7 +219,7 @@ public struct OrientScoreSettlementGapSection: View {
                     Button { confirmSettle = true } label: {
                         Text("orientScore.settleRun").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .disabled(busy)
                     .accessibilityIdentifier("orientScore.settle")
                     .cyDialogSheet("orientScore.settle.confirmTitle", isPresented: $confirmSettle, titleVisibility: .visible) {

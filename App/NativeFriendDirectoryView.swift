@@ -75,7 +75,7 @@ import SwiftUI
                         Label(localized(issue), systemImage: "exclamationmark.triangle")
                     } actions: { CYStateActions {
                         Button(localized(flow.paginationFailed ? "friendDirectory.retryPage" : "friendDirectory.refresh")) { Task { await flow.retry() } }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .disabled(flow.busy)
                     } }
                     .accessibilityIdentifier("friendDirectory.issue")
@@ -343,7 +343,7 @@ import SwiftUI
                         Label(localized(issue), systemImage: "exclamationmark.triangle")
                     } actions: { CYStateActions {
                         Button(localized("friendDirectory.refresh")) { Task { await flow.load() } }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .disabled(flow.busy)
                     } }
                     .accessibilityIdentifier("friendDirectory.detailIssue")

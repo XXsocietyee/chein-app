@@ -56,12 +56,12 @@ struct NearbyLoadIssueCard: View {
             } else if issue == .signIn {
                 if let onSignIn {
                     Button(LocalizedStringKey(issue.actionKey), action: onSignIn)
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("nearby.w208.issue.action")
                 }
             } else {
                 Button(LocalizedStringKey(issue.actionKey), action: retry)
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("nearby.w208.issue.action")
             }
         } }

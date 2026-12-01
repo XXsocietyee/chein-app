@@ -24,7 +24,7 @@ struct ProfileInviteHistoryIssueView: View {
                 Button(action: action) {
                     Text(LocalizedStringKey(kind == .signIn ? "auth.signIn" : "action.retry"))
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("profile.inviteHistory.issue.action")
             }
         } }
@@ -40,7 +40,7 @@ struct ProfileInviteHistoryIssueView: View {
             if let detail = kind.detailKey { Text(LocalizedStringKey(detail)).font(.subheadline).foregroundStyle(.secondary) }
             if kind.canRetry, let retry {
                 Button(action: retry) { Text("action.retry") }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
             }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("profile.inviteHistory.issue")
     }

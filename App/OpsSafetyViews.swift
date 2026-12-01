@@ -27,13 +27,13 @@ struct OpsGateNoticeView: View {
                         opsText(action.copyKey).cyText(.bodyMedium)
                     } else {
                         Button { perform(action) } label: { opsText(action.copyKey) }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: 44)
+                            .buttonStyle(.cy(.secondary)).frame(minHeight: 44)
                             .accessibilityIdentifier("opsSafety.action." + action.rawValue)
                     }
                 }
             }
             .padding().frame(maxWidth: .infinity, alignment: .leading)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             .accessibilityElement(children: .contain).accessibilityIdentifier("opsSafety.notice.blocked")
         }
     }
@@ -77,7 +77,7 @@ struct OfflineNodeSafetyView: View {
                             opsText("opsSafety.action.viewAlternativeIfProvided")
                             Text(verbatim: alternative.title).cyText(.bodyCompact)
                         }
-                    }.buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: 44).accessibilityIdentifier("opsSafety.offline.alternative")
+                    }.buttonStyle(.cy(.secondary)).frame(minHeight: 44).accessibilityIdentifier("opsSafety.offline.alternative")
                 } else {
                     opsText("opsSafety.offline.noAlternative").cyText(.bodyCompact).foregroundStyle(.secondary)
                         .accessibilityIdentifier("opsSafety.offline.noAlternative")
@@ -86,7 +86,7 @@ struct OfflineNodeSafetyView: View {
                     .accessibilityIdentifier("opsSafety.action.contactSupport")
             }
             .padding().frame(maxWidth: .infinity, alignment: .leading)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             .accessibilityElement(children: .contain).accessibilityIdentifier("opsSafety.offline.stopped")
         }
     }

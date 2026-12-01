@@ -64,7 +64,7 @@ struct ClubOpsJoinRequestLoadIssue: View {
                 Image(systemName: "arrow.clockwise")
             }
         }
-        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+        .buttonStyle(.cy(.secondary))
         .disabled(disabled)
         .accessibilityIdentifier(issue == .failed ? "clubOpsJoin.retry" : "clubOpsJoin.retryStale")
     }
@@ -115,7 +115,7 @@ struct ClubOpsPageFailureSection: View {
             } actions: { CYStateActions {
                 if copy.prefersBack {
                     Button { dismiss() } label: { Text("action.back") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("clubOps.pageFailure.back")
                 } else {
                     Button(action: retry) {
@@ -125,7 +125,7 @@ struct ClubOpsPageFailureSection: View {
                             Image(systemName: "arrow.clockwise")
                         }
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("clubOps.pageFailure.retry")
                 }
             } }
@@ -157,7 +157,7 @@ struct ClubOpsPageFailureSection: View {
     }
     private func fixture(_ title: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(verbatim: title).frame(maxWidth: .infinity) }
-            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+            .buttonStyle(.cy(.secondary))
             .accessibilityIdentifier(id)
     }
     static func permissions(removing removed: Set<String>) -> ClubGovernanceValue {
