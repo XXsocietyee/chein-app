@@ -172,7 +172,7 @@ public struct CitySwitchAndCrossCityRoamingSectionView: View {
             .accessibilityIdentifier("citySwitchIsolation.simulationLoop")
 
             ForEach(snapshot.rows) { row in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     HStack {
                         Text(verbatim: row.title)
                             .cyText(.bodyMedium)

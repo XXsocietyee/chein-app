@@ -237,6 +237,8 @@ struct TemplateNodePreviewSheet: View {
                 }
             }
             .accessibilityIdentifier("discovery.templateDetail.preview")
+            // G6 craft: 完成 without an answer (the 先作答 line appears) gives the warning haptic.
+            .cyHaptic(.warning, trigger: hint, where: CYHapticTransition.turnedOn)
             .navigationTitle(Text("discovery.templateDetail.preview.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

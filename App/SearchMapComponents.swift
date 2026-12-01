@@ -23,11 +23,12 @@ struct GlobalTemplateResultRow: View {
     }
     /// One plain header image above the row text (no card chrome).
     private var coverLayout: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             coverArt
                 .frame(maxWidth: .infinity)
                 .frame(height: 160)
-                .clipped()
+                // G6 craft: same rounded image crop as the result cover next to it in this list (`SearchMapCard.coverImage`).
+                .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
             textColumn
         }
         .accessibilityElement(children: .combine)
@@ -44,7 +45,7 @@ struct GlobalTemplateResultRow: View {
         }
     }
     private var rowLayout: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: CYSpacing.md) {
             if hasCoverURL {
                 DiscoveryTopicCoverThumb(urlString: row.imageURL, seed: row.title)
             }
@@ -114,7 +115,7 @@ struct SearchMapCard: View {
     }
     /// One plain header image above the row text (no card chrome); the List row draws the chevron.
     private var coverCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             coverImage
             textColumn
         }
@@ -135,7 +136,7 @@ struct SearchMapCard: View {
         .accessibilityHidden(true)
     }
     private var rowCard: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: CYSpacing.md) {
             if !typeSize.isAccessibilitySize, coverURL != nil {
                 DiscoveryTopicCoverThumb(urlString: row.imageURL, seed: row.title)
             }

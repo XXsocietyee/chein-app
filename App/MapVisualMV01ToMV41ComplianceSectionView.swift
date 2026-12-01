@@ -239,8 +239,8 @@ public struct MapVisualMV01ToMV41Snapshot: Equatable, Sendable {
     private var domainsSection: some View {
         Section {
             ForEach(snapshot.domains) { domain in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    HStack(alignment: .top, spacing: CYSpacing.sm) {
                         Text(verbatim: "\(domain.mvRange) — \(domain.title)")
                             .font(.subheadline)
                         Spacer()

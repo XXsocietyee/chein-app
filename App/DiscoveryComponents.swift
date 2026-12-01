@@ -155,7 +155,7 @@ extension DiscoveryPlayRow {
 struct DiscoveryPlayMetadata: View {
     let item: DiscoveryPlayTemplate
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
             if let pack = item.pack { Text(pack.label).font(.subheadline).foregroundStyle(.secondary) }
             if let players = item.playersText {
                 LabeledContent("discovery.players", value: players)
@@ -173,7 +173,7 @@ struct DiscoveryPlayMetadata: View {
 struct DiscoveryTopicMetadata: View {
     let item: DiscoveryTopicTemplate
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
             if item.chapterCount > 0 { Text("discovery.chapters \(item.chapterCount)") }
             TopicTotalStops(count: item.locationCount, identifier: "discovery.totalStops.\(item.id)")
             if let seconds = item.totalTime { LabeledContent("discovery.publicSeconds", value: String(seconds)) }

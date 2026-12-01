@@ -37,12 +37,12 @@ struct HomeHeroHeaderSectionView: View {
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
                 // OWNER RULE 2: the 首页 large title stays in the bar; MP `sec-hero` order applies under it.
                 // 1. MP `v3-hero-banner`: the action-banner swiper with page dots.
                 heroBanner
                 // 2. MP `v3-hero-greet-row`: name on its own line, then `玩家 · 城市` (P-01); MP `v3-avatar` → 我的.
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .top, spacing: CYSpacing.md) {
                     greetingRow
                     Spacer(minLength: 0)
                     avatar
@@ -67,7 +67,7 @@ struct HomeHeroHeaderSectionView: View {
                     .accessibilityIdentifier("homeIndex.actionBanner.menu")
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, CYSpacing.xs)
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
@@ -78,7 +78,7 @@ struct HomeHeroHeaderSectionView: View {
     /// poster with its title. Native (OWNER RULE 2): a paging shelf of inset rounded cards under the large title, page
     /// dots below; one tap opens the route.
     private var heroBanner: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: CYSpacing.sm) {
             ScrollView(.horizontal, showsIndicators: false) {
                 // Top-aligned: at large Dynamic Type a slide whose title wraps is taller, and the others must not float.
                 LazyHStack(alignment: .top, spacing: 0) {
@@ -211,7 +211,7 @@ struct HomeHeroHeaderSectionView: View {
                 }
             } label: {
                 // Same affordance as the 更多玩法 row below: the trailing chevron says the city opens a menu.
-                HStack(spacing: 4) {
+                HStack(spacing: CYSpacing.xs) {
                     Label {
                         Text(verbatim: cityText(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale)))
                     } icon: {
@@ -319,7 +319,7 @@ private struct HomeActionBannerSlide: View {
                 .aspectRatio(16.0 / 10.0, contentMode: .fit)
                 .overlay {
                     HomeActionBannerPoster(id: id)
-                        .padding(.top, 16)
+                        .padding(.top, CYSpacing.lg)
                         .accessibilityHidden(true)
                 }
             ViewThatFits(in: .horizontal) {
@@ -333,7 +333,7 @@ private struct HomeActionBannerSlide: View {
                     actionCapsule
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, CYSpacing.lg)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -363,7 +363,7 @@ private struct HomeActionBannerSlide: View {
         .lineLimit(1)
         .fixedSize()
         .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.vertical, CYSpacing.sm)
         .frame(minHeight: CYSpacing.minTouchTarget)
         .background(Color.white, in: Capsule())
         .accessibilityHidden(true)
@@ -400,7 +400,7 @@ struct PlayContinuationBannerView: View {
                 CYInlineError(text: Text(LocalizedStringKey(messageKey)), retryTitle: "homeFeed.retry", retryIdentifier: "homeIndex.continuation.retry", onRetry: onRetry)
                     .accessibilityIdentifier("homeIndex.continuation.availability.\(readAvailability.rawValue)")
             } else if let messageKey = readAvailability.messageKey, readAvailability != .unauthenticated {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
                     Image(systemName: readAvailability == .failed ? "exclamationmark.triangle" : "info.circle")
                         .accessibilityHidden(true).font(.footnote)
                         .foregroundStyle(.secondary)
@@ -425,8 +425,8 @@ struct PlayContinuationBannerView: View {
                     }
                 } label: {
                     // System row: badge, title and subtitle, with a tinted play symbol trailing.
-                    HStack(alignment: .center, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .center, spacing: CYSpacing.md) {
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
                             Text(verbatim: card.kind.badgeTitle(locale: locale))
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.secondary)
@@ -483,7 +483,7 @@ struct HomeIndexShelfHeaderView: View {
             Spacer()
             if let onAction {
                 Button(action: onAction) {
-                    HStack(spacing: 4) {
+                    HStack(spacing: CYSpacing.xs) {
                         Text(verbatim: shelf.actionHint(locale: locale))
                         Image(systemName: "chevron.right").accessibilityHidden(true)
                     }
@@ -547,7 +547,7 @@ struct HomeIndexEmptyStateView: View {
     var body: some View {
         switch phase {
         case .loading:
-            VStack(spacing: 12) {
+            VStack(spacing: CYSpacing.md) {
                 ProgressView {
                     Text(verbatim: HomeIndexParityPresentation.loadingCopy(locale: locale))
                 }
@@ -556,7 +556,7 @@ struct HomeIndexEmptyStateView: View {
                 .accessibilityIdentifier("homeIndex.state.loading")
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 24)
+            .padding(.vertical, CYSpacing.xxl)
         case .empty:
             ContentUnavailableView {
                 Label {
@@ -601,7 +601,7 @@ struct MerchantRootModeSwitchBannerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
+            HStack(spacing: CYSpacing.sm) {
                 Button {
                     onSelectMode?(.consumer)
                 } label: {
@@ -632,7 +632,7 @@ struct MerchantRootModeSwitchBannerView: View {
                     Button {
                         onSelectTab?(descriptor.rootTab)
                     } label: {
-                        VStack(spacing: 4) {
+                        VStack(spacing: CYSpacing.xs) {
                             Image(systemName: descriptor.systemImage)
                                 .font(.subheadline)
                             Text(LocalizedStringKey(descriptor.titleKey))
@@ -647,7 +647,7 @@ struct MerchantRootModeSwitchBannerView: View {
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, CYSpacing.xs)
         .accessibilityIdentifier("rootTabBar.containerSwitch")
     }
 }
@@ -1322,7 +1322,7 @@ struct MerchantAccountModeSwitchRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             if modeSwitch.activeMode == .merchant {
                 Button {
                     modeSwitch(.consumer)
@@ -1696,7 +1696,7 @@ struct UnifiedSearchModeBar: View {
     @Binding var mapScope: UnifiedSearchExperience.MapScope
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             Picker("unifiedSearch.a11y.mode", selection: $mode) {
                 ForEach(UnifiedSearchExperience.PresentationMode.allCases, id: \.self) { item in
                     Label {
@@ -1783,8 +1783,8 @@ struct UnifiedSearchContainerView<Destination: View>: View {
                     set: { experience.switchMapScope($0) }
                 )
             )
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.horizontal, CYSpacing.lg)
+            .padding(.vertical, CYSpacing.sm)
 
             switch experience.mode {
             case .list:

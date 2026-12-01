@@ -37,7 +37,7 @@ struct NearbyTeamCommandRecoveryPanel: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
             Text("nearby.commands.title")
                 .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)

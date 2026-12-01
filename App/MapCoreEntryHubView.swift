@@ -277,7 +277,7 @@ struct MapCoreEntryFixtureHost: View {
             MapCoreEntryHubView { opened = $0 }
                 .safeAreaInset(edge: .bottom) {
                     Text(verbatim: opened?.rawValue ?? "none")
-                        .font(.caption.monospaced()).padding(8)
+                        .font(.caption.monospaced()).padding(CYSpacing.sm)
                         .accessibilityIdentifier("mapCore.fixture.opened")
                 }
         }

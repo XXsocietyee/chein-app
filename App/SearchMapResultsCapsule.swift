@@ -9,7 +9,7 @@ struct SearchMapResultsCapsuleView: View {
         Button {
             if state.opensSheet { open() } else if state == .failed { retry() }
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: CYSpacing.sm) {
                 if state == .loading { ProgressView().accessibilityHidden(true) }
                 switch state {
                 case .results(let total, let listOnly) where listOnly == total:
@@ -49,7 +49,7 @@ struct SearchMapAllResultsSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: CYSpacing.md) {
                     // MP order (pages/searchmap 全部结果 sheet): 正在更新商家节点… first, then error / empty / loading,
                     // then 正在更新地图结果…, the refresh or page inline error, the list and 加载更多.
                     if refreshing {

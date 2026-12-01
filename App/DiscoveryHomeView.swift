@@ -106,12 +106,12 @@ struct DiscoveryHomeView: View {
             Section {
                 // A horizontal shelf of banner images (App Store "shelf" pattern); plain images, no card chrome.
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 12) {
+                    LazyHStack(alignment: .top, spacing: CYSpacing.md) {
                         ForEach(Array(items.enumerated()), id: \.offset) { index, banner in
                             DiscoveryHomeBannerCard(banner: banner, index: index, onOpen: onBannerDestination)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, CYSpacing.xs)
                 }
             } header: {
                 Text("discovery.banners")
@@ -139,17 +139,18 @@ struct DiscoveryHomeView: View {
     /// The featured first item keeps its cover as one plain header image above the row text.
     @ViewBuilder private func playLabel(_ item: DiscoveryPlayTemplate, hero: Bool) -> some View {
         if hero {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 DiscoveryArtwork(source: item.imgUrl, height: 180)
+                    .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous)) // image crop only
                 DiscoveryPlayRow(item: item)
             }
         } else if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 DiscoveryTopicCoverThumb(urlString: item.imgUrl)
                 DiscoveryPlayRow(item: item)
             }
         } else {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: CYSpacing.md) {
                 DiscoveryTopicCoverThumb(urlString: item.imgUrl)
                 DiscoveryPlayRow(item: item)
             }
@@ -178,6 +179,7 @@ private struct DiscoveryHomeBannerCard: View {
         let large = dynamicTypeSize.isAccessibilitySize
         let tile = VStack(alignment: .leading, spacing: 6) {
             DiscoveryArtwork(source: banner.picUrl, height: 160)
+                .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous)) // image crop only
             (trimmed.isEmpty ? Text("discovery.openBanner \(index + 1)") : Text(verbatim: trimmed))
                 .font(.subheadline)
                 .foregroundStyle(.primary)

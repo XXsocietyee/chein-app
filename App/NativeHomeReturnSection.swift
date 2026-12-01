@@ -41,7 +41,7 @@ struct NativeHomeReturnSection: View {
                 .accessibilityIdentifier("homeReturn.cancel")
         }
         if model.noReceiptYet { Text("homeReturn.noReceiptYet", tableName: "NativeHomeReturn").cyText(.bodyCompact) }
-        if model.isBusy { ProgressView() }
+        if model.isBusy { ProgressView().accessibilityLabel(phaseText(model.phase)) }
         if home?.status != .active, model.phase == .ready {
             Text("homeReturn.needHome", tableName: "NativeHomeReturn").cyText(.bodyCompact).accessibilityIdentifier("homeReturn.needHome")
         }

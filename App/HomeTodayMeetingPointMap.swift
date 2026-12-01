@@ -52,7 +52,7 @@ struct HomeTodayMeetingPointMap: View {
             .allowsHitTesting(false)
             .frame(maxWidth: .infinity)
             .frame(height: min(height, 220))
-            .clipShape(.rect(cornerRadius: CYRadius.md))
+            .clipShape(.rect(cornerRadius: CYRadius.md, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: spokenLabel))

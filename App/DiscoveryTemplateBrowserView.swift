@@ -395,12 +395,13 @@ struct DiscoveryTemplateBrowserView: View {
                     Button {
                         openTopic(item)
                     } label: {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: CYSpacing.sm) {
                             // MP asset (shelf/art.js THEMES): a known topic name always shows its bundled cover.
                             if hero && index == 0 {
                                 DiscoveryShelfHeaderImage(art: TemplateShelfArt.topicCover(item.name), imageSource: item.imgUrl)
+                                    .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous)) // image crop only
                             }
-                            HStack(alignment: .top, spacing: 12) {
+                            HStack(alignment: .top, spacing: CYSpacing.md) {
                                 if !(hero && index == 0) {
                                     if let art = TemplateShelfArt.topicCover(item.name) { TemplateShelfArtThumb(art: art) }
                                     else { DiscoveryTopicCoverThumb(urlString: item.imgUrl, seed: item.name) }
@@ -471,15 +472,16 @@ struct DiscoveryTemplateBrowserView: View {
                     } label: {
                         // MP asset (shelf/game-covers.js GAMES): a known play title always shows its bundled cover.
                         if hero && index == 0 {
-                            VStack(alignment: .leading, spacing: 8) {
+                            VStack(alignment: .leading, spacing: CYSpacing.sm) {
                                 DiscoveryShelfHeaderImage(art: TemplateShelfArt.gameCover(item.title), imageSource: item.imgUrl)
+                                    .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous)) // image crop only
                                 DiscoveryPlayRow(item: item)
                             }
                         } else if let short = TemplateShelfCardCopy.short(item.title) {
                             // MP shelf `r16` row (shelf/index.wxml:155-158): the prop, the title and the one-line short intro.
                             DiscoveryShelfGameRow(item: item, short: locale.pick(short.zh, short.en))
                         } else if let art = TemplateShelfArt.gameCover(item.title) {
-                            HStack(alignment: .top, spacing: 12) {
+                            HStack(alignment: .top, spacing: CYSpacing.md) {
                                 TemplateShelfArtThumb(art: art)
                                 DiscoveryPlayRow(item: item)
                             }
@@ -715,6 +717,7 @@ private struct DiscoveryShelfFeatureTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             DiscoveryShelfHeaderImage(art: art, imageSource: imageSource)
+                .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous)) // image crop only
             if let eyebrow {
                 Text(verbatim: eyebrow).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }
@@ -830,7 +833,7 @@ private struct DiscoveryShelfGameRow: View {
     let short: String
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 44
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: CYSpacing.md) {
             Group {
                 if let prop = TemplateShelfArt.gameProp(item.title) {
                     prop.resizable().scaledToFit()

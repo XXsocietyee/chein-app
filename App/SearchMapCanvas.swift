@@ -50,19 +50,19 @@ struct SearchMapCanvas: View {
                 // Static readable map ground (kit map chrome); pins stay real buttons with their ids and traits.
                 ZStack {
                     CYMapPlaceholder(fog: false)
-                    VStack(spacing: 12) {
+                    VStack(spacing: CYSpacing.md) {
                         Label { Text("searchMap.offlineMap").accessibilityIdentifier("searchMap.map") } icon: { Image(systemName: "map") }
                             .font(.subheadline).foregroundStyle(.primary)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .padding(.horizontal, CYSpacing.md).padding(.vertical, 6)
                             .background(.regularMaterial, in: Capsule(style: .continuous))
                         ForEach(pins) { pin in
                             Button { onSelect?(pin.id) } label: {
-                                HStack(spacing: 12) {
+                                HStack(spacing: CYSpacing.md) {
                                     QuestifyMapPinSymbol(symbol: pin.symbol, selected: pin.id == selectedID)
                                     Text(verbatim: pin.title).font(.body).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                                         .multilineTextAlignment(.leading)
                                 }
-                                .padding(.trailing, 12)
+                                .padding(.trailing, CYSpacing.md)
                                 .background(.regularMaterial, in: Capsule(style: .continuous))
                             }.buttonStyle(.plain).frame(minHeight: 44)
                                 .accessibilityLabel(Text(verbatim: pin.title))

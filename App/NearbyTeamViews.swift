@@ -103,6 +103,9 @@ import SwiftUI
             }
         }
         .refreshable { if coordinator.authenticated && !model.running { await refresh() } }
+        // G6 craft: the 附近 / 我的 and 我的小队 / 附近招募 segments give the selection haptic.
+        .cyHaptic(.selection, trigger: tab)
+        .cyHaptic(.selection, trigger: mineSegment)
         // RNEAR-3 / RTEAMS-2: one inline bar title, no page-type header in the content.
         .cyPageTitle(tab == 1 ? String.LocalizationValue(stringLiteral: "nearby.mine") : String.LocalizationValue(stringLiteral: "nearby.title"))
             .toolbar {
@@ -203,7 +206,7 @@ import SwiftUI
     /// Tab 0 in map mode with a centre: the map fills the screen and the list rides in the panel.
     private var mapFirst: Bool { tab == 0 && viewMode == .map && mapCenter != nil }
     @ViewBuilder private var listContent: some View {
-        LazyVStack(alignment: .leading, spacing: 20) {
+        LazyVStack(alignment: .leading, spacing: CYSpacing.xl) {
             // MP my-teams wxml:16 `team-recovery-panel` (待确认的队伍操作 / read errors) sits right under the title,
             // above .mt-stats and the 我的 / 附近招募 segment.
             notice
@@ -340,7 +343,7 @@ import SwiftUI
     @ViewBuilder private var notice: some View {
         let hasMessage = coordinator.messageKey != nil || !coordinator.serverMessage.isEmpty
         if coordinator.synthetic || coordinator.uncertain || hasMessage {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 if coordinator.synthetic { CYStatusChip("nearby.fixture", tone: .neutral, systemImage: "testtube.2") }
                 if coordinator.uncertain { CYStatusChip("nearby.unknown", tone: .warning, systemImage: "exclamationmark.triangle") }
                 if let key = coordinator.messageKey {
@@ -355,7 +358,7 @@ import SwiftUI
     }
     /// Mini-program 范围 control. Coordinates are only typed in when the host gave no map point.
     private var contextControls: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
             if initialContext == nil {
                 Text("nearby.context.title").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
                 CYPillButton(LocalizedStringKey(locating ? "nearby.locating" : "nearby.useLocation"), style: .primary, systemImage: "location.fill", fullWidth: false) {
@@ -461,7 +464,7 @@ import SwiftUI
         else { radius = context.radius; recruiting = .loaded }
     }
     private func teamCard(_ team: NearbyTeam) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
             HStack(alignment: .top) {
                 if NearbyTeamPresentation.heading(team).isEmpty { Text("nearby.untitled").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) } else { Text(verbatim: NearbyTeamPresentation.heading(team)).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) }
                 Spacer(minLength: 8)
@@ -524,7 +527,7 @@ import SwiftUI
         let groups = NearbyTeamBridge.myGroups(rows, viewerAccountID: coordinator.session?.accountID)
         let everyStatIsZero = NearbyMyTeamGroup.Kind.statsOrder.allSatisfy { NearbyMyTeamGroup.count($0, in: groups) == 0 }
         if !everyStatIsZero && mineReadyForStats {
-            HStack(spacing: 8) {
+            HStack(spacing: CYSpacing.sm) {
                 ForEach(NearbyMyTeamGroup.Kind.statsOrder, id: \.self) { kind in
                     VStack(spacing: 2) {
                         Text(verbatim: String(NearbyMyTeamGroup.count(kind, in: groups))).cyText(.sectionTitle).monospacedDigit().foregroundStyle(CYColor.textPrimary)
@@ -533,11 +536,11 @@ import SwiftUI
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("nearby.mine.stat.\(kind.rawValue)")
                 }
-            }.padding(.vertical, 8)
+            }.padding(.vertical, CYSpacing.sm)
         }
     }
     private var mineSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: CYSpacing.lg) {
             // RTEAMS-4: MP cy-access-gate — 登录后查看 + 登录, not a red error chip with 重试.
             if !coordinator.authenticated {
                 CYEmptyState(systemImage: "person.crop.circle", "nearby.mine.signInTitle",

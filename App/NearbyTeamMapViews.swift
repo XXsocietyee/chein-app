@@ -131,19 +131,19 @@ struct NearbyTeamListRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         Button(action: toggle) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: CYSpacing.md) {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     if NearbyTeamPresentation.heading(team).isEmpty { Text("nearby.untitled").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) }
                     else { Text(verbatim: NearbyTeamPresentation.heading(team)).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) }
                     if typeSize >= .xxLarge {
-                        VStack(alignment: .leading, spacing: 8) { NearbyTeamSubLine(team: team); NearbyTeamBadgeView(badge: NearbyTeamBadge(mode: team.mode)) }
+                        VStack(alignment: .leading, spacing: CYSpacing.sm) { NearbyTeamSubLine(team: team); NearbyTeamBadgeView(badge: NearbyTeamBadge(mode: team.mode)) }
                     } else {
-                        HStack(spacing: 8) { NearbyTeamSubLine(team: team); NearbyTeamBadgeView(badge: NearbyTeamBadge(mode: team.mode)) }
+                        HStack(spacing: CYSpacing.sm) { NearbyTeamSubLine(team: team); NearbyTeamBadgeView(badge: NearbyTeamBadge(mode: team.mode)) }
                     }
                 }
                 Spacer(minLength: 8)
                 // Design pass roam (P6): who is already in sits beside the count (same faces as 招募中 rows); the count rolls (P2).
-                VStack(alignment: .trailing, spacing: 4) {
+                VStack(alignment: .trailing, spacing: CYSpacing.xs) {
                     NearbyTeamFaces(count: NearbyTeamPresentation.faceCount(real: team.memberAvatars.count, members: team.joinedCount))
                     Text(verbatim: "\(team.joinedCount)/\(team.maxMembers)").cyText(.numericBody).foregroundStyle(CYColor.textSecondary)
                         .accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: team.joinedCount)) \(String(describing: team.maxMembers))"))
@@ -162,7 +162,7 @@ struct NearbyTeamCornerBar: View {
     let mineCount: Int
     let openMine: () -> Void
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: CYSpacing.md) {
             CYStatusChip("nearby.w208.range \(LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.rangeText(radius) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius)))", tone: .neutral, systemImage: "scope")
                 .accessibilityIdentifier("nearby.w208.range")
             CYPillButton(mineCount > 0 ? "nearby.w208.myTeams.count \(mineCount)" : "nearby.w208.myTeams", style: .secondary, fullWidth: false, action: openMine)
@@ -284,7 +284,7 @@ struct NearbyRecruitingSection: View {
     let retry: () -> Void
     let openOnMap: (NearbyTeamID) -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
             if showsTitle {
                 Text("nearby.w208.recruit.title").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("nearby.w208.recruit.title")
@@ -311,7 +311,7 @@ struct NearbyRecruitingSection: View {
     }
     private func row(_ team: NearbyTeam) -> some View {
         Button { openOnMap(team.id) } label: {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 HStack(alignment: .top) {
                     NearbyTeamFaces(count: NearbyTeamPresentation.faceCount(real: team.memberAvatars.count, members: team.joinedCount))
                     if team.title.isEmpty { Text("nearby.w208.mine.untitled").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) } else { Text(verbatim: team.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }

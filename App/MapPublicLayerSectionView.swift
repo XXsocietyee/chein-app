@@ -28,7 +28,7 @@ import SwiftUI
     }
 
     private var panel: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
             headerSection
             layerFilterBar
             Group {
@@ -53,7 +53,7 @@ import SwiftUI
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: CYRadius.hero))
+        .background(.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous))
         .accessibilityIdentifier("mapPublicLayers.section")
     }
 
@@ -83,7 +83,7 @@ import SwiftUI
 
     private var layerFilterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: CYSpacing.sm) {
                 ForEach(MapPublicLayerAdapter.knownSources, id: \.self) { source in
                     let isSelected = coordinator.selectedLayers.contains(source)
                     Button {
@@ -106,7 +106,7 @@ import SwiftUI
     }
 
     private var layerStatusList: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             ForEach(coordinator.pages, id: \.source) { page in
                 layerStatusRow(page)
             }
@@ -116,7 +116,7 @@ import SwiftUI
 
     @ViewBuilder
     private func layerStatusRow(_ page: MapPublicLayerPage) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: CYSpacing.sm) {
             Image(systemName: Self.statusSymbol(for: page))
                 .accessibilityHidden(true).foregroundStyle(Self.statusColor(for: page.status))
             VStack(alignment: .leading, spacing: 2) {
@@ -146,8 +146,8 @@ import SwiftUI
                 .accessibilityIdentifier("mapPublicLayers.layer.\(page.source).retry")
             }
         }
-        .padding(8)
-        .background(.background, in: RoundedRectangle(cornerRadius: CYRadius.sm))
+        .padding(CYSpacing.sm)
+        .background(.background, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
         .accessibilityIdentifier(Self.layerStatusIdentifier(for: page))
     }
 
@@ -165,7 +165,7 @@ import SwiftUI
         let pinID = MapPublicLayerCoordinator.pinID(for: item.key)
         let isSelected = selectedPin == pinID || coordinator.selectedItemKey == item.key
         let wireItem = coordinator.wireItem(for: item.key)
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             Button {
                 openDetail(item)
             } label: {
@@ -173,7 +173,7 @@ import SwiftUI
                     Image(systemName: Self.itemSymbol(for: item.key.type))
                         .font(.headline)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         Text(verbatim: item.title)
                             .cyText(.bodyMedium)
                             .multilineTextAlignment(.leading)
@@ -192,7 +192,7 @@ import SwiftUI
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
                         }
-                        HStack(spacing: 8) {
+                        HStack(spacing: CYSpacing.sm) {
                             Self.label(Self.clientTypeTitleKey(for: item.key.type))
                                 .cyText(.meta)
                                 .foregroundStyle(.secondary)
@@ -205,14 +205,14 @@ import SwiftUI
                         .foregroundStyle(.tertiary)
                         .accessibilityHidden(true)
                 }
-                .padding(12)
+                .padding(CYSpacing.md)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.background, in: RoundedRectangle(cornerRadius: CYRadius.card))
+                .background(.background, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             }
             .buttonStyle(QuestifyCardButtonStyle())
             .accessibilityIdentifier("mapPublicLayers.item.\(item.key.type.rawValue).\(item.key.id)")
 
-            HStack(spacing: 12) {
+            HStack(spacing: CYSpacing.md) {
                 Button {
                     selectPin(item)
                 } label: {

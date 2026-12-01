@@ -26,7 +26,7 @@ import Observation
         let input = self.input
         let owner = loader.capture(for: input)
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: CYSpacing.xl) {
                 PlatformExternalMapHost(destination: .init(name: name, latitude: destination.latitude, longitude: destination.longitude), scope: scope, makeModel: makeExternalMaps)
                 Text("searchMap.routeOriginDisclosure").font(.footnote).foregroundStyle(.secondary)
                 Text("searchMap.mode.walking").font(.headline).accessibilityAddTraits(.isHeader)
@@ -51,7 +51,7 @@ import Observation
                     LabeledContent("searchMap.distance") { Text(Measurement(value: route.distanceMeters, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road)) }
                     if let eta = route.etaSeconds { LabeledContent("searchMap.etaMinutes") { Text(max(1, (eta / 60).rounded()), format: .number.precision(.fractionLength(0))) } }
                     ForEach(Array(route.steps.enumerated()), id: \.offset) { index, step in
-                        HStack(alignment: .top, spacing: 12) {
+                        HStack(alignment: .top, spacing: CYSpacing.md) {
                             Text(verbatim: "\(index + 1)").font(.body).monospacedDigit().foregroundStyle(.secondary)
                             Text(verbatim: step.instruction).font(.body).fixedSize(horizontal: false, vertical: true)
                             Spacer()
@@ -108,7 +108,7 @@ import Observation
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         let offered = readGate.ticket
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             if let saved, factory.savedDestinationIsCurrent(saved) {
                 NavigationLink {
                     WalkingNavigationView(reference: saved.record.reference, factory: factory,

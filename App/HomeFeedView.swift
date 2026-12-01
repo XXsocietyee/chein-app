@@ -235,6 +235,8 @@ import UIKit
                 Text("homeFeed.content")
             }
             .cyAdaptiveSegmented()
+            // G6 craft: the 主题 / 活动 segment gives the selection haptic, as the template shelf's segment does.
+            .cyHaptic(.selection, trigger: kind)
             .accessibilityIdentifier("homeFeed.kind")
             .accessibilityLabel(Text("homeFeed.content"))
             ForEach(model.pagination.items) { item in
@@ -893,7 +895,7 @@ struct HomeTodayCard: View {
             Color.clear
                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
                 .overlay { image.resizable().scaledToFill() }
-                .clipShape(.rect(cornerRadius: CYRadius.md))
+                .clipShape(.rect(cornerRadius: CYRadius.md, style: .continuous))
                 .accessibilityHidden(true)
         } else if let url = c.imageURL, url.scheme?.lowercased() == "https" {
             Color.clear
@@ -901,7 +903,7 @@ struct HomeTodayCard: View {
                 .overlay {
                     PlayerFeedRemoteImage(url: url, maxPixel: 1200, placeholder: { Color.clear }, failure: { Color.clear })
                 }
-                .clipShape(.rect(cornerRadius: CYRadius.md))
+                .clipShape(.rect(cornerRadius: CYRadius.md, style: .continuous))
                 .accessibilityHidden(true)
         }
     }

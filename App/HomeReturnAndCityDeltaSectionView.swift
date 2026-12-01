@@ -14,7 +14,7 @@ import SwiftUI
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: CYSpacing.lg) {
             homeReturnCard(coordinator.homeReturn)
             cityDeltaCard(coordinator.city)
         }
@@ -28,7 +28,7 @@ import SwiftUI
     @ViewBuilder
     private func homeReturnCard(_ homeReturn: HomeReturnRestoreCoordinator) -> some View {
         GroupBox {
-          VStack(alignment: .leading, spacing: 8) {
+          VStack(alignment: .leading, spacing: CYSpacing.sm) {
 
             labeledRow(
                 label: "当前状态",
@@ -94,7 +94,7 @@ import SwiftUI
 
     @ViewBuilder
     private func homeFailureBox(_ presentation: HomeReturnFailurePresentation) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
             labeledRow(
                 label: "未通过原因",
                 value: homeFailureDescription(presentation.failure),
@@ -224,7 +224,7 @@ import SwiftUI
     @ViewBuilder
     private func cityDeltaCard(_ city: CityActionAndDeltaCoordinator?) -> some View {
         GroupBox {
-          VStack(alignment: .leading, spacing: 8) {
+          VStack(alignment: .leading, spacing: CYSpacing.sm) {
 
             if let city {
                 cityBoardSummary(city)
@@ -289,7 +289,7 @@ import SwiftUI
         )
 
         if let quote = city.pendingQuote {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 labeledRow(
                     label: "待确认报价",
                     value: "\(quote.quoteId) · v\(quote.quoteVersion) · 动作 \(quote.action)",
@@ -323,7 +323,7 @@ import SwiftUI
     @ViewBuilder
     private func cityCursorSummary(_ city: CityActionAndDeltaCoordinator) -> some View {
         let cursor = city.deltaStream.cursor
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
             labeledRow(
                 label: "增量游标",
                 value: "赛季 \(cursor.seasonId) · 棋盘 v\(cursor.boardVersion) · 序号 #\(cursor.sequence)",
@@ -352,7 +352,7 @@ import SwiftUI
 
     @ViewBuilder
     private func cityChallengesSummary(_ city: CityActionAndDeltaCoordinator) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Text(verbatim: "异步挑战状态")
                 .font(.subheadline.weight(.semibold))
             ForEach(city.challengeStates.keys.sorted(), id: \.self) { challengeId in

@@ -103,7 +103,7 @@ public struct MapVisualLayerControlSectionView: View {
                         Button {
                             onSelectAnnotation?(projection.key)
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: CYSpacing.md) {
                                 Image(systemName: projection.symbolName)
                                     .frame(width: 28, height: 28)
                                     .overlay(

@@ -77,7 +77,7 @@ import SwiftUI
                         .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous)) // image crop only
                         .accessibilityIdentifier("discovery.template.storyImage")
                 }
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     if let creatorName { Text(verbatim: creatorName).font(.subheadline.weight(.semibold)) }
                     if let text = presentation.storyText ?? creatorName {
                         Text(verbatim: text)

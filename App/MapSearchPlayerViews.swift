@@ -120,6 +120,12 @@ struct UnifiedSearchResultsView: View {
                     .accessibilityIdentifier("search.unified.empty")
             }
         }
+        // G6 craft: system pull to refresh re-reads the first page (same reset as the keyword task below).
+        .refreshable {
+            guard !loading else { return }
+            items = []; page = 0; loaded = false
+            await load(1)
+        }
         .task(id: keyword + "|" + cityCode) { items = []; page = 0; loaded = false; await load(1) }
     }
 

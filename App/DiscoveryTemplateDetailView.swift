@@ -572,6 +572,7 @@ struct DiscoveryTopicTemplatePreview: View {
                             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                                 let cover = DiscoveryArtwork(source: node.imgUrl, height: 150)
                                     .frame(width: nodeColumnWidth, height: 150)
+                                    .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous)) // image crop only
                                 if let raw = nonempty(node.imgUrl), let galleryIndex = gallery.firstIndex(of: raw) {
                                     Button { nodeGallery = NodeGallerySelection(snapshot: .init(sources: gallery, selectedIndex: galleryIndex)) } label: { cover }
                                         .buttonStyle(.plain)
@@ -609,7 +610,7 @@ struct DiscoveryTopicTemplatePreview: View {
                     if let medalImage = item.finishMedalImg, QuestifyCardArtwork.safeURL(medalImage) != nil {
                         DiscoveryArtwork(source: medalImage, height: medalArt)
                             .frame(width: medalArt, height: medalArt)
-                            .clipShape(.rect(cornerRadius: CYRadius.inner))
+                            .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous))
                             .accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {

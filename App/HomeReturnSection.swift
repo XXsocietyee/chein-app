@@ -28,7 +28,7 @@ struct HomeReturnSection: View {
         if let failure = model.failure { failureText(failure).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("homeReturn.failure") }
         if let decision = model.decision { decisionText(decision).accessibilityIdentifier("homeReturn.decision") }
         if model.noReceiptYet { Text("homeReturn.noReceiptYet", tableName: "CityGame") }
-        if model.isBusy { ProgressView() }
+        if model.isBusy { ProgressView().accessibilityLabel(phaseText(model.phase)) }
         if home?.status != .active, model.phase == .ready {
             Text("homeReturn.needHome", tableName: "CityGame").accessibilityIdentifier("homeReturn.needHome")
         }

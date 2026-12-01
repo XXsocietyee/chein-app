@@ -189,7 +189,7 @@ struct NearbyMapDiscoveryControls: View {
     @Binding var filter: NearbyMapDiscoveryFilter
     let items: [RoamMapItem]
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             Picker(selection: $filter.layer) {
                 Text("nearby.map.all", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.all)
                 Text("nearby.map.teams", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.team)
@@ -197,7 +197,7 @@ struct NearbyMapDiscoveryControls: View {
                 Text("nearby.map.shops", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.shop)
             } label: { Text("nearby.map.layers", tableName: "NearbyMapDiscovery") }
                 .cyAdaptiveSegmented()
-                .padding(4)
+                .padding(CYSpacing.xs)
                 .accessibilityIdentifier("nearby.discovery.layers")
             if filter.layer == .place || filter.layer == .shop {
                 let options = NearbyMapDiscoveryFilter.options(items: items, layer: filter.layer)
@@ -225,7 +225,7 @@ struct NearbyMapDiscoveryStatusView: View {
     let filter: NearbyMapDiscoveryFilter
     let retry: () -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             if filter.layer != .team {
                 status(model.placesPhase, issue: model.placesIssue, events: false)
                 if filter.layer != .shop { status(model.eventsPhase, issue: model.eventsIssue, events: true) }

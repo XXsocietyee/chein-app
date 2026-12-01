@@ -49,7 +49,7 @@ private struct DiscoveryCoverUnavailable: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(.secondary)
-        .padding(4)
+        .padding(CYSpacing.xs)
         .frame(width: side)
         .frame(minHeight: side)
         .background(.quaternary)
