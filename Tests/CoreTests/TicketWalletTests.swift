@@ -96,7 +96,8 @@ final class TicketWalletTests: XCTestCase {
         let tickets = try await service(t).list(lane: .activity, token: "synthetic-token")
         XCTAssertEqual(tickets.map(\.id), Array(701...712))
         let requests = await t.requests
-        XCTAssertEqual(requests.count, 2)
+        // da2e124ac (merged with 3772d7aca): a page longer than pageSize is the whole unpaged table, so no page 2.
+        XCTAssertEqual(requests.count, 1)
     }
     func testListEnvelopeContractAndMalformedRowsNeverBecomeEmptySuccess() async throws {
         for json in [#"{"code":200,"data":[{"id":7}]}"#, #"{"code":200,"data":{"rows":[{"id":7}]}}"#] {

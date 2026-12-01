@@ -177,7 +177,8 @@ import XCTest
         XCTAssertEqual(coordinator.model.total.text, "—")
         box.hold = false
         await coordinator.load()?.value
-        XCTAssertEqual(coordinator.model.cards.map(\.id), [11, 12])
+        // MP pages/publish/template-intro/index.js:103 merges recommendList → hotList → latestList by id (8c03910b4), so hot card 99 follows.
+        XCTAssertEqual(coordinator.model.cards.map(\.id), [11, 12, 99])
         XCTAssertEqual(box.calls, 2)
     }
 }

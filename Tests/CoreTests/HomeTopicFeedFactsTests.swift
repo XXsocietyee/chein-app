@@ -12,7 +12,8 @@ final class HomeTopicFeedFactsTests: XCTestCase {
         XCTAssertEqual(value.feedFacts.tierLabel, "★★电影剧情")
         XCTAssertEqual(value.feedFacts.statsLine, "1.5h · 3.2km · ★★电影剧情 · ★4.7")
         XCTAssertEqual(try topic(#", "totalTime":600,"mileage":2.5,"averageRating":0"#).feedFacts.statsLine, "15min · 2.5km")
-        XCTAssertEqual(try topic(#", "subtitle":"★★★ 深度推理"#).feedFacts.tierLabel, "★★★深度推理")
+        // `"#` ended the raw string before the closing JSON quote (141de1e3b); `##` keeps it.
+        XCTAssertEqual(try topic(##", "subtitle":"★★★ 深度推理""##).feedFacts.tierLabel, "★★★深度推理")
         XCTAssertNil(try topic("").feedFacts.statsLine)
     }
 
