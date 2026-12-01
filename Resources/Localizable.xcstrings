@@ -390736,6 +390736,23 @@
           }
         }
       }
+    },
+    "g6a11y.accusation.flip.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe up or down to see the next or previous suspect."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下轻扫可查看下一位或上一位嫌疑人。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

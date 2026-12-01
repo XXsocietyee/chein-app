@@ -717,8 +717,26 @@ extension PlayKitScreen {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: suspect.identity.isEmpty ? suspect.name : appJoinedPair(suspect.name, suspect.identity, locale: locale)))
+        // G6-a11y: the label keeps the testimony (a bare name override dropped it), and swipe up / down is the
+        // VoiceOver twin of the card's tap / horizontal swipe, so the previous suspect is reachable without a drag.
+        .accessibilityLabel(Text(verbatim: suspectSpoken(suspect)))
         .accessibilityValue(Text("playkit.accusation.position \(current + 1) \(projection.suspects.count)"))
+        .accessibilityHint(projection.suspects.count > 1 ? Text("g6a11y.accusation.flip.hint") : Text(verbatim: ""))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: flip(by: 1)
+            case .decrement: flip(by: -1)
+            @unknown default: break
+            }
+        }
+    }
+
+    /// Name, identity and each testimony line, joined with the locale's list comma (G6-a11y).
+    private func suspectSpoken(_ suspect: PlayKitAccusationProjection.Suspect) -> String {
+        var parts: [String] = [suspect.name, suspect.identity].filter { !$0.isEmpty }
+        parts += suspect.testimony.filter { !$0.isEmpty }.map { appQuoted($0, locale: locale) }
+        guard let first = parts.first else { return "" }
+        return parts.dropFirst().reduce(first) { appJoinedPair($0, $1, locale: locale) }
     }
 
     private func next() { flip(by: 1) }
