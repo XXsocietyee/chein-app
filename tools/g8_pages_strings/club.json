@@ -86,5 +86,13 @@
   "club.detail.typeFallback": [
     "City exploration",
     "城市探索"
+  ],
+  "welcome.events.normal": [
+    "Sign up for the club's games",
+    "报名俱乐部的局"
+  ],
+  "welcome.events.priority": [
+    "Sign up for the club's games · members sign up first",
+    "报名俱乐部的局 · 成员优先报名"
   ]
 }

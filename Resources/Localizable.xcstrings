@@ -393202,6 +393202,40 @@
           }
         }
       }
+    },
+    "welcome.events.normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign up for the club's games"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名俱乐部的局"
+          }
+        }
+      }
+    },
+    "welcome.events.priority": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign up for the club's games · members sign up first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名俱乐部的局 · 成员优先报名"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
