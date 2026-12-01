@@ -296,7 +296,7 @@ import UIKit
         chapterStoryCovers
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) { PlayReaderHUD(model: model) } // G8 map_hud: MP top stack over the story
-            .cyPageTitle("chapterStory.title")
+            .cyPageTitle(verbatim: readerTitle)
             // Unsaved answers: the one exit guard (system-look back + confirm), swipe back blocked while dirty.
             .cyGuardedBack(when: !dirtyNodes.isEmpty, onBack: leave)
             .overlay { chapterGateOverlay }
@@ -304,6 +304,15 @@ import UIKit
                 if transitionCoverage > 0 { CYLookTransition(kind: lookTransition, coverage: transitionCoverage).ignoresSafeArea() }
             }
             .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
+    }
+
+    /// MP index.wxml:200 top bar 「{topicName} · {chapter.name}」 (the topic only when it differs from the chapter name);
+    /// with neither known the page keeps 「章节故事」.
+    private var readerTitle: String {
+        let chapterName = (chapterPosition?.name ?? chapter?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let topic = (model.snapshot?.result.topicName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = [topic.isEmpty || topic == chapterName ? "" : topic, chapterName].filter { !$0.isEmpty }
+        return parts.isEmpty ? appLocalized("chapterStory.title", locale: .current) : parts.joined(separator: " · ")
     }
 
     @ViewBuilder private var chapterGateOverlay: some View {
@@ -503,7 +512,6 @@ import UIKit
                 .foregroundStyle(.secondary)
                 .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
                 .accessibilityHidden(true)
-            Text("chapterHold.detail").cyText(.body).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
             Button { leave() } label: { Text("chapterHold.backToMap").frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
@@ -512,6 +520,8 @@ import UIKit
         .frame(maxWidth: .infinity)
         .padding(.top, CYSpacing.xl)
         .accessibilityElement(children: .contain)
+        // MP index.wxml:614-624: no copy on this screen beyond 等待放行 and 返回地图; VoiceOver still hears why.
+        .accessibilityHint(Text("chapterHold.detail"))
         .accessibilityIdentifier("chapterHold")
     }
 
@@ -568,15 +578,24 @@ import UIKit
         }
     }
 
+    /// MP utils/cast-play.js:196-200, 361-365: cast routes only, 「{章名} · 第N站 / 共M站」 where N is this chapter's done
+    /// stops + 1 held to 1…M; a chapter without stops shows only its name. (The run-end chapter is not read in the app.)
     @ViewBuilder private var chapterStationFooter: some View {
-        if let position = chapterPosition {
-            // MP cast-play.js:196-200: 「{章名} · 第x站 / 共y站」 on cast themes.
-            (castModel?.config != nil && !(position.name ?? "").isEmpty ? Text(verbatim: (position.name ?? "") + " · ") : Text(verbatim: ""))
-                + Text("chapterStory.footer.station \(position.number) \(position.total)")
-                .font(.footnote.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .accessibilityIdentifier("chapterStory.footer")
+        if castModel?.config != nil, let position = chapterPosition {
+            let name = (position.name ?? chapter?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let progress = chapterProgress
+            Group {
+                if let progress, progress.total > 0 {
+                    let at = min(max(progress.done + 1, 1), progress.total)
+                    Text(verbatim: name.isEmpty ? "" : name + " · ") + Text("chapterStory.footer.station \(at) \(progress.total)")
+                } else {
+                    Text(verbatim: name)
+                }
+            }
+            .font(.footnote.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .accessibilityIdentifier("chapterStory.footer")
         }
     }
 
@@ -625,7 +644,8 @@ import UIKit
             let facts = chapterEndFacts
             // Content-render item 1: the closing cap is now the last paragraph of the flow, not a footer line.
             NR2ChapterFooter(closing: nil, done: progress.done, total: progress.total,
-                             nextTitle: position?.next, elapsed: facts.elapsed, puzzleScore: facts.puzzleScore,
+                             nextTitle: position?.next, number: position?.number, title: position?.name ?? chapter.title,
+                             elapsed: facts.elapsed, puzzleScore: facts.puzzleScore,
                              reward: facts.reward, onContinue: { leave() })
         } else if NativeR2Flags.storyFlow {
             VStack(alignment: .leading, spacing: 28) {
@@ -696,15 +716,16 @@ import UIKit
         case .audio(let url):
             let selectAudio = scopedAudioSelection()
             VStack(alignment: .leading, spacing: 8) {
-                Button("chapterStory.listen", systemImage: "speaker.wave.2") { selectAudio(url) }
+                // MP index.wxml:291 「播放这段音频」; pause lives in the mini player (r2) / audio host (r1).
+                Button("chapterStory.playAudio", systemImage: "speaker.wave.2") { selectAudio(url) }
                     .disabled(makeAudio == nil)
                 if let transcript = segment.alt {
-                    // Same-version text of the audio: muted, interrupted or slow audio still gives the evidence.
-                    DisclosureGroup {
-                        Text(verbatim: transcript).cyText(.body).foregroundStyle(CYColor.textPrimary)
-                            .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                    } label: { Text("chapterStory.transcript", tableName: "PlayFullStory") }
-                    .accessibilityIdentifier("chapterStory.transcript." + segment.id)
+                    // MP index.wxml:293 (#18): the transcript 「文字稿：…」 stays visible under the button.
+                    (Text("chapterStory.transcript", tableName: "PlayFullStory") + Text(verbatim: "：" + transcript))
+                        .cyText(.body).foregroundStyle(CYColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("chapterStory.transcript." + segment.id)
                 }
             }
         case .divider:
@@ -714,7 +735,8 @@ import UIKit
             Label { Text("chapterStory.unsupportedBlock", tableName: "PlayFullStory") } icon: { Image(systemName: "square.dashed") }
                 .font(CYTypography.caption).foregroundStyle(CYColor.textSecondary)
                 .accessibilityIdentifier("chapterStory.unsupported")
-        case .voice(let speaker, let text) where NativeR2Flags.storyFlow: NR2VoiceText(speaker: speaker, text: text)
+        case .voice(let speaker, let text) where NativeR2Flags.storyFlow:
+            NR2VoiceText(speaker: speaker, text: text, color: NR2VoiceText.color(for: speaker))
         case .voice(let speaker, let text):
             VStack(alignment: .leading, spacing: 8) {
                 if !speaker.isEmpty { Text(verbatim: speaker).font(CYTypography.caption).foregroundStyle(CYColor.textSecondary) }
@@ -723,29 +745,51 @@ import UIKit
             }.frame(maxWidth: .infinity, alignment: .leading).cyDomainCard(radius: CYRadius.md, padding: CYSpacing.lg)
                 .accessibilityElement(children: .combine)
         case .reveal(let speaker, let lines):
-            DisclosureGroup {
+            // MP index.wxml:313-316: the reply on the left like a received bubble; the name only when set; every line shown.
+            VStack(alignment: .leading, spacing: 6) {
+                if !speaker.isEmpty { Text(verbatim: speaker).font(.caption).foregroundStyle(.secondary) }
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    Text(verbatim: line).padding(.vertical, 4)
+                    Text(verbatim: line)
+                        .font(storyFont != nil ? CYStoryFont.font(storyFont: storyFont, hand: true) : .body)
                         .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(.fill.secondary, in: RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
+                        .frame(maxWidth: 520, alignment: .leading)
                 }
-            } label: {
-                if speaker.isEmpty { Label("chapterStory.reveal", systemImage: "text.bubble") }
-                else { Text(verbatim: speaker) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("chapterStory.reveal")
         case .dream(let title, let images):
-            VStack(alignment: .leading, spacing: 12) {
-                if let title { Text(verbatim: title).cyText(.cardTitle).accessibilityAddTraits(.isHeader) }
-                ForEach(Array(images.enumerated()), id: \.offset) { _, item in
-                    ChapterStoryArtwork(url: item.url, alt: item.line, reader: imageReader) { image in zoomedImage = .init(image: image, alt: item.line) }
-                        .id(mediaScope)
-                    if let line = item.line, !line.isEmpty {
-                        Text(verbatim: line).font(.subheadline)
-                            .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            let albumTitle = title.flatMap { $0.isEmpty ? nil : $0 } ?? appLocalized("chapterStory.album.untitled", locale: .current)
+            // MP index.wxml:271-283: one strip of the album's photos and 「{title 或 相册} · N 张 · 点开看」; a tile opens it.
+            VStack(alignment: .leading, spacing: 10) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 10) {
+                        ForEach(Array(images.enumerated()), id: \.offset) { _, item in
+                            VStack(alignment: .leading, spacing: 6) {
+                                ChapterStoryArtwork(url: item.url, alt: item.line, reader: imageReader) { image in zoomedImage = .init(image: image, alt: item.line) }
+                                    .id(mediaScope)
+                                    .frame(width: 200, height: 150)
+                                if let line = item.line, !line.isEmpty {
+                                    Text(verbatim: line).font(.footnote).foregroundStyle(.secondary)
+                                        .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .frame(width: 200, alignment: .leading)
+                        }
                     }
                 }
+                .scrollClipDisabled()
+                Text("chapterStory.album.caption \(albumTitle) \(images.count)")
+                    .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("chapterStory.album")
         case .thought(let name, let description):
             VStack(alignment: .leading, spacing: 8) {
+                // MP index.wxml:325 kicker 「得到一个念头」 above the name.
+                Text("chapterStory.thought.kicker", tableName: "PlayFullStory").font(.caption).foregroundStyle(.secondary)
                 Label { Text(verbatim: name).cyText(.cardTitle) } icon: { Image(systemName: "lightbulb") }
                 if let description {
                     Text(verbatim: description).cyText(.body).foregroundStyle(CYColor.textSecondary)

@@ -192224,13 +192224,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See prices and tickets →"
+            "value": "See prices and tickets"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看票价并购票 →"
+            "value": "查看票价并购票"
           }
         }
       }
@@ -325069,13 +325069,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Medals"
+            "value": "Achievements"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "勋章"
+            "value": "成就"
           }
         }
       }
@@ -393080,6 +393080,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "这个节点的名次奖牌已经发完，完成记录已保存"
+          }
+        }
+      }
+    },
+    "chapterStory.playAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play this audio"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放这段音频"
+          }
+        }
+      }
+    },
+    "chapterStory.album.caption %@ %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld photos · Tap to view"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld 张 · 点开看"
+          }
+        }
+      }
+    },
+    "chapterStory.album.untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相册"
           }
         }
       }

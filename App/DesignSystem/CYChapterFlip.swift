@@ -396,3 +396,15 @@ enum CYStoryFont {
         }
     }
 }
+
+/// MP pages/play/index.js:194-195 `STORY_VOICE_COLORS`: each inner voice of the story flow has its own colour (the dot
+/// and name of a `voice` block). The alternate names 进程 / 传感器 (`STORY_VOICE_ALT`) keep their voice's colour.
+enum CYStoryVoiceColor {
+    private static let table: [String: UInt32] = [
+        "规矩": 0xB9A7FF, "窗外": 0x5CD6C8, "心": 0xFF9F80, "精密": 0x7EB6FF, "咔哒": 0xFF6B6B,
+        "进程": 0xB9A7FF, "传感器": 0x5CD6C8,
+    ]
+    static func color(for speaker: String) -> Color? {
+        table[speaker.trimmingCharacters(in: .whitespacesAndNewlines)].map { CYRGB(hex: $0).swiftUIColor }
+    }
+}

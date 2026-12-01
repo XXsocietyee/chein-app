@@ -13,11 +13,24 @@ import SwiftUI
     var stats: [CYStoryStat] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // MP utils/chapter-flip-data.js:63 kicker 「第 N 章 / 共 M 章」; the opening chapter (number 0) is 「序章」 (index.js:4863).
             if let number, let total {
-                Text("play.nr2.reader.chapter \(number) \(total)")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .monospacedDigit()
+                Group {
+                    if number == 0 { Text("chapterFlip.prologue") } else { Text("chapterFlip.meta \(number) \(total)") }
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
+                .monospacedDigit()
             }
+            if let title, !title.isEmpty {
+                Text(verbatim: title).font(.largeTitle.bold())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if let opening, !opening.isEmpty {
+                Text(verbatim: opening).font(.body).italic().foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // MP chapter-flip/index.wxml:30-38 order: kicker → title → desc → stats.
             if !stats.isEmpty {
                 HStack(spacing: CYSpacing.lg) {
                     ForEach(stats.filter { $0.value != nil }) { stat in
@@ -28,15 +41,6 @@ import SwiftUI
                         .accessibilityElement(children: .combine)
                     }
                 }
-            }
-            if let title, !title.isEmpty {
-                Text(verbatim: title).font(.largeTitle.bold())
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            if let opening, !opening.isEmpty {
-                Text(verbatim: opening).font(.body).italic().foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -106,13 +110,25 @@ import SwiftUI
     }
 }
 
-/// Inner voice / voice-over: italic, secondary. No card.
+/// Inner voice / voice-over: italic, no card. MP index.wxml:318-321: a glowing dot and the name in the voice's colour.
 @MainActor struct NR2VoiceText: View {
     let speaker: String
     let text: String
+    var color: Color? = nil
+    static func color(for speaker: String) -> Color? { CYStoryVoiceColor.color(for: speaker) }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if !speaker.isEmpty { Text(verbatim: speaker).font(.caption).foregroundStyle(.secondary) }
+            if !speaker.isEmpty {
+                HStack(spacing: 6) {
+                    if let color {
+                        Circle().fill(color).frame(width: 6, height: 6)
+                            .shadow(color: color.opacity(0.8), radius: 3)
+                            .accessibilityHidden(true)
+                    }
+                    Text(verbatim: speaker).font(.caption)
+                        .foregroundStyle(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.secondary))
+                }
+            }
             Text(verbatim: text).font(.body).italic()
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -128,6 +144,9 @@ import SwiftUI
     let done: Int
     let total: Int
     let nextTitle: String?
+    /// MP chapter-flip-data.js:46 kicker 「第 N 章完成」 and the chapter title (chapter-flip/index.wxml:17-18); nil hides each.
+    var number: Int? = nil
+    var title: String? = nil
     /// MP chapter-flip-data.js:51-57: 用时, 本章得分 (scored chapters only) and the chapter reward; nil hides each row.
     var elapsed: String? = nil
     var puzzleScore: Int? = nil
@@ -135,6 +154,27 @@ import SwiftUI
     let onContinue: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if number != nil || !(title ?? "").isEmpty {
+                HStack(alignment: .center, spacing: 12) {
+                    // MP chapter-flip/index.wxml:12 success mark (the r1 end card's seal and check, system size).
+                    ZStack {
+                        Image(systemName: "seal.fill").font(.title).foregroundStyle(.tint)
+                        Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.background)
+                    }
+                    .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let number, number > 0 {
+                            Text("chapterFlip.complete \(number)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        if let title, !title.isEmpty {
+                            Text(verbatim: title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("chapterFlip.end.kicker")
+            }
             if let closing, !closing.isEmpty {
                 Text(verbatim: closing).font(.body).italic().foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -143,7 +183,8 @@ import SwiftUI
             Divider()
             if let elapsed { LabeledContent("chapterFlip.stat.time") { Text(verbatim: elapsed).monospacedDigit() } }
             if let puzzleScore { LabeledContent("chapterFlip.stat.chapterScore") { Text(verbatim: String(puzzleScore)).monospacedDigit() } }
-            LabeledContent("play.nr2.reader.stopsDone") {
+            // MP chapter-flip-data.js:54 row label 「站」.
+            LabeledContent("chapterFlip.stat.stops") {
                 Text("play.nr2.route.progressValue \(done) \(total)").monospacedDigit()
             }
             if let reward, !reward.isEmpty {
