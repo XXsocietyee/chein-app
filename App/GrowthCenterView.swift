@@ -92,8 +92,9 @@ extension RootTabSwitch {
             }
         }
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).cyDomainPageBackground()
+        .cyPlainPlayer()
         // MP onPullDownRefresh: pull to read again, like the toolbar refresh.
-        .refreshable { await load() }
+        .refreshable { CYHaptics.impactLight.play(); await load() }
         .appNavigationTitle("growth.title")
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
@@ -123,6 +124,7 @@ extension RootTabSwitch {
                     leading: person(fallbackName: board.me.nickname),
                     trailing: HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
                         GrowthCenterInteger(value: board.me.score).cyText(.data2XL)
+                            .cyNumericRoll(Double(board.me.score ?? 0))
                             .foregroundStyle(palette.textPrimary)
                             .cyWrapText()
                         // G8-C: MP growthcenter index.js:391 unit is 'EXP' / '积分'.
@@ -295,7 +297,7 @@ extension RootTabSwitch {
                                       loading: model.isLoading, hasIssue: model.issue(key: key) != nil || model.value(key: key)?.center.issue != nil) else { return }
                             badgeExploreConsumed = true; badgePresentationID = UUID()
                             onExploreHome()
-                        }.buttonStyle(.bordered).frame(minHeight: 44)
+                        }.buttonStyle(.cy(.secondary)).frame(minHeight: 44)
                             .disabled(badgeExploreConsumed || !badgeVisible || scenePhase != .active)
                             .accessibilityIdentifier("growthExplore.badges.openHome")
                     }

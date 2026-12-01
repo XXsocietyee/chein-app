@@ -123,7 +123,7 @@ struct ClubManagedProjectPermissions: Equatable {
                 sessionPicker(picker)
                     .presentationDetents([.medium, .large])
             }
-            .confirmationDialog(Text("club.projects.sessionTools"), isPresented: toolDialogShown, titleVisibility: .visible) {
+            .cyDialogSheet(Text("club.projects.sessionTools"), isPresented: toolDialogShown, titleVisibility: .visible) {
                 if let target = toolTarget {
                     ForEach(permissions.tools) { tool in
                         Button(toolTitle(tool)) { openTool(tool, target: target) }
@@ -145,7 +145,7 @@ struct ClubManagedProjectPermissions: Equatable {
                 Label("club.projects.loadFailed", systemImage: "exclamationmark.triangle")
             } actions: { CYStateActions {
                 Button("action.reload", action: onRetry)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
             } }
             .accessibilityIdentifier("club.projects.failed")
         case .ready:
@@ -172,7 +172,7 @@ struct ClubManagedProjectPermissions: Equatable {
                 Label("club.projects.empty", systemImage: "folder")
             } actions: { CYStateActions {
                 Button("club.detail.events.publish", action: onPublish)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
             } }
             .accessibilityIdentifier("club.projects.empty")
         } else {
@@ -205,7 +205,7 @@ struct ClubManagedProjectPermissions: Equatable {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityIdentifier("club.projects.row.\(project.id)")
             HStack {
                 if project.showsDirector {
@@ -216,8 +216,7 @@ struct ClubManagedProjectPermissions: Equatable {
                     .accessibilityIdentifier("club.projects.tools.\(project.id)")
                 if busyTopicID == project.id { ProgressView() }
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.cy(.text, fullWidth: false))
             .disabled(busyTopicID != nil)
         }
         .contextMenu {

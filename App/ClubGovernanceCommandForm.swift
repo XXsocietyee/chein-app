@@ -185,7 +185,7 @@ import SwiftUI
         .navigationTitle(ClubOpsEventFormCopy.title(route)).navigationBarTitleDisplayMode(.inline)
         // mp-club r3 C-07b (MP event-ops wxml:278-281 `cy-modal compact`): a centered confirm with the MP title, one
         // content line and 再想想 / 取消本场 (danger), no top bar and no swipe-away, so a system alert, not a sheet.
-        .alert(Text("clubOpsEvent.cancel.confirmTitle", tableName: "ClubOpsEvent"),
+        .cyDialogSheet(Text("clubOpsEvent.cancel.confirmTitle", tableName: "ClubOpsEvent"),
                isPresented: Binding(get: { cancelConfirmReview != nil }, set: { if !$0 { cancelConfirmReview = nil } })) {
             Button(role: .cancel) { cancelConfirmReview = nil } label: { Text("clubOpsEvent.cancel.keep", tableName: "ClubOpsEvent") }
             Button(role: .destructive) {
@@ -217,7 +217,7 @@ import SwiftUI
             }
         } }
         .interactiveDismissDisabled(dirty || busy || locked)
-        .confirmationDialog(Text(verbatim: appLocalized("club.gov.discardTitle", locale: locale)), isPresented: $showDiscard, titleVisibility: .visible) {
+        .cyDialogSheet(Text(verbatim: appLocalized("club.gov.discardTitle", locale: locale)), isPresented: $showDiscard, titleVisibility: .visible) {
             Button(role: .destructive) {
                 showDiscard = false; retirePresentation(); coordinator.cancelReview(); dismiss()
             } label: { Text(verbatim: appLocalized("club.gov.discard", locale: locale)) }
@@ -688,7 +688,7 @@ import SwiftUI
                 Label("club.notify.refresh", systemImage: "arrow.clockwise")
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.cy(.text, fullWidth: false))
         .font(.footnote)
         .textCase(nil)
         .disabled(campaignRefreshing || busy)
@@ -953,7 +953,7 @@ import SwiftUI
         }
     }
     private func flagRow(_ key: String) -> some View {
-        Toggle(LocalizedStringKey("club.gov.field." + key), isOn: flagBinding(key)).accessibilityIdentifier("club.gov.input." + key)
+        Toggle(LocalizedStringKey("club.gov.field." + key), isOn: flagBinding(key)).tint(CYDS.Tone.success).accessibilityIdentifier("club.gov.input." + key)
     }
     private func textBinding(_ key: String) -> Binding<String> { Binding(get: { draft.text[key] ?? "" }, set: { draft.text[key] = $0; dirty = true; review = nil; coordinator.cancelReview() }) }
     private func flagBinding(_ key: String) -> Binding<Bool> { Binding(get: { draft.flags[key] ?? false }, set: { draft.flags[key] = $0; dirty = true; review = nil; coordinator.cancelReview() }) }

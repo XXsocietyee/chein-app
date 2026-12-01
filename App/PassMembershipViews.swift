@@ -732,7 +732,7 @@ struct PassKeyFrames: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     // Round 4 flow (reveal/index.js `onSkip` → `_go`): 跳过 leaves the reveal for the same page as the
                     // CTA (membership, or the library after a paid order). With no destination bound it ends the intro.
-                    Button("mp.reveal.skip") { skip() }.accessibilityIdentifier("passReveal.skip")
+                    CYTextPill("mp.reveal.skip") { skip() }.accessibilityIdentifier("passReveal.skip")
                 }
             }
         }
@@ -788,7 +788,8 @@ struct PassKeyFrames: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { goldWash }
-        .environment(\.colorScheme, .dark)
+        .cyPlainPlayer()
+        .cyHaptic(.impactLight, trigger: step >= 8, where: CYHapticTransition.turnedOn)
         // B-PR-05: only the toolbar 跳过 skips; the stage has no tap/drag skip and no press dim.
     }
 

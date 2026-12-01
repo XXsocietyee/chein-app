@@ -169,7 +169,7 @@ struct TeamMemberRow: View {
                 }
                 Text(member.isCaptain ? "team.member.captain" : member.role == 0 ? "team.member.player" : "team.member.unknownRole").font(.subheadline).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if let remove { Button("team.remove", role: .destructive, action: remove).accessibilityLabel(member.name.isEmpty ? G1TJ.text("g1tj.team.removeUnnamed") : G1TJ.text("g1tj.team.removeMember \(member.name)")).accessibilityIdentifier("team.remove.\(member.id)") }
+            if let remove { Button("team.remove", role: .destructive, action: remove).foregroundStyle(CYDS.Tone.danger).accessibilityLabel(member.name.isEmpty ? G1TJ.text("g1tj.team.removeUnnamed") : G1TJ.text("g1tj.team.removeMember \(member.name)")).accessibilityIdentifier("team.remove.\(member.id)") }
         }
     }
 }

@@ -35,8 +35,7 @@ struct WeChatAppAuthSection: View {
                 Label("auth.wechat.signIn", systemImage: "bubble.left.and.bubble.right")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .disabled(!model.coordinator.canStart)
             .accessibilityIdentifier("auth.wechat.signIn")
             .accessibilityHint(Text("auth.wechat.hint"))
@@ -53,7 +52,7 @@ struct WeChatAppAuthSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 ProgressView("auth.wechat.working")
                 Button("action.cancel") { model.coordinator.cancel() }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("auth.wechat.cancel")
             }
@@ -81,7 +80,7 @@ struct LinkedMiniProgramAccountNoteModifier: ViewModifier {
                         Image(systemName: "xmark")
                             .frame(minWidth: 44, minHeight: 44)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .accessibilityLabel(Text("auth.wechat.linkedMiniProgram.dismiss"))
                     .accessibilityIdentifier("auth.wechat.linkedMiniProgram.dismiss")
                 }

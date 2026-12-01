@@ -118,7 +118,7 @@ typealias NativeChannelNotificationScreenOperation = @MainActor (NativeChannelNo
             }
             if model.unreadIssue { Text(c("unreadIssue")) }
         }
-        .confirmationDialog(c("recovery.confirm"), isPresented: $retryConfirmation, titleVisibility: .visible) {
+        .cyDialogSheet(c("recovery.confirm"), isPresented: $retryConfirmation, titleVisibility: .visible) {
             Button(c("recovery.checkAndRetry")) { run { await $0.retryOriginal() } }
             Button(c("cancel"), role: .cancel) {}
         }
@@ -279,7 +279,7 @@ enum NativeChannelNotificationCopy {
                 .accessibilityIdentifier("notification.save")
                 .accessibilityLabel(Text(verbatim: c("editor.save")))
         }
-        .confirmationDialog(c("editor.confirmSave"), isPresented: $saveConfirmation, titleVisibility: .visible) {
+        .cyDialogSheet(c("editor.confirmSave"), isPresented: $saveConfirmation, titleVisibility: .visible) {
             Button(c("save")) {
                 let intent = draft, version = preference.version
                 perform { await $0.save(intent, expectedVersion: version) }

@@ -75,7 +75,7 @@ import SwiftUI
                         Label(localized(issue), systemImage: "exclamationmark.triangle")
                     } actions: { CYStateActions {
                         Button(localized(flow.paginationFailed ? "friendDirectory.retryPage" : "friendDirectory.refresh")) { Task { await flow.retry() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .disabled(flow.busy)
                     } }
                     .accessibilityIdentifier("friendDirectory.issue")
@@ -160,7 +160,7 @@ import SwiftUI
                     }.accessibilityIdentifier("friendDirectory.group")
                     Toggle(isOn: Binding(get: { flow.filter.starredOnly }, set: { value in
                         var filter = flow.filter; filter.starredOnly = value; Task { await flow.select(filter) }
-                    })) { text("friendDirectory.starredOnly") }.accessibilityIdentifier("friendDirectory.starredOnly")
+                    })) { text("friendDirectory.starredOnly") }.tint(CYDS.Tone.success).accessibilityIdentifier("friendDirectory.starredOnly")
                 } label: {
                     Label { text("d7.friendDirectory.filter") } icon: {
                         Image(systemName: filterActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
@@ -343,7 +343,7 @@ import SwiftUI
                         Label(localized(issue), systemImage: "exclamationmark.triangle")
                     } actions: { CYStateActions {
                         Button(localized("friendDirectory.refresh")) { Task { await flow.load() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .disabled(flow.busy)
                     } }
                     .accessibilityIdentifier("friendDirectory.detailIssue")

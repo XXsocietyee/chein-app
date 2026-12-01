@@ -113,7 +113,7 @@ import SwiftUI
                     }
                 }
                 .refreshable { await flow.refresh() }
-                .confirmationDialog(appLocalized("d7.channelModeration.retryTitle", locale: locale), isPresented: $retryConfirmation, titleVisibility: .visible) {
+                .cyDialogSheet(appLocalized("d7.channelModeration.retryTitle", locale: locale), isPresented: $retryConfirmation, titleVisibility: .visible) {
                     Button(appLocalized("d7.channelModeration.retry", locale: locale), role: .destructive) {
                         Task { await flow.retryOriginal() }
                     }

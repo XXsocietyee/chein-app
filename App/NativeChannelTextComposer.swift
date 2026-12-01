@@ -42,7 +42,7 @@ import SwiftUI
                                 Label { Text("channelText.cancelReply", tableName: "NativeChannelText") } icon: { Image(systemName: "xmark.circle.fill") }
                                     .labelStyle(.iconOnly).foregroundStyle(.secondary)
                                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                            }.buttonStyle(.borderless)
+                            }.buttonStyle(.plain)
                         }
                         if coordinator.quotedMessageID != nil && !coordinator.quoteDraftIsCurrent {
                             Text("channelText.replyUnavailable", tableName: "NativeChannelText").cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).fixedSize(horizontal: false, vertical: true)
@@ -73,7 +73,7 @@ import SwiftUI
                                     // Quiet while there is nothing to send; the accent returns with text.
                                     .foregroundStyle(draftIsEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .disabled(!coordinator.quoteDraftIsCurrent || draftIsEmpty || draft.utf8.count > 16 * 1024)
                             .accessibilityIdentifier("channel.text.send")
                         }
@@ -101,7 +101,7 @@ import SwiftUI
                             }.accessibilityIdentifier("channel.text.retryOriginal")
                         }
                     }
-                    .buttonStyle(.bordered).cyText(.button)
+                    .buttonStyle(.cy(.secondary)).cyText(.button)
                 }
             } else {
                 Text("channelText.unavailable", tableName: "NativeChannelText").fixedSize(horizontal: false, vertical: true).cyText(.bodyCompact).foregroundStyle(.secondary)

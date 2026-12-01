@@ -99,7 +99,7 @@ private func ncmLoading() -> some View {
                                     if model.canCreate {
                                         CYStateActions {
                                             Button { creates = true } label: { ncmText("create") }
-                                                .buttonStyle(.borderedProminent)
+                                                .buttonStyle(.cy(.primary, fullWidth: false))
                                                 .accessibilityIdentifier("ncm.empty.create")
                                         }
                                     }
@@ -118,7 +118,7 @@ private func ncmLoading() -> some View {
                                 Label { ncmText("d7.channelManage.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
                             } actions: { CYStateActions {
                                 Button { Task { await model.loadDirectory() } } label: { ncmText("refresh") }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.cy(.secondary, fullWidth: false))
                                     .accessibilityLabel(ncmText("refresh"))
                             } }
                         }
@@ -181,7 +181,7 @@ private func ncmLoading() -> some View {
                         Menu {
                             Toggle(isOn: Binding(get: { model.showingOwnHidden }, set: { value in Task { await model.loadDirectory(showOwnHidden: value) } })) {
                                 ncmText("d7.channelManage.showHidden")
-                            }
+                            }.tint(CYDS.Tone.success)
                             .disabled(model.busy)
                         } label: { Label { ncmText("d7.channelManage.more") } icon: { Image(systemName: "ellipsis.circle") } }
                         .accessibilityLabel(ncmText("d7.channelManage.more"))
@@ -440,7 +440,7 @@ private func ncmLoading() -> some View {
                                 Label { ncmText("d7.channelManage.channelLoadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
                             } actions: { CYStateActions {
                                 Button { Task { await model.loadDetail(channelID) } } label: { ncmText("refresh") }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.cy(.secondary, fullWidth: false))
                                     .accessibilityLabel(ncmText("refresh"))
                             } }
                         }

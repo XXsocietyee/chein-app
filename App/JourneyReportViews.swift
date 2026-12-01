@@ -236,9 +236,7 @@ struct JourneyRankBoardView: View {
                         .cyText(.label)
                         .frame(minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(scopeInMore ? nil : Color.secondary)
+                    .buttonStyle(.cy(scopeInMore ? .primary : .secondary, fullWidth: false))
                     .accessibilityIdentifier("rankBoard.more")
                 }
             }
@@ -277,10 +275,11 @@ struct JourneyRankBoardView: View {
                 }
                 .navigationTitle(Text("mp.rank.moreTitle"))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button { moreShown = false } label: { Label("action.close", systemImage: "xmark") }.labelStyle(.iconOnly) } }
             }
             .cySheet(detents: [.medium])
         }
+        .cyHaptic(.selection, trigger: state.scope)
+        .cyHaptic(.selection, trigger: state.period)
         .cyDomainScreen(.player)
     }
 
@@ -320,7 +319,7 @@ struct JourneyRankBoardView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, CYSpacing.md)
         .onAppear {
-            withAnimation(CYMotion.resolve(CYMotion.celebrate.delay(CYMotion.Delay.beat), reduceMotion: reduceMotion)) { heroOn = true }
+            withAnimation(CYMotion.resolve(CYMotion.seal.delay(0.12), reduceMotion: reduceMotion)) { heroOn = true }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: heroOn) { _, on in on && !reduceMotion }
     }
@@ -442,6 +441,8 @@ enum JourneyFeedbackState: Equatable {
             // Reload once the shared sign-in sheet closes (MP onShow re-reads after login).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
             .mpParityRouteDestination($route)
+            // G11: the report is plain player black, also when it is opened from theme play.
+            .cyPlainPlayer()
     }
 }
 
@@ -515,7 +516,6 @@ struct JourneyReportView: View {
                     .background(CYNight.ink0)
                     .navigationTitle(Text("mp.rank.title"))
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button { rankShown = false } label: { Label("action.close", systemImage: "xmark") }.labelStyle(.iconOnly) } }
             }
             .cySheet()
             .onAppear(perform: onLoadRank)
@@ -526,7 +526,6 @@ struct JourneyReportView: View {
                     .background(CYNight.ink0)
                     .navigationTitle(Text("mp.report.memory"))
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button { memoryShown = false } label: { Label("action.close", systemImage: "xmark") }.labelStyle(.iconOnly) } }
             }
             .cySheet()
             .onAppear(perform: onLoadMemory)
@@ -612,7 +611,7 @@ struct JourneyReportView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .refreshable { onRetry() }
+        .cyRefreshable { onRetry() }
         .safeAreaInset(edge: .bottom) {
             if report.finished {
                 MPBottomBar {
@@ -880,6 +879,10 @@ extension JourneySettleBinding {
             .task { binding.load() }
             // Reload once the shared sign-in sheet closes (MP onShow re-reads after login).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
+            // G11: settlement, ranking, rating and share are plain player black, never the route look.
+            .cyPlainPlayer()
+            // G11 §6.10: the screen edge glow marks the settlement moment (refs-1201/edgeglow.jpg).
+            .motionR2EdgeGlowOnAppear()
     }
 }
 
@@ -1056,7 +1059,7 @@ struct JourneySettleView: View {
             posterSaver.notice = nil
         }
         .cyToast(verbatimMessage: $posterToast, tone: posterToastTone)
-        .alert(Text("g5j.settle.photosTitle", tableName: G5J.table), isPresented: $posterSaver.permissionPrompt) {
+        .cyDialogSheet(Text("g5j.settle.photosTitle", tableName: G5J.table), isPresented: $posterSaver.permissionPrompt) {
             Button { posterSaver.openSettings() } label: { G5J.text("g5j.settle.openSettings") }
             Button(role: .cancel) { posterSaver.dropPending() } label: { G5J.text("g5j.settle.notNow") }
         } message: {
@@ -1089,8 +1092,7 @@ struct JourneySettleView: View {
                 } label: {
                     Text("mp.settle.toShare").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("journeySettle.thanks.share")
             }
             .padding(24)
@@ -1300,9 +1302,8 @@ struct JourneySettleView: View {
                         } label: {
                             Label { Text(Self.tagKeys[index]) } icon: { if on { Image(systemName: "checkmark") } }
                         }
-                        // N-JOURNEY-3 (r10): system bordered capsule buttons; selected = accent tint + checkmark.
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
-                        .tint(on ? CYColor.brand : Color.secondary)
+                        // N-JOURNEY-3 (r10): DS pill buttons; selected = primary + checkmark.
+                        .buttonStyle(.cy(on ? .primary : .secondary, fullWidth: false))
                         .accessibilityAddTraits(on ? [.isSelected] : [])
                         .accessibilityIdentifier("journeySettle.tag.\(index)")
                     }
@@ -1336,6 +1337,7 @@ struct JourneySettleView: View {
                 Text("mp.settle.share.story").tag(ShareKind.story)
             } label: { Text("mp.settle.share.kind") }
             .cyAdaptiveSegmented()
+            .cyHaptic(.selection, trigger: shareKind)
             .accessibilityIdentifier("journeySettle.shareKind")
             JourneyShareCard(report: report, topicName: topicName, story: shareKind == .story, medalImage: medalImage)
                 .frame(maxWidth: shareKind == .story ? 260 : .infinity)
@@ -1346,7 +1348,7 @@ struct JourneySettleView: View {
                     icon: { Image(systemName: "square.and.arrow.down") }
                     .frame(minHeight: CYSpacing.minTouchTarget)
             }
-            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+            .buttonStyle(.cy(.secondary))
             .disabled(posterSaver.busy)
             .accessibilityLabel(G5J.text("g5j.settle.savePoster"))
             .accessibilityIdentifier("journeySettle.savePoster")
@@ -1755,8 +1757,7 @@ struct JourneyShareCard: View {
         } label: {
             Text("mp.common.share").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.cy(.primary))
         .disabled(issuing)
         .accessibilityIdentifier(identifier)
         .sheet(item: $shared) { link in

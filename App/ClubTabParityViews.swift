@@ -196,7 +196,7 @@ struct ClubEditFactsSection: View {
                     }
                     .accessibilityIdentifier("club.ops.facts.error")
                     Button("club.ops.edit.reload") { Task { await load(readBody) } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("club.ops.facts.reload")
                 case .empty?, .unknown?, .ready?:
                     if let page {

@@ -103,8 +103,9 @@ import SwiftUI
             }
         }
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).cyDomainPageBackground()
+        .cyPlainPlayer()
         // MP onPullDownRefresh: pull to read again, like the toolbar refresh.
-        .refreshable { await load() }
+        .refreshable { CYHaptics.impactLight.play(); await load() }
         .appNavigationTitle("growth.board.title")
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()

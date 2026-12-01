@@ -175,7 +175,7 @@ import SwiftUI
                 CouponManagementDetailView(model: model, id: item.id, scope: scope)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("action.done") { detailItem = nil }
+                            CYTextPill("action.done") { detailItem = nil }
                                 .accessibilityIdentifier("couponManagement.detail.done")
                         }
                     }
@@ -372,7 +372,6 @@ private struct CouponManagementDetailItem: Identifiable {
             if page.phase == .ready, model.core.review == nil {
                 // System bottom bar (toolbar material) with the one prominent action.
                 VStack(spacing: 0) {
-                    Divider()
                     let isAX = dynamicTypeSize.isAccessibilitySize
                     let layout = isAX ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
                     layout {

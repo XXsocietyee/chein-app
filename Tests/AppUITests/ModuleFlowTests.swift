@@ -57,7 +57,7 @@ final class ModuleFlowTests: XCTestCase {
     }
     private func chooseClubMemberAction(_ id: String, label: String,
                                         file: StaticString = #filePath, line: UInt = #line) {
-        let sheet = app.sheets.firstMatch
+        let sheet = app.otherElements["cy.dialogSheet"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 5), app.debugDescription, file: file, line: line)
         let matches = sheet.buttons.matching(identifier: id)
         XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 5), app.debugDescription, file: file, line: line)
@@ -74,7 +74,7 @@ final class ModuleFlowTests: XCTestCase {
         leaf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
     private func cancelClubMemberChoice(file: StaticString = #filePath, line: UInt = #line) {
-        let sheet = app.sheets.firstMatch
+        let sheet = app.otherElements["cy.dialogSheet"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 5), app.debugDescription, file: file, line: line)
         if app.popovers.firstMatch.exists {
             // Adaptive confirmation popovers have an outside dismissal region, not a Cancel row.

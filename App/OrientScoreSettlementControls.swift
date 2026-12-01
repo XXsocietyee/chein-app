@@ -171,14 +171,14 @@ import QuestifyCore
                         Button { Task { await model.recover() } } label: {
                             Text("orientScore.pending.recover").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .disabled(model.busy)
                         .accessibilityIdentifier("orientScore.pending.recover")
                         if model.needsManualReview {
                             Button { confirmManual = true } label: {
                                 Text("orientScore.pending.manual").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                             .disabled(model.busy)
                             .accessibilityIdentifier("orientScore.pending.manual")
                         }
@@ -186,7 +186,7 @@ import QuestifyCore
                             Button { confirmResume = true } label: {
                                 Text("orientScore.pending.resume").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                             .disabled(model.busy)
                             .accessibilityIdentifier("orientScore.pending.resume")
                         }
@@ -194,13 +194,13 @@ import QuestifyCore
                 }
             }
             .accessibilityElement(children: .contain)
-            .confirmationDialog("orientScore.resume.confirmTitle", isPresented: $confirmResume, titleVisibility: .visible) {
+            .cyDialogSheet("orientScore.resume.confirmTitle", isPresented: $confirmResume, titleVisibility: .visible) {
                 Button("orientScore.pending.resume") { Task { await model.resumeSync() } }
                 Button("common.cancel", role: .cancel) {}
             } message: {
                 Text("orientScore.resume.confirmMessage")
             }
-            .confirmationDialog("orientScore.manual.confirmTitle", isPresented: $confirmManual, titleVisibility: .visible) {
+            .cyDialogSheet("orientScore.manual.confirmTitle", isPresented: $confirmManual, titleVisibility: .visible) {
                 Button("orientScore.manual.confirm") { Task { await model.requestManualReview() } }
                 Button("common.cancel", role: .cancel) {}
             } message: {

@@ -334,7 +334,7 @@ struct ClubPostImageSectionView: View {
                     } label: {
                         Label("club.community.replaceImage", systemImage: "arrow.triangle.2.circlepath")
                     }
-                    .buttonStyle(.borderless).labelStyle(.iconOnly)
+                    .buttonStyle(.plain).labelStyle(.iconOnly)
                     .disabled(bridge.isBusy || uploading)
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityIdentifier("club.community.replaceImage.\(index)")
@@ -344,7 +344,7 @@ struct ClubPostImageSectionView: View {
                 } label: {
                     Label("club.community.removeImage", systemImage: "xmark.circle")
                 }
-                .buttonStyle(.borderless).labelStyle(.iconOnly)
+                .buttonStyle(.plain).labelStyle(.iconOnly)
                 .frame(minWidth: 44, minHeight: 44)
                 .accessibilityIdentifier("club.community.removeImage.\(index)")
             }
@@ -390,7 +390,7 @@ struct ClubPostImageSectionView: View {
                     } label: {
                         Label("club.community.replaceImage", systemImage: "arrow.triangle.2.circlepath")
                     }
-                    .buttonStyle(.borderless).labelStyle(.iconOnly)
+                    .buttonStyle(.plain).labelStyle(.iconOnly)
                     .disabled(bridge.isBusy || uploading)
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityIdentifier("club.community.replaceLocalImage.\(candidate.id.uuidString)")
@@ -400,7 +400,7 @@ struct ClubPostImageSectionView: View {
                 } label: {
                     Label("club.community.removeImage", systemImage: "xmark.circle")
                 }
-                .buttonStyle(.borderless).labelStyle(.iconOnly)
+                .buttonStyle(.plain).labelStyle(.iconOnly)
                 .frame(minWidth: 44, minHeight: 44)
                 .accessibilityIdentifier("club.community.removeLocalImage.\(candidate.id.uuidString)")
             }

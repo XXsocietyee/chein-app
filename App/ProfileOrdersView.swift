@@ -254,7 +254,7 @@ struct ProfileOrdersView: View {
                     OrderLifecycleView(id: exit.id, coordinator: lifecycleCoordinator).id(lifecycleCoordinator.scope)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("action.done") { cardExit = nil }
+                                CYTextPill("action.done") { cardExit = nil }
                             }
                         }
                 }

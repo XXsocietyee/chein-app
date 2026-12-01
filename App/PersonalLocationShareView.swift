@@ -60,11 +60,11 @@ import SwiftUI
                         ForEach(PersonalLocationShareDisclosure.allCases, id: \.self) { disclosure in
                             Toggle(disclosureTitle(disclosure), isOn: Binding(
                                 get: { coordinator.acknowledgements.contains(disclosure) },
-                                set: { coordinator.acknowledge(disclosure, accepted: $0) }))
+                                set: { coordinator.acknowledge(disclosure, accepted: $0) })).tint(CYDS.Tone.success)
                         }
                         Toggle(localized("personalLocationShare.firstPermission"), isOn: Binding(get: { allowsFirstPermissionRequest }, set: { allowed in
                             cancelConfirmation(); allowsFirstPermissionRequest = allowed
-                        }))
+                        })).tint(CYDS.Tone.success)
                         CYPillButton(verbatim: localized("personalLocationShare.start")) {
                             confirmationTicket = coordinator.makeConfirmationTicket(displayedRecipientId: recipientId,
                                 presentationId: presentationId, allowsFirstPermissionRequest: allowsFirstPermissionRequest)
@@ -95,11 +95,13 @@ import SwiftUI
                                 Text(localized("personalLocationShare.retryStop"))
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                             }
+                            .foregroundStyle(CYDS.Tone.danger)
                         } else {
                             Button(role: .destructive) { Task { await coordinator.stop(requestKey: record.id) } } label: {
                                 Text(localized("personalLocationShare.stop"))
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                             }
+                            .foregroundStyle(CYDS.Tone.danger)
                         }
                     }.accessibilityElement(children: .contain)
                 }
@@ -128,6 +130,7 @@ import SwiftUI
                                 Text(localized("personalLocationShare.stopGrant"))
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                             }
+                            .foregroundStyle(CYDS.Tone.danger)
                         }
                     }
                 }
@@ -156,7 +159,7 @@ import SwiftUI
             }
         }
         // Native Form/navigation preserve safe areas and Dynamic Type; no fixed-height content cards.
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .cyHeroScreen()
         .task(id: recipientId) {
             if let recipientId { await coordinator.prepare(recipientId: recipientId) }
@@ -171,7 +174,7 @@ import SwiftUI
             coordinator.confirmationEntryDisappeared(presentationId: presentationId)
             cancelConfirmation()
         }
-        .confirmationDialog(localized("personalLocationShare.confirmTitle", confirmationTicket.map { String($0.recipientId) } ?? ""),
+        .cyDialogSheet(localized("personalLocationShare.confirmTitle", confirmationTicket.map { String($0.recipientId) } ?? ""),
             isPresented: presentsConfirmation, titleVisibility: .visible) {
             if let ticket = confirmationTicket {
                 Button(ticket.allowsFirstPermissionRequest ? localized("personalLocationShare.confirmFirstPermission") : localized("personalLocationShare.confirmExistingPermission")) {

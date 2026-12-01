@@ -942,7 +942,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             )
             if let sourceText, !sourceText.isEmpty {
                 Text(sourceText).accessibilityIdentifier("compliance.scope.document")
-                Toggle("compliance.scope.agree", isOn: $agreed)
+                Toggle("compliance.scope.agree", isOn: $agreed).tint(CYDS.Tone.success)
                 Button("compliance.scope.confirm") {
                     Task {
                         guard !busy, agreed else { return }; busy = true; defer { busy = false }

@@ -32,12 +32,12 @@ import SwiftUI
                 NavigationLink {
                     if let profile { ClubPostAuthorDestination(target: target, identity: identity, profile: profile, model: model) }
                 } label: { authorLabel }
-                .buttonStyle(.borderless).accessibilityHint("social.profile")
+                .buttonStyle(.plain).accessibilityHint("social.profile")
                 .accessibilityIdentifier("club.postAuthor.open.\(post.id)")
             } else if let author = post.authorMemberID, author > 0, let open = model.context.onAuthor {
                 // Retain explicit callback hosts without manufacturing a default callback.
                 Button { if sourceActive && currentPost { open(author) } } label: { authorLabel }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
             } else { authorLabel }
         }
         .onAppear { sourceActive = true }

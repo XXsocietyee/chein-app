@@ -319,6 +319,7 @@ enum JourneyLandingPhase: Equatable {
             // JLAND-r7-1: account switch re-reads stay here (landing onShow after the sign-in sheet closes).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
             .mpParityRouteDestination(Binding(get: { binding.route }, set: { binding.route = $0 }))
+            .cyPlainPlayer()
     }
 }
 
@@ -409,8 +410,7 @@ struct JourneyLandingView: View {
                                 }
                                 .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary))
                             .disabled(content.busy || content.claimDone)
                             .accessibilityIdentifier("journeyLanding.primary")
                             // Next round (motion): success when the claim lands, warning with the MP inline error.
@@ -470,7 +470,7 @@ struct JourneyDuoView: View {
                 }
             }
             .background { if seatNo != nil { Circle().fill(CYNight.lantern).frame(width: 72, height: 72) } }
-            .cyAnimation(CYMotion.morph, value: seatNo)
+            .cyAnimation(CYMotion.seal, value: seatNo)
         }
         .padding(.horizontal, CYSpacing.xl)
         .accessibilityHidden(true)
@@ -620,6 +620,7 @@ extension JourneySeatsBinding {
             // JSEAT-6: re-read once the shared sign-in sheet closes (MP onShow re-reads after login).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
             .mpParityRouteDestination(Binding(get: { binding.route }, set: { binding.route = $0 }))
+            .cyPlainPlayer()
     }
 }
 
@@ -783,7 +784,7 @@ struct JourneySeatsView: View {
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.vertical, CYSpacing.lg)
         }
-        .refreshable { onRetry() }
+        .cyRefreshable { onRetry() }
         .safeAreaInset(edge: .bottom) {
             if content.canGoToStart {
                 // Design hand-off r1 PL-03 / PL-42: the lobby starts with a 0.8 s hold on the one primary.
@@ -794,12 +795,12 @@ struct JourneySeatsView: View {
                     Button { confirmStart = true } label: {
                         Label("mp.seats.goStart", systemImage: "flag.fill").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("journeySeats.start")
                 }
             }
         }
-        .confirmationDialog(Text("mp.seats.goStart"), isPresented: $confirmStart, titleVisibility: .visible) {
+        .cyDialogSheet(Text("mp.seats.goStart"), isPresented: $confirmStart, titleVisibility: .visible) {
             Button("mp.seats.goStart") { onStart() }
         } message: {
             Text("mp.seats.holdCaption")
@@ -957,8 +958,7 @@ private struct JourneyInviteSheet: View {
                 Button { sharing = JourneySharedLink(url: url) } label: {
                     Label("mp.seats.invite.send", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("journeySeats.invite.send")
             } else if let error = content.actionError {
                 MPInlineError(text: Text(verbatim: error))
@@ -973,7 +973,7 @@ private struct JourneyInviteSheet: View {
                 ShareLink(item: inviteImage, preview: SharePreview(Text("mp.seats.invite.fallbackTitle"), image: inviteImage)) {
                     Label("gap.team.saveInviteImage", systemImage: "photo").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered).controlSize(.large)
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("journeySeats.invite.saveImage")
             }
             Button("action.close") { dismiss() }.frame(minHeight: CYSpacing.minTouchTarget)
@@ -1089,6 +1089,7 @@ enum JourneyPromoPhase: Equatable {
         JourneyPromoView(phase: binding.phase, onRetry: { binding.load() }, onSignIn: { binding.signIn() }).task { binding.load() }
             // Reload once the shared sign-in sheet closes (MP onShow re-reads after login).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
+            .cyPlainPlayer()
     }
 }
 
@@ -1116,7 +1117,7 @@ struct JourneyPromoView: View {
                 // N-JOURNEY-1 (r10): an inset-grouped List; each MP card is a Section (MP subpackageJourney/pages/promo).
                 List { ready(content) }
                     .listStyle(.insetGrouped)
-                    .refreshable { onRetry() }
+                    .cyRefreshable { onRetry() }
             }
         }
         .cyPageTitle("mp.promo.title")

@@ -270,7 +270,7 @@ private struct PassportRollingCount: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cy(.secondary))
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier(id)
     }
@@ -341,7 +341,7 @@ private struct PassportRollingCount: View {
         Group {
             if let onOpenStamps {
                 Button(action: onOpenStamps) { picture }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(label)
                     .accessibilityAddTraits(.isButton)
@@ -370,7 +370,7 @@ private struct PassportRollingCount: View {
         Group {
         if let open = openStamp {
             Button { open(CYPassportStampSelection(index: index, earned: earned)) } label: { seal }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .frame(width: size, height: size)
                 .contentShape(Circle())
                 .accessibilityElement(children: .ignore)
@@ -463,7 +463,7 @@ private struct PassportRollingCount: View {
     /// "See all" link under a block: one tap from the Passport root to the full list.
     private func openRow(_ title: LocalizedStringKey, id: String, perform: @escaping () -> Void) -> some View {
         Button(title, action: perform)
-            .buttonStyle(.borderless)
+            .buttonStyle(.cy(.text, fullWidth: false))
             .accessibilityIdentifier(id)
     }
 }

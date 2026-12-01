@@ -59,7 +59,8 @@ class ClubHostApplicationMaterialsContracts(unittest.TestCase):
     def test_rows_never_own_sheet_or_leave_lifecycle(self):
         rows = self.source.split('struct ClubHostApplicationMaterialsRows', 1)[1].split('struct ClubHostApplicationMaterialsOwner', 1)[0]
         for term in ['@State', '.cySheet(', '.onDisappear', 'model.retire(']: self.assertNotIn(term, rows)
-        self.assertIn('.buttonStyle(.borderless).accessibilityElement(children: .contain)', rows)
+        # G11: plain replaces the system borderless style; each control keeps its own hit region.
+        self.assertIn('.buttonStyle(.plain).accessibilityElement(children: .contain)', rows)
 
     def test_actual_departure_is_distinct_from_modal_cover(self):
         self.assertIn('if let attachment = hostMaterials.attachment', self.form)

@@ -7,7 +7,7 @@ class ClubCustomerPopoverContractTests(unittest.TestCase):
     def test_choice_uses_unique_native_leaf_scoped_to_real_sheet(self):
         source = (ROOT / 'Tests/AppUITests/ModuleFlowTests.swift').read_text()
         helper = source.split('private func chooseClubMemberAction(', 1)[1].split('private func cancelClubMemberChoice', 1)[0]
-        for token in ['app.sheets.firstMatch', 'sheet.buttons.matching(identifier: id)', 'leaves.count == 1',
+        for token in ['app.otherElements["cy.dialogSheet"]', 'sheet.buttons.matching(identifier: id)', 'leaves.count == 1',
                       'descendants(matching: .button).count == 0', 'snapshot.label == label', 'snapshot.isEnabled',
                       'leaf.isHittable', 'sheet.frame.contains(snapshot.frame)', 'app.frame.insetBy(dx: 4, dy: 4).contains(snapshot.frame)']:
             self.assertIn(token, helper)

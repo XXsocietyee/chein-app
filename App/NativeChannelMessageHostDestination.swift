@@ -45,7 +45,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("d7.channelChat.openFailed", systemImage: "bubble.left")
                 } actions: { CYStateActions {
-                    Button("messaging.retry") { resume() }.buttonStyle(.bordered)
+                    Button("messaging.retry") { resume() }.buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
             }
         }
@@ -89,7 +89,7 @@ import SwiftUI
                 }
             }
         }
-        .alert(Text("message.unavailable", tableName: "NativeChannelMessage"), isPresented: $unavailable) {
+        .cyDialogSheet(Text("message.unavailable", tableName: "NativeChannelMessage"), isPresented: $unavailable) {
             Button { unavailable = false } label: { Text(verbatim: appLocalized("d7.channelChat.ok", locale: locale)) }
         }
         .privacySensitive()

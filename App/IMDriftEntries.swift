@@ -114,7 +114,7 @@ extension EnvironmentValues {
                             .frame(minHeight: CYSpacing.minTouchTarget)
                             .contentShape(Rectangle())
                     }
-                        .font(.caption).buttonStyle(.borderless)
+                        .font(.caption).buttonStyle(.plain)
                         .accessibilityIdentifier("im.coopStrip.inviteReminder.settings")
                         .accessibilityLabel(Text("d7.notifyPermission.settings"))
                         .accessibilityValue(Text(LocalizedStringKey(presentation == .unknown ? "mpd.im.inviteReminder.unknownLabel" : "mpd.im.inviteReminder.denied")))
@@ -134,7 +134,7 @@ extension EnvironmentValues {
             }
             .toggleStyle(.switch)
         }
-        .controlSize(.mini)
+        .tint(CYDS.Tone.success)
         .fixedSize()
         .disabled(busy)
         .accessibilityIdentifier("im.coopStrip.inviteReminder")

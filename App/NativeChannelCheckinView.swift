@@ -65,7 +65,7 @@ import SwiftUI
                             Label("d7.checkin.loadFailed", systemImage: "calendar.badge.exclamationmark")
                         } actions: { CYStateActions {
                             Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                                 .disabled(!flow.service.canRead || flow.review != nil)
                         } }
                     }
@@ -86,7 +86,7 @@ import SwiftUI
         .onChange(of: current()) { _, valid in if !valid { stop() } }
         .onChange(of: scene) { _, value in if value != .active { stop() } }
         .onDisappear { stop() }
-        .confirmationDialog(appLocalized("d7.checkin.retry.title", locale: locale), isPresented: $retry, titleVisibility: .visible) {
+        .cyDialogSheet(appLocalized("d7.checkin.retry.title", locale: locale), isPresented: $retry, titleVisibility: .visible) {
             Button(appLocalized("d7.channelActivity.retry", locale: locale)) {
                 run { current in await flow.retryOriginal(); guard current() else { return }; await refreshSettled() }
             }
@@ -217,7 +217,7 @@ import SwiftUI
                             Label("d7.checkinRank.loadFailed", systemImage: "exclamationmark.circle")
                         } actions: { CYStateActions {
                             Button("d7.channelActivity.retry") { Task { await load(10) } }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                                 .disabled(busy)
                                 .accessibilityIdentifier("checkinRank.retry")
                         } }

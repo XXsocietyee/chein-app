@@ -130,7 +130,7 @@ struct SquareDeletionStatusView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("square.xcx.delete.unknown").accessibilityIdentifier("square.delete.unknown")
                 Button("square.xcx.delete.verify", action: verify)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("square.delete.verify")
             }
         case .disabled:

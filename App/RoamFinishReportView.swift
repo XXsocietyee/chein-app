@@ -91,6 +91,10 @@ struct RoamFinishReport: Equatable {
         .toolbar(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.success, trigger: revealed, condition: CYHapticTransition.isOn)
+        // G11: the finish report and its share sheets are plain player black.
+        .cyPlainPlayer()
+        // G11 §6.10: the screen edge glow marks the finish moment (refs-1201/edgeglow.jpg).
+        .motionR2EdgeGlowOnAppear()
         .cySheet(isPresented: $showShare) {
             Group { if let record = report.record { NavigationStack { RoamHistoryShareView(record: record, reader: history) } } }
                 .cySheet(detents: [.large])
@@ -130,7 +134,7 @@ struct RoamFinishReport: Equatable {
             actions
         }
         .padding(.horizontal, CYSpacing.lg).padding(.top, CYSpacing.md).padding(.bottom, CYSpacing.xs)
-        .background(.bar)
+        // G11 §6.3: the page primary floats; no bar or background behind it.
     }
     private var shareButton: some View {
         Button { showShare = true } label: {

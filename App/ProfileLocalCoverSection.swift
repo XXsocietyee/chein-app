@@ -119,12 +119,12 @@ extension ProfileLocalCoverOwner {
                         Text(LocalizedStringKey(message)).accessibilityIdentifier("profile.localCover.message")
                     }
                     Button("profile.localCover.edit") { model.open() }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.cy(.text, fullWidth: false))
                         .disabled(!model.controller.canEdit || scenePhase != .active)
                         .accessibilityIdentifier("profile.localCover.edit")
                     if !model.controller.loaded || model.controller.messageKey == "profile.localCover.changed" {
                         Button("profile.localCover.reload") { model.controller.load() }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             .accessibilityIdentifier("profile.localCover.reload")
                     }
                 }
@@ -267,7 +267,7 @@ extension ProfileLocalCoverOwner {
                     Text("pages.crop.openFailed.reason")
                 } actions: { CYStateActions {
                     Button("action.cancel", action: cancel)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("profile.localCover.cropCancel")
                 } }
             }

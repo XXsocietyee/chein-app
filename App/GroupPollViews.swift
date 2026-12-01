@@ -72,13 +72,13 @@ import SwiftUI
                 }
             }
         }
-        .confirmationDialog("poll.discard", isPresented: $discard, titleVisibility: .visible) {
+        .cyDialogSheet("poll.discard", isPresented: $discard, titleVisibility: .visible) {
             Button("poll.discardConfirm", role: .destructive) { owner.cancelReview(); question = ""; options = ["", ""]; dismiss() }
             Button("action.cancel", role: .cancel) {}
         }
         .interactiveDismissDisabled(creating && draftChanged && owner.visiblePoll == nil)
         .onAppear { model.observe(); sourceActive = true; owner.resume() }
-        .confirmationDialog("poll.retryCreate.confirmTitle", isPresented: $confirmOriginalRetry, titleVisibility: .visible) {
+        .cyDialogSheet("poll.retryCreate.confirmTitle", isPresented: $confirmOriginalRetry, titleVisibility: .visible) {
             Button("poll.retryCreate.confirm") { run(.retry) }
             Button("action.cancel", role: .cancel) {}
         } message: {
@@ -150,7 +150,7 @@ import SwiftUI
                             .accessibilityIdentifier("poll.option.\(index)")
                         if options.count > 2 {
                             Button { options.remove(at: index) } label: { Image(systemName: "minus.circle").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-                                .buttonStyle(.borderless).accessibilityLabel(Text("poll.removeOption"))
+                                .buttonStyle(.plain).accessibilityLabel(Text("poll.removeOption"))
                                 .accessibilityValue(Text(verbatim: options[index]))
                                 .accessibilityIdentifier("poll.remove.\(index)")
                         }
@@ -165,7 +165,7 @@ import SwiftUI
                 Text("poll.optionLimit")
             }
             Section {
-                Toggle("poll.useDeadline", isOn: $usesDeadline).accessibilityIdentifier("poll.useDeadline")
+                Toggle("poll.useDeadline", isOn: $usesDeadline).tint(CYDS.Tone.success).accessibilityIdentifier("poll.useDeadline")
                 if usesDeadline {
                     DatePicker("poll.deadline", selection: $deadline, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                         .accessibilityIdentifier("poll.deadline")

@@ -200,7 +200,7 @@ struct RoamAlbumReadOwner: Hashable {
                     } actions: { CYStateActions {
                         if allowsCapture {
                             NavigationLink { captureDestination } label: { Label("stampAlbum.openCamera", systemImage: "camera") }
-                                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                                .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("roam.experience.album.openCamera")
                         }
                     } }
@@ -575,6 +575,7 @@ private struct RoamStampImage: View {
         .listStyle(.insetGrouped)
         .cyPageTitle("roam.experience.cityStamp").cyHideTabBar()
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
     }
 }
 struct RoamCityStampDraftView: View {
@@ -597,7 +598,7 @@ struct RoamCityStampDraftView: View {
                         LabeledContent("roam.experience.remaining", value: String(draft.remaining)).cyText(.meta).monospacedDigit()
                         if !draft.canReview { Label("roam.experience.captionLimit", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText) }
                         Button("roam.experience.previewDraft") { withAnimation(reduceMotion ? nil : QuestifyMotion.content) { review = true } }
-                            .buttonStyle(.cy(.primary, .l, fullWidth: false)).disabled(!draft.canReview)
+                            .buttonStyle(.cy(.primary)).disabled(!draft.canReview)
                             .accessibilityIdentifier("roam.experience.stamp.preview")
                         if review {
                             Divider()

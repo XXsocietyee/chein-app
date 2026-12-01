@@ -68,7 +68,7 @@ struct SquareCloudRouteMap: View {
                 state("square.cloud.theRouteDidNotOpen", symbol: "exclamationmark.triangle").accessibilityIdentifier("square.cloud.route.failed")
                 if let onRetry {
                     Button(action: onRetry) { Text("square.retry") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("square.cloud.route.retry")
                 }
             case .empty:
@@ -203,7 +203,7 @@ struct SquareCloudStravaBlock: View {
         Button { onRepost?() } label: {
             Label { Text("square.cloud.repost") } icon: { Image(systemName: "arrowshape.turn.up.right") }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .accessibilityIdentifier("square.cloud.repost")
     }
 
@@ -262,7 +262,7 @@ struct SquareCloudPostActions: View {
                 }
             }
         }
-        .confirmationDialog(
+        .cyDialogSheet(
             Text("square.cloud.delete.named \(SquarePostExcerpt.text(summary))"),
             isPresented: $confirmingDelete,
             titleVisibility: .visible
@@ -411,7 +411,7 @@ struct SquareCloudJoinedActivityList: View {
             Text(hint)
         } actions: { CYStateActions {
             Button { Task { await reload() } } label: { Text("square.retry") }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("square.cloud.activity.retry")
         } }
     }
@@ -535,7 +535,7 @@ struct SquareCloudCompletedActivityPicker: View {
             Text(hint)
         } actions: { CYStateActions {
             Button { Task { phase = await load() } } label: { Text("square.retry") }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("square.cloud.completed.retry")
         } }
     }
@@ -571,7 +571,7 @@ extension SquareXcxPostCard {
                     Button { feed?.onFollow?(post) } label: {
                         Text("fixr3.square.follow")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("square.cloud.follow")
                 }
                 SquareCloudStravaBlock(
@@ -585,7 +585,7 @@ extension SquareXcxPostCard {
                             Image(systemName: "ellipsis.circle")
                                 .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .accessibilityLabel(Text("square.cloud.postActions"))
                         .accessibilityIdentifier("square.cloud.cardActions")
                     }

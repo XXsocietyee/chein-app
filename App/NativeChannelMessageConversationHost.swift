@@ -84,7 +84,7 @@ import SwiftUI
             }
         }
         .onChange(of: previewScene) { _, phase in if phase != .active { clearAttachment() } }
-        .alert("d7.channelChat.imageUnavailable", isPresented: $previewUnavailable) {
+        .cyDialogSheet("d7.channelChat.imageUnavailable", isPresented: $previewUnavailable) {
             Button("action.close", role: .cancel) {}
         }
         .onChange(of: history.client.identity) { _, _ in clearAttachment() }
@@ -373,7 +373,7 @@ import SwiftUI
             .disabled(!owns(ticket) || screenTask != nil)
         }
         .cyText(.body)
-        .confirmationDialog(
+        .cyDialogSheet(
             appLocalized("d7.channelChat.markReadTitle", locale: locale),
             isPresented: $confirmationPresented,
             titleVisibility: .visible,

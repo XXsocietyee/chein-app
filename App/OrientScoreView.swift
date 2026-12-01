@@ -112,13 +112,14 @@ import QuestifyCore
         // N-ORIENT (r10): MP subpackageMember/orient-score is a normal member page, not a game stage;
         // the score list follows system Light/Dark under the player domain (same rule as N-PLAY-DARK).
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
         .cyPushedChrome(domain: .player)
         .cyPageTitle("orientScore.title")
         .toolbar {
             // Mini-program 「选择其他对局」: only when this player has more than one round here.
             if model.canChooseOther, model.loadedScore != nil {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("orientScore.choose.other") { Task { await model.chooseAnother() } }
+                    CYTextPill("orientScore.choose.other") { Task { await model.chooseAnother() } }
                         .accessibilityIdentifier("orientScore.chooseOther")
                 }
             }
@@ -131,7 +132,7 @@ import QuestifyCore
             settlement.reload = { [weak reader] in await reader?.load() }
             await model.load()
         }
-        .refreshable { await model.load() }
+        .cyRefreshable { await model.load() }
         .onChange(of: model.loadedScore) { _, score in
             settlement.attach(session: orientScoreSession, score: score)
         }
@@ -448,7 +449,7 @@ import QuestifyCore
                     .accessibilityElement(children: .combine)
                     Spacer(minLength: 8)
                     Button("orientScore.choose.view") { onChoose(round.sessionID) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("orientScore.choose.\(round.sessionID)")
                 }
             }

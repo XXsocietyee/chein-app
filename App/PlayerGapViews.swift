@@ -445,8 +445,7 @@ struct TeamTrailSection: View {
                 } label: {
                     Text("playerGap.trail.confirm").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .padding()
                 .accessibilityIdentifier("gap.trail.confirm")
             }
@@ -489,7 +488,7 @@ struct LeadMemberActionsSection: View {
                 }
                 if let message { Text(verbatim: message).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
             }
-            .confirmationDialog("playerGap.lead.arriveTitle", isPresented: $askLocation, titleVisibility: .visible) {
+            .cyDialogSheet("playerGap.lead.arriveTitle", isPresented: $askLocation, titleVisibility: .visible) {
                 Button("playerGap.lead.arriveConfirm") { arrive() }
             } message: { Text("playerGap.lead.arriveMessage") }
         }
@@ -572,7 +571,7 @@ struct PlayerCodeAndJoinSection: View {
                         Text("playerGap.playerCode.failedHint")
                     } actions: { CYStateActions {
                         Button(action: regenerate) { Text("playerGap.playerCode.retry") }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("gap.playerCode.regenerate")
                     } }
                     .accessibilityIdentifier("gap.playerCode.imageFailed")
@@ -588,7 +587,7 @@ struct PlayerCodeAndJoinSection: View {
                 Text("playerGap.playerCode.failedHint")
             } actions: { CYStateActions {
                 Button(action: retry) { Text("playerGap.playerCode.retry") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("gap.playerCode.load")
             } }
             .accessibilityIdentifier("gap.playerCode.failed")
@@ -623,7 +622,7 @@ struct PlayerCodeAndJoinSection: View {
                 Label("playerGap.invite.share", systemImage: "square.and.arrow.up")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary))
             .accessibilityIdentifier("gap.playerCode.share")
         }
     }
@@ -713,7 +712,7 @@ struct CityFavoriteNodesSection: View {
                 }
             }
             .task { await load() }
-            .confirmationDialog(Text("playerGap.cityFavorites.removeTitle"), isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
+            .cyDialogSheet(Text("playerGap.cityFavorites.removeTitle"), isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                                 titleVisibility: .visible, presenting: pendingRemoval) { node in
                 Button("playerGap.cityFavorites.remove", role: .destructive) { Task { await remove(node) } }
                 Button("action.cancel", role: .cancel) { pendingRemoval = nil }
@@ -795,7 +794,7 @@ struct MerchantCityNodeFavoriteRow: View {
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .disabled(busy)
                     .accessibilityLabel(Text(favorited ? "playerGap.node.unfavorite" : "playerGap.node.favorite"))
                 }
@@ -909,7 +908,7 @@ struct ActivityPublishPrecheckGate<Content: View>: View {
                         if let reason, !reason.isEmpty { Text(verbatim: reason) }
                     } actions: { CYStateActions {
                         Button("action.back") { dismiss() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("playerGap.publish.back")
                     } }
                 case .signInRequired?:
@@ -927,7 +926,7 @@ struct ActivityPublishPrecheckGate<Content: View>: View {
                     } actions: { CYStateActions {
                         // MP `:13` cy-error load-failure 暂时无法确认身份 · accessError · 重试.
                         Button("playerGap.retry") { Task { await check() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("playerGap.publish.retry")
                     } }
                 case nil:

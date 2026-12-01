@@ -229,7 +229,7 @@ private struct TeamHomeRow: View {
                         Toggle(isOn: Binding(get: { currentMode == .publicApplication },
                                              set: { _ in if !readOnly, action.isAllowed(detail: detail) { submitDirectly(action) } })) {
                             Text("team.mode.public")
-                        }
+                        }.tint(CYDS.Tone.success)
                         .disabled(readOnly || model.actionLocked || currentMode == .unknown || !action.isAllowed(detail: detail))
                         .accessibilityValue(Text(LocalizedStringKey(currentMode.key)))
                         .accessibilityIdentifier("team.mode.change.\(target.rawValue)")

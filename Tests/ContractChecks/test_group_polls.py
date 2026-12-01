@@ -60,7 +60,7 @@ class GroupPollContracts(unittest.TestCase):
             self.assertIn(key, catalog, key)
             self.assertTrue(catalog[key]['localizations']['en']['stringUnit']['value'])
             self.assertTrue(catalog[key]['localizations']['zh-Hans']['stringUnit']['value'])
-        for evidence in ['owner.cancelReview()', 'owner.suspend()', '.focused($focused)', '.confirmationDialog', '.privacySensitive()', 'poll.confirm']:
+        for evidence in ['owner.cancelReview()', 'owner.suspend()', '.focused($focused)', '.cyDialogSheet', '.privacySensitive()', 'poll.confirm']:
             self.assertIn(evidence, source)
     def test_option_label_identifier_does_not_override_choose_button(self):
         source = read('App/GroupPollViews.swift')

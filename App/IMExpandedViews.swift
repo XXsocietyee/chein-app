@@ -138,9 +138,9 @@ extension View {
     /// Native r2: the system prominent (or bordered) button, large control size, centred in its row.
     @ViewBuilder func imScreenPrimary(_ isPrimary: Bool = true) -> some View {
         if isPrimary {
-            buttonStyle(.borderedProminent).controlSize(.large).frame(maxWidth: .infinity)
+            buttonStyle(.cy(.primary)).frame(maxWidth: .infinity)
         } else {
-            buttonStyle(.bordered).controlSize(.large).frame(maxWidth: .infinity)
+            buttonStyle(.cy(.secondary)).frame(maxWidth: .infinity)
         }
     }
 }
@@ -256,7 +256,7 @@ func imShownName(_ name: String) -> String {
                     if let muted = displayedMuted {
                         Toggle(isOn: Binding(get: { muted }, set: { value in
                             review(.mute(conversationID: model.owner.scope.conversationID, muted: value))
-                        })) { Label("d7.chatInfo.mute", systemImage: "bell.slash") }
+                        })) { Label("d7.chatInfo.mute", systemImage: "bell.slash") }.tint(CYDS.Tone.success)
                     } else {
                         Button { review(.mute(conversationID: model.owner.scope.conversationID, muted: true)) } label: {
                             Label("d7.chatInfo.mute", systemImage: "bell.slash")
@@ -504,7 +504,7 @@ struct IMMutationSummary: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .accessibilityLabel(action.label.hasPrefix("im.full.") ? Text(LocalizedStringKey(action.label)) : Text(verbatim: shown.isEmpty ? "—" : shown))
         } else {
             Button(role: action.isReject ? .destructive : nil) { onDestination(action.destination) } label: {
@@ -513,7 +513,7 @@ struct IMMutationSummary: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered).controlSize(.large)
+            .buttonStyle(.cy(.secondary))
             .accessibilityLabel(action.label.hasPrefix("im.full.") ? Text(LocalizedStringKey(action.label)) : Text(verbatim: shown.isEmpty ? "—" : shown))
         }
     }
@@ -740,7 +740,7 @@ private extension IMOutgoingPayload {
                             TextField("d7.imLocation.addressOptional",text:$address)
                             TextField("im.full.latitude",text:$latitude).keyboardType(.numbersAndPunctuation)
                             TextField("im.full.longitude",text:$longitude).keyboardType(.numbersAndPunctuation)
-                            Toggle("d7.imLocation.gpsCoordinates",isOn:$confirmedDatum)
+                            Toggle("d7.imLocation.gpsCoordinates",isOn:$confirmedDatum).tint(CYDS.Tone.success)
                         }
                         Section {
                             Button("d7.imCompose.continue") {

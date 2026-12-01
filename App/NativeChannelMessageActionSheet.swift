@@ -98,7 +98,7 @@ import SwiftUI
             NavigationStack { NativeChannelMessageRevisionView(client: coordinator.client, messageID: snapshot.id) }
                 .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
-        .confirmationDialog(Text(verbatim: appLocalized("d7.channelMessage.pinTitle", locale: locale)),
+        .cyDialogSheet(Text(verbatim: appLocalized("d7.channelMessage.pinTitle", locale: locale)),
                             isPresented: Binding(get: { pinSelection != nil }, set: { if !$0 { pinSelection = nil } }),
                             titleVisibility: .visible, presenting: pinSelection) { selection in
             // A stale selection offers only 取消, as the disabled confirm did.
@@ -117,7 +117,7 @@ import SwiftUI
         .onChange(of: coordinator.client.allows(.receipt)) { _, valid in if !valid { pinSelection = nil; closeEditRecall() } }
         .onChange(of: phase) { _, value in if value != .active { closeEditRecall() } }
         .onDisappear { closeEditRecall() }
-        .alert(Text("message.changed", tableName: "NativeChannelMessage"), isPresented: $localIssue) {
+        .cyDialogSheet(Text("message.changed", tableName: "NativeChannelMessage"), isPresented: $localIssue) {
             Button { localIssue = false } label: { Text(verbatim: appLocalized("d7.channelChat.ok", locale: locale)) }
         }
     }

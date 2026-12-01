@@ -42,7 +42,7 @@ import UIKit
                     Button("roam.poi.location.openSettings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("media.stamp.openSettings")
                     Button("action.back") { dismiss() }
                 } }
@@ -88,6 +88,7 @@ import UIKit
         .onDisappear { if !showingCamera { stop() } }
         .onChange(of: scenePhase) { _, phase in if phase == .background { invalidateCapture() } }
         .onChange(of: cameraEnabled) { _, enabled in if !enabled { invalidateCapture() } }
+        .cyPlainPlayer()
         .accessibilityIdentifier("nativeR2.stamp.capture")
     }
 
@@ -265,7 +266,7 @@ import UIKit
             }
             Section {
                 Button { dismiss() } label: { Text("roamSub.w208.stamp.done").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("roamSub.w208.stamp.done")
             }
         case .working:
@@ -311,9 +312,9 @@ import UIKit
             Button { requestCamera() } label: {
                 Label("media.stamp.capture", systemImage: "camera.fill").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l, fullWidth: false))
+            .buttonStyle(.cy(.primary))
             .padding()
-            .background(.bar)
+            // G11 §6.3: the page primary floats; no bar or background behind it.
             .accessibilityIdentifier("media.stamp.capture")
         }
     }

@@ -143,7 +143,6 @@ struct InvoiceLaunchApplyGroup: Identifiable {
             if model.overview != nil, applyPage.showsApplyAction {
                 // System bottom bar (toolbar material), as Mail/Wallet pin their one action.
                 VStack(spacing: 0) {
-                    Divider()
                     VStack(spacing: 8) {
                         if overMax {
                             // Source 一次最多合并 50 笔订单 · 重新选择 (FIN-13-7).

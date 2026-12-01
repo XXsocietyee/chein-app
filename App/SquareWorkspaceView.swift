@@ -100,7 +100,7 @@ import UniformTypeIdentifiers
                                     .frame(minHeight: 44, alignment: .leading)
                                     .contentShape(.rect)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                             .accessibilityLabel(Text("a11y.label.removeImage \(mediaPosition(item))"))
                         }.accessibilityIdentifier("squareWorkspace.media.\(item.id)")
                     }
@@ -162,7 +162,7 @@ import UniformTypeIdentifiers
                             Button { run { let resumed = try await coordinator.resume(entry); draft = resumed; lane = entry.lane; coordinator.cancelReview() } } label: {
                                 Text("squareWorkspace.resume").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.plain)
                                 .accessibilityIdentifier("squareWorkspace.resume.\(entry.id)")
                             Button(role: .destructive) {
                                 run {
@@ -172,7 +172,7 @@ import UniformTypeIdentifiers
                             } label: {
                                 Text("squareWorkspace.discard").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                                .buttonStyle(.borderless).disabled(entry.pending)
+                                .buttonStyle(.plain).disabled(entry.pending)
                                 .accessibilityIdentifier("squareWorkspace.discard.\(entry.id)")
                         }
                     }
@@ -186,16 +186,16 @@ import UniformTypeIdentifiers
                             Button { run { draft = try post.editableDraft(); lane = .communityV1 } } label: {
                                 Text("squareWorkspace.resume").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             Button { readHistory(postID: post.id) } label: {
                                 Text("squareWorkspace.revisions").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, fullWidth: false))
                                 .accessibilityIdentifier("squareWorkspace.revisions.\(post.id)")
                             Button(role: .destructive) { locationReview = post } label: {
                                 Text("squareWorkspace.withdrawLocation").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                         }
                     }
                     if coordinator.hasMore { CYLoadMoreRow("squareWorkspace.more", isLoading: coordinator.busy) { run { try await coordinator.loadServer(more: true) } } }
@@ -253,12 +253,12 @@ import UniformTypeIdentifiers
         .onChange(of: draft) { _, _ in coordinator.cancelReview() }
         .onChange(of: lane) { _, _ in coordinator.cancelReview(); options = []; localMedia.invalidate(); coordinator.clearRevisions() }
         .cyToast(message: $toastMessage, tone: .info)
-        .alert(Text(verbatim: appLocalized("squareWorkspace.issue", locale: locale)), isPresented: $issue) {
+        .cyDialogSheet(Text(verbatim: appLocalized("squareWorkspace.issue", locale: locale)), isPresented: $issue) {
             Button { issue = false } label: { Text(verbatim: appLocalized("squareWorkspace.close", locale: locale)) }
         } message: {
             Text(verbatim: appLocalized("squareWorkspace.issueDetail", locale: locale))
         }
-        .confirmationDialog(
+        .cyDialogSheet(
             Text(verbatim: appLocalized("squareWorkspace.withdrawConfirm", locale: locale)),
             isPresented: Binding(get: { locationReview != nil }, set: { if !$0 { locationReview = nil } }),
             titleVisibility: .visible,
@@ -283,7 +283,7 @@ import UniformTypeIdentifiers
                         if let guideline = review.guideline {
                             Text("#\(guideline.id)")
                             Text(String(data: guideline.raw, encoding: .utf8) ?? "")
-                            Toggle("squareWorkspace.acceptGuideline", isOn: $acceptsGuideline).accessibilityIdentifier("squareWorkspace.acceptGuideline")
+                            Toggle("squareWorkspace.acceptGuideline", isOn: $acceptsGuideline).tint(CYDS.Tone.success).accessibilityIdentifier("squareWorkspace.acceptGuideline")
                         }
                         Button("squareWorkspace.confirm") {
                             run { try await coordinator.confirm(review, unchangedDraft: draft, acceptCurrentGuideline: acceptsGuideline); showsReview = false }
@@ -312,8 +312,8 @@ import UniformTypeIdentifiers
             Picker("squareWorkspace.comments", selection: $draft.commentPolicy) {
                 ForEach(["EVERYONE", "FOLLOWERS", "MENTIONED", "OFF"] + (draft.communityID == nil ? [] : ["MEMBERS"]), id: \.self) { Text(LocalizedStringKey("squareWorkspace.policy." + $0)).tag($0) }
             }
-            Toggle("squareWorkspace.replyApproval", isOn: $draft.replyApprovalEnabled)
-            Toggle("squareWorkspace.slowMode", isOn: Binding(get: { draft.slowModeSeconds > 0 }, set: { draft.slowModeSeconds = $0 ? 30 : 0 }))
+            Toggle("squareWorkspace.replyApproval", isOn: $draft.replyApprovalEnabled).tint(CYDS.Tone.success)
+            Toggle("squareWorkspace.slowMode", isOn: Binding(get: { draft.slowModeSeconds > 0 }, set: { draft.slowModeSeconds = $0 ? 30 : 0 })).tint(CYDS.Tone.success)
             Picker("squareWorkspace.disclosure", selection: $draft.disclosureType) {
                 ForEach(["NONE", "SPONSORED", "GIFTED", "MERCHANT_OWNER", "MERCHANT_EMPLOYEE"], id: \.self) { Text(LocalizedStringKey("squareWorkspace.policy." + $0)).tag($0) }
             }
@@ -321,7 +321,7 @@ import UniformTypeIdentifiers
                 Toggle(LocalizedStringKey("squareWorkspace.safety." + label), isOn: Binding(get: { draft.safetyLabels.contains(label) }, set: { enabled in
                     if enabled && draft.safetyLabels.count < 5 { draft.safetyLabels.append(label) }
                     else if !enabled { draft.safetyLabels.removeAll { $0 == label } }
-                }))
+                })).tint(CYDS.Tone.success)
             }
             Button("squareWorkspace.chooseMentions") { referenceType = "MEMBER"; run { options = try await coordinator.referenceOptions(type: "MEMBER") } }
             ForEach(draft.mentionedMemberIDs, id: \.self) { id in

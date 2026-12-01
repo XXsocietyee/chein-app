@@ -62,7 +62,7 @@ struct HostTipConfigScreen: View {
             if rows.isEmpty {
                 CYEmptyState(systemImage: "heart", "hostTip.config.empty", messageIdentifier: "hostTip.config.empty")
             }
-            Toggle("hostTip.config.enabled", isOn: $enabled)
+            Toggle("hostTip.config.enabled", isOn: $enabled).tint(CYDS.Tone.success)
                 .disabled(channelClosed)
                 .accessibilityIdentifier("hostTip.config.enabled")
             TextField("hostTip.config.club", text: $clubID)
@@ -181,8 +181,7 @@ struct HostTipPlayerScreen: View {
                 HStack(spacing: CYSpacing.sm) {
                     ForEach(shortcuts, id: \.self) { value in
                         Button(action: { amount = value }) { Text(verbatim: value) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("hostTip.player.amount.\(value)")
                     }
                 }

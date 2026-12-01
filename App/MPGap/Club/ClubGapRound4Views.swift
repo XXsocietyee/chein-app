@@ -71,8 +71,7 @@ public struct ClubGapApplyCertImagesSection: View {
                     Spacer()
                     if draft.failedIndices.contains(index) {
                         Button("重试") { onRetryIndex(index) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            .buttonStyle(.cy(.text, fullWidth: false))
                     } else {
                         Text(urlString.isEmpty ? "clubApply.r3.uploading" : "clubApply.r3.uploaded")
                             .font(.subheadline)
@@ -85,7 +84,7 @@ public struct ClubGapApplyCertImagesSection: View {
                         Image(systemName: "trash")
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                     .accessibilityLabel(Text("删除凭证图片 \(index + 1)"))
                 }
             }
@@ -119,13 +118,11 @@ public struct ClubGapFEReferenceRangeBar: View {
             HStack(spacing: 8) {
                 if range.isActive {
                     Button("gap.club.settlement.rangeClear") { range.clear() }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.cy(.text, fullWidth: false))
                 }
                 Spacer()
                 Button("gap.club.settlement.rangeExport", action: onExport)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .disabled(isExporting)
             }
         }
@@ -193,21 +190,21 @@ public struct ClubGapGroupCodeSessionPickerView: View {
                     Label("gap.club.groupCode.empty", systemImage: "calendar")
                 } actions: { CYStateActions {
                     Button("gap.club.groupCode.enterManage", action: onOpenManage)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                 } }.listRowBackground(Color.clear)
             case .invalid:
                 ContentUnavailableView {
                     Label("gap.club.groupCode.invalid", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
                     Button("gap.club.groupCode.enterManage", action: onOpenManage)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                 } }.listRowBackground(Color.clear)
             case .noPermission:
                 ContentUnavailableView {
                     Label("club.gov.groupCode.noPermission", systemImage: "lock")
                 } actions: { CYStateActions {
                     Button("gap.club.groupCode.enterManage", action: onOpenManage)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                 } }.listRowBackground(Color.clear)
             }
         }

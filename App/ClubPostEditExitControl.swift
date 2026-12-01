@@ -81,7 +81,7 @@ import SwiftUI
         }
         .disabled(!canExit() || scenePhase != .active)
         .accessibilityIdentifier("club.postEditExit.cancel")
-        .confirmationDialog(
+        .cyDialogSheet(
             appLocalized("club.postEditExit.title", locale: locale),
             isPresented: Binding(get: { model.dialog }, set: { model.presentationChanged($0) }),
             titleVisibility: .visible,

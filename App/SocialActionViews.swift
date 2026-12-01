@@ -112,7 +112,7 @@ public enum SocialEditorPurpose: String, Identifiable {
             }
         }
         .interactiveDismissDisabled(hasDraft || preparing)
-        .confirmationDialog(Text("social.editor.discardTitle"), isPresented: $confirmsDiscard, titleVisibility: .visible) {
+        .cyDialogSheet(Text("social.editor.discardTitle"), isPresented: $confirmsDiscard, titleVisibility: .visible) {
             Button("social.editor.discard", role: .destructive) {
                 confirmsDiscard = false
                 text = ""

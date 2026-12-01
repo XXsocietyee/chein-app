@@ -35,9 +35,9 @@ public struct ClubGapTopicDirectorEmbeddedSection: View {
                     }
                     HStack {
                         Button("club.director.confirmResult", action: onConfirmUnknownWrite)
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                         Button("club.director.retryOriginal", action: onRetryUnknownWrite)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary))
                     }
                 }
             }

@@ -1390,7 +1390,7 @@ private struct ClubSingleOwnedEntry<Reader: ClubReading & ObservableObject, Sing
                     Text("club.workbench.enterFailedDetail")
                 } actions: { CYStateActions {
                     Button("club.workbench.retryEnter") { resolved = nil; attempt += 1 }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("club.workbench.retryEnter")
                     Button("club.workbench.backToClub") { dismiss() }
                         .accessibilityIdentifier("club.workbench.backToClub")
@@ -1437,7 +1437,7 @@ private struct ClubFirstOwnedEntry<Reader: ClubReading & ObservableObject, Conte
                     Label("club.enroll.ownedFailed", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
                     Button("action.reload") { resolved = nil; attempt += 1 }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
                 .accessibilityIdentifier("club.enroll.ownedFailed")
             case nil:
@@ -1467,7 +1467,7 @@ private struct MPUserInfoMissingView: View {
             Label("userinfo.missing.title", systemImage: "info.circle")
         } actions: { CYStateActions {
             Button("userinfo.missing.back") { dismiss() }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("userinfo.missing.back")
         } }
         .accessibilityIdentifier("userinfo.missing")

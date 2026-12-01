@@ -109,11 +109,11 @@ import SwiftUI
                     } header: { sectionTitle("friendMeta.group") }.disabled(!flow.canAssignGroup)
                 }
                 Section {
-                    Toggle(isOn: $starred) { text("friendMeta.starred") }.accessibilityIdentifier("friendMeta.starred")
+                    Toggle(isOn: $starred) { text("friendMeta.starred") }.tint(CYDS.Tone.success).accessibilityIdentifier("friendMeta.starred")
                     metaAction("friendMeta.review", prominent: false, enabled: flow.canEditStar, identifier: "friendMeta.reviewStar") { flow.reviewStar(starred) }
                 }.disabled(!flow.canEditStar)
                 Section {
-                    Toggle(isOn: $sharesProgress) { text("d7.friendMeta.shareProgress") }
+                    Toggle(isOn: $sharesProgress) { text("d7.friendMeta.shareProgress") }.tint(CYDS.Tone.success)
                     metaAction("friendMeta.review", prominent: false, enabled: flow.canEditProgress) { flow.reviewProgress(sharesProgress) }
                 }.disabled(!flow.canEditProgress)
             }
@@ -146,7 +146,7 @@ import SwiftUI
                                         .contentShape(Rectangle())
                                         .accessibilityLabel(Text("friendMeta.rename", tableName: "NativeFriendMetadata"))
                                 }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.plain)
                                 .disabled(!flow.canManageGroups)
                             }
                         }

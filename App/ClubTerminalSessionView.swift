@@ -271,7 +271,7 @@ extension EnvironmentValues {
                     Label(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
                     Button { Task { await flow.load() } } label: { Text("action.retry") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .disabled(flow.loading)
                         .accessibilityIdentifier("club.terminal.retry")
                 } }

@@ -58,7 +58,7 @@ struct UsageConsentGateView: View {
     private var agreementToggle: some View {
         Toggle(isOn: $agreementChecked) {
             Text("fixr9.ap.consent.readAndAgree")
-        }
+        }.tint(CYDS.Tone.success)
         .accessibilityIdentifier("authEntry.gate.checkbox")
     }
 
@@ -119,8 +119,7 @@ struct UsageConsentGateView: View {
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.cy(.primary))
         .disabled(!agreementChecked)
         .sensoryFeedback(.success, trigger: agreeTaps)
         .accessibilityIdentifier("authEntry.gate.agree")
@@ -135,8 +134,7 @@ struct UsageConsentGateView: View {
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.cy(.secondary))
         .accessibilityIdentifier("authEntry.gate.decline")
     }
 

@@ -354,7 +354,7 @@ struct ClubOperationsWorkspaceView: View {
         }
         .interactiveDismissDisabled(dirty || state.locksForm)
         .modifier(ClubCreateHostAutoOpen(active: hostAutoOpenActive, identity: identity, governance: hostApplication))
-        .confirmationDialog("club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
+        .cyDialogSheet("club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
             if !profileDraftEnabled {
                 Button("club.ops.discard", role: .destructive) { dismiss() }
             } else {
@@ -561,7 +561,7 @@ struct ClubOperationsWorkspaceView: View {
         reviewProfileButton(value)
             .disabled(loading || state.locksForm || profileDraftBlocked || !dirty)
             .accessibilityIdentifier("club.ops.reviewProfile")
-            .alert("clubR8b.edit.saveFailed", isPresented: editSaveFailedPresented) {
+            .cyDialogSheet("clubR8b.edit.saveFailed", isPresented: editSaveFailedPresented) {
                 Button("clubR8b.edit.saveAgain") {
                     state = .idle
                     saveProfile(value)
@@ -1482,13 +1482,13 @@ private struct ClubOperationsProfileForm: View {
                 Toggle(isOn: $draft.prioritySignupEnabled) {
                     Text("club.ops.prioritySignup")
                     Text(verbatim: clubR1("switch.prioritySignup", formLocale))
-                }
+                }.tint(CYDS.Tone.success)
                 .accessibilityIdentifier("club.ops.prioritySignup")
                 if joinPolicySupported {
                     Toggle(isOn: Binding(get: { draft.joinPolicy == 1 }, set: { draft.joinPolicy = $0 ? 1 : 0 })) {
                         Text("club.ops.joinReview")
                         Text(verbatim: clubR1("switch.joinReview", formLocale))
-                    }
+                    }.tint(CYDS.Tone.success)
                     .accessibilityIdentifier("club.ops.joinPolicy")
                 }
                 LabeledContent {
@@ -1509,7 +1509,7 @@ private struct ClubOperationsProfileForm: View {
             Toggle(isOn: Binding(get: { draft.activityPrefs.contains(value) }, set: { enabled in
                 if enabled { if draft.activityPrefs.count < 3 { draft.activityPrefs.append(value) } }
                 else { draft.activityPrefs.removeAll { $0 == value } }
-            })) { ClubDirectionLabel(value: value) }
+            })) { ClubDirectionLabel(value: value) }.tint(CYDS.Tone.success)
             .disabled(!draft.activityPrefs.contains(value) && draft.activityPrefs.count >= 3)
         }
         if draft.activityPrefs.contains(where: { !ClubOperationsCatalog.directions.contains($0) }) {

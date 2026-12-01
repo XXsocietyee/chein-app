@@ -200,7 +200,7 @@ private struct MemberScoreReputationSheet: View {
             .listStyle(.insetGrouped)
             .navigationTitle(memberScoreText("score.reputation.sheet.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.done") { dismiss() } } }
         }
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)

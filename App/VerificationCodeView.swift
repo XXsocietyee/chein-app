@@ -218,7 +218,7 @@ extension EnvironmentValues {
         if let image {
             Image(uiImage: image).resizable().interpolation(.none).scaledToFit()
                 .overlay { VerificationQRCentreLogo() }
-                .frame(width: side, height: side).frame(maxWidth: side == nil ? 280 : nil).padding(side == nil ? 24 : CYSpacing.lg).background(.white, in: RoundedRectangle(cornerRadius: side == nil ? 0 : CYRadius.lg, style: .continuous))
+                .frame(width: side, height: side).frame(maxWidth: side == nil ? 280 : nil).padding(side == nil ? 24 : CYSpacing.lg).cyQRQuietZone(cornerRadius: side == nil ? 0 : CYRadius.lg)
                 .accessibilityLabel("verificationCode.image").accessibilityIdentifier("verificationCode.qr")
         } else { Text(renderFailedKey) }
     }

@@ -101,7 +101,7 @@ enum MyProjectAddressLink {
             } actions: { CYStateActions {
                 if !merchantScopeAccess.isBrowseOnly, let entry, let cta = MyProjectListPresentation.emptyCTAKey(for: tab, canPublishActivity: canPublishActivity) {
                     NavigationLink { entry.make() } label: { Text(LocalizedStringKey(cta)) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("myProject.emptyCTA." + type)
                 }
             } }
@@ -176,7 +176,7 @@ extension EnvironmentValues {
                     .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityLabel(Text("myProject.address.open \(address)"))
             .accessibilityIdentifier("myProject.address.\(project.id)")
         }

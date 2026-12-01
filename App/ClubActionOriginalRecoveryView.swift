@@ -29,8 +29,7 @@ import SwiftUI
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(working || !coordinator.canRecoverOriginal(clubID: clubID))
                     .accessibilityIdentifier("club.admission.original.read")
                     .accessibilityLabel(Text("club.admission.original.read", tableName: "ClubAdmissionRecovery"))

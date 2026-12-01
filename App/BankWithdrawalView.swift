@@ -56,7 +56,7 @@ import SwiftUI
         }
         .toolbar {
             ToolbarItem(placement: .keyboard) { Button("bank.withdrawal.keyboardDone") { focused = nil } }
-            ToolbarItem(placement: .topBarTrailing) { Button("action.close") {
+            ToolbarItem(placement: .topBarTrailing) { CYTextPill("action.close") {
                 if hasInput || showReview { confirmDiscard = true } else { clear(); dismiss() }
             }.disabled(busy) }
         }
@@ -162,15 +162,14 @@ import SwiftUI
             } label: {
                 Label("bank.withdrawal.review", systemImage: "checkmark.circle").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .disabled(busy || reader.scope == nil || adapter?.hasUnresolvedOutcome == true)
             .accessibilityIdentifier("bank.withdrawal.review")
             .accessibilityLabel(Text("bank.withdrawal.review"))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(.bar)
+        // G11 §6.3: the page primary floats; no bar or background behind it.
     }
 
     @ViewBuilder private func receiptSections(_ receipt: BankWithdrawalReceipt) -> some View {

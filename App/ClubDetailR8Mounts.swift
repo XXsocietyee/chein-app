@@ -484,7 +484,7 @@ private struct ClubDetailLeaderboardMemberOpen: Hashable, Identifiable {
     var body: some View {
         rows
             .navigationDestination(item: $destination) { destinationPage($0) }
-            .confirmationDialog(Text("club.detail.leaderboard.member.open", tableName: "ClubPublicRoster"),
+            .cyDialogSheet(Text("club.detail.leaderboard.member.open", tableName: "ClubPublicRoster"),
                                 isPresented: $choosing, titleVisibility: .visible) { choiceActions }
             .onChange(of: choosing) { _, open in if !open { choice = nil } }
             .onChange(of: identity) { _, _ in reset() }
@@ -500,7 +500,7 @@ private struct ClubDetailLeaderboardMemberOpen: Hashable, Identifiable {
                 Label("clubR8.lb.failed", systemImage: "exclamationmark.triangle")
             } actions: { CYStateActions {
                 Button("action.retry", action: retry)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("club.detail.leaderboard.retry")
             } }
         case .ready(let rows) where rows.isEmpty:
@@ -689,7 +689,7 @@ private enum ClubCloud14HTTPS {
     func body(content: Content) -> some View {
         content
             .navigationDestination(item: $destination) { destinationPage($0) }
-            .confirmationDialog(Text("club.detail.leaderboard.member.open", tableName: "ClubPublicRoster"),
+            .cyDialogSheet(Text("club.detail.leaderboard.member.open", tableName: "ClubPublicRoster"),
                                 isPresented: $choosing, titleVisibility: .visible) { choiceActions }
             .onChange(of: tapped) { _, memberID in route(memberID) }
             .onChange(of: choosing) { _, open in if !open { choice = nil } }

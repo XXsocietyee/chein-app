@@ -425,7 +425,7 @@ struct ClubCommunityFeedView: View {
                         Label(LocalizedStringKey(clubID == nil ? "club.community.feedFailed" : "club.community.postsFailed"), systemImage: "exclamationmark.triangle")
                     } actions: { CYStateActions {
                         Button("action.retry") { Task { await model.load(operation) } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("club.community.retry")
                     } }
                     .accessibilityIdentifier("club.community.notice")
@@ -569,7 +569,7 @@ struct ClubCommunityFeedView: View {
                 Label("club.community.signInToView", systemImage: "person.crop.circle")
             } actions: { CYStateActions {
                 Button("club.signIn", action: guestSignIn)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("club.community.signIn")
             } }
             .accessibilityIdentifier("club.community.signedOut")
@@ -699,7 +699,7 @@ struct ClubCommunityFeedView: View {
             }
         }
         // Several controls share one List row: each keeps its own hit area.
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
     }
     private func feedSource(_ item: ClubCommunityFeedItem, snapshot: ClubCommunitySnapshot) -> ClubCommunityFeedSource? {
         guard clubID == nil, !model.loading, !model.busy, model.context.feedSourceDestination != nil,
@@ -911,7 +911,7 @@ struct ClubCommunityPostTile: View {
                 }
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("club.community.post.\(post.id)")
         .task(id: identity) {
@@ -1040,7 +1040,7 @@ struct ClubCommunityPostDetailView: View {
                                     ),
                                     compactLabel: true
                                 )
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.plain)
                             }
                         }
                         .accessibilityIdentifier("club.community.detail.comment.\(comment.id)")
@@ -1140,7 +1140,7 @@ struct ClubCommunityComposer: View {
                         }
                         if canAnnounce {
                             // MP post-compose 作为公告发布 (owner / content managers only).
-                            Toggle(isOn: $asAnnouncement) { Text("club.community.asNotice") }
+                            Toggle(isOn: $asAnnouncement) { Text("club.community.asNotice") }.tint(CYDS.Tone.success)
                                 .accessibilityIdentifier("club.community.asNotice")
                         }
                     }
@@ -1156,13 +1156,13 @@ struct ClubCommunityComposer: View {
                     } else { Button("club.community.cancel", action: cancelNewPost) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("club.community.review") {
+                    CYTextPill("club.community.review") {
                         let operation: ClubCommunityOperation = post == nil ? .create(content: content, images: images, notice: canAnnounce && asAnnouncement, ref: postRef) : .update(content: content, images: images, requestID: UUID().uuidString)
                         model.stageDraft(operation, clubID: clubID, post: post)
                         discardDraft()
                         dismiss()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .disabled(model.busy || uploading || imageBridge.isBusy || content.count > 300 || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && images.isEmpty))
                     .accessibilityIdentifier("club.community.reviewDraft")
                 }
@@ -1240,7 +1240,7 @@ private struct ClubPostDraftExitDialog: ViewModifier {
     let delete: () -> Void
 
     func body(content: Content) -> some View {
-        content.confirmationDialog(Text("club.community.draftTitle"), isPresented: $isPresented, titleVisibility: .visible) {
+        content.cyDialogSheet(Text("club.community.draftTitle"), isPresented: $isPresented, titleVisibility: .visible) {
             Button("club.community.draftSave", action: save)
             Button("club.community.draftDelete", role: .destructive, action: delete)
             Button("club.community.draftKeep", role: .cancel) {}
@@ -1453,7 +1453,7 @@ struct ClubCommunityCommentsView: View {
                                 .disabled(model.busy || model.context.coordinator?.permitsInjectedWrites != true)
                             }
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("club.community.comment.\(comment.id)")
                     }

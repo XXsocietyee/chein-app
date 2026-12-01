@@ -73,7 +73,7 @@ final class RoamPassportPrivateToolsFlowTests: XCTestCase {
         XCTAssertEqual(rows.count, 2)
         tap("roam.goals.new", app, towardTop: true)
         tap("roam.goals.create", app)
-        let confirm = app.sheets.buttons["Create goal"]
+        let confirm = app.otherElements["cy.dialogSheet"].buttons["Create goal"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Creating needs an explicit confirmation")
         confirm.tap()
         XCTAssertTrue(element("roam.goals.detail.progress", app).waitForExistence(timeout: 5))

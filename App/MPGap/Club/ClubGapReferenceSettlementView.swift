@@ -57,15 +57,13 @@ public struct ClubGapFEReferenceSettlementSection: View {
                                     voucherNo = ""
                                     settlingIDs = [item.id]
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
+                                .buttonStyle(.cy(.text, fullWidth: false))
                             }
                             if role == .merchant && item.canDispute {
                                 Button(FEReferenceSettlementCopy.dispute) {
                                     onDispute(item.id)
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
+                                .buttonStyle(.cy(.text, fullWidth: false))
                             }
                         }
                     }
@@ -78,7 +76,7 @@ public struct ClubGapFEReferenceSettlementSection: View {
                 Text(verbatim: FEReferenceSettlementCopy.moneyGateNote)
             }
         }
-        .alert(
+        .cyDialogSheet(
             "标记已线下结清？",
             isPresented: Binding(
                 get: { settlingIDs != nil },

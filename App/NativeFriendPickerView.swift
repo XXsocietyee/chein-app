@@ -61,8 +61,7 @@ import SwiftUI
             }
             if visible.isEmpty && !flow.busy { ContentUnavailableView("d7.friendPicker.empty", systemImage: "person.2") }
             Button("d7.friendPicker.next", systemImage: "arrow.right") { flow.prepareCreate() }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .disabled(!flow.canWrite || flow.selected.isEmpty || flow.hasPickerReview)
         } header: {
             Text("d7.friendPicker.title")

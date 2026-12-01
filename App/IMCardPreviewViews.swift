@@ -62,7 +62,7 @@ import MapKit
                     EmptyView()
                 } actions: { CYStateActions {
                     Button("messaging.retry") { Task { await load() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("im.card.route.retry")
                 } }
                 .disabled(loading)

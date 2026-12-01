@@ -91,15 +91,13 @@ struct MerchantCorrectionSheet: View {
                             Label(PlayerCapabilityCopy.text("暂时无法纠错", "Unable to correct info right now", locale), systemImage: "exclamationmark.triangle")
                         } description: {
                             if !message.isEmpty { Text(verbatim: message) }
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button(PlayerCapabilityCopy.text("重试", "Retry", locale)) { Task { await load() } }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.large)
+                                .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("merchant.correction.retry")
                             Button(PlayerCapabilityCopy.text("取消", "Cancel", locale)) { dismiss() }
-                                .buttonStyle(.bordered)
-                                .controlSize(.large)
-                        }
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
+                        } }
                     case .done:
                         VStack(spacing: CYSpacing.md) {
                             CYEmptyState(

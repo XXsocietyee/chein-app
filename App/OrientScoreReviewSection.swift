@@ -85,21 +85,21 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
                     } label: {
                         Text("orientScore.review.appealEntry").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(busy)
                     .accessibilityIdentifier("orientScore.review.entry")
                 }
                 Button { sheet = OrientScoreReviewSheetTarget(kind: .appeal, entryID: nil) } label: {
                     Text("orientScore.review.appealMissing").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary))
                 .disabled(busy)
                 .accessibilityIdentifier("orientScore.review.missing")
                 if canDispute {
                     Button { sheet = OrientScoreReviewSheetTarget(kind: .dispute, entryID: nil) } label: {
                         Text("orientScore.review.disputeEntry").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(busy)
                     .accessibilityIdentifier("orientScore.review.dispute")
                 }

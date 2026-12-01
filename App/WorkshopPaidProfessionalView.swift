@@ -147,7 +147,7 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
         } header: { professionalText("history") }
         Section {
             Button { schedule(controller.offerNewReview(displayed)) } label: { professionalText("startReview") }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("workshopPaidProfessional.startReview")
         } footer: { professionalText("reviewRequirements") }
     }
@@ -167,7 +167,7 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
                 Button { schedule(controller.offerMoreTargets(displayed)) } label: { professionalText(controller.issue == nil ? "moreTargets" : "retry") }
             }
             Button { schedule(controller.offerRecovery(displayed)) } label: { professionalText("cancelReview") }
-                .buttonStyle(.bordered).controlSize(.large)
+                .buttonStyle(.cy(.secondary))
         } header: { professionalText("chooseTarget") }
     }
     @ViewBuilder private func review(_ displayed: WorkshopPaidProfessionalAppearance) -> some View {
@@ -197,13 +197,13 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
             } header: { professionalText("original") }
             Section {
                 professionalText("creationLimits")
-                Toggle(isOn: $modeConfirmed) { professionalText("confirmMode") }
+                Toggle(isOn: $modeConfirmed) { professionalText("confirmMode") }.tint(CYDS.Tone.success)
                 Button { schedule(controller.offerSubmit(displayed, confirmedMode: target.mode)) } label: { professionalText("confirmCreate") }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .disabled(!modeConfirmed)
                     .accessibilityIdentifier("workshopPaidProfessional.confirmCreate")
                 Button { schedule(controller.offerRecovery(displayed)) } label: { professionalText("cancelReview") }
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(.cy(.secondary))
             }
         }
     }
@@ -229,16 +229,16 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
                     }
                 } else { professionalText("unknownNote") }
                 Button { schedule(controller.offerRefreshStatus(displayed)) } label: { professionalText("checkStatus") }
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("workshopPaidProfessional.checkStatus")
                 if controller.operation?.state.terminal == true {
                     Button { schedule(controller.offerAcknowledge(displayed)) } label: { professionalText("acknowledge") }
-                        .buttonStyle(.bordered).controlSize(.large)
+                        .buttonStyle(.cy(.secondary))
                 } else {
                     professionalText("cancelMeaning")
-                    Toggle(isOn: $cancelConfirmed) { professionalText("confirmCancel") }
+                    Toggle(isOn: $cancelConfirmed) { professionalText("confirmCancel") }.tint(CYDS.Tone.success)
                     Button(role: .destructive) { schedule(controller.offerCancelPending(displayed)) } label: { professionalText("cancelPending") }
-                        .buttonStyle(.bordered).controlSize(.large)
+                        .buttonStyle(.cy(.destructive))
                         .disabled(!cancelConfirmed)
                         .accessibilityIdentifier("workshopPaidProfessional.cancelPending")
                 }

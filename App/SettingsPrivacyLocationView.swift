@@ -198,14 +198,13 @@ import SwiftUI
                     } icon: {
                         Image(systemName: "person.crop.circle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("member.media.signIn")
                     }
-                }
+                } }
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("member.media.signedOut")
             case .unavailable: mediaState("member.media.unavailable", systemImage: "nosign")
@@ -218,12 +217,11 @@ import SwiftUI
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { controller.retry() } label: { Text("member.media.refresh", tableName: "MemberProfile") }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .disabled(!controller.canRetry).accessibilityIdentifier("member.media.retry")
-                }
+                } }
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("member.media.failed")
             case .ready:
@@ -338,11 +336,11 @@ struct OwnMediaRow: View {
             if requested { confirmEnable = true } else { Task { await write(enabled: false) } }
         })) {
             Text("member.privacy.homeCity.title", tableName: "MemberProfile")
-        }
+        }.tint(CYDS.Tone.success)
         .disabled(busy)
         .accessibilityIdentifier("member.privacy.homeCity.toggle")
         .accessibilityHint(Text("member.privacy.sheetBody", tableName: "MemberProfile"))
-        .confirmationDialog(Text("homeCityConsent.title"), isPresented: $confirmEnable, titleVisibility: .visible) {
+        .cyDialogSheet(Text("homeCityConsent.title"), isPresented: $confirmEnable, titleVisibility: .visible) {
             Button("homeCityConsent.agree") { Task { await write(enabled: true) } }
                 .accessibilityLabel(Text("homeCityConsent.agree"))
                 .accessibilityValue(Text("member.privacy.homeCity.on", tableName: "MemberProfile"))

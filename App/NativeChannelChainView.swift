@@ -58,7 +58,7 @@ import SwiftUI
                         Label("d7.chain.loadFailed", systemImage: "list.number")
                     } actions: { CYStateActions {
                         Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                     } }
                     .disabled(!flow.service.canRead || flow.review != nil).listRowBackground(Color.clear)
                 } else if flow.reference == nil, flow.pending == nil, flow.review == nil {
@@ -77,7 +77,7 @@ import SwiftUI
         .onChange(of: current()) { _, valid in if !valid { retireScreen() } }
         .onChange(of: scene) { _, phase in if phase != .active { retireScreen() } }
         .onDisappear { retireScreen() }
-        .confirmationDialog(Text("d7.chain.retry.title"), isPresented: $retryPresented, titleVisibility: .visible) {
+        .cyDialogSheet(Text("d7.chain.retry.title"), isPresented: $retryPresented, titleVisibility: .visible) {
             Button("d7.channelActivity.retry") {
                 run { current in await flow.retryOriginal(); guard current() else { return }; await refreshAfterSettlement() }
             }
@@ -116,7 +116,7 @@ import SwiftUI
             Section {
                 TextField("d7.chain.create.title", text: $title)
                 TextField("d7.chain.create.maxSlots", text: $maxSlots).keyboardType(.numberPad)
-                Toggle("d7.chain.create.hasDeadline", isOn: $hasDeadline)
+                Toggle("d7.chain.create.hasDeadline", isOn: $hasDeadline).tint(CYDS.Tone.success)
                 if hasDeadline { DatePicker("d7.chain.deadline", selection: $deadline, displayedComponents: [.date, .hourAndMinute]) }
                 Button("d7.chain.create.submit") {
                     guard let maximum = Int(maxSlots) else { return }

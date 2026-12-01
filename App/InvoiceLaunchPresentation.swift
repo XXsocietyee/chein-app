@@ -331,13 +331,13 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
             // Source cy-empty kind="no-permission": lock icon, the page's 登录后… title and the app's 登录 (MP 微信登录; the app has no WeChat sign-in).
             ContentUnavailableView {
                 Label { Text(sessionTitle) } icon: { Image(systemName: "lock") }
-            } description: { invoiceText("session") } actions: {
+            } description: { invoiceText("session") } actions: { CYStateActions {
                 if let onSignIn {
                     Button(action: onSignIn) { Text("mp.common.signIn") }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("invoice.signIn")
                 }
-            }
+            } }
                 .accessibilityIdentifier("invoice.signedOut")
         } else if model.issue == "unavailable" {
             // Source 发票功能暂未开放 has no retry: a retry cannot turn the switch on (FIN-11-7).
@@ -357,11 +357,11 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
         } else if let issue = model.issue {
             ContentUnavailableView {
                 Label { invoiceText(issue == "loadFailed" ? loadFailedKey : issue) } icon: { Image(systemName: "exclamationmark.circle") }
-            } actions: {
+            } actions: { CYStateActions {
                 Button { Task { if let retry { await retry() } else { await model.refresh() } } } label: { Text("retry", tableName: "InvoiceLaunchUI") }
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .disabled(model.busy)
-            }
+            } }
         } else if model.busy && model.overview == nil {
             // k60-states r3 (P42): first read is the rows' skeleton, not a spinner; same words for VoiceOver.
             Section {
@@ -389,7 +389,7 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
             }
             if notice.offersReselect, let onReselect {
                 Button(action: onReselect) { Text("reselect", tableName: "InvoiceLaunchUI") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("invoice.reselect")
             }
         }

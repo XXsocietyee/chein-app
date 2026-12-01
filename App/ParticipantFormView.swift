@@ -426,7 +426,7 @@ struct ParticipantFormView: View {
         }
         .interactiveDismissDisabled(model.busy)
         .sensoryFeedback(.success, trigger: savedTick)
-        .alert("participant.form.confirmSave", isPresented: deleteConfirmationShown) {
+        .cyDialogSheet("participant.form.confirmSave", isPresented: deleteConfirmationShown) {
             Button("participant.form.save") {
                 Task { await commitMutation() }
             }

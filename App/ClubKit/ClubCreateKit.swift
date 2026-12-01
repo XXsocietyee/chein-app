@@ -50,7 +50,7 @@ struct ClubR1OptionCard: View {
     }
 }
 
-/// Selectable capsule chip: system bordered capsule; selected = prominent.
+/// Selectable capsule chip: DS pill; selected = primary.
 struct ClubR1Chip: View {
     let title: Text
     var icon: Image? = nil
@@ -60,9 +60,9 @@ struct ClubR1Chip: View {
 
     var body: some View {
         if isSelected {
-            button.buttonStyle(.borderedProminent)
+            button.buttonStyle(.cy(.primary))
         } else {
-            button.buttonStyle(.bordered)
+            button.buttonStyle(.cy(.secondary))
         }
     }
 
@@ -77,7 +77,6 @@ struct ClubR1Chip: View {
                 title
             }
         }
-        .buttonBorderShape(.capsule)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

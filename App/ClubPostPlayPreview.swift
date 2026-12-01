@@ -74,7 +74,7 @@ extension EnvironmentValues {
                 }
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .onAppear { sourceActive = true }
         .onDisappear { sourceActive = false }
     }

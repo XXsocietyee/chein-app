@@ -116,7 +116,7 @@ import SwiftUI
         }
         .navigationTitle(locale.pick("入会欢迎语", "Welcome message")).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(locale.pick("关闭", "Close")) { retire(); dismiss() } } }
-        .confirmationDialog(appLocalized("club.welcome.title", locale: locale), isPresented: $confirming, titleVisibility: .visible) {
+        .cyDialogSheet(appLocalized("club.welcome.title", locale: locale), isPresented: $confirming, titleVisibility: .visible) {
             let clearing = flow.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             Button(appLocalized(clearing ? "club.welcome.clear" : "club.welcome.save", locale: locale), role: clearing ? .destructive : nil) {
                 confirming = false

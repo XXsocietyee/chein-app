@@ -55,7 +55,7 @@ import SwiftUI
                     }
                 }
                 .refreshable { await flow.refresh() }
-                .confirmationDialog(
+                .cyDialogSheet(
                     appLocalized("d7.channelPersonal.retryConfirm", locale: locale),
                     isPresented: $retryConfirmation,
                     titleVisibility: .visible

@@ -15,7 +15,7 @@ import SwiftUI
                             Text(nativeWebhookDeliveryText(state)).tag(Optional(state))
                         }
                     }.accessibilityIdentifier("webhook.deliveryLogs.filter")
-                    Toggle(nativeWebhookLocalized("d7.webhook.deliveries.showContent"), isOn: $includePayload)
+                    Toggle(nativeWebhookLocalized("d7.webhook.deliveries.showContent"), isOn: $includePayload).tint(CYDS.Tone.success)
                         .accessibilityIdentifier("webhook.deliveryLogs.includePayload")
                 }.disabled(coordinator.busy)
                 NativeWebhookStatusSection(model: model)
@@ -52,7 +52,7 @@ import SwiftUI
                                 Button {
                                     model.action(.retry(deliveryID: delivery.deliveryID), resource: resource, delivery: delivery)
                                 } label: { Text(verbatim: nativeWebhookLocalized("d7.webhook.deliveries.retry")) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary))
                                 .disabled(!model.canMutate || resource.status != .active)
                                 .accessibilityIdentifier("webhook.delivery.retry.\(delivery.id.rawValue)")
                             }

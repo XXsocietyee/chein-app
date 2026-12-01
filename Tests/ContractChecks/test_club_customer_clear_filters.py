@@ -84,7 +84,8 @@ class ClubCustomerClearFiltersContracts(unittest.TestCase):
                       '.accessibilityIdentifier("club.gov.customers.clearFilters")']:
             self.assertIn(token, display)
         self.assertIn('if let snapshot, snapshotContext == readContext, identity == access.identity { content(snapshot) }', self.source)
-        self.assertIn(".buttonStyle(.borderless)", display)
+        # G11: the design-system text button replaces the system borderless style.
+        self.assertIn(".buttonStyle(.cy(.text, .s, fullWidth: false))", display)
         self.assertNotIn("?? []", display)
 
     def test_clear_action_rejects_old_or_unavailable_state_and_dispatches_once(self):

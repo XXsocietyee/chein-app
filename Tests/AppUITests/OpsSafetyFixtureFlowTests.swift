@@ -48,6 +48,6 @@ final class OpsSafetyFixtureFlowTests: XCTestCase {
         let check = app.buttons["opsSafety.fixture.screen"]
         XCTAssertTrue(check.waitForExistence(timeout: 5)); check.tap()
         XCTAssertNotEqual(app.staticTexts["opsSafety.fixture.lastAction"].label, "sent")
-        XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: 5) || app.alerts.firstMatch.waitForExistence(timeout: 1))
+        XCTAssertTrue(app.otherElements["cy.dialogSheet"].waitForExistence(timeout: 5))
     }
 }

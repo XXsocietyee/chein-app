@@ -165,7 +165,7 @@ struct ClubActionPanel: View {
     /// G-032 (design P1): the system confirmation dialog (an action sheet with a destructive 退出), as Settings uses
     /// to sign out, instead of a custom sheet. The leave consequences are the dialog's message, one per line.
     private func confirmationPresenter<Content: View>(_ content: Content) -> some View {
-        content.confirmationDialog(Text(verbatim: confirmation.map { confirmationTitle($0) } ?? ""),
+        content.cyDialogSheet(Text(verbatim: confirmation.map { confirmationTitle($0) } ?? ""),
                                    isPresented: confirmationPresented, titleVisibility: .visible,
                                    presenting: confirmation) { value in
             confirmButton(value, confirmIdentifier: "club.action.confirm")
@@ -179,7 +179,7 @@ struct ClubActionPanel: View {
         } message: { value in
             Text(verbatim: confirmationBody(value))
         }
-        .alert(Text("club.quit.alt"), isPresented: $showsQuitAltHint) {
+        .cyDialogSheet(Text("club.quit.alt"), isPresented: $showsQuitAltHint) {
             Button("club.quit.altOK", role: .cancel) {}
         } message: {
             Text("club.quit.altHint")
@@ -240,7 +240,7 @@ struct ClubActionPanel: View {
             }
             .disabled(isWorking || state.preventsNewAction || !ClubApplicationMessage.isValid(action == .apply ? joinMessage : "", for: action))
             .accessibilityIdentifier("club.action.\(action.rawValue)")
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+            .buttonStyle(.cy(.primary))
         } else {
             button
         }
@@ -307,7 +307,7 @@ struct ClubActionPanel: View {
                         Label(LocalizedStringKey(floatingKey(club.needsApproval ? .apply : .join)), systemImage: "person.badge.plus")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("club.action.signIn")
                 }
             } else {
@@ -347,7 +347,7 @@ struct ClubActionPanel: View {
                             Label(LocalizedStringKey(actionKey(.apply)), systemImage: "person.badge.plus")
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                        .buttonStyle(.cy(.primary))
                         .disabled(isWorking || state.preventsNewAction)
                         .accessibilityIdentifier("club.action.apply")
                     } else {
@@ -356,7 +356,7 @@ struct ClubActionPanel: View {
                 } else if !rewardPlaying, availability == .pending {
                     // MP join-btn--pending: the greyed, disabled 等待主理人审核 capsule.
                     Button {} label: { Text(LocalizedStringKey(availabilityKey)).frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                        .buttonStyle(.cy(.primary))
                         .disabled(true)
                         .accessibilityIdentifier("club.action.gated")
                 }
@@ -429,7 +429,7 @@ struct ClubActionPanel: View {
                         .accessibilityIdentifier("club.application.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("admission.submit") {
+                    CYTextPill("admission.submit") {
                         applySheet = false
                         submitsOnPrepare = true
                         prepare(.apply)

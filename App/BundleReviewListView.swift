@@ -30,7 +30,7 @@ import SwiftUI
                     Label { text("bundle.reviews.error") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button { Task { await model.load() } } label: { Text("action.retry") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                 } }
                 .listRowBackground(Color.clear)
             case .empty:

@@ -16,7 +16,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("d7.channelInvite.channelUnavailable", systemImage: "person.badge.plus")
                 } actions: { CYStateActions {
-                    Button { Task { await open() } } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.bordered)
+                    Button { Task { await open() } } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
             }
         }.cyText(.body)
@@ -123,7 +123,7 @@ import SwiftUI
                             }
                             if ["INVITED", "PENDING_REVIEW"].contains(item.state) {
                                 Button(role: .destructive) { flow.prepareRevoke(item) } label: { Text("d7.channelInvite.revoke") }
-                                    .buttonStyle(.borderless)
+                                    .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                                     .disabled(!flow.canWrite || flow.review != nil)
                             }
                         }
@@ -165,7 +165,7 @@ import SwiftUI
                         ForEach(landing.rules) { rule in
                             DisclosureGroup(rule.title) { Text(verbatim: rule.body).textSelection(.enabled) }
                             if rule.accepted { Text("d7.channelInvite.ruleAgreed").cyText(.label).foregroundStyle(.secondary) }
-                            else { Toggle(LocalizedStringKey(rule.required ? "d7.channelInvite.agreeRequired" : "d7.channelInvite.agree"), isOn: Binding(get: { checked.contains(rule.key) }, set: { if $0 { checked.insert(rule.key) } else { checked.remove(rule.key) } })).disabled(!flow.canWrite || flow.review != nil) }
+                            else { Toggle(LocalizedStringKey(rule.required ? "d7.channelInvite.agreeRequired" : "d7.channelInvite.agree"), isOn: Binding(get: { checked.contains(rule.key) }, set: { if $0 { checked.insert(rule.key) } else { checked.remove(rule.key) } })).tint(CYDS.Tone.success).disabled(!flow.canWrite || flow.review != nil) }
                         }
                         Button { flow.prepareRecipient(message: "", checked: checked) } label: { Text("d7.channelInvite.continue") }
                             .disabled(!flow.canWrite || flow.review != nil || !landing.rules.allSatisfy { !$0.required || $0.accepted || checked.contains($0.key) })
@@ -193,7 +193,7 @@ import SwiftUI
                     } else if review.action == "ACCEPT_RULES" { Text("d7.channelInvite.rulesSummary") }
                     else { Text("d7.channelInvite.revokeSummary") }
                     Button { Task { await flow.confirm(); message = ""; checked = [] } } label: { Text("d7.friendInvite.confirm").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent).listRowBackground(Color.clear)
+                        .buttonStyle(.cy(.primary)).listRowBackground(Color.clear)
                         .disabled(!flow.canWrite)
                     Button { flow.cancelReview() } label: { Text("d7.friendInvite.cancel").frame(maxWidth: .infinity) }.disabled(flow.busy)
                 } header: { Text("d7.friendInvite.confirmTitle") }

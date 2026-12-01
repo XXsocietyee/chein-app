@@ -50,7 +50,7 @@ import SwiftUI
         } header: { Text("localDraft.title", tableName: "ClubProfileLocalDraft") } footer: {
             Text("localDraft.localOnly", tableName: "ClubProfileLocalDraft")
         }
-        .confirmationDialog(String(localized: LocalizedStringResource("localDraft.discardTitle", table: "ClubProfileLocalDraft", locale: locale)),
+        .cyDialogSheet(String(localized: LocalizedStringResource("localDraft.discardTitle", table: "ClubProfileLocalDraft", locale: locale)),
                             isPresented: $confirmsDiscard, titleVisibility: .visible) {
             Button(String(localized: LocalizedStringResource("localDraft.discard", table: "ClubProfileLocalDraft", locale: locale)), role: .destructive) {
                 confirmsDiscard = false

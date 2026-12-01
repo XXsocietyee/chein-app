@@ -122,7 +122,7 @@ extension EnvironmentValues {
             }
         }
         .interactiveDismissDisabled(hasDraft || busy)
-        .confirmationDialog(
+        .cyDialogSheet(
             Text(verbatim: appLocalized("social.editor.discardTitle", locale: locale)),
             isPresented: $confirmsDiscard,
             titleVisibility: .visible

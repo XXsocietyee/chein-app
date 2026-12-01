@@ -220,12 +220,11 @@ struct E3FollowButton: View {
     var body: some View {
         Group {
             if state == .follow {
-                button.buttonStyle(.borderedProminent)
+                button.buttonStyle(.cy(.primary))
             } else {
-                button.buttonStyle(.bordered)
+                button.buttonStyle(.cy(.secondary))
             }
         }
-        .buttonBorderShape(.capsule)
         .sensoryFeedback(.success, trigger: state)
         .animation(reduceMotion ? nil : CYMotion.snappy, value: state)
     }
@@ -393,13 +392,13 @@ struct E3VideoCard: View {
             // native-a r3: media controls on a dark system material (as Photos / TV), not a hand-tinted black disc.
             // a11y-dt r3: thick (not ultra-thin) glass keeps the white glyph at 3:1 over bright generated covers.
             Image(systemName: "play.fill").accessibilityLabel(Text("messaging.video.play")).font(.title3).foregroundStyle(.white)
-                .frame(width: 52, height: 52).background(.thickMaterial, in: Circle())
+                .frame(width: 52, height: 52).cyGlass(in: Circle())
                 .environment(\.colorScheme, .dark)
         }
         .frame(width: 240, height: 150)
         .overlay(alignment: .bottomTrailing) {
             Text(verbatim: duration).cyText(.meta, weight: .semibold).monospacedDigit().foregroundStyle(.white)
-                .padding(.horizontal, 8).padding(.vertical, 3).background(.thickMaterial, in: Capsule())
+                .padding(.horizontal, 8).padding(.vertical, 3).cyGlass(in: Capsule())
                 .environment(\.colorScheme, .dark).padding(CYSpacing.sm)
         }
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous))
@@ -481,7 +480,7 @@ struct E3PostCard: View {
                 Button { liked.toggle() } label: {
                     Label { Text(verbatim: count(likes)).monospacedDigit() } icon: { Image(systemName: liked ? "heart.fill" : "heart").symbolEffect(.bounce, value: liked) }
                         .foregroundStyle(liked ? Color.red : CYColor.textSecondary)
-                }.buttonStyle(.borderless).sensoryFeedback(.impact(weight: .light), trigger: liked)
+                }.buttonStyle(.plain).sensoryFeedback(.impact(weight: .light), trigger: liked)
                 Label { Text(verbatim: count(comments)).monospacedDigit() } icon: { Image(systemName: "bubble.left") }.foregroundStyle(CYColor.textSecondary)
                 Spacer(minLength: 0)
             }

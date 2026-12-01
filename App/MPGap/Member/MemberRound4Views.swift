@@ -70,8 +70,7 @@ public struct FreeExploreCatalogBundleView: View {
                     Button(action: onOpenTopic) {
                         Text("bundle.catalog.openTopic").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                 }
             }
         }
@@ -144,20 +143,17 @@ public struct CouponForbiddenPlayerActionView: View {
     public var body: some View {
         ContentUnavailableView {
             Label("couponManagement.forbidden.title", systemImage: "lock")
-        } actions: {
+        } actions: { CYStateActions {
             // K12: 申请入驻 is a merchant-onboarding entry. Release shows 返回, the same as a merchant member.
             if isMerchant || !PlayerLaunch.merchantCenterEnabled {
                 Button("common.back", action: onBack)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
             } else {
                 Button("couponManagement.forbidden.applyMerchant", action: onApplyMerchant)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                 Button("common.back", action: onBack)
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
             }
-        }
+        } }
     }
 }

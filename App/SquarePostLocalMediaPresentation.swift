@@ -192,7 +192,7 @@ enum SquarePostLocalMediaPresentationState: Equatable {
             case .loading:
                 ProgressView(t("square.localMedia.reading"))
                 Button(t("square.localMedia.cancelReading")) { model.cancelInspection() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("squarePostLocalMedia.cancel")
             case .videoUnavailable:
                 Label(t("square.localMedia.videoUnavailable"), systemImage: "video.slash").font(.headline)

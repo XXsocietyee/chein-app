@@ -16,7 +16,7 @@ final class SocialAccountFlowTests: XCTestCase {
         XCTAssertTrue(element.isHittable, app.debugDescription)
     }
     private func keepDraft(_ expected: String, dialogTitle: String) {
-        let dialog = app.sheets.matching(NSPredicate(format: "label == %@", dialogTitle)).firstMatch
+        let dialog = app.otherElements.matching(identifier: "cy.dialogSheet").matching(NSPredicate(format: "label == %@", dialogTitle)).firstMatch
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), app.debugDescription)
         let keep = dialog.buttons["social.editor.keepEditing"]
         if keep.exists && keep.isHittable { keep.tap() }
@@ -125,7 +125,7 @@ final class SocialAccountFlowTests: XCTestCase {
         XCTAssertEqual(editor.value as? String, "Synthetic offline draft")
         attachFixtureScreenshot(self, app: app, name: "Social draft preserved after nested review and cancel")
         app.buttons["social.editor.close"].tap()
-        let discard = app.sheets.matching(NSPredicate(format: "label == %@", "Discard this draft?")).firstMatch
+        let discard = app.otherElements.matching(identifier: "cy.dialogSheet").matching(NSPredicate(format: "label == %@", "Discard this draft?")).firstMatch
         XCTAssertTrue(discard.waitForExistence(timeout: 5), app.debugDescription)
         tapFixtureSheetAction("Discard draft", in: discard, app: app)
         XCTAssertTrue(open.waitForExistence(timeout: 5)); open.tap()

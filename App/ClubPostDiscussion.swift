@@ -145,7 +145,7 @@ import SwiftUI
                     Button("club.discussion.full") { trace("full"); if current { fullComments = true; trace("full-requested") } }
                         .accessibilityIdentifier("club.discussion.full.\(target.post.id)")
                 }.padding(.vertical, 8)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("club.discussion.panel.\(target.post.id)")
             }

@@ -41,8 +41,7 @@ struct IMStaticLocationCardView: View {
             Label("d7.imLocationCard.showMap", systemImage: "map")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.cy(.secondary))
         .padding([.horizontal, .top], 12)
         .accessibilityLabel(Text("d7.imLocationCard.showMap"))
     }

@@ -254,7 +254,7 @@ import SwiftUI
         .interactiveDismissDisabled(flow.busy)
         // CLB-r10-nat-badges-04 (MP badges/index.js grant confirm, cy-confirm 把「X」颁给 Y？): a system confirmation
         // dialog with the consequences as its message, instead of a custom confirm sheet.
-        .confirmationDialog(confirmTitle, isPresented: Binding(get: { pendingReview != nil }, set: { if !$0 { pendingReview = nil } }),
+        .cyDialogSheet(confirmTitle, isPresented: Binding(get: { pendingReview != nil }, set: { if !$0 { pendingReview = nil } }),
                             titleVisibility: .visible, presenting: pendingReview) { review in
             Button {
                 pendingReview = nil

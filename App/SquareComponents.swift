@@ -55,10 +55,10 @@ struct SquareIssueView: View {
         } actions: { CYStateActions {
             if isSignedOut, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button("mp.common.signIn", action: signIn).accessibilityIdentifier("square.signIn")
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
             } else if let retry {
                 Button("square.retry", action: retry).accessibilityIdentifier("square.retry")
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
             }
         } }
     }
@@ -100,7 +100,7 @@ struct SquarePostContent: View {
     private static let disclosures: Set<String> = ["SPONSORED", "GIFTED", "MERCHANT_OWNER", "MERCHANT_EMPLOYEE"]
     private func followButton(_ action: @escaping () -> Void) -> some View {
         Button("fixr3.square.follow", action: action)
-            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
+            .buttonStyle(.cy(.text, fullWidth: false))
             .accessibilityIdentifier("square.detail.follow")
     }
     /// Mini-program `post-head`: avatar, name, time; then the text, media and the post's own facts.

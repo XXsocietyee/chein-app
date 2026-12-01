@@ -30,7 +30,7 @@ import SwiftUI
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("profile.posts.signIn")
                     }
                 } }

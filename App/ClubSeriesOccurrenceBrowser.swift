@@ -293,6 +293,6 @@ import UIKit
                 }
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
     }
 }

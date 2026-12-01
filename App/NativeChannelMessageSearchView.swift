@@ -100,7 +100,7 @@ import SwiftUI
                         Text(emptyDescription)
                     } actions: { CYStateActions {
                         Button { clearSearch() } label: { Text("search.clear", tableName: "NativeChannelMessage") }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("ncm47.search.clear")
                     } }
                     .listRowBackground(Color.clear)
@@ -122,7 +122,7 @@ import SwiftUI
                         Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
                     } actions: { CYStateActions {
                         Button("messaging.retry") { search() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                     } }
                     .disabled(!model.isCurrent || model.loading || phase != .active)
                 }
@@ -141,7 +141,7 @@ import SwiftUI
         .onChange(of: model.isCurrent) { _, value in if !value { retireRead() } }
         .navigationTitle(Text("search.title", tableName: "NativeChannelMessage"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.done") { dismiss() } } }
         .onDisappear { retireRead() }
         .privacySensitive()
     }

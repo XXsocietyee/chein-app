@@ -27,13 +27,13 @@ struct OpsGateNoticeView: View {
                         opsText(action.copyKey).cyText(.bodyMedium)
                     } else {
                         Button { perform(action) } label: { opsText(action.copyKey) }
-                            .buttonStyle(.bordered).frame(minHeight: 44)
+                            .buttonStyle(.cy(.secondary)).frame(minHeight: 44)
                             .accessibilityIdentifier("opsSafety.action." + action.rawValue)
                     }
                 }
             }
             .padding().frame(maxWidth: .infinity, alignment: .leading)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             .accessibilityElement(children: .contain).accessibilityIdentifier("opsSafety.notice.blocked")
         }
     }
@@ -77,7 +77,7 @@ struct OfflineNodeSafetyView: View {
                             opsText("opsSafety.action.viewAlternativeIfProvided")
                             Text(verbatim: alternative.title).cyText(.bodyCompact)
                         }
-                    }.buttonStyle(.bordered).frame(minHeight: 44).accessibilityIdentifier("opsSafety.offline.alternative")
+                    }.buttonStyle(.cy(.secondary)).frame(minHeight: 44).accessibilityIdentifier("opsSafety.offline.alternative")
                 } else {
                     opsText("opsSafety.offline.noAlternative").cyText(.bodyCompact).foregroundStyle(.secondary)
                         .accessibilityIdentifier("opsSafety.offline.noAlternative")
@@ -86,7 +86,7 @@ struct OfflineNodeSafetyView: View {
                     .accessibilityIdentifier("opsSafety.action.contactSupport")
             }
             .padding().frame(maxWidth: .infinity, alignment: .leading)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             .accessibilityElement(children: .contain).accessibilityIdentifier("opsSafety.offline.stopped")
         }
     }
@@ -100,7 +100,7 @@ struct AIOutgoingSensitiveConfirmation: ViewModifier {
     /// Called for "go back and edit" and for any dismissal, so a bound confirmation can be dropped.
     var cancel: () -> Void = {}
     func body(content: Content) -> some View {
-        content.confirmationDialog(Text(LocalizedStringKey("opsSafety.ai.sensitive.title"), tableName: "OpsSafety"),
+        content.cyDialogSheet(Text(LocalizedStringKey("opsSafety.ai.sensitive.title"), tableName: "OpsSafety"),
                                    isPresented: Binding(get: { !findings.isEmpty }, set: { if !$0 { findings = []; cancel() } }),
                                    titleVisibility: .visible) {
             Button(role: .destructive) { findings = []; send() } label: { opsText("opsSafety.ai.sensitive.send") }

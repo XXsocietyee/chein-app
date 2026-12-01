@@ -61,7 +61,7 @@ import SwiftUI
                 }
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("common.done") { openedDoc = nil }.accessibilityIdentifier("social.information.close")
+                        CYTextPill("common.done") { openedDoc = nil }.accessibilityIdentifier("social.information.close")
                     }
                 }
             }

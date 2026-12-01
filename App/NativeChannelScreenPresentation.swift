@@ -23,8 +23,7 @@ private struct NativeChannelScreenPresentation: ViewModifier {
 private struct NativeChannelPrimaryAction: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
     }
 }
 

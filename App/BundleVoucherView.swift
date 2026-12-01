@@ -39,7 +39,7 @@ import SwiftUI
                         }
                     } actions: { CYStateActions {
                         Button { Task { await model.reload() } } label: { Text("action.retry") }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                     } }
                 }
                 .listRowBackground(Color.clear)

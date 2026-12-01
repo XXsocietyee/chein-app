@@ -237,7 +237,7 @@ public struct ClubAndTeamCoopGovernanceSectionView: View {
                     Text(verbatim: "查看治理支柱详情")
                         .font(.subheadline)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .accessibilityIdentifier("clubTeamGovernance.row.\(row.id).action")
             }
         }

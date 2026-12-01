@@ -240,7 +240,7 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
             }
         }.cyGroupedSurface()
         .navigationTitle(passportText("recordTitle")).navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.close") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.close") { dismiss() } } }
         .task {
             guard scenePhase == .active, owner == RoamPassportHistoryOwner(reader), !Task.isCancelled else { return }
             model.activate(); await model.read(model.intent())

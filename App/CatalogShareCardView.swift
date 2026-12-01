@@ -47,7 +47,7 @@ import UIKit
                                     accessibilityPrefix: "share.card.composer") {
                         if base.place != nil || base.silhouette.count == 1 {
                             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                                Toggle("share.card.includePlace", isOn: $includePlace)
+                                Toggle("share.card.includePlace", isOn: $includePlace).tint(CYDS.Tone.success)
                                     .accessibilityIdentifier("share.card.includePlace")
                                     .accessibilityHint(Text("share.card.includePlaceHint"))
                                 Text("share.card.includePlaceHint").cyText(.meta).foregroundStyle(CYColor.textTertiary)
@@ -68,7 +68,7 @@ import UIKit
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("action.done") { dismiss() }.accessibilityIdentifier("share.card.done")
+                    CYTextPill("action.done") { dismiss() }.accessibilityIdentifier("share.card.done")
                 }
             }
             .onChange(of: style) { _, _ in machine.send(.styleChanged) }
@@ -92,8 +92,7 @@ import UIKit
                 Label("share.card.share", systemImage: "square.and.arrow.up")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .simultaneousGesture(TapGesture().onEnded { shareTick += 1 })
             .accessibilityIdentifier("share.card.share")
             if let link { shareLinkButton(link) }
@@ -114,8 +113,7 @@ import UIKit
             Label("share.card.shareLink", systemImage: "link")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.cy(.secondary))
         .accessibilityIdentifier("share.card.shareLink")
     }
 

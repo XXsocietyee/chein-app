@@ -86,7 +86,7 @@ struct ChannelRedeemSheet: View {
                 }
             } actions: { CYStateActions {
                 Button("action.retry") { Task { await redeem() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
             } }
         case .pending:
             Text("channelRedeem.pending")
@@ -100,7 +100,7 @@ struct ChannelRedeemSheet: View {
             } actions: { CYStateActions {
                 if rootSignIn.isAvailable {
                     Button("mp.common.signIn") { signInFromSheet() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("channelRedeem.signIn")
                 }
             } }

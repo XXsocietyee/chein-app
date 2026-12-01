@@ -93,12 +93,11 @@ struct WelcomeView: View {
                 Text(LocalizedStringKey(key))
                     .accessibilityIdentifier("welcome.upgradeRequired")
             }
-        } actions: {
+        } actions: { CYStateActions {
             Button { destination = .login(.player) } label: { Text("fixr9.ap.mine.signIn") }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, fullWidth: false))
                 .accessibilityIdentifier("welcome.player")
-        }
+        } }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // G8 mine-settings: MP wraps this state in `.theme-dark` (bg-page token), as every signed-in player page here.
         .cyDomainPageBackground()
@@ -188,7 +187,7 @@ struct WelcomeView: View {
                 VStack(alignment: .leading, spacing: 0) { agreementLink; privacyLink }
             }
             .font(.footnote)
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -222,13 +221,11 @@ struct WelcomeView: View {
             } label: {
                 Text("onboarding.createAccount").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("welcome.player")
             if Self.showsMerchantChoice && PlayerLaunch.merchantCenterEnabled { // Lane G
                 Button { destination = .login(.merchant) } label: { Text("role.merchant").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("welcome.merchant")
             }
             if let onBrowse {
@@ -236,8 +233,7 @@ struct WelcomeView: View {
                     onboardingCompleted = true
                     onBrowse()
                 }
-                .buttonStyle(.borderless)
-                .controlSize(.large)
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .accessibilityIdentifier("welcome.browse")
             }
         }

@@ -181,7 +181,7 @@ import SwiftUI
                     }
                 }
                 .refreshable { await flow.refresh() }
-                .confirmationDialog(Text("d7.channelRoles.retryTitle"), isPresented: $retryConfirmation, titleVisibility: .visible) {
+                .cyDialogSheet(Text("d7.channelRoles.retryTitle"), isPresented: $retryConfirmation, titleVisibility: .visible) {
                     Button("d7.channelRoles.retry", role: .destructive) { Task { await flow.retryOriginal() } }
                     Button("d7.channelRoles.cancel", role: .cancel) {}
                 }

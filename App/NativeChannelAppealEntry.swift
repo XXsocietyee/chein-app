@@ -102,7 +102,7 @@ import SwiftUI
             if phase == .active { Task { await flow.activate() } }
             else { retryConfirmation = false; flow.deactivate() }
         }
-        .confirmationDialog(Text("retry.confirmation", tableName: "NativeChannelAppealDetails"), isPresented: $retryConfirmation, titleVisibility: .visible) {
+        .cyDialogSheet(Text("retry.confirmation", tableName: "NativeChannelAppealDetails"), isPresented: $retryConfirmation, titleVisibility: .visible) {
             Button { Task { await flow.retryOriginal() } } label: { Text("retry.confirm", tableName: "NativeChannelAppealDetails") }
             Button(role: .cancel) { } label: { Text("action.cancel", tableName: "NativeChannelAppealDetails") }
         }

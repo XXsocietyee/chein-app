@@ -251,12 +251,14 @@ import MapKit
                         .accessibilityIdentifier("medalScreen.share")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("nativeR2.city.done", action: onClose)
+                    CYTextPill("nativeR2.city.done", action: onClose)
                         .accessibilityIdentifier("medalScreen.back")
                 }
             }
         }
         .accessibilityIdentifier("medalScreen")
+        // G11: the finish summary is plain player black, shown from theme play.
+        .cyPlainPlayer()
         .motionR2EdgeGlowOnAppear()
         .overlay { if burst { CYBurst(origin: UnitPoint(x: 0.5, y: 0.22), count: 60, duration: CYMotion.Duration.burst, style: .confetti, reach: 220) } }
         // P30: the finish moment fires one success haptic when the record is revealed (also under Reduce Motion,
@@ -360,7 +362,7 @@ import MapKit
                 Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up")
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityIdentifier("nativeR2.city.finish.medal.share.\(medal.id)")
         }
         .padding(.vertical, 2)

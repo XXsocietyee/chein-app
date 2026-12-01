@@ -37,9 +37,13 @@ class AcceptanceR2ClubLeaveConfirmation(unittest.TestCase):
     def test_single_confirmation_sheet_on_membership_button(self):
         # One presenter per placement: the header placement's membership row, and (design r1 MC-20)
         # the single page-end row. The two placements are exclusive branches of one panel instance.
-        # Design P1 G-032: the presenter is the system confirmation dialog, not a custom sheet.
+        # G11 (DESIGN-SYSTEM.md §6.4): the presenter is the design-system dialog sheet, not a system dialog
+        # and not a hand-made sheet.
         self.assertEqual(self.source.count('.cySheet('), 0)
-        self.assertEqual(self.source.count('.confirmationDialog('), 1)
+        self.assertEqual(self.source.count('.confirmationDialog('), 0)
+        # Two dialog sheets: the membership confirmation and the 退出 alternative hint (was a system alert).
+        self.assertEqual(self.source.count('.cyDialogSheet('), 2)
+        self.assertEqual(self.source.count('.alert('), 0)
         self.assertEqual(self.source.count('confirmationPresenter('), 2)
         page_end = self.source.split('private var pageEndSection', 1)[1].split('private func membershipButton', 1)[0]
         self.assertIn('confirmationPresenter(ClubPageEndActions(', page_end)

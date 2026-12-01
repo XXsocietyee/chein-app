@@ -130,7 +130,7 @@ struct StampAlbumContinuationRetry: View {
     let retry: () -> Void
     var body: some View {
         Button(action: retry) { Label("stampAlbum.continuationRetry", systemImage: "arrow.clockwise") }
-            .buttonStyle(.bordered).frame(minHeight: 44)
+            .buttonStyle(.cy(.secondary)).frame(minHeight: 44)
             .accessibilityIdentifier("roam.experience.album.continuationRetry")
     }
 }

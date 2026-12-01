@@ -140,7 +140,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
             .listStyle(.insetGrouped)
             .navigationTitle(Text("mpd.postGov.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.done") { dismiss() } } }
             .refreshable { await reload() }
         }
         .task { await reload() }
@@ -162,7 +162,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
             } actions: { CYStateActions {
                 if rootSignIn.isAvailable {
                     Button("mp.common.signIn") { signInFromSheet() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("settings.postGov.signIn")
                 }
             } }
@@ -172,7 +172,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
                 Label("mpd.postGov.loadFailed", systemImage: "wifi.exclamationmark")
             } actions: { CYStateActions {
                 Button("mpd.common.retry") { Task { await reload() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("settings.postGov.retry")
             } }
             .accessibilityIdentifier("settings.postGov.error")
@@ -244,7 +244,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
         let action = SquareGovernanceAction.appeal(enforcementID: row.id, reason: reason.trimmingCharacters(in: .whitespacesAndNewlines))
         if editingID != row.id {
             Button("mpd.postGov.appeal") { reason = ""; notice = nil; editingID = row.id }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .accessibilityIdentifier("settings.postGov.appeal.\(row.id)")
         } else {
             VStack(alignment: .leading, spacing: 8) {
@@ -264,12 +264,12 @@ struct PostGovernanceRow: Identifiable, Equatable {
                         .accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(Self.reasonMax))"))
                         .accessibilityIdentifier("settings.postGov.count")
                     if !typeSize.isAccessibilitySize { Spacer() }
-                    Button("action.cancel") { editingID = nil; reason = "" }.buttonStyle(.borderless).disabled(submitting)
+                    Button("action.cancel") { editingID = nil; reason = "" }.buttonStyle(.cy(.text, fullWidth: false)).disabled(submitting)
                         .accessibilityIdentifier("settings.postGov.cancel")
                     Button { Task { await submit(action) } } label: {
                         Text(LocalizedStringKey(submitting ? "mpd.postGov.submitting" : "mpd.postGov.submit"))
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary))
                     .disabled(submitting || !coordinator.service.allows(action))
                     .accessibilityIdentifier("settings.postGov.submit")
                 }

@@ -155,7 +155,7 @@ public struct OrientScoreAppealSheetView: View {
                         let parsedNode = entryID == nil ? Int(nodeIDText.trimmingCharacters(in: .whitespacesAndNewlines)) : nil
                         onSubmit(parsedNode, reason.trimmingCharacters(in: .whitespacesAndNewlines))
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary))
                     .frame(maxWidth: .infinity)
                     .disabled(isBusy || !OrientAppealValidator.isValid(kind: kind, entryID: entryID, nodeIDText: nodeIDText, reason: reason))
                 }
@@ -200,10 +200,10 @@ public struct OrientScoreSettlementGapSection: View {
                     Button { confirmSync = true } label: {
                         Text("orientScore.syncTasks").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(busy)
                     .accessibilityIdentifier("orientScore.sync")
-                    .confirmationDialog("orientScore.sync.confirmTitle", isPresented: $confirmSync, titleVisibility: .visible) {
+                    .cyDialogSheet("orientScore.sync.confirmTitle", isPresented: $confirmSync, titleVisibility: .visible) {
                         Button("orientScore.write.confirm", action: onSync)
                         Button("common.cancel", role: .cancel) {}
                     } message: {
@@ -219,10 +219,10 @@ public struct OrientScoreSettlementGapSection: View {
                     Button { confirmSettle = true } label: {
                         Text("orientScore.settleRun").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary))
                     .disabled(busy)
                     .accessibilityIdentifier("orientScore.settle")
-                    .confirmationDialog("orientScore.settle.confirmTitle", isPresented: $confirmSettle, titleVisibility: .visible) {
+                    .cyDialogSheet("orientScore.settle.confirmTitle", isPresented: $confirmSettle, titleVisibility: .visible) {
                         Button("orientScore.write.confirm", action: onSettle)
                         Button("common.cancel", role: .cancel) {}
                     } message: {

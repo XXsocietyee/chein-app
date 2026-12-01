@@ -149,7 +149,7 @@ import SwiftUI
                     Text(LocalizedStringKey(model.failure == nil ? "club.gov.refresh" : "action.retry"))
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .disabled(model.loading || permit == nil).accessibilityIdentifier("club.rolePicker.reload")
             }
         }

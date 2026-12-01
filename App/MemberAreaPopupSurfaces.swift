@@ -23,7 +23,7 @@ struct MemberSignOutConfirmation<Expected>: ViewModifier {
     let onConfirm: (Expected) -> Void
 
     func body(content: Content) -> some View {
-        content.confirmationDialog(Text("auth.signOutConfirm"), isPresented: isPresented,
+        content.cyDialogSheet(Text("auth.signOutConfirm"), isPresented: isPresented,
                                    titleVisibility: .visible, presenting: expected) { value in
             Button(role: .destructive) { onConfirm(value) } label: { Text("auth.signOut") }
                 .accessibilityIdentifier(confirmIdentifier)

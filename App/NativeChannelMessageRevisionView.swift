@@ -42,7 +42,7 @@ import SwiftUI
                     Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button("messaging.retry") { Task { await load() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("ncm47.revisions.retry")
                 } }
                 .disabled(retryBlocked).listRowBackground(Color.clear)
@@ -52,7 +52,7 @@ import SwiftUI
         .listStyle(.insetGrouped)
         .navigationTitle(Text("revisions.title", tableName: "NativeChannelMessage"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.done") { dismiss() } } }
         .task(id: phase) {
             clear()
             guard phase == .active else { return }

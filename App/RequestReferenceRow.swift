@@ -34,7 +34,7 @@ struct RequestReferenceRow: View {
                 Label(LocalizedStringKey(copied ? "requestReference.copied" : "requestReference.copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
                     .cyText(.caption)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .frame(minHeight: CYSpacing.minTouchTarget)
         }
         .accessibilityElement(children: .contain)

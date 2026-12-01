@@ -197,12 +197,16 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
             src = read_swift(rel)
             self.assertNotIn("CYFooterBar", src)
             self.assertIn(".safeAreaInset(edge: .bottom, spacing: 0)", src, rel)
-            self.assertIn(".background(.bar)", src, rel)
             bar = src[src.index(".safeAreaInset(edge: .bottom, spacing: 0)"):] if rel != "App/OrderLifecycleView.swift" \
                 else src[src.index("private var pinnedPrimary"):]
-            # G11-home: the order review bar draws the design-system L button; the other two stay until their lane.
-            style = ".buttonStyle(.cy(.primary))" if rel == "App/OrderLifecycleView.swift" else ".buttonStyle(.borderedProminent)"
-            self.assertIn(style, bar, rel)
+            # G11 (DESIGN-SYSTEM.md §6.1 / §6.3): once its screen lane has migrated it, the pinned primary is the
+            # design-system primary and floats with no bar behind it; until then it is the system bar + button.
+            migrated = ".buttonStyle(.cy(.primary))" in bar
+            if migrated:
+                self.assertNotIn(".background(.bar)", bar, rel)
+            else:
+                self.assertIn(".background(.bar)", src, rel)
+                self.assertIn(".buttonStyle(.borderedProminent)", bar, rel)
             self.assertIn(".disabled(", bar, rel)
             self.assertIn(f".accessibilityIdentifier({ident})", bar, rel)
         # native r2 (59d575d2c N-07, 8c9408404 NAT-6): single form saves are the toolbar confirmation action.

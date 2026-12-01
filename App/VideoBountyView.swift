@@ -180,7 +180,7 @@ struct VideoBountyView: View {
         .cySheet(item: $appealTarget) { target in
             VideoBountyAppealSheet(onSubmit: { note in onAppeal(target.id, note); appealTarget = nil }, onClose: { appealTarget = nil })
         }
-        .confirmationDialog(Text("mp.vb.cancel.title"), isPresented: Binding(get: { cancelTarget != nil }, set: { if !$0 { cancelTarget = nil } }), titleVisibility: .visible) {
+        .cyDialogSheet(Text("mp.vb.cancel.title"), isPresented: Binding(get: { cancelTarget != nil }, set: { if !$0 { cancelTarget = nil } }), titleVisibility: .visible) {
             Button("mp.vb.cancel.confirm", role: .destructive) { if let target = cancelTarget { onCancel(target.id) } }
             Button("mp.vb.cancel.keep", role: .cancel) {}
         } message: { Text("mp.vb.cancel.message") }
@@ -343,7 +343,7 @@ private struct VideoBountyAppealSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("action.cancel", action: onClose) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("mp.vb.appeal.submit") {
+                    CYTextPill("mp.vb.appeal.submit") {
                         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !trimmed.isEmpty else { showsRequired = true; return }
                         onSubmit(trimmed)
