@@ -397,6 +397,9 @@
     "App/NativeR2/Games/NativeGameTimedKit.swift": {
       "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
       "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/DesignSystem/CYDSButton.swift": {
+      "tracking": "G11: the one button takes the route look letter spacing inside theme play (look.js --lk-ls); 0 outside a look"
     }
   },
   "baseline": {

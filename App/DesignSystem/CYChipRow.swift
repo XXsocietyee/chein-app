@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Standalone filter chip (native r2: system bordered capsule button).
+/// Standalone chip (G11: 32 pt pill drawn by the one button implementation). Also named `CYChip`.
 public struct CYFilterChip: View {
     private let titleKey: LocalizedStringKey?
     private let verbatim: String?
@@ -49,41 +49,35 @@ public struct CYFilterChip: View {
         return (palette.textSecondary, palette.bgElevated, palette.textTertiary)
     }
 
-    /// Native r2: a system capsule button (`.borderedProminent` when selected, `.bordered` otherwise), the
-    /// filter-chip pattern Apple Maps uses. No colours or heights of our own.
+    /// G11 chip: an S-height (32 pt) pill. Selected = accent fill, unselected = raised fill. Inside theme play
+    /// it takes the look's radius, cut and colours. The touch target stays 44 pt.
     public var body: some View {
-        styled(
-            Button(action: action) {
-                HStack(spacing: CYSpacing.xs) {
-                    if let systemImage {
-                        Image(systemName: systemImage)
-                    }
-                    if let verbatim {
-                        Text(verbatim: verbatim)
-                    } else if let titleKey {
-                        Text(titleKey)
-                    }
-                    if let count {
-                        Text(verbatim: "\(count)")
-                            .monospacedDigit()
-                    }
+        Button(action: action) {
+            HStack(spacing: CYSpacing.xs) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .accessibilityHidden(true)
+                }
+                if let verbatim {
+                    Text(verbatim: verbatim)
+                } else if let titleKey {
+                    Text(titleKey)
+                }
+                if let count {
+                    Text(verbatim: "\(count)")
+                        .monospacedDigit()
                 }
             }
-        )
-        .buttonBorderShape(.capsule)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    @ViewBuilder private func styled<B: View>(_ button: B) -> some View {
-        if isSelected {
-            button.buttonStyle(.borderedProminent)
-        } else {
-            button.buttonStyle(.bordered)
         }
+        .buttonStyle(CYDSButtonStyle(kind: isSelected ? .primary : .secondary, size: .s, fullWidth: false))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
-/// Horizontal scrollable category/filter chip rail (native r2: system capsule buttons, no fade scrim).
+/// G11 name of the chip.
+public typealias CYChip = CYFilterChip
+
+/// Horizontal scrollable category/filter chip rail of `CYChip`s.
 public struct CYChipRow<Item: Identifiable>: View where Item.ID == Int {
     private let allTitle: LocalizedStringKey
     private let items: [Item]

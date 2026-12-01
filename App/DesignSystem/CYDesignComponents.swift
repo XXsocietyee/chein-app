@@ -213,51 +213,47 @@ public struct CYSectionHeader: View {
 
 // MARK: - 3. Primary, Secondary & Destructive Button Styles
 
-/// Primary pill button style using domain neutral action fill (`>= 44pt` hit target, Reduce Motion aware).
+/// The three button sizes of the G11 design system: L 52 pt, M 44 pt, S 32 pt. No other size exists.
+/// Full-width L for the page primary, M in sheets and cards, S in rows and chips.
 public enum CYButtonSize: Sendable, Hashable {
-    case md
-    case sm
-    case xs
+    case l
+    case m
+    case s
 
-    var visualHeight: CGFloat {
-        switch self {
-        case .md: return Theme.length("--cy-btn-h")
-        case .sm: return Theme.length("--cy-btn-h-sm")
-        case .xs: return Theme.length("--cy-btn-h-xs")
-        }
-    }
+    /// Pre-G11 names, kept until every call site is migrated (md → L, sm → M, xs → S).
+    public static var md: CYButtonSize { .l }
+    public static var sm: CYButtonSize { .m }
+    public static var xs: CYButtonSize { .s }
 
-    var horizontalPadding: CGFloat {
-        switch self {
-        case .md: return CYSpacing.xl
-        case .sm: return CYSpacing.lg
-        case .xs: return CYSpacing.s2_5
-        }
-    }
+    var visualHeight: CGFloat { height }
 
-    var font: Font {
-        switch self {
-        case .md: return CYTypography.button
-        case .sm: return CYTypography.meta.weight(.semibold)
-        case .xs: return CYTypography.caption.weight(.semibold)
-        }
-    }
+    var horizontalPadding: CGFloat { sidePadding }
 
-    /// Native restyle (native-ios-r1 §3.6): every button is a capsule (`buttonBorderShape(.capsule)`), so `isPill`
-    /// no longer changes the shape. Kept for call-site compatibility.
+    var font: Font { textStyle.font(weight: .semibold, monospacedDigit: false) }
+
+    /// Every button is a pill outside theme play; `isPill` is kept for call-site compatibility.
     func cornerRadius(isPill: Bool) -> CGFloat {
         CYRadius.pill
     }
 }
 
+/// The four button kinds of the G11 design system: primary (accent fill), secondary (raised fill),
+/// destructive (red text on the secondary fill) and text-only.
 public enum CYButtonVariant: Sendable, Hashable {
     case primary
     case secondary
-    case ghost
-    case danger
+    case destructive
+    case text
+
+    /// Pre-G11 names, kept until every call site is migrated.
+    public static var ghost: CYButtonVariant { .text }
+    public static var danger: CYButtonVariant { .destructive }
 }
 
-/// Native r2: the system `ProgressView` (spinner) in the given tint.
+/// G11 name of `CYButtonVariant`.
+public typealias CYButtonKind = CYButtonVariant
+
+/// The system `ProgressView` (spinner) in the given tint.
 public struct CYButtonSpinner: View {
     public var tint: Color
 
@@ -267,13 +263,13 @@ public struct CYButtonSpinner: View {
 
     public var body: some View {
         ProgressView()
+            .tint(tint)
             .accessibilityHidden(true)
     }
 }
 
-/// Native r2 host for the `CY*ButtonStyle` family (they must stay `ButtonStyle`s for call sites): the label sits in a
-/// real system button of the matching style, so the system draws fill, shape, tint, label colour, size and the
-/// disabled state. The outer (styled) button takes the tap; the system press dim is mirrored from `isPressed`.
+/// Host for the `CY*ButtonStyle` family (they stay `ButtonStyle`s for call sites): draws through the one G11
+/// button implementation (`CYDSButtonBody`).
 struct CYSystemButtonHost: View {
     let configuration: ButtonStyleConfiguration
     let variant: CYButtonVariant
@@ -282,43 +278,13 @@ struct CYSystemButtonHost: View {
     let isLoading: Bool
 
     var body: some View {
-        styled(
-            Button(role: variant == .danger ? .destructive : configuration.role, action: {}) {
-                ZStack {
-                    configuration.label
-                        .opacity(isLoading ? 0 : 1)
-                    if isLoading {
-                        ProgressView()
-                    }
-                }
-                .frame(maxWidth: isFullWidth ? .infinity : nil)
-            }
+        CYDSButtonBody(
+            configuration: configuration,
+            kind: variant,
+            size: size,
+            fullWidth: isFullWidth,
+            isLoading: isLoading
         )
-        .controlSize(controlSize)
-        .allowsHitTesting(false)
-        .opacity(configuration.isPressed && !isLoading ? 0.75 : 1)
-    }
-
-    private var controlSize: ControlSize {
-        switch size {
-        case .md: return .large
-        case .sm: return .regular
-        case .xs: return .small
-        }
-    }
-
-    @ViewBuilder
-    private func styled<B: View>(_ button: B) -> some View {
-        switch variant {
-        case .primary:
-            button.buttonStyle(.borderedProminent)
-        case .secondary:
-            button.buttonStyle(.bordered)
-        case .ghost:
-            button.buttonStyle(.borderless)
-        case .danger:
-            button.buttonStyle(.borderedProminent).tint(CYColor.actionDangerBg)
-        }
     }
 }
 
@@ -338,12 +304,12 @@ public enum CYButtonTokens {
             let spinnerTint: Color = switch variant {
             case .primary: CYColor.actionPrimaryFg
             case .secondary: CYColor.textSecondary
-            case .ghost: CYColor.textPrimary
-            case .danger: CYColor.actionDangerFg
+            case .text: CYColor.textPrimary
+            case .destructive: CYColor.actionDangerFg
             }
             return Resolved(
                 foreground: CYColor.textPlaceholder,
-                background: variant == .ghost ? Color.clear : CYColor.bgSurfaceSubtle,
+                background: variant == .text ? Color.clear : CYColor.bgSurfaceSubtle,
                 spinnerTint: spinnerTint
             )
         }
@@ -360,13 +326,13 @@ public enum CYButtonTokens {
                 background: isPressed ? CYColor.bgSurfaceStrong : CYColor.actionSecondary,
                 spinnerTint: CYColor.textSecondary
             )
-        case .ghost:
+        case .text:
             return Resolved(
                 foreground: CYColor.textPrimary,
                 background: isPressed ? CYColor.bgSurfaceSubtle : Color.clear,
                 spinnerTint: CYColor.textPrimary
             )
-        case .danger:
+        case .destructive:
             return Resolved(
                 foreground: CYColor.actionDangerFg,
                 background: CYColor.actionDangerBg,
@@ -382,7 +348,7 @@ public struct CYPrimaryButtonStyle: ButtonStyle {
     public var isLoading: Bool
     public var isPill: Bool
 
-    public init(isFullWidth: Bool = true, size: CYButtonSize = .md, isLoading: Bool = false, isPill: Bool = false) {
+    public init(isFullWidth: Bool = true, size: CYButtonSize = .l, isLoading: Bool = false, isPill: Bool = false) {
         self.isFullWidth = isFullWidth
         self.size = size
         self.isLoading = isLoading
@@ -401,7 +367,7 @@ public struct CYSecondaryButtonStyle: ButtonStyle {
     public var isLoading: Bool
     public var isPill: Bool
 
-    public init(isFullWidth: Bool = false, size: CYButtonSize = .md, isLoading: Bool = false, isPill: Bool = false) {
+    public init(isFullWidth: Bool = false, size: CYButtonSize = .l, isLoading: Bool = false, isPill: Bool = false) {
         self.isFullWidth = isFullWidth
         self.size = size
         self.isLoading = isLoading
@@ -420,7 +386,7 @@ public struct CYGhostButtonStyle: ButtonStyle {
     public var isLoading: Bool
     public var isPill: Bool
 
-    public init(isFullWidth: Bool = false, size: CYButtonSize = .md, isLoading: Bool = false, isPill: Bool = false) {
+    public init(isFullWidth: Bool = false, size: CYButtonSize = .l, isLoading: Bool = false, isPill: Bool = false) {
         self.isFullWidth = isFullWidth
         self.size = size
         self.isLoading = isLoading
@@ -428,7 +394,7 @@ public struct CYGhostButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        CYSystemButtonHost(configuration: configuration, variant: .ghost, size: size, isFullWidth: isFullWidth, isLoading: isLoading)
+        CYSystemButtonHost(configuration: configuration, variant: .text, size: size, isFullWidth: isFullWidth, isLoading: isLoading)
     }
 }
 
@@ -439,7 +405,7 @@ public struct CYDestructiveButtonStyle: ButtonStyle {
     public var isLoading: Bool
     public var isPill: Bool
 
-    public init(isFullWidth: Bool = false, size: CYButtonSize = .md, isLoading: Bool = false, isPill: Bool = false) {
+    public init(isFullWidth: Bool = false, size: CYButtonSize = .l, isLoading: Bool = false, isPill: Bool = false) {
         self.isFullWidth = isFullWidth
         self.size = size
         self.isLoading = isLoading
@@ -447,12 +413,12 @@ public struct CYDestructiveButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        CYSystemButtonHost(configuration: configuration, variant: .danger, size: size, isFullWidth: isFullWidth, isLoading: isLoading)
+        CYSystemButtonHost(configuration: configuration, variant: .destructive, size: size, isFullWidth: isFullWidth, isLoading: isLoading)
     }
 }
 
-/// Unified spec button supporting variants (`primary`, `secondary`, `ghost`, `danger`), sizes (`md`, `sm`, `xs`),
-/// footer `isPill`, `isLoading` lock, and disabled surface tokens.
+/// The G11 button: 4 kinds (`primary`, `secondary`, `destructive`, `text`) × 3 sizes (`l` 52, `m` 44, `s` 32),
+/// pill-shaped (look radius and cut inside theme play), with an `isLoading` lock. `isPill` is ignored.
 public struct CYButton<Label: View>: View {
     private let variant: CYButtonVariant
     private let size: CYButtonSize
@@ -464,7 +430,7 @@ public struct CYButton<Label: View>: View {
 
     public init(
         variant: CYButtonVariant = .primary,
-        size: CYButtonSize = .md,
+        size: CYButtonSize = .l,
         isFullWidth: Bool = true,
         isLoading: Bool = false,
         isPill: Bool = false,
@@ -481,23 +447,9 @@ public struct CYButton<Label: View>: View {
     }
 
     public var body: some View {
-        Group {
-            switch variant {
-            case .primary:
-                Button(action: action) { label }
-                    .buttonStyle(CYPrimaryButtonStyle(isFullWidth: isFullWidth, size: size, isLoading: isLoading, isPill: isPill))
-            case .secondary:
-                Button(action: action) { label }
-                    .buttonStyle(CYSecondaryButtonStyle(isFullWidth: isFullWidth, size: size, isLoading: isLoading, isPill: isPill))
-            case .ghost:
-                Button(action: action) { label }
-                    .buttonStyle(CYGhostButtonStyle(isFullWidth: isFullWidth, size: size, isLoading: isLoading, isPill: isPill))
-            case .danger:
-                Button(role: .destructive, action: action) { label }
-                    .buttonStyle(CYDestructiveButtonStyle(isFullWidth: isFullWidth, size: size, isLoading: isLoading, isPill: isPill))
-            }
-        }
-        .disabled(isLoading)
+        Button(role: variant == .destructive ? .destructive : nil, action: action) { label }
+            .buttonStyle(CYDSButtonStyle(kind: variant, size: size, fullWidth: isFullWidth, isLoading: isLoading))
+            .disabled(isLoading)
     }
 }
 
@@ -505,7 +457,7 @@ public extension CYButton where Label == Text {
     init(
         _ titleKey: LocalizedStringKey,
         variant: CYButtonVariant = .primary,
-        size: CYButtonSize = .md,
+        size: CYButtonSize = .l,
         isFullWidth: Bool = true,
         isLoading: Bool = false,
         isPill: Bool = false,
@@ -526,7 +478,7 @@ public extension CYButton where Label == Text {
     init(
         verbatim title: String,
         variant: CYButtonVariant = .primary,
-        size: CYButtonSize = .md,
+        size: CYButtonSize = .l,
         isFullWidth: Bool = true,
         isLoading: Bool = false,
         isPill: Bool = false,
@@ -551,7 +503,7 @@ public extension ButtonStyle where Self == CYPrimaryButtonStyle {
         CYPrimaryButtonStyle(isFullWidth: fullWidth)
     }
     static func cyFooterPill(isLoading: Bool = false) -> CYPrimaryButtonStyle {
-        CYPrimaryButtonStyle(isFullWidth: true, size: .md, isLoading: isLoading, isPill: true)
+        CYPrimaryButtonStyle(isFullWidth: true, size: .l, isLoading: isLoading, isPill: true)
     }
 }
 
