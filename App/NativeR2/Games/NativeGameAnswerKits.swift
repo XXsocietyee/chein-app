@@ -481,15 +481,9 @@ extension PlayKitScreen {
         return name.isEmpty ? Text("playkit.pricePair.fallbackName \(index)") : Text(verbatim: name)
     }
 
-    /// MP `TINTS` / `inkOn` (playkit-pricepair/index.js): red, blue, dark, lavender, green, amber; the dark one
-    /// (index % 6 == 2) takes the light ink.
-    static let nativePriceTints: [UInt32] = [0xF0402F, 0x3563E9, 0x2A2A28, 0x8A6BF2, 0x0F7A55, 0xB7791F]
-
+    /// MP `TINTS` / `inkOn` (playkit-pricepair/index.js): the poster colour by position (`CYAnswerKitPalette`).
     func nativePriceTint(_ option: PlayKitOption) -> (fill: Color, ink: Color) {
-        let index = projection.options.firstIndex { $0.id == option.id } ?? 0
-        let fill = CYRGB(hex: Self.nativePriceTints[index % Self.nativePriceTints.count]).swiftUIColor
-        let ink = CYRGB(hex: index % 6 == 2 ? 0xE4DDD2 : 0x111114).swiftUIColor
-        return (fill, ink)
+        CYAnswerKitPalette.pricePairPoster(projection.options.firstIndex { $0.id == option.id } ?? 0)
     }
 
     @ViewBuilder func nativePriceOption(_ option: PlayKitOption, result: PlayKitPricePairResult?) -> some View {
