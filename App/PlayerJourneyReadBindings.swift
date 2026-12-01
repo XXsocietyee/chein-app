@@ -364,7 +364,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
             facts = PlayerJourneyProjection.seatsFacts(seats)
             heldInvite = JourneyHeldSeatInviteRule.afterRead(hold: heldInvite, seats: PlayerJourneyProjection.heldSeatRows(seats))
             if heldInvite == nil { inviteURL = nil }
-            render(actionError: nil)
+            // MP seats `load()` never clears `actionError`: only a new invite / cancel does (index.js:141, :166).
+            render(actionError: phase.content?.actionError)
             if case .ready = phase, !extrasRead, let facts = self.facts {
                 extrasRead = true
                 await loadExtras(facts, session: session)
@@ -427,6 +428,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
 
     private func invite() async {
         guard let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        clearActionError()
         do {
             let envelope = try await source.seatInvite(registrationID: registrationID, token: session)
             applyWrite(envelope, invite: true)
@@ -437,12 +439,32 @@ struct PlayerJourneySignInSheet: ViewModifier {
 
     private func cancel(_ id: String) async {
         guard let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        clearActionError()
         do {
             let envelope = try await source.seatCancel(invitationID: id, token: session)
-            applyWrite(envelope, invite: false)
+            applyCancel(envelope)
         } catch {
-            applyWrite(nil, invite: false)
+            applyCancel(nil)
         }
+    }
+
+    /// MP seats index.js:141 / :166: a new invite or cancel clears the last inline error first.
+    private func clearActionError() {
+        guard var content = phase.content, content.actionError != nil else { return }
+        content.actionError = nil
+        phase = .ready(content)
+    }
+
+    /// MP seats index.js:167-171: a refused cancel (not a network failure) shows `res.msg || 撤销失败`; a network
+    /// failure shows nothing; the lobby is re-read either way.
+    private func applyCancel(_ envelope: JourneyEnvelope?) {
+        guard var content = phase.content else { return }
+        if let envelope, !envelope.ok, !envelope.netFail {
+            let message = envelope.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            content.actionError = message.isEmpty ? appLocalized("mp.seats.cancel.failed", locale: .current) : message
+            phase = .ready(content)
+        }
+        load()
     }
 
     /// A confirmed answer refreshes the lobby. An unknown answer keeps the saved request id and does not draw success.
@@ -475,10 +497,13 @@ struct PlayerJourneySignInSheet: ViewModifier {
         if let envelope, envelope.unconfirmed {
             content.actionError = appLocalized("mp.seats.unconfirmed", locale: .current)
         } else if let envelope {
-            // MP seats index.js:125 / :143: the server message, else 邀请失败 / 撤销失败.
+            // MP seats index.js:149: the server message, else 邀请失败, then the lobby is re-read.
             let message = envelope.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             content.actionError = message.isEmpty
                 ? appLocalized(invite ? "mp.seats.invite.failed" : "mp.seats.cancel.failed", locale: .current) : message
+            phase = .ready(content)
+            load()
+            return
         } else {
             content.actionError = JourneyEnvelope.networkFailure.message
         }
