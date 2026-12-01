@@ -319,7 +319,8 @@ import XCTest
             Row(service: "Official player actions", kind: on) { $0.sessionDependencies($1).officialActionApproval != nil },
             Row(service: "Contextual review", kind: on) { $0.sessionDependencies($1).contextualReviewApproval != nil },
             Row(service: "Player coupon QR", kind: on) { $0.sessionDependencies($1).couponCodeApproval != nil },
-            Row(service: "Order device-payment flag", kind: on) { $0.sessionDependencies($1).orderLifecycleConfiguration?.devicePaymentApproved == true },
+            // Owner 2026-12-01 (v1 without IAP): the device-payment flag is off on the shipped production host.
+            Row(service: "Order device-payment flag", kind: off) { $0.sessionDependencies($1).orderLifecycleConfiguration?.devicePaymentApproved == true },
             Row(service: "Non-cash rewards", kind: on) { $0.sessionDependencies($1).nonCashRewardApproved },
             Row(service: "Club community read", kind: on) { $0.clubCommunityReadApproval($1) != nil },
             Row(service: "Club post image upload", kind: on) { $0.clubPostImageUploadApproval($1, 3) != nil },

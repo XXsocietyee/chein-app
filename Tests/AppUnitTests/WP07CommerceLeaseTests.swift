@@ -43,7 +43,7 @@ import XCTest
         XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 349)  // 12 workshop stubs + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
         ReleaseMoneyWriteSwitch.testDerivation = nil
         XCTAssertFalse(MPCommerceGate.purchasesEnabled)
-        XCTAssertTrue(ReviewedAreaSwitch.moneyPayments(host: "www.chengyinhub.com"))
+        XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(host: "www.chengyinhub.com"), "owner 2026-12-01: v1 without IAP")
         XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(host: nil))
     }
 

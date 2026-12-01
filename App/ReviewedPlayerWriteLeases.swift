@@ -1705,6 +1705,7 @@ enum ReviewedPlayerReadRoute {
         let couponCodeApproval = couponEndpoints.map {
             CouponCodeApproval(market: .china, endpoints: $0, imageOrigins: [context.baseURL.absoluteString])
         }
+        let devicePaymentOpen = !ReleaseCommerce.closes(.payment, host: context.baseURL.host)
         let orderConfiguration = try? OrderLifecycleProductionConfiguration(
             market: .china, baseURL: context.baseURL, namespace: context.session.namespace,
             accountID: context.session.accountID, role: context.role,
@@ -1714,7 +1715,8 @@ enum ReviewedPlayerReadRoute {
             // approval) and is not shown (P1-4). Gap #9 (1128 plan): device payment is approved in Release; the WeChat
             // SDK path is gated by its own build flag (`WeChatPaymentBuildSettings`) and the pay route by
             // `ReleaseMoneyWriteSwitch` in the composition firewall. Cancel / cancel-refund are the reviewed order actions.
-            externalCheckoutApproved: false, devicePaymentApproved: true,
+            // Owner 2026-12-01 (v1 without IAP): device payment is off on the production host (`ReleaseCommerce`).
+            externalCheckoutApproved: false, devicePaymentApproved: devicePaymentOpen,
             allowsReviewedCancellationAndRefund: true
         )
         var imRoutes: [BusinessRuntimeFeature: Set<BusinessRuntimeRoute>] = [

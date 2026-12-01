@@ -1056,11 +1056,11 @@ import XCTest
         XCTAssertFalse(grant.play.paths.contains(review))
         XCTAssertTrue(MerchantContentMPWriteRoute.paths.contains(review))
         XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/" + review))
-        // 139e06853 (owner 2026-11-25): with the shipped host derivation installed, Release money is on through
-        // `ReleaseMoneyWriteSwitch` (not the parity-B grant). Virtual goods stay off.
+        // Owner 2026-12-01 (v1 without IAP, supersedes 139e06853): with the shipped host derivation installed,
+        // payment stays off on the production host. Virtual goods stay off.
         ReviewedAreaSwitch.installReleaseMoneyDerivation(host: base.host)
-        XCTAssertTrue(ReleaseMoneyWriteSwitch.paymentEnabled)
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/registration/pay"))
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.paymentEnabled)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/registration/pay"))
         XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/cart/add"))
         XCTAssertFalse(grant.play.paths.contains("api/registration/pay"))
