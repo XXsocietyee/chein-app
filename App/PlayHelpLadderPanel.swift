@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreMotion
 
 /// UG-09: saved help request ids survive a relaunch so "keep checking" resends the same id.
 /// Holds only `owner|run|node|action|level -> requestId`; no hint content, answer or balance.
@@ -36,6 +37,8 @@ import SwiftUI
     let close: () -> Void
     @State private var confirmLevel: Int?
     @State private var confirmSkip = false
+    /// MP wave2: a free hint charges first (shake or tap the orb), then is used.
+    @State private var charge: PlayHintCharge?
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.analyticsEventClient) private var analytics
 
@@ -78,6 +81,7 @@ import SwiftUI
                         }
                         .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYColor.bgRaised))
                     }
+                    PlayHintChargeSection(charge: $charge) { useCharged($0) }
                     if let teamPool, teamPool.isVisible { TeamPoolHintSection(model: teamPool) }
                     CYScreenOfflineWriteBanner(
                         routes: ["/api/play/help/use", "/api/play/help/skip"],
@@ -303,8 +307,20 @@ import SwiftUI
 
     private func tap(_ row: PlayHelpRow) {
         guard row.tappable, !model.busy else { return }
+        // MP wave2 play-help-panel.js:274-281: every free first unlock charges first; a paid one confirms its cost.
+        if row.state == .free, !row.pending { charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge); return }
         if row.needsConfirmation { confirmLevel = row.level }
         else { Task { await model.use(row.level) } }
+    }
+    private func useCharged(_ level: Int) {
+        Task {
+            await SessionOfflineSyncModel.shared.performWriteOptIn(
+                environmentSession: offlineWriteSession.session,
+                routes: ["/api/play/help/use"]
+            ) {
+                await model.use(level)
+            }
+        }
     }
 
 }
@@ -360,4 +376,81 @@ import SwiftUI
         case .detailMissing: return Text("playHelp.receipt.detailMissing")
         }
     }
+}
+
+/// MP wave2 play-help.wxml:27-36 「充能解锁提示」: tap the orb or shake the phone; light haptic per charge, medium at
+/// 100 %, then the free hint is used. 取消 stops it. Reduce Motion keeps the orb's fill but drops its pulse.
+@MainActor struct PlayHintChargeSection: View {
+    @Binding var charge: PlayHintCharge?
+    let onFull: (Int) -> Void
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shake = PlayHintShakeMonitor()
+    @State private var tick = 0
+    var body: some View {
+        if let current = charge {
+            VStack(spacing: CYSpacing.md) {
+                Text(verbatim: appLocalized("playHelp.charge.title \(appLocalized(String.LocalizationValue(current.typeLabelKey), locale: locale))", locale: locale))
+                    .cyText(.label).foregroundStyle(CYColor.textPrimary)
+                Button { add() } label: {
+                    ZStack {
+                        Circle().fill(CYColor.brand.opacity(0.15)).frame(width: 120, height: 120)
+                        Circle().fill(CYColor.brand.opacity(0.55))
+                            .frame(width: 120, height: 120)
+                            .scaleEffect(0.35 + 0.65 * Double(current.progress) / 100)
+                            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6), value: current.progress)
+                        Text(verbatim: "\(current.progress)%").cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: appLocalized("playHelp.charge.orb \(current.progress)", locale: locale)))
+                .accessibilityIdentifier("playHelp.charge.orb")
+                Text(verbatim: current.prompt ?? appLocalized("playHelp.charge.prompt \(current.targetTaps)", locale: locale))
+                    .cyText(.meta).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
+                Button("playHelp.charge.cancel") { stop() }
+                    .accessibilityIdentifier("playHelp.charge.cancel")
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CYSpacing.md)
+            .sensoryFeedback(trigger: tick) { _, _ in (charge?.progress ?? 100) >= 100 ? .impact(weight: .medium) : .impact(weight: .light) }
+            .onAppear { shake.start { add() } }
+            .onDisappear { shake.stop() }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("playHelp.charge")
+        }
+    }
+    private func add() {
+        guard var current = charge else { return }
+        let full = current.tap()
+        tick += 1
+        if full {
+            shake.stop(); charge = nil
+            onFull(current.level)
+        } else {
+            charge = current
+        }
+    }
+    private func stop() { shake.stop(); charge = nil }
+}
+
+/// The accelerometer half of the charge (MP `wx.onAccelerometerChange` at the UI interval): ≥ 1.85 g, ≥ 260 ms apart.
+@MainActor final class PlayHintShakeMonitor {
+    private let manager = CMMotionManager()
+    private var last: TimeInterval?
+    func start(_ onShake: @escaping @MainActor () -> Void) {
+        guard manager.isAccelerometerAvailable, !manager.isAccelerometerActive else { return }
+        manager.accelerometerUpdateInterval = 1.0 / 30
+        last = nil
+        manager.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
+            guard let a = data?.acceleration else { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let now = ProcessInfo.processInfo.systemUptime
+                guard PlayHintCharge.acceptsShake(x: a.x, y: a.y, z: a.z, now: now, last: self.last) else { return }
+                self.last = now
+                onShake()
+            }
+        }
+    }
+    func stop() { if manager.isAccelerometerActive { manager.stopAccelerometerUpdates() } }
 }

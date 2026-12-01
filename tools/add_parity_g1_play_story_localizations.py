@@ -100,6 +100,11 @@ S = {
     'chapterFlip.stat.distance': ('Distance', '距离'),
     'chapterFlip.stat.eta': ('Estimated', '预计'),
     'chapterFlip.minutes %lld': ('%lld min', '%lld 分'),
+    # MP wave2 play-help.wxml:27-36 (hint charge ritual)
+    'playHelp.charge.title %@': ('Charge to unlock · %@', '充能解锁提示 · %@'),
+    'playHelp.charge.orb %lld': ('Tap the signal orb to charge, now %lld%%', '轻点信号球充能，当前进度 %lld%%'),
+    'playHelp.charge.prompt %lld': ('Shake the phone or tap the orb %lld times to charge', '摇一摇手机或轻点光球 %lld 次充能'),
+    'playHelp.charge.cancel': ('Cancel', '取消'),
 }
 
 
