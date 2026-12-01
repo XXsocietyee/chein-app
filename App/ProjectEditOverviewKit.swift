@@ -222,13 +222,13 @@ struct ProjectEditNodeMap<Destination: View>: View {
                     NavigationLink { ProjectEditNodeMapPage(chapters: chapters, destination: destination) } label: {
                         Label { OpsR3Text.text("editor.map.open") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .l))
                     .padding(CYSpacing.sm)
                     .accessibilityIdentifier("projectEdit.map.open")
                 }
             }
             .sensoryFeedback(.selection, trigger: selection)
-            .sheet(isPresented: Binding(get: { fullBleed && pins.contains { $0.id == selection } },
+            .cySheet(isPresented: Binding(get: { fullBleed && pins.contains { $0.id == selection } },
                                         set: { if !$0 { selection = nil } })) {
                 if let pin = pins.first(where: { $0.id == selection }) {
                     nodeSheet(pin)
@@ -277,8 +277,7 @@ struct ProjectEditNodeMap<Destination: View>: View {
             Button { editing = pin; selection = nil } label: {
                 OpsR3Text.text("editor.map.editNode").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l))
             .accessibilityIdentifier("projectEdit.map.editNode")
         }
         .padding()

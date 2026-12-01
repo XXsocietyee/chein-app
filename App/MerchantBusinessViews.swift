@@ -951,7 +951,7 @@ import SwiftUI
                                     expansion.wrappedValue = false
                                 }
                                 .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary, .l))
                                 .listRowBackground(Color.clear)
                                 .accessibilityIdentifier("merchant.business.customers.applyFilters")
                             }
@@ -1121,7 +1121,7 @@ import SwiftUI
                 if row.kind == .customer, access.allows("merchant:crm:segment"), let id = Int(row.id) {
                     Button { if selection.contains(id) { selection.remove(id) } else if selection.count < 100 { selection.insert(id) } } label: {
                         Image(systemName: selection.contains(id) ? "checkmark.circle.fill" : "circle").frame(minWidth: 44, minHeight: 44)
-                    }.buttonStyle(.borderless)
+                    }.buttonStyle(.plain)
                     // G6-a11y: names the customer, so each row's select control is distinguishable ("Select customer, Mia").
                     .accessibilityLabel(Text(verbatim: appJoinedPair(appLocalized("merchant.business.selectCustomer", locale: locale), row.title, locale: locale)))
                         .accessibilityValue(selection.contains(id) ? Text("merchant.business.selected") : Text("merchant.business.unselected"))

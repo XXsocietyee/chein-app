@@ -51,13 +51,11 @@ struct EditorResultContent: View {
             }
             VStack(spacing: CYSpacing.sm) {
                 Button(action: primary) { primaryTitle.frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l))
                     .modifier(EditorOptionalIdentifier(identifier: primaryID))
                 if let secondaryTitle, let secondary {
                     Button(action: secondary) { secondaryTitle.frame(maxWidth: .infinity) }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.secondary, .l))
                         .modifier(EditorOptionalIdentifier(identifier: secondaryID))
                 }
             }
@@ -133,7 +131,7 @@ struct EditorStateView: View {
                 } actions: { CYStateActions {
                     if let action {
                         Button(action: action) { actionTitle ?? defaultAction }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .l))
                     }
                 } }
                 .frame(maxWidth: .infinity)
@@ -267,18 +265,12 @@ struct EditorGameplayPickerGrid: View {
         .accessibilityIdentifier("editorKit.gameplay.tabs")
     }
 
-    /// Category tabs are system capsule buttons (`.borderedProminent` when shown, `.bordered` otherwise).
+    /// Category tabs are design-system chips (`CYFilterChip`).
     @ViewBuilder
     private func tab(_ value: String) -> some View {
         let isOn = shownCategory == value
-        Group {
-            if isOn {
-                Button { category = value } label: { Text(verbatim: value) }.buttonStyle(.borderedProminent)
-            } else {
-                Button { category = value } label: { Text(verbatim: value) }.buttonStyle(.bordered)
-            }
-        }
-        .buttonBorderShape(.capsule)
+        // G11 §6.5: a design-system chip, always with an icon; selected = accent fill.
+        CYFilterChip(verbatim: value, systemImage: "tag", isSelected: isOn) { category = value }
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
         .sensoryFeedback(.selection, trigger: isOn, condition: CYHapticTransition.isOn)
     }
@@ -338,7 +330,7 @@ struct EditorGameplayPickerGrid: View {
             Spacer(minLength: CYSpacing.sm)
             if let picked, let onPreview {
                 Button { onPreview(picked) } label: { EditorKitText.text("editorKit.gameplay.tryPreview") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .l))
                     .accessibilityIdentifier("editorKit.gameplay.tryPreview")
             }
         }

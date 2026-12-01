@@ -63,6 +63,6 @@ import UIKit
                     .accessibilityIdentifier("projectNodeImage.crop.confirm")
             }else{Text("image.retained.failed")}
             Button("action.cancel",role:.cancel){cancel(draft.id)}.accessibilityIdentifier("projectNodeImage.crop.cancel")
-        }.buttonStyle(.borderless).onDisappear{cancel(draft.id)}
+        }.buttonStyle(.plain).onDisappear{cancel(draft.id)}
     }
 }

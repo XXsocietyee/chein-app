@@ -88,7 +88,7 @@ public struct MiniCropGapOverlay: View {
             .accessibilityHidden(true)
 
             Button("fixr8.crop.reset", action: onReset)
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l))
                 .padding()
                 .accessibilityIdentifier("miniCrop.reset")
         }
@@ -159,7 +159,7 @@ public struct ActivityPublishGapOrganizerAndPOISection: View {
                         Label(LocalizedStringKey(AccountPublishRemainingCopy.organizerLoadFailed), systemImage: "exclamationmark.triangle")
                     } actions: { CYStateActions {
                         Button(LocalizedStringKey(AccountPublishRemainingCopy.retryLoad), action: onRetryOrganizer)
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .l))
                     } }
                 } else if let organizerName, !organizerName.isEmpty {
                     LabeledContent(AccountPublishRemainingCopy.organizerInfoTitle, value: organizerName)

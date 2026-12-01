@@ -373,11 +373,10 @@ extension EnvironmentValues {
                     ContentUnavailableView {
                         Label("templateAuthor.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
                             .accessibilityIdentifier("templateAuthor.signIn")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button { showsSignIn = true } label: { Text("action.goSignIn") }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
-                    }
+                            .buttonStyle(.cy(.primary, .l))
+                    } }
                 }
             }
             restoreSection
@@ -461,30 +460,35 @@ extension EnvironmentValues {
         }
         .toolbar {
             if model.coordinator.session != nil, step == .edit {
-                // r10 C-T5: MP temp/index.wxml:1492-1494 has only 保存草稿 + 发布 in the bar; the app-only
-                // 保存到此设备 lives in the ⋯ menu.
+                // r10 C-T5: MP temp/index.wxml:1492-1494 has 保存草稿 + 发布 in the floating bottom bar;
+                // 预览 and the app-only 保存到此设备 live in the top-right bar.
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button { model.save() } label: { Text("templateAuthor.saveLocal") }
-                            .disabled(!model.canEdit)
-                            .accessibilityIdentifier("templateAuthor.saveLocal")
-                    } label: {
-                        Label("fixr10.ap.moreActions", systemImage: "ellipsis.circle")
+                    HStack(spacing: CYDS.Space.x2) {
+                        Button { if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true } } label: {
+                            Label { EditorKitText.text("editorKit.preview") } icon: { Image(systemName: "play.circle") }
+                        }
+                        .disabled(!model.canEdit || model.draft.validationMethod == .preference)
+                        .accessibilityIdentifier("templateAuthor.preview")
+                        Menu {
+                            Button { model.save() } label: { Text("templateAuthor.saveLocal") }
+                                .disabled(!model.canEdit)
+                                .accessibilityIdentifier("templateAuthor.saveLocal")
+                        } label: {
+                            Label("fixr10.ap.moreActions", systemImage: "ellipsis.circle")
+                        }
+                        .accessibilityIdentifier("templateEditorMenu.more")
                     }
-                    .accessibilityIdentifier("templateEditorMenu.more")
                 }
-                ToolbarItemGroup(placement: .bottomBar) {
-                    // C-T5 (MP temp wxml:1492): 保存草稿 sits in the bottom bar as the secondary action.
+            }
+        }
+        .cyPinnedPrimary {
+            if model.coordinator.session != nil, step == .edit {
+                HStack(spacing: CYDS.Space.x3) {
+                    // C-T5 (MP temp wxml:1492): 保存草稿 sits in the floating bottom bar as the secondary 52pt pill.
                     Button { model.prepare(.saveDraft) } label: { Text("templateAuthor.reviewDraft") }
+                        .buttonStyle(.cy(.secondary, .l))
                         .disabled(!model.canEdit || !model.draft.canSave || model.draft.validationMethod.isLocalConfigurationOnly)
                         .accessibilityIdentifier("templateAuthor.reviewDraft")
-                    // CF-45: one preview entry. With missing data it opens on a state that says what is missing.
-                    Button { if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true } } label: {
-                        Label { EditorKitText.text("editorKit.preview") } icon: { Image(systemName: "play.circle") }
-                    }
-                    .disabled(!model.canEdit || model.draft.validationMethod == .preference)
-                    .accessibilityIdentifier("templateAuthor.preview")
-                    Spacer()
                     if onSavedDraft == nil {
                         // CF-17: the primary stays enabled for missing data and jumps to the first problem.
                         Button {
@@ -493,7 +497,7 @@ extension EnvironmentValues {
                             // C-T6b: merchant scope reads 保存并绑定 / 保存玩法 (template-intro/index.js:296).
                             Text(publishLabelKey)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .l))
                         .disabled(!model.canEdit || model.draft.validationMethod.isLocalConfigurationOnly)
                         .accessibilityIdentifier("templateAuthor.reviewPublish")
                     }
@@ -552,10 +556,16 @@ extension EnvironmentValues {
                 .cyDomainSheet(detents: [.half, .full])
                 .themeDomain(.topicEditor)
         }
-        .confirmationDialog(appLocalized("templateAuthor.discardQuestion", locale: locale), isPresented: $discard, titleVisibility: .visible) {
-            Button(appLocalized("templateAuthor.discard", locale: locale), role: .destructive) { discard = false; model.discard() }
-            Button(appLocalized("templateAuthor.cancel", locale: locale), role: .cancel) { discard = false }
-        }
+        // G11: the discard confirm is the design-system centred modal (MP cy-modal), buttons pinned.
+        .cyModalConfirm(
+            isPresented: $discard,
+            title: appLocalized("templateAuthor.discardQuestion", locale: locale),
+            cancelTitle: appLocalized("templateAuthor.cancel", locale: locale),
+            confirmTitle: appLocalized("templateAuthor.discard", locale: locale),
+            isDestructive: true,
+            onCancel: { discard = false },
+            onConfirm: { discard = false; model.discard() }
+        )
         .onChange(of: model.coordinator.messageKey) { _, key in
             if let key { toastMessage = appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale) }
         }
@@ -1051,7 +1061,7 @@ enum TemplateBasicClearField {
                 Label { Text(verbatim: controller.field.label(locale)) } icon: { Image(systemName: "xmark.circle") }
             }
         }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: controller.field.label(locale)))
             .opacity(iconOnly && !controller.canClear ? 0 : 1)
             .accessibilityHidden(iconOnly && !controller.canClear)

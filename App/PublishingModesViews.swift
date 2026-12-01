@@ -159,13 +159,12 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                 }
             }
         }.publishFormChrome().disabled(!journey.canEdit).navigationTitle(Text("publishModes.quick")).navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .bottomBar) {
-                Button(action: journey.handoffAction(openProfessional)) { Text("publishModes.continueEditor") }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!journey.canEdit)
-                    .accessibilityIdentifier("publishModes.quick.continue")
-            }
+        // G11 §6.3: the page's one primary floats over the content.
+        .cyPinnedPrimary {
+            Button(action: journey.handoffAction(openProfessional)) { Text("publishModes.continueEditor") }
+                .buttonStyle(.cy(.primary, .l))
+                .disabled(!journey.canEdit)
+                .accessibilityIdentifier("publishModes.quick.continue")
         }
         .onAppear { journey.appear(active: scenePhase == .active) }
         .task(id: account?.epoch) { await simplePage.load(read: simplePageRead, draft: journey.draft) }
@@ -271,7 +270,8 @@ extension QuickPublishingView {
         // the modifiers keep their original order.
         // Mini-program guardPublisherRole: publish_precheck admits the form; 403 shows the server's reason.
         // C-A6: a merchant account checks /api/merchant/access/me as the MP does.
-        ActivityPublishPrecheckGate(merchantHost: account?.role == "merchant") { publishingForm(templateSelectionAction: templateSelectionAction, templateReadID: templateReadID) }
+        // Owner 2026-12-01 (player-only v1): merchant precheck is off in Release (`PlayerLaunch.merchantCenterEnabled`).
+        ActivityPublishPrecheckGate(merchantHost: PlayerLaunch.merchantCenterEnabled && account?.role == "merchant") { publishingForm(templateSelectionAction: templateSelectionAction, templateReadID: templateReadID) }
         .onChange(of: submission.receipt?.activityID) { _, id in
             guard let id, id > 0, submission.receipt?.committed == true else { return }
             MiniProgramAnalytics.track(analytics, "activity_publish_success", bizType: "activity", bizID: id,
@@ -283,7 +283,7 @@ extension QuickPublishingView {
         .sensoryFeedback(.success, trigger: showResultSheet, condition: CYHapticTransition.isOn)
         // Next-round item 2 (motion and feedback): a stopped submit warns once, like the MP inline error appearing.
         .cyHaptic(.warning, trigger: submitFailed, where: CYHapticTransition.turnedOn)
-        .sheet(isPresented: $showResultSheet) {
+        .cySheet(isPresented: $showResultSheet) {
             PlayCloseResultSheet(
                 title: MerchantCloseCopy.text("活动已发布", "Activity published", locale),
                 message: MerchantCloseCopy.text("发布成功，活动已进入项目列表。", "Published. The activity is now in your project list.", locale),
@@ -316,12 +316,12 @@ extension QuickPublishingView {
                 }.id(original.id)
             }
         }
-        .sheet(isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } })) {
+        .cySheet(isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } })) {
             pickerSheet
                 .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
                 .themeDomain(.topicEditor)
         }
-        .sheet(isPresented: $localReview) {
+        .cySheet(isPresented: $localReview) {
             let snapshot = review
             NavigationStack {
                 List {
@@ -529,14 +529,8 @@ extension QuickPublishingView {
                         }
                         .disabled(!editable)
                 }
-                // mp-r3-publish: MP publish/activity/index.wxml step 2 order — tickets, then the 发布前摘要 box,
-                // then 添加票单, then publisher identity.
-                Section {
-                    ActivityPublishingReviewSummaryCard(
-                        summary: ActivityPublishingWizard.reviewSummary(draft: draft),
-                        merchantHost: account?.role == "merchant"
-                    )
-                } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("发布前预览", "Preview Before Publishing")) }
+                // MP publish/activity/index.wxml:189-266 step 2 order — tickets, 添加票单, publisher identity,
+                // then the 发布前摘要 box right above the submit bar.
                 Section {
                     EditorAddRow(title: Text("publishModes.addTicket"), accessibilityID: "editorKit.activity.addTicket") { draft.tickets.append(.init()) }
                         .disabled(!editable)
@@ -547,6 +541,12 @@ extension QuickPublishingView {
                     // form (only when the publisher still needs them), not on a separate pushed page.
                     PublisherIdentityRegistrationSection(owner: identityRegistration, makeService: makeIdentityRegistration, enabled: mayClear)
                 }
+                Section {
+                    ActivityPublishingReviewSummaryCard(
+                        summary: ActivityPublishingWizard.reviewSummary(draft: draft),
+                        merchantHost: PlayerLaunch.merchantCenterEnabled && account?.role == "merchant"
+                    )
+                } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("发布前预览", "Preview Before Publishing")) }
             }
             if account != nil && draftStore != nil {
                 Section {
@@ -584,10 +584,9 @@ extension QuickPublishingView {
         .navigationTitle(Text("publishModes.activity"))
         // C-A3 (T&C §2): one system inline title; no second principal title drawn over it.
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .bottomBar) {
-                ActivityPublishingWizardNavigation(step: wizardStep, enabled: editable, onCancel: cancelWizard, onBack: goBack, onNext: goNext, onReview: { Task { await prepare() } })
-            }
+        // G11 §6.3: the wizard's actions float over the content.
+        .cyPinnedPrimary {
+            ActivityPublishingWizardNavigation(step: wizardStep, enabled: editable, onCancel: cancelWizard, onBack: goBack, onNext: goNext, onReview: { Task { await prepare() } })
         }
         .onChange(of: draft) { _, _ in
             timeRange.retire()
@@ -600,14 +599,19 @@ extension QuickPublishingView {
             draft = .init(); draftID = UUID(); review = nil; localReview = false; message = ""
             wizardStep = 0; wizardBlock = nil; abandonConfirm = false
         }
-        .alert(PlayAreaPopupCopy.text("放弃未发布的活动？", "Give up this unpublished activity?", locale: locale), isPresented: $abandonConfirm) {
-            Button(PlayAreaPopupCopy.text("继续编辑", "Keep editing", locale: locale), role: .cancel) { abandonConfirm = false }
-                .accessibilityIdentifier("publishModes.abandon.keepEditing")
-            Button(PlayAreaPopupCopy.text("放弃", "Give up", locale: locale), role: .destructive) { abandonConfirm = false; dismiss() }
-                .accessibilityIdentifier("publishModes.abandon.confirm")
-        } message: {
-            Text(verbatim: PlayAreaPopupCopy.text("已填写的活动内容不会保留。", "What you entered in this activity will not be kept.", locale: locale))
-        }
+        // G11: the abandon confirm is the design-system centred modal (MP cy-modal), buttons pinned.
+        .cyModalConfirm(
+            isPresented: $abandonConfirm,
+            title: PlayAreaPopupCopy.text("放弃未发布的活动？", "Give up this unpublished activity?", locale: locale),
+            message: PlayAreaPopupCopy.text("已填写的活动内容不会保留。", "What you entered in this activity will not be kept.", locale: locale),
+            cancelTitle: PlayAreaPopupCopy.text("继续编辑", "Keep editing", locale: locale),
+            confirmTitle: PlayAreaPopupCopy.text("放弃", "Give up", locale: locale),
+            isDestructive: true,
+            cancelIdentifier: "publishModes.abandon.keepEditing",
+            confirmIdentifier: "publishModes.abandon.confirm",
+            onCancel: { abandonConfirm = false },
+            onConfirm: { abandonConfirm = false; dismiss() }
+        )
         .onAppear { submission.setActive(scenePhase == .active); cover.appear(active: scenePhase == .active); localClear.appear(active: scenePhase == .active); timeRange.setActive(scenePhase == .active); identityRegistration.appear(active: scenePhase == .active); templateSelection.setActive(scenePhase == .active) }
         .onChange(of: scenePhase) { _, phase in
             submission.setActive(phase == .active)
@@ -671,7 +675,7 @@ extension QuickPublishingView {
         return Button(action: action) {
             Label("publishModes.clear", systemImage: "xmark.circle.fill").labelStyle(.iconOnly).foregroundStyle(.tertiary)
                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.borderless)
+        }.buttonStyle(.cy(.text, .s, fullWidth: false))
             .disabled(!mayClear || !localClear.canClear(field, draft: draft, account: account, draftID: draftID))
             .accessibilityIdentifier("publishModes.activity.clear." + field.id)
     }
@@ -1019,7 +1023,7 @@ struct ActivityPublishingTimeRangeDraft {
     let apply: (ActivityPublishingTimeRangeDraft) -> Bool
     var body: some View {
         Color.clear.frame(width: 0, height: 0)
-            .sheet(item: owner.binding(original, timeZoneID: { TimeZone.autoupdatingCurrent.identifier })) { offered in
+            .cySheet(item: owner.binding(original, timeZoneID: { TimeZone.autoupdatingCurrent.identifier })) { offered in
                 Group {
                     ActivityPublishingTimeRangeSheet(owner: owner, original: offered, apply: apply)
                 }
@@ -1461,7 +1465,7 @@ struct ActivityPublishingTimeRangeDraft {
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text("publishModes.collaborator.removeNamed \(name ?? "")"))
             }
         }

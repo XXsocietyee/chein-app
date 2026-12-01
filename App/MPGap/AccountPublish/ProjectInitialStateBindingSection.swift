@@ -165,7 +165,7 @@ import QuestifyCore
             } label: {
                 text("confirm").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.cy(.primary, .l))
             .accessibilityIdentifier("projectInitialState.binding.confirm")
         }
         if store.state != .saveFirst, !isFailed {
@@ -174,14 +174,14 @@ import QuestifyCore
             } label: {
                 text("refresh").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary, .l))
             .disabled(store.state == .loading)
             .accessibilityIdentifier("projectInitialState.binding.refresh")
         }
         Button(action: manage) {
             text("manage").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.cy(.text, .s, fullWidth: false))
         .accessibilityIdentifier("projectInitialState.binding.manage")
     }
 }

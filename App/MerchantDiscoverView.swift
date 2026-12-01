@@ -24,7 +24,7 @@ import SwiftUI
                     HStack {
                         ForEach(MerchantDiscoveryTag.allCases) { value in
                             Button { select(value) } label: { Text(LocalizedStringKey(value.titleKey)).frame(minHeight: 44) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, .l))
                                 .tint(value == tag ? .accentColor : .secondary)
                                 .accessibilityAddTraits(value == tag ? [.isSelected] : [])
                                 .accessibilityIdentifier("merchant.discover.tag.\(value.titleKey.split(separator: ".").last!)")

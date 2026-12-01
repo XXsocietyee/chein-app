@@ -17,7 +17,7 @@ struct ProjectRuntimeEndingsHost: ViewModifier {
                 guard rootAnchor == ProjectEditRuntimeEndings.anchor else { return }
                 isPresented = true
             }
-            .sheet(isPresented: $isPresented) {
+            .cySheet(isPresented: $isPresented) {
                 ProjectRuntimeEndingsSheet(model: model)
                     .cySheet(detents: [.large])
             }

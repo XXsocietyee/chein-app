@@ -170,7 +170,7 @@ import SwiftUI
                 ) { act($0, letter: letter, index: index) }
                 .disabled(!editor.rows.supportsReordering)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             if expandedLetter == letter {
                 ForEach(TemplateChoiceOptionMedia.Kind.allCases) { kind in
                     TextField(LocalizedStringKey(kind.labelKey), text: editor.attachment(letter, kind))
@@ -179,7 +179,7 @@ import SwiftUI
                         .accessibilityIdentifier("templateAuthor.optionMedia." + letter.rawValue + "." + kind.rawValue)
                 }
                 TemplateBasicFieldClearButton(model: model, field: .optionMedia(letter), iconOnly: false)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
             }
         }
         .editorReorderAccessibility(index: index, count: count) { act($0, letter: letter, index: index) }

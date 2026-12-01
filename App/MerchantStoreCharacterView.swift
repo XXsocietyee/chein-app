@@ -337,9 +337,9 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
         Section {
             avatarButtonsLayout {
                 Button { c.choosePhoto() } label: { t("storeCharacter.avatar.uploadPhoto").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered).disabled(c.saving).accessibilityIdentifier("aiNPC.avatar.photo")
+                    .buttonStyle(.cy(.secondary, .l)).disabled(c.saving).accessibilityIdentifier("aiNPC.avatar.photo")
                 Button { c.openPresets() } label: { t("storeCharacter.avatar.presets").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered).disabled(c.saving).accessibilityIdentifier("aiNPC.avatar.presets")
+                    .buttonStyle(.cy(.secondary, .l)).disabled(c.saving).accessibilityIdentifier("aiNPC.avatar.presets")
             }
         }
         if let issue = c.saveIssue { Section { StoreCharacterSaveIssueView(model: model, issue: issue) } }
@@ -355,7 +355,7 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
                         Spacer()
                     }
                 }
-                .buttonStyle(.borderedProminent).disabled(c.saving || c.saveLocked).accessibilityIdentifier("aiNPC.avatar.save")
+                .buttonStyle(.cy(.primary, .l)).disabled(c.saving || c.saveLocked).accessibilityIdentifier("aiNPC.avatar.save")
             }
         }
     }
@@ -623,7 +623,7 @@ private struct StoreCharacterPresetSheet: View {
                 }
                 .padding()
                 Button { c.confirmPreset() } label: { t("storeCharacter.preset.use").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).padding(.horizontal).accessibilityIdentifier("aiNPC.preset.use")
+                    .buttonStyle(.cy(.primary, .l)).padding(.horizontal).accessibilityIdentifier("aiNPC.preset.use")
             }
             .navigationTitle(t("storeCharacter.preset.title")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -740,7 +740,7 @@ private struct StoreCharacterVoiceSheet: View {
             .accessibilityValue(Text("merchant.onboarding.progress \(1) \(StoreCharacterVoiceScript.sentenceCount)"))
             t("storeCharacter.voice.sentence1")
             Button {} label: { t("storeCharacter.voice.hold").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).disabled(true).accessibilityIdentifier("aiNPC.voice.hold")
+                .buttonStyle(.cy(.primary, .l)).disabled(true).accessibilityIdentifier("aiNPC.voice.hold")
             t("storeCharacter.voice.recordingUnavailable").cyText(.bodyCompact).foregroundStyle(.secondary)
             // MC8-23-8 (ai-npc index.wxml:303): a denied microphone grant offers 去设置开启麦克风.
             if AVAudioApplication.shared.recordPermission == .denied {

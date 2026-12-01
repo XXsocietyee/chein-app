@@ -35,7 +35,7 @@ class TemplateVenueSelectionChecks(unittest.TestCase):
         self.assertIn('VStack(alignment: .leading', host)
         self.assertIn('Presentation: Identifiable { let id = UUID() }', host)
         self.assertIn('.id(presentation.id)', host)
-        self.assertIn('.buttonStyle(.borderless)', host)
+        self.assertIn('.buttonStyle(.plain)', host)  # G11-editor: `.borderless` -> `.plain` (own tap target in the row, no system style)
 
     def test_lifetime_is_bound_to_owner_identity_generation_and_exact_venue_bytes(self):
         source = editor()

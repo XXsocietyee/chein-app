@@ -28,7 +28,7 @@ struct ProjectEditRuntimeValueEditorItem: Identifiable, Hashable {
             editButton(row)
         }
         addButton
-            .sheet(item: $editorItem) { item in
+            .cySheet(item: $editorItem) { item in
                 editor(item)
             }
             .sensoryFeedback(.success, trigger: saves)

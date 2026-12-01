@@ -96,7 +96,7 @@ import Combine
                                 .disabled(row.id == 0).accessibilityIdentifier("creator.blindOptions.up.\(row.id)")
                             Button(action: editor.moveAction(row.id, row.id + 1)) { Label("playkit.sort.down", systemImage: "arrow.down") }
                                 .disabled(row.id == editor.rows.count - 1).accessibilityIdentifier("creator.blindOptions.down.\(row.id)")
-                        }.buttonStyle(.borderless)
+                        }.buttonStyle(.plain)
                         HStack {
                             Button(action: editor.chooseAction(row.id)) {
                                 Label { Text(LocalizedStringKey(row.isAnswer ? "templateBlindOptions.selected" : "templateBlindOptions.choose")) }
@@ -106,9 +106,10 @@ import Combine
                                 .accessibilityAddTraits(row.isAnswer ? [.isSelected] : [])
                             Spacer()
                             Button("creator.remove", role: .destructive, action: editor.removeAction(row.id))
+                                .foregroundStyle(CYDS.Tone.danger)
                                 .accessibilityIdentifier("creator.blindOptions.remove.\(row.id)")
                                 .accessibilityLabel(Text("templateBlindOptions.removeNumber \(row.id + 1)"))
-                        }.buttonStyle(.borderless)
+                        }.buttonStyle(.plain)
                     }
                 }
                 Button("templateBlindOptions.add", systemImage: "plus", action: editor.addAction())

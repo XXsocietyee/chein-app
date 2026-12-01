@@ -51,8 +51,7 @@ public struct SocialPublicProfileGapCoopBar: View {
         Button(action: onInitiateCoop) {
             Text(verbatim: AccountPublishGapCopy.initiateCoop).frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.cy(.primary, .l))
         .padding(.horizontal)
         .padding(.vertical, 8)
     }
@@ -158,9 +157,9 @@ public struct SquareDetailGapPlayCardSection: View {
                     .font(.headline)
                 HStack(spacing: 8) {
                     Button(AccountPublishGapCopy.viewTemplateRemix, action: onRemixTemplate)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .l))
                     Button(AccountPublishGapCopy.tryPlay, action: onTryPlay)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .l))
                 }
             }
 
@@ -227,7 +226,7 @@ public struct TeamDetailGapApplicantsSection: View {
                     if !msg.isEmpty { Text(verbatim: msg) }
                 } actions: { CYStateActions {
                     Button("重试", action: onRetry)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .l))
                         .accessibilityIdentifier("team.applicants.retry")
                 } }
             case .ready(let items):
@@ -284,11 +283,11 @@ public struct TeamDetailGapApplicantsSection: View {
             }
             Spacer(minLength: 4)
             Button("fixr8.team.applicants.reject") { rejecting = item }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l))
                 .accessibilityLabel(Text("fixr8.team.applicants.rejectA11y \(item.nickname)"))
                 .accessibilityIdentifier("team.applicants.reject.\(item.userID)")
             Button("fixr8.team.applicants.approve") { handle(item, approved: true) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary, .l))
                 .accessibilityLabel(Text("fixr8.team.applicants.approveA11y \(item.nickname)"))
                 .accessibilityIdentifier("team.applicants.approve.\(item.userID)")
         }
@@ -368,16 +367,14 @@ public struct TeamJoinGapManualCodeSection: View {
                 Text(verbatim: TeamGapCopy.nextStep).frame(maxWidth: .infinity)
             }
                 .accessibilityLabel(G1TJ.text("g1tj.team.findByCode"))  // MP team/join aria-label 用加入码查找队伍
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l))
                 .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
             if showsBuyTicketCTA {
                 Button(action: onBuyTicket) {
                     Text(verbatim: TeamGapCopy.buyTicketCTA).frame(maxWidth: .infinity)
                 }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .l))
             }
         } header: {
             Text(verbatim: TeamGapCopy.joinCodeLabel)

@@ -14,7 +14,7 @@ class StoryImageRemovalContracts(unittest.TestCase):
         self.assertIn('ForEach(Array(beat.imgs.enumerated()), id: \\.offset)', source)
         self.assertIn('DiscoveryArtwork(source: reference, height: 96)', source)  # MP pgrid thumbnails, not the raw reference string
         self.assertNotIn('Text(verbatim: reference)', source)
-        self.assertIn('.buttonStyle(.borderless)', source)
+        self.assertIn('.buttonStyle(.plain)', source)  # G11-editor: `.borderless` -> `.plain` (own tap target in the row, no system style)
 
     def test_editor_uses_local_commit_and_existing_lease(self):
         source = (ROOT / 'App/TemplateStoryEditor.swift').read_text()

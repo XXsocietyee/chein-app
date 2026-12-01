@@ -9,7 +9,7 @@ import SwiftUI
         let original = controller.review
         VStack(alignment: .leading, spacing: 8) {
             Button(text(.choose)) { controller.open() }
-                .buttonStyle(.borderless).disabled(!controller.available).accessibilityIdentifier("projectMerchantDraft.choose")
+                .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(!controller.available).accessibilityIdentifier("projectMerchantDraft.choose")
             Text(text(controller.available ? .localReferenceOnly : .unconfigured)).cyText(.meta)
         }.cySheet(item: controller.presentation(original)) { original in
             Group {
@@ -47,7 +47,7 @@ import SwiftUI
                                         Text(verbatim: choice.title)
                                         Text(verbatim: "#\(row.memberTemplateID)").cyText(.meta)
                                     }
-                                }.buttonStyle(.borderless).disabled(controller.state != .ready)
+                                }.buttonStyle(.plain).disabled(controller.state != .ready)
                                     .accessibilityIdentifier("projectMerchantDraft.option.\(row.sourceID)")
                             } else {
                                 VStack(alignment: .leading) {

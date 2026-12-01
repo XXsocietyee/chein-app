@@ -69,20 +69,20 @@ struct MerchantHomeView<Reader: MerchantReading>: View {
                                     // MP merchant/index/index.wxml:29-41: 查看申请进度.
                                     Text("merchant.home.applicationProgress").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary, .l))
                                 .pageTemplateControl(label: Text("merchant.home.applicationProgress"), traits: .isButton)
                                 .accessibilityIdentifier("merchant.onboarding.entry")
                                 Button { Task { await reload() } } label: {
                                     Text("merchant.refreshAccess").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, .l))
                                 .pageTemplateControl(label: Text("merchant.refreshAccess"), traits: .isButton)
                                 .accessibilityIdentifier("merchant.access.refresh")
                             } else {
                                 Button { Task { await reload() } } label: {
                                     Text("merchant.refreshAccess").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary, .l))
                                 .pageTemplateControl(label: Text("merchant.refreshAccess"), traits: .isButton)
                                 .accessibilityIdentifier("merchant.access.refresh")
                             }
@@ -108,16 +108,16 @@ struct MerchantHomeView<Reader: MerchantReading>: View {
                     } actions: {
                         if error != "merchant.access.denied" && error != "auth.expired" {
                             Button("merchant.gate.reload") { Task { await reload() } }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary, .l))
                                 .accessibilityIdentifier("merchant.access.retry")
                         } else if error == "merchant.access.denied", let openApplication {
                             // Parity merchant/index P1: no merchant identity → 申请入驻 in place (source index.wxml:16-18).
                             Button("merchant.gate.apply", action: openApplication)
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary, .l))
                                 .accessibilityIdentifier("merchant.access.apply")
                         } else if error == "auth.expired", let openSignIn {
                             Button("auth.signIn", action: openSignIn)
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary, .l))
                                 .accessibilityIdentifier("merchant.access.signIn")
                         }
                     }
@@ -223,7 +223,7 @@ struct MerchantHomeView<Reader: MerchantReading>: View {
             } actions: {
                 if let signIn {
                     Button("auth.signIn", action: signIn)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .l))
                         .accessibilityIdentifier("merchant.gate.signIn")
                 }
             }
@@ -687,12 +687,17 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                     .cyPushedChrome(domain: .merchant)
             }
         }
-        .confirmationDialog(Text("merchant.status.pauseTitle"), isPresented: $confirmsPause, titleVisibility: .visible) {
-            Button("merchant.status.pauseConfirm", role: .destructive) { Task { await setBusinessStatus(.closed) } }
-            Button("merchant.status.keepOpen", role: .cancel) {}
-        } message: {
-            Text("merchant.status.pauseMessage")
-        }
+        // G11: the pause confirm is the design-system centred modal (MP cy-modal), buttons pinned.
+        .cyModalConfirm(
+            isPresented: $confirmsPause,
+            title: appLocalized("merchant.status.pauseTitle", locale: locale),
+            message: appLocalized("merchant.status.pauseMessage", locale: locale),
+            cancelTitle: appLocalized("merchant.status.keepOpen", locale: locale),
+            confirmTitle: appLocalized("merchant.status.pauseConfirm", locale: locale),
+            isDestructive: true,
+            onCancel: { confirmsPause = false },
+            onConfirm: { confirmsPause = false; Task { await setBusinessStatus(.closed) } }
+        )
         .cyToast(verbatimMessage: $toastMessage)
         .navigationDestination(for: MerchantWorkbenchBusinessRoute.self) { route in
             Group {
@@ -926,7 +931,7 @@ struct MerchantInlineFailure: View {
             }
             if errorKey != "merchant.access.denied" && errorKey != "auth.expired" {
                 Button(retryTitle, action: retry)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .l))
                     .frame(minHeight: CYSpacing.minTouchTarget)
             }
         }
@@ -948,12 +953,12 @@ struct MerchantFailureView: View {
         } actions: {
             if errorKey == "merchant.access.denied", let apply {
                 Button("merchant.gate.apply", action: apply)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .l))
                     .accessibilityIdentifier(identifier + ".apply")
             }
             if errorKey != "merchant.access.denied" && errorKey != "auth.expired" {
                 Button("action.retry", action: retry)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .l))
                     .accessibilityIdentifier(identifier + ".retry")
             }
         }

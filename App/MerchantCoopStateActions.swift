@@ -52,7 +52,7 @@ struct MerchantCoopActionState: View {
                 Button(action: action) {
                     Text(actionTitle).frame(minHeight: CYSpacing.minTouchTarget)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary, .l))
                 .accessibilityIdentifier(identifier + ".action")
             }
         }

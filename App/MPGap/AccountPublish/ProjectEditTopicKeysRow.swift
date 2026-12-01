@@ -170,7 +170,7 @@ import QuestifyCore
             .accessibilityIdentifier("projectEdit.topicDetail.keys")
         }
         .task { await store.load() }
-        .sheet(isPresented: $open) {
+        .cySheet(isPresented: $open) {
             ProjectEditTopicKeysSheet(model: model, store: store)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
@@ -332,7 +332,7 @@ import QuestifyCore
                         .submitLabel(.done)
                         .onSubmit { Task { _ = await add(kind) } }
                         Button("mpPublish.keys.addAction") { Task { _ = await add(kind) } }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, .s, fullWidth: false))
                             .disabled(addName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || issue != nil || store.saving)
                     }
                 } else {

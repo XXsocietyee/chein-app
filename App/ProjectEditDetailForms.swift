@@ -84,7 +84,7 @@ import SwiftUI
                                 var c = chapter.wrappedValue
                                 c.blocks = [.init(kind: .text, content: c.description)] + c.nodes.map { .init(kind: .node, nodeID: $0.id) }
                                 chapter.wrappedValue = c
-                            }.buttonStyle(.borderless).accessibilityIdentifier("projectEdit.enableStoryFlow")
+                            }.buttonStyle(.plain).accessibilityIdentifier("projectEdit.enableStoryFlow")
                         }
                     }
                 }
@@ -137,7 +137,7 @@ import SwiftUI
                                     let replacement = usesRealMediaChapter ? storyImages.capture(chapterID: chapterID, replacing: block.id) : nil
                                     Button(imageText("projectStoryImage.replace", "Choose a replacement image")) {
                                         guard let replacement, exists else { return }; openImage(replacement)
-                                    }.buttonStyle(.borderless).disabled(replacement == nil).accessibilityIdentifier("projectStoryImage.replace." + block.id)
+                                    }.buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(replacement == nil).accessibilityIdentifier("projectStoryImage.replace." + block.id)
                                 }
                                 if block.kind == .audio {
                                     if chapterOverride == nil && mediaScope == nil && starterLease == nil && !block.url.isEmpty {
@@ -155,11 +155,11 @@ import SwiftUI
                                     Button(imageText("projectStoryAudio.open", "Choose or replace an audio file")) {
                                         guard let opening, exists, storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
                                         audioPreview.retire(); storyAudios.open(opening)
-                                    }.buttonStyle(.borderless).disabled(opening == nil).accessibilityIdentifier("projectStoryAudio.open." + block.id)
+                                    }.buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(opening == nil).accessibilityIdentifier("projectStoryAudio.open." + block.id)
                                     Button(imageText("projectStoryAudio.remove", "Remove this audio block"), role: .destructive) {
                                         guard let local, exists, storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
                                         audioPreview.retire(); storyAudios.remove(local)
-                                    }.buttonStyle(.borderless).disabled(local == nil).accessibilityIdentifier("projectStoryAudio.remove." + block.id)
+                                    }.buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger).disabled(local == nil).accessibilityIdentifier("projectStoryAudio.remove." + block.id)
                                     if opening == nil && audioPresentation == nil {
                                         Text(imageText("projectStoryAudio.unavailable", "Audio upload is not configured for this account or this chapter has not yet been saved in the editor. The existing block and reference remain editable locally."))
                                             .cyText(.meta).accessibilityIdentifier("projectStoryAudio.unavailable." + block.id)
@@ -201,7 +201,7 @@ import SwiftUI
                                     .accessibilityLabel(Text("projectEdit.add.a11y \(appLocalized(String.LocalizationValue(item.labelKey), locale: storyImageLocale))"))
                                     .accessibilityIdentifier(Self.barIdentifier(item))
                                 }
-                            }.buttonStyle(.bordered)
+                            }.buttonStyle(.cy(.secondary, .l))
                         }
                         .confirmationDialog(Text("projectEdit.add.playChoice"), isPresented: $showsPlayChoice, titleVisibility: .visible) {
                             Button("projectEdit.add.playPick") {
@@ -213,7 +213,7 @@ import SwiftUI
                             Button("projectEdit.add.playCreate") { storyGameCreateRequest = true }
                                 .accessibilityIdentifier("projectEdit.add.playCreate")
                         }
-                        .sheet(isPresented: $showsGalleryLayouts, onDismiss: {
+                        .cySheet(isPresented: $showsGalleryLayouts, onDismiss: {
                             // The single-image upload opens only after the layout sheet has gone.
                             guard pendingSingleImage else { return }
                             pendingSingleImage = false
@@ -242,7 +242,7 @@ import SwiftUI
                             }
                             .presentationDetents([.medium])
                         }
-                        .sheet(isPresented: $showsSpeakers) {
+                        .cySheet(isPresented: $showsSpeakers) {
                             NavigationStack {
                                 List(ProjectEditStoryAddBar.speakers(model.draft)) { speaker in
                                     Button(storyImageLocale.pick(speaker.zh, speaker.en)) {
@@ -817,7 +817,7 @@ struct ProjectEditReviewView: View {
                                         .frame(maxWidth: .infinity)
                                 }
                             }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l))
                             .disabled(busy)
                             .accessibilityIdentifier("projectEdit.confirmSimulation")
                         } else {

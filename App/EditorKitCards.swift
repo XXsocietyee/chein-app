@@ -283,8 +283,7 @@ struct EditorBottomBar<Secondary: View>: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l))
                 .disabled(!primaryEnabled || primaryBusy)
                 .modifier(EditorOptionalIdentifier(identifier: primaryID))
             }

@@ -464,11 +464,11 @@ import SwiftUI
                     ContentUnavailableView {
                         Label { Text("projectEdit.signIn").accessibilityIdentifier("projectEdit.signIn") }
                             icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button { showsSignIn = true } label: { Text("action.goSignIn") }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l))
                             .accessibilityIdentifier("projectEdit.goSignIn")
-                    }
+                    } }
                 }
             } else if model.coordinator.snapshot == nil, !model.busy, !model.coordinator.isLocked,
                       model.coordinator.state != .blocked, model.coordinator.messageKey == nil,
@@ -658,30 +658,29 @@ import SwiftUI
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            // System bottom toolbar: 保存草稿 (server draft, MP saveDraft=1) and the one prominent 下一步 / 提交草稿.
-            ToolbarItemGroup(placement: .bottomBar) {
+        // G11 §6.3: 保存草稿 + the one primary 下一步 / 提交草稿 float over the content as an equal-width pair.
+        .cyPinnedPrimary {
+            HStack(spacing: CYDS.Space.x3) {
                 if model.coordinator.canSaveCloudDraft {
                     Button { focusedField = nil; model.review(intent: .saveCloudDraft) } label: {
                         Text("action.saveCloud", tableName: "ProjectCloudDraftReceipt")
                     }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .l))
                         .disabled(!model.canReview)
                         .accessibilityIdentifier("projectEdit.saveCloudDraft")
                 }
-                Spacer()
                 if model.coordinator.canSubmitServerDraft {
                     Button { focusedField = nil; precheckThenReview(.submitServerDraft) } label: {
                         Text("action.submitDraft", tableName: "ProjectCloudDraftReceipt")
                     }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .l))
                         .disabled(!model.canReview || aiPrecheck.isRunning)
                         .accessibilityIdentifier("projectEdit.submitServerDraft")
                 } else {
                     // Figma 237:31646: the bar is 保存草稿 + 下一步 (`projectEdit.review` now reads 下一步); it opens the
                     // publish preview, which holds the one confirmation.
                     Button("projectEdit.review") { focusedField = nil; precheckThenReview(.ordinary) }
-                        .buttonStyle(.borderedProminent).disabled(!model.canReview || aiPrecheck.isRunning).accessibilityIdentifier("projectEdit.review")
+                        .buttonStyle(.cy(.primary, .l)).disabled(!model.canReview || aiPrecheck.isRunning).accessibilityIdentifier("projectEdit.review")
                 }
             }
         }
@@ -938,7 +937,7 @@ import SwiftUI
                 let ordinal = model.draft.chapters.filter { $0.preserved["opening"] != .bool(true) }.count + 1
                 let name = String(localized: LocalizedStringResource("projectStarter.defaultChapter", defaultValue: "Chapter \(ordinal)", locale: locale))
                 starter.createChapter(lease: opening, name: name)
-            }.buttonStyle(.borderless)
+            }.buttonStyle(.plain)
                 .disabled(!model.fullEdit).accessibilityIdentifier("projectEdit.addChapter")
             // r8 C-F7 (MP fabu wxml:441, js openTopicOpening): city themes get 添加序章 / 编辑序章 next to 添加章节.
             if model.draft.product == .city {
@@ -955,7 +954,7 @@ import SwiftUI
                         chapter.blocks = []
                         model.draft.chapters.insert(chapter, at: 0)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .disabled(!model.fullEdit)
                     .accessibilityIdentifier("projectEdit.addPrologue")
                 }

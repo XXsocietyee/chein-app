@@ -62,7 +62,7 @@ import QuestifyCore
                     Label("storyRule.addCondition", systemImage: "plus.circle")
                         .cyText(.meta, weight: .semibold)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l))
             }
         }
 
@@ -79,7 +79,7 @@ import QuestifyCore
                         model.toggleSort()
                     }
                     .cyText(.meta)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, .s, fullWidth: false))
                 }
             }
 
@@ -94,7 +94,7 @@ import QuestifyCore
                     Label("storyRule.addEffect", systemImage: "plus.circle")
                         .cyText(.meta, weight: .semibold)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l))
             }
         }
     }
@@ -185,8 +185,7 @@ import QuestifyCore
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.cy(.text, .s, fullWidth: false))
                 }
             }
             .padding(10)
@@ -237,7 +236,7 @@ import QuestifyCore
                             .cyText(.meta)
                     }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l))
             }
 
             if let cmp = editor.cmp {
@@ -295,9 +294,8 @@ import QuestifyCore
                 model.onRemove(path: path)
             } label: {
                 Label("storyRule.removeSentence", systemImage: "trash")
-                    .cyText(.meta)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
         }
         .padding(10)
         .background(CYColor.textSecondary.opacity(0.05), in: RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))

@@ -156,7 +156,7 @@ import SwiftUI
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .sheet(isPresented: $pickingCarry) {
+            .cySheet(isPresented: $pickingCarry) {
                 if let carryStore {
                     ProjectInitialStateCarryPicker(store: carryStore, taken: Set(buffer.carry.map { $0.key })) { picks in
                         let added = buffer.addCarry(picks)
@@ -301,7 +301,7 @@ private struct ProjectInitialStateCarrySection: View {
                         Button { remove(row.key) } label: {
                             Image(systemName: "xmark.circle.fill").imageScale(.large).foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel(Text("projectInitialState.removeCarry \(row.label)", tableName: "ProjectInitialState"))
                         .accessibilityIdentifier("projectInitialState.carry.remove." + row.key)

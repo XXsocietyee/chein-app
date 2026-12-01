@@ -116,7 +116,7 @@ import QuestifyCore
             guard !items.isEmpty else { return }
             Task { await prepareCrop(items) }
         }
-        .sheet(item: $cropBatch) { batch in
+        .cySheet(item: $cropBatch) { batch in
             cropSheet(batch)
         }
     }

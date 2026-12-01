@@ -105,14 +105,14 @@ import SwiftUI
                             Text("merchant.templateBrowser.retryRefresh").cyText(.button)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .contentShape(Rectangle())
-                        }.buttonStyle(.bordered)
+                        }.buttonStyle(.cy(.secondary, .l))
                             .disabled(browser.isRefreshing).accessibilityIdentifier("merchant.templateBrowser.retryRefresh")
                     }
                     if browser.loaded {
                         Button { model.open(nil, permit: permit) } label: {
                             Label("merchant.operations.newTemplate", systemImage: "plus")
                                 .cyText(.button).frame(maxWidth: .infinity, minHeight: 44)
-                        }.buttonStyle(.borderedProminent).disabled(!browser.canOpen).accessibilityIdentifier("merchant.operations.newTemplate")
+                        }.buttonStyle(.cy(.primary, .l)).disabled(!browser.canOpen).accessibilityIdentifier("merchant.operations.newTemplate")
                         if let total = browser.total {
                             Text("merchant.templateBrowser.count \(browser.rows.count) \(total)")
                                 .cyText(.label).foregroundStyle(.secondary).accessibilityIdentifier("merchant.templateBrowser.count")
@@ -172,14 +172,14 @@ import SwiftUI
                 Text("merchant.templateBrowser.retryMore").cyText(.button)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
-            }.buttonStyle(.bordered)
+            }.buttonStyle(.cy(.secondary, .l))
                 .disabled(!browser.canLoadMore).accessibilityIdentifier("merchant.templateBrowser.retryMore")
         } else if browser.hasMore {
             Button { Task { await model.more(permit) } } label: {
                 Text("merchant.templateBrowser.more").cyText(.button)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
-            }.buttonStyle(.bordered)
+            }.buttonStyle(.cy(.secondary, .l))
                 .disabled(!browser.canLoadMore).accessibilityIdentifier("merchant.templateBrowser.more")
         } else if !browser.rows.isEmpty {
             Text("merchant.templateBrowser.end").cyText(.bodyCompact).foregroundStyle(.secondary)

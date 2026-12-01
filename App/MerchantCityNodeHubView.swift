@@ -180,7 +180,7 @@ struct MerchantCityNodeInlineError: View {
             Text(verbatim: sub).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             if retry {
                 Button { Task { await reload() } } label: { MerchantCityNodeCopy.text("merchantCityNode.action.retry") }
-                    .buttonStyle(.borderedProminent).accessibilityIdentifier("cityNodeHub.retry")
+                    .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("cityNodeHub.retry")
             } else {
                 // MC8-24-7: MP 申请入驻 when the merchant identity is not active yet.
                 MerchantInactiveApplyAction(identifier: "cityNodeHub.apply")
@@ -201,19 +201,19 @@ struct MerchantCityNodeInlineError: View {
             Button { goCreate(p.quota) } label: {
                 MerchantCityNodeCopy.text("merchantCityNode.place.action").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(.cy(.primary, .l))
             .opacity(p.quota.state == .full || p.quota.state == .none ? 0.5 : 1)
             .accessibilityIdentifier("cityNodeHub.place")
         }
         adaptiveRow(spacing: 12).callAsFunction {
             if showsProjectActions {
                 Button { openClaim() } label: { Label { MerchantCityNodeCopy.text("merchantCityNode.claim.open") } icon: { Image(systemName: "plus") } }
-                    .buttonStyle(.bordered).accessibilityIdentifier("cityNodeHub.claim")
+                    .buttonStyle(.cy(.secondary, .l)).accessibilityIdentifier("cityNodeHub.claim")
             }
             if canVerify, let businessReader, let businessJournal {
                 NavigationLink { CityNodeRedeemView(reader: businessReader, journal: businessJournal) } label: {
                     Label { MerchantCityNodeCopy.text("merchantCityNode.scan.open") } icon: { Image(systemName: "qrcode.viewfinder") }
-                }.buttonStyle(.bordered).accessibilityIdentifier("cityNodeHub.scan")
+                }.buttonStyle(.cy(.secondary, .l)).accessibilityIdentifier("cityNodeHub.scan")
             }
         }
         HStack(alignment: .firstTextBaseline) {
@@ -240,7 +240,7 @@ struct MerchantCityNodeInlineError: View {
                 MerchantCityNodeCopy.text("merchantCityNode.empty.sub").font(.subheadline).foregroundStyle(.secondary)
                 if p.showsEmptyPlacementAction && showsProjectActions {
                     Button { goCreate(p.quota) } label: { MerchantCityNodeCopy.text("merchantCityNode.place.action") }
-                        .buttonStyle(.borderedProminent).accessibilityIdentifier("cityNodeHub.empty.place")
+                        .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("cityNodeHub.empty.place")
                 }
             }.frame(maxWidth: .infinity).padding(.vertical, 28).accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.empty")
         }
@@ -309,7 +309,7 @@ struct MerchantCityNodeInlineError: View {
             if row.withdrawable && writesOpen {
                 Button { prepare(cancel) } label: {
                     MerchantCityNodeCopy.text(working ? "merchantCityNode.withdraw.working" : "merchantCityNode.withdraw.action")
-                }.buttonStyle(.bordered).disabled(!idle).accessibilityIdentifier("cityNodeHub.withdraw.\(row.id)")
+                }.buttonStyle(.cy(.secondary, .l)).disabled(!idle).accessibilityIdentifier("cityNodeHub.withdraw.\(row.id)")
             }
             if rowFailure(key) {
                 MerchantCityNodeInlineError(titleKey: "merchantCityNode.withdraw.failed", message: MerchantCityNodeCopy.failure(c, fallback: MerchantCityNodeCopy.string("merchantCityNode.withdraw.fallback")),
@@ -339,7 +339,7 @@ struct MerchantCityNodeInlineError: View {
                 if showsProjectActions {
                     Button { prepare(toggle) } label: {
                         MerchantCityNodeCopy.text(working ? "merchantCityNode.node.working" : row.isOnline ? "merchantCityNode.node.takeOffline" : "merchantCityNode.node.putOnline")
-                    }.buttonStyle(.bordered).disabled(!idle).accessibilityIdentifier("cityNodeHub.toggle.\(row.id)")
+                    }.buttonStyle(.cy(.secondary, .l)).disabled(!idle).accessibilityIdentifier("cityNodeHub.toggle.\(row.id)")
                 }
             }
             if rowFailure(key) {
@@ -464,7 +464,7 @@ struct MerchantCityNodeInlineError: View {
             MerchantCityNodeCopy.text("merchantCityNode.claim.loadFailed").cyText(.cardTitle)
             Text(verbatim: message).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button { Task { await claimModel.load() } } label: { MerchantCityNodeCopy.text("merchantCityNode.action.retry") }
-                .buttonStyle(.borderedProminent).disabled(claimModel.coordinator.busy).accessibilityIdentifier("cityNodeHub.claim.retry")
+                .buttonStyle(.cy(.primary, .l)).disabled(claimModel.coordinator.busy).accessibilityIdentifier("cityNodeHub.claim.retry")
         }.frame(maxWidth: .infinity).padding(.vertical, 28).accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.claim.error")
     }
     @ViewBuilder private func claimRow(_ row: MerchantCityClaimableRow) -> some View {
@@ -481,7 +481,7 @@ struct MerchantCityNodeInlineError: View {
                 Spacer()
                 Button { prepareClaim(command) } label: {
                     MerchantCityNodeCopy.text(working ? "merchantCityNode.claim.working" : "merchantCityNode.claim.action")
-                }.buttonStyle(.bordered).disabled(cc.busy || cc.locked || cc.review != nil || confirming).accessibilityIdentifier("cityNodeHub.claim.apply.\(row.id)")
+                }.buttonStyle(.cy(.secondary, .l)).disabled(cc.busy || cc.locked || cc.review != nil || confirming).accessibilityIdentifier("cityNodeHub.claim.apply.\(row.id)")
             }
             if failed {
                 MerchantCityNodeInlineError(titleKey: "merchantCityNode.claim.failed", message: MerchantCityNodeCopy.failure(cc, fallback: MerchantCityNodeCopy.string("merchantCityNode.claim.fallback")),
@@ -573,14 +573,14 @@ struct MerchantCityNodeInlineError: View {
                         } label: {
                             Label("merchantCoop.cityNode.poster.copyCode", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                         }
-                        .buttonStyle(.borderedProminent).accessibilityIdentifier("cityNodeHub.poster.copyCode")
+                        .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("cityNodeHub.poster.copyCode")
                         Text("merchantCoop.cityNode.poster.codeText.hint").cyText(.bodyCompact).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     case .failed(let message):
                         VStack(spacing: 10) {
                             MerchantCityNodeCopy.text("merchantCityNode.poster.failedTitle").cyText(.cardTitle)
                             Text(verbatim: message).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                             Button { loadPoster(shown.poiID) } label: { MerchantCityNodeCopy.text("merchantCityNode.poster.retry") }
-                                .buttonStyle(.borderedProminent).accessibilityIdentifier("cityNodeHub.poster.retry")
+                                .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("cityNodeHub.poster.retry")
                         }.padding(.vertical, 28).accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.poster.error")
                     }
                 }.padding()

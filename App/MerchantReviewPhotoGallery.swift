@@ -166,7 +166,7 @@ import CryptoKit
                                     Image(systemName: "photo")
                                     Text(verbatim: "\(position + 1) / \(photos.count)")
                                 }.frame(minWidth: 64, minHeight: 44)
-                            }.buttonStyle(.bordered)
+                            }.buttonStyle(.cy(.secondary, .l))
                                 .disabled(context == nil)
                                 .accessibilityLabel(Text("merchant.reviewPhotos.open"))
                                 .accessibilityValue(Text(verbatim: "\(position + 1) / \(photos.count)"))
@@ -242,7 +242,7 @@ import CryptoKit
                 Group {
                     if dynamicTypeSize.isAccessibilitySize { VStack(spacing: 8) { zoomControls } }
                     else { HStack { zoomControls } }
-                }.buttonStyle(.bordered)
+                }.buttonStyle(.cy(.secondary, .l))
                 Text("merchant.reviewPhotos.zoomHint").font(.footnote).foregroundStyle(.secondary)
             } else { ContentUnavailableView("merchant.reviewPhotos.unavailable", systemImage: "photo") }
         }
@@ -296,7 +296,7 @@ import CryptoKit
                             Label("merchant.business.imageUnavailable", systemImage: "photo.badge.exclamationmark")
                                 .fixedSize(horizontal: false, vertical: true)
                             Button("action.retry") { session.retryImage(generation, at: position) }
-                                .buttonStyle(.bordered).controlSize(.large).frame(minHeight: 44)
+                                .buttonStyle(.cy(.secondary, .l)).frame(minHeight: 44)
                                 .accessibilityIdentifier("merchant.reviewPhotos.retry")
                         }
                     default: ProgressView("square.imageLoading")

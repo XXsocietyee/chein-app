@@ -183,8 +183,7 @@ struct PublishingFormSurface: ViewModifier {
                     Button { if let capture { lifecycle.finish(capture, action: close) } } label: {
                         Text("action.done").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l))
                     .disabled(capture == nil)
                     .accessibilityIdentifier("projectSubmission.done")
                     .listRowInsets(EdgeInsets())
@@ -216,8 +215,7 @@ struct PublishingFormSurface: ViewModifier {
                     Button { if let capture { lifecycle.finish(capture, action: close) } } label: {
                         Text("action.done").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l))
                     .disabled(capture == nil)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)

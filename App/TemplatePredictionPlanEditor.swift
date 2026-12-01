@@ -97,7 +97,7 @@ import Combine
                         TextField("creator.field.label", text: editor.labelInput(row.id), axis: .vertical).accessibilityIdentifier("templatePrediction.option.\(row.id).label")
                         HStack {
                             Text(verbatim: row.key).cyText(.meta).lineLimit(1).textSelection(.enabled)
-                            Spacer(); Button("creator.remove", role: .destructive, action: editor.removeAction(row.id)).buttonStyle(.borderless)
+                            Spacer(); Button("creator.remove", role: .destructive, action: editor.removeAction(row.id)).buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                                 .accessibilityIdentifier("templatePrediction.option.\(row.id).remove")
                         }
                     }

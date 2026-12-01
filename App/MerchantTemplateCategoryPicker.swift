@@ -37,7 +37,7 @@ import SwiftUI
             Section("merchant.categories.title") {
                 MerchantTemplateCategorySummary(categories: value.categories)
                 Button("merchant.categories.choose", action: open)
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .l))
                     .disabled(!editable).accessibilityIdentifier("merchant.categories.open")
                 Text("merchant.categories.scope").cyText(.bodyCompact).foregroundStyle(.secondary)
             }

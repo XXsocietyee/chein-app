@@ -111,6 +111,10 @@ ENTRIES = [
      "guard PlayerLaunch.merchantCenterEnabled else { return nil }"),
     ("Member locked merchant benefits", "App/MemberHomeHeader.swift",
      "!$0.isMerchantCapability || $0.unlocked || PlayerLaunch.merchantCenterEnabled"),
+    ("Activity publish merchant precheck", "App/PublishingModesViews.swift",
+     'ActivityPublishPrecheckGate(merchantHost: PlayerLaunch.merchantCenterEnabled && account?.role == "merchant")'),
+    ("Activity review summary merchant notice", "App/PublishingModesViews.swift",
+     'merchantHost: PlayerLaunch.merchantCenterEnabled && account?.role == "merchant"'),
 ]
 
 
