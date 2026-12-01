@@ -156,7 +156,12 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
         for rel in ("App/ActivityDetailView.swift", "App/TopicDetailView.swift"):
             detail = read_swift(rel)
             self.assertNotIn(".cyHeroPushedChrome(", detail)
-            self.assertIn(".cyPushedChrome(domain: .player)", detail)
+            if rel == "App/ActivityDetailView.swift":
+                # G8-pages: MP activity detail shell is theme-merchant for merchant viewers, theme-dark otherwise.
+                self.assertIn(".cyPushedChrome(domain: viewerDomain)", detail)
+                self.assertIn("isMerchantViewer ? .merchant : .player", detail)
+            else:
+                self.assertIn(".cyPushedChrome(domain: .player)", detail)
         # CLB-detail-32 (owner native-iOS rule 11-24): the club page keeps the system bar and system back.
         club = read_swift("App/ClubDetailView.swift")
         self.assertNotIn(".cyHeroChrome(", club)

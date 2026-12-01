@@ -54,7 +54,7 @@ final class ActivityFlowTests: XCTestCase {
         for _ in 0..<2 {
             tap(element("activity.row.101"))
             waitForHittable(app.staticTexts["activity.detail.clubGate"])
-            XCTAssertTrue(app.staticTexts["Club membership required"].exists)
+            XCTAssertTrue(app.staticTexts["From a club event. Join to view it."].exists)
             XCTAssertFalse(element("activity.detail.content").exists)
             XCTAssertFalse(element("activity.reviews.count").exists)
             XCTAssertFalse(element("activity.reviews.text.0").exists)
