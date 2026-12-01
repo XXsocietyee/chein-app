@@ -202,9 +202,8 @@ struct RegistrationSheetView: View {
             .cyDomainPageBackground()
             .appNavigationTitle("registration.form.title")
             .navigationBarTitleDisplayMode(.inline)
-            // verify-r1 3.9 / D-06 (Figma 169:5885, Player/Sheet; owner Q10 keeps three header styles): grabber, the
-            // 20 Bold title on the left, a round ✕ on the right. Not a 关闭 text pill with a centred title.
-            .modifier(RegistrationPlayerSheetHeader(onClose: { flow.leave(); dismiss() }))
+            // G11 §5: native half-sheet uses drag indicator + swipe-down to dismiss, with no ✕ close button.
+            .modifier(RegistrationPlayerSheetHeader())
             .overlay { registrationPopups }
             .cyToast(verbatimMessage: $toastMessage)
             .environment(\.registrationPayMethodChoice, effectivePayMethod)
@@ -1641,9 +1640,8 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
 }
 
 
-/// verify-r1 3.9: the player sheet header in the navigation bar — title leading, round ✕ trailing — and the grabber.
+/// G11 §5: native half-sheet header — drag indicator + leading title, no ✕ close button (dismiss by swipe-down).
 private struct RegistrationPlayerSheetHeader: ViewModifier {
-    let onClose: () -> Void
     @Environment(\.cyPalette) private var palette
 
     func body(content: Content) -> some View {
@@ -1653,26 +1651,17 @@ private struct RegistrationPlayerSheetHeader: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { title }
                         .sharedBackgroundVisibility(.hidden)
-                    // The 32 pt grey circle is the control; the bar's own glass behind it would draw a second ring.
-                    ToolbarItem(placement: .topBarTrailing) { closeButton }
-                        .sharedBackgroundVisibility(.hidden)
                 }
                 .toolbar(removing: .title)
         } else if #available(iOS 18, *) {
             base
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { title }
-                    ToolbarItem(placement: .topBarTrailing) { closeButton }
                 }
                 .toolbar(removing: .title)
         } else {
-            base.toolbar { ToolbarItem(placement: .topBarTrailing) { closeButton } }
+            base
         }
-    }
-
-    private var closeButton: some View {
-        CYGlassIconButton.close(action: onClose)
-            .accessibilityIdentifier("registration.form.close")
     }
 
     private var title: some View {
@@ -1681,8 +1670,6 @@ private struct RegistrationPlayerSheetHeader: ViewModifier {
             .foregroundStyle(palette.textPrimary)
             .accessibilityAddTraits(.isHeader)
             .fixedSize()
-            // A bar title: capped like the system inline title so it cannot push the close button off screen at AX sizes;
-            // the Large Content Viewer shows it full size.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .accessibilityShowsLargeContentViewer()
     }

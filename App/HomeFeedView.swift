@@ -580,6 +580,7 @@ struct HomeFeedShelfCard: View {
     var railMeta: String? = nil
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         let date = QuestifyCardText.date(item.startDate, sourceTimeZone: sourceTimeZone, locale: locale, displayTimeZone: timeZone)
         // Currency + 起/From come from the shared price key; an unknown price is left out of the line
@@ -587,18 +588,16 @@ struct HomeFeedShelfCard: View {
         let price: String? = HomeFeedMoney.display(item.amount, currencyCode: item.currencyCode, locale: locale)
             .map { appLocalized("activity.pinned.price \($0)", locale: locale) }
         let line = railMeta ?? [QuestifyCardText.metaLine(date: date, place: item.place), price].compactMap { $0 }.joined(separator: " · ")
-        // P-019: the App Store shelf lockup — cover, then title and one meta line in system type, no scrim or shadow.
-        // mp-home r3 (continue 11): MP `v3-reco-card` reads club → tag row (Beta 试玩 · category · status) → title →
-        // metaLine, so the 编辑精选 facts sit between the cover and the title, not after the meta line.
+        // G11 §3.3: photo fills the card with progressive blur on the bottom 45%; facts + title + meta sit over it.
         let facts: AnyView? = showsFeaturedFacts && HomeFeedFeaturedFacts.hasAny(item)
-            ? AnyView(HomeFeedFeaturedFacts(item: item)) : nil
+            ? AnyView(HomeFeedFeaturedFacts(item: item, onArtwork: !dynamicTypeSize.isAccessibilitySize)) : nil
         HomeFeedShelfLockup(title: item.name, meta: line, imageURL: QuestifyCardArtwork.safeURL(item.imageURL),
                             fallback: fallback.image, style: style, facts: facts)
     }
 }
 
-/// P-019: native shelf lockup (App Store / Music). `.shelf` is a fixed-width card for a horizontal shelf (it scales with
-/// Dynamic Type); `.hero` is a full-width row for accessibility sizes. MP default cover when there is no image.
+/// G11 §3.3: progressive-blur photo card for home rails (`CYPhotoCard`). At accessibility sizes, stacks text below
+/// the photo so nothing clips.
 struct HomeFeedShelfLockup: View {
     let title: String
     let meta: String
@@ -607,36 +606,68 @@ struct HomeFeedShelfLockup: View {
     let style: CYImageCard.Style
     /// MP 编辑精选 club + tag row, drawn above the title (nil on the other rails).
     var facts: AnyView? = nil
-    @ScaledMetric(relativeTo: .body) private var shelfWidth: CGFloat = 260
+    @ScaledMetric(relativeTo: .body) private var shelfWidth: CGFloat = 280
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Color.clear
-                .aspectRatio(style == .shelf ? 3.0 / 2.0 : 16.0 / 10.0, contentMode: .fit)
-                .overlay { cover }
-                .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
-                .accessibilityHidden(true)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                stackedCard
+            } else {
+                progressiveBlurCard
+            }
+        }
+        .frame(width: style == .shelf ? shelfWidth : nil, alignment: .leading)
+        .frame(maxWidth: style == .shelf ? nil : .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .cyPressTracking()
+    }
+
+    private var progressiveBlurCard: some View {
+        CYPhotoCard(aspectRatio: style == .shelf ? 4.0 / 3.0 : 16.0 / 10.0) {
+            cover
+        } caption: {
             if let facts { facts }
             Text(verbatim: title)
-                .font(.headline)
-                .foregroundStyle(.primary)
+                .cyText(.cardTitle)
+                .foregroundStyle(.white)
                 .lineLimit(style == .shelf ? 2 : nil)
                 .fixedSize(horizontal: false, vertical: true)
             if !meta.isEmpty {
                 Text(verbatim: meta)
-                    .font(.subheadline)
+                    .cyText(.meta)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.85))
                     .lineLimit(style == .shelf ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(PageTemplateVoiceOver.spoken(meta, locale: locale))
             }
         }
-        .frame(width: style == .shelf ? shelfWidth : nil, alignment: .leading)
-        .frame(maxWidth: style == .shelf ? nil : .infinity, alignment: .leading)
+    }
+
+    private var stackedCard: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Color.clear
+                .aspectRatio(style == .shelf ? 4.0 / 3.0 : 16.0 / 10.0, contentMode: .fit)
+                .overlay { cover }
+                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .accessibilityHidden(true)
+            if let facts { facts }
+            Text(verbatim: title)
+                .cyText(.cardTitle)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !meta.isEmpty {
+                Text(verbatim: meta)
+                    .cyText(.meta)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(meta, locale: locale))
+            }
+        }
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var cover: some View {
@@ -659,6 +690,7 @@ struct HomeFeedShelfLockup: View {
 /// Each line is omitted when that field is missing. No zero and no placeholder.
 struct HomeFeedFeaturedFacts: View {
     let item: HomeFeedItem
+    var onArtwork: Bool = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     static func hasAny(_ item: HomeFeedItem) -> Bool {
         item.isBeta || !item.featuredCategoryTags.isEmpty || item.featuredStatusText != nil || item.featuredClubText != nil
@@ -666,7 +698,9 @@ struct HomeFeedFeaturedFacts: View {
     /// MP `v3-reco-tags` (index.wxml:111-118): Beta 试玩, the first category and the status share one tag row.
     private var tagLine: Text? {
         var parts: [Text] = []
-        if item.isBeta { parts.append(Text("topic.source.betaBadge").fontWeight(.semibold).foregroundColor(CYColor.brand)) }
+        if item.isBeta {
+            parts.append(Text("topic.source.betaBadge").fontWeight(.semibold).foregroundColor(onArtwork ? .white : CYColor.brand))
+        }
         for name in item.featuredCategoryTags { parts.append(Text(verbatim: name)) }
         if let status = item.featuredStatusText { parts.append(Text(verbatim: status)) }
         guard var line = parts.first else { return nil }
@@ -679,14 +713,14 @@ struct HomeFeedFeaturedFacts: View {
             if let club = item.featuredClubText {
                 Text(verbatim: club)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(onArtwork ? AnyShapeStyle(Color.white.opacity(0.85)) : AnyShapeStyle(.secondary))
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     .accessibilityIdentifier("homeFeed.featured.club")
             }
             if let tagLine {
                 tagLine
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(onArtwork ? AnyShapeStyle(Color.white.opacity(0.85)) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("homeFeed.featured.tags")
             }
