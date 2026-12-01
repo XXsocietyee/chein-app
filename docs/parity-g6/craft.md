@@ -7,7 +7,7 @@ Branch `parity/g6-craft`, based on `origin/parity/g1-integration`. Quality bar: 
 - Every in-scope screen file was swept for the bar's patterns (sheets and detents, tap gestures, animations without a
   Reduce Motion fallback, loading and error states, raw `AsyncImage`, hard-coded white/black, literal radii, UIKit share
   wrappers, pull to refresh, swipe and context actions, haptics) and each hit was read in context.
-- The main player screens were then read end to end, view body by view body (about 80 large files, plus all 99 files in
+- The main player screens were then read end to end, view body by view body (about 230 files, plus all 99 files in
   the player subfolders). The "Coverage" section says which files got which depth.
 - There is no Swift toolchain here. **Nothing was compiled, run in a simulator or seen on a device.** Every edit is
   small and local and uses symbols whose declarations were checked. Layout judgements (clipping, safe areas) come from
@@ -204,10 +204,11 @@ Read end to end (every view body):
   report, official tasks, city guide, POI actions, shares, extras).
 - Clubs: 34 player-facing files (detail, community feed, channel chat, enrollment, roster, check-in, action panel,
   directory, tab home, members, calendar, wizards, welcome sheet, shared components).
-- Ticket wallet, orders, wallet, coupons, invoices: 24 files (ticket pass, wallet list and detail, order list / detail /
+- Ticket wallet, orders, wallet, coupons, invoices: 22 files (ticket pass, wallet list and detail, order list / detail /
   lifecycle, coupon code and management, invoices, wallet commerce and analysis, ticket team).
-- 我的 / passport / growth / account / settings: 60 files.
-- Messages, square, public profile: 40 files.
+- 我的 / passport / growth / account / settings, and messages / square / public profile: 81 files (member home, profile
+  editor, settings, account compliance, badges, favourites, invites; inbox, conversation history, IM compose and
+  safety, friends, blacklist; square feed, detail, composer, workspace, report, governance; UGC safety).
 - Player subfolders (`App/MPGap/PlayRoam`, `PlayerContent`, `Member`, `Club`; `App/NativeR2/MapHome`, `Search`,
   `Explore`, `Social`, `FreeExplore`, `CityOrientation`, `Components`; `App/CityKit`, `App/ClubKit`, `App/AIGuide`,
   `App/NativeGallery`): all 99 files.
