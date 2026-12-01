@@ -89,4 +89,22 @@ final class PlayKitG5KitParityTests: XCTestCase {
         XCTAssertEqual(store.answers(p), ["q1": "猫"])
         store.drop(p); XCTAssertNil(store.answers(p))
     }
+
+    // wave2 client-capabilities.js FEATURES declares qa.table; the evidence table view renders it.
+    func testClientDeclaresEvidenceTable() {
+        XCTAssertTrue(PlayClientCapabilities.keys.contains("qa.table"))
+    }
+
+    // QaEvidenceTableSupport.validate: table allows 2–12 options, single select only, rules need a table.
+    func testEvidenceTableQAValidation() throws {
+        func qa(_ json: String) throws -> [String: PlayWireValue] { try XCTUnwrap(try wire(json).object) }
+        let rows = (1...6).map { #"{"id":"r\#($0)","cells":["甲","\#($0)"]}"# }.joined(separator: ",")
+        let options = (1...6).map { #"{"id":"r\#($0)","label":"第\#($0)行","correct":\#($0 == 3)}"# }.joined(separator: ",")
+        let valid = #"{"enabled":true,"mode":"PICK","title":"谁在说谎","options":[\#(options)],"table":{"columns":["人","时间"],"rows":[\#(rows)]},"rules":[{"k":"A","t":"只有一人说谎"}]}"#
+        XCTAssertNoThrow(try ContentContractV1.validateQA(try qa(valid)))
+        XCTAssertThrowsError(try ContentContractV1.validateQA(try qa(valid.replacingOccurrences(of: #""mode":"PICK""#, with: #""mode":"PICK","multi":true"#))))
+        XCTAssertThrowsError(try ContentContractV1.validateQA(try qa(valid.replacingOccurrences(of: #""columns":["人","时间"]"#, with: #""columns":["人"]"#))))
+        let noTable = #"{"enabled":true,"mode":"PICK","title":"t","options":[{"id":"a","label":"A","correct":true},{"id":"b","label":"B"}],"rules":[{"k":"A","t":"x"}]}"#
+        XCTAssertThrowsError(try ContentContractV1.validateQA(try qa(noTable)))
+    }
 }
