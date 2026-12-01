@@ -18,6 +18,8 @@ sides changing the same language value in this batch.
 | g2-api-ops | e402d26f5 | **MerchantGapRound4.swift**: comment-only conflict; took api-ops comment. |
 | g1-play-story | 449439bea | xcstrings: JSON merge. |
 | g1-template | 9fea9c7f4 | xcstrings: JSON merge. |
+| integration head (lead) | ea53783ef | none (ledger re-refreshed). |
+| g1-play-story (follow-up) | e2b70ff9d | xcstrings: JSON merge. |
 
 Not merged (STATUS not DONE at last fetch): g1-play-shell, g2-launch, g2-pages-ops, g3-content-render, g3-mp-delta,
 g4-known-gaps, g4-wp11 (all PARTIAL); g5-kits, g5-journey (no branch yet).
