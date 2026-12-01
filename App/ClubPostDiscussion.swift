@@ -59,7 +59,7 @@ import SwiftUI
             if post.pinned { Label("club.community.pinned", systemImage: "pin") }
             if !post.content.isEmpty { Text(verbatim: post.content).textSelection(.enabled) }
             else { Text("club.discussion.openPost").cyText(.body) }
-            if !post.createTime.isEmpty { Text(verbatim: LocaleDisplay.civil(post.createTime, locale: locale)).cyText(.meta).foregroundStyle(.secondary) }
+            // G8 messages-square: the post time is the tile's meta line under the author (MP cy-post-card), not under the text.
         }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 }
