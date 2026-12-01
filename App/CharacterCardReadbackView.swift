@@ -95,14 +95,12 @@ import SwiftUI
                             .accessibilityIdentifier("characterCard.refresh.failure")
                     }
                     Button("characterCard.refresh") { Task { await model.load() } }
-                        .buttonStyle(.bordered)
-                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("characterCard.refresh.ready")
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, CYSpacing.pageHorizontal)
                 .padding(.vertical, CYSpacing.sm)
-                .background(CYColor.bgPage)
             }
     }
 

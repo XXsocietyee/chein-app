@@ -70,7 +70,7 @@ import UIKit
                                 .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .accessibilityLabel(Text("settingsNative.about.copyPhone"))
                         .accessibilityIdentifier("settingsNative.about.copyPhone")
                     }

@@ -141,7 +141,7 @@ struct VideoBountyView: View {
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("videoBounty.signIn")
                     }
                 } }
@@ -225,7 +225,7 @@ struct VideoBountyView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .disabled(state.submitting)
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             .accessibilityIdentifier("videoBounty.form.submit")

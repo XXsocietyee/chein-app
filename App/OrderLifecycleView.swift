@@ -156,12 +156,10 @@ import SwiftUI
                 Text(LocalizedStringKey("orderLifecycle.review." + action.rawValue)).frame(maxWidth: .infinity)
             }
             .modifier(OrderLifecyclePinnedStyle(prominent: detail.summary().state != .pendingPayment))
-            .controlSize(.large)
             .disabled(coordinator.isAttemptBlocking(action, orderID: detail.id))
             .accessibilityIdentifier("orderLifecycle.review." + action.rawValue)
             .padding(.horizontal)
             .padding(.vertical, 8)
-            .background(.bar)
         }
     }
     /// Fix 11-28 (US pay): once the server says paid, read the order again so status, pass and actions refresh.
@@ -424,7 +422,7 @@ struct OrderLifecycleField: View {
                             Button(action: confirm) {
                                 Text(LocalizedStringKey("orderLifecycle.production.confirm." + review.action.rawValue)).frame(maxWidth: .infinity)
                             }
-                                .buttonStyle(.borderedProminent).controlSize(.large)
+                                .buttonStyle(.cy(.primary))
                                 .listRowInsets(EdgeInsets())
                                 .listRowBackground(Color.clear)
                                 .accessibilityIdentifier("orderLifecycle.review.confirmProduction")
@@ -432,7 +430,7 @@ struct OrderLifecycleField: View {
                             Button(role: .destructive, action: confirm) {
                                 Text(LocalizedStringKey("orderLifecycle.production.confirm." + review.action.rawValue)).frame(maxWidth: .infinity)
                             }
-                                .buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
+                                .buttonStyle(.cy(.destructive))
                                 .listRowInsets(EdgeInsets())
                                 .listRowBackground(Color.clear)
                                 .accessibilityIdentifier("orderLifecycle.review.confirmProduction")
@@ -441,7 +439,7 @@ struct OrderLifecycleField: View {
                         Button(role: .destructive, action: confirm) {
                             Text("orderLifecycle.review.simulate").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
+                        .buttonStyle(.cy(.destructive))
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("orderLifecycle.review.confirmFixture")
@@ -466,9 +464,9 @@ private struct OrderLifecyclePinnedStyle: ViewModifier {
     let prominent: Bool
     @ViewBuilder func body(content: Content) -> some View {
         if prominent {
-            content.buttonStyle(.borderedProminent)
+            content.buttonStyle(.cy(.primary))
         } else {
-            content.buttonStyle(.bordered)
+            content.buttonStyle(.cy(.secondary))
         }
     }
 }

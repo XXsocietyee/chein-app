@@ -341,7 +341,7 @@ extension AppSession {
                         // mp-mine r3: MP shows it only when the row has a registration id (`voucherAvailable`).
                         if row.id > 0 {
                             Button("playerJourney.viewVoucher") { open(.ticket(registrationID: row.id)) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary))
                                 .accessibilityLabel(Text(verbatim: voucherLabel(row)))
                             .accessibilityIdentifier("playerJourney.viewVoucher.\(row.id)")
                         }
@@ -634,13 +634,12 @@ private struct ParticipationCoverPlaceholder: View {
                                 .accessibilityIdentifier("playerJourney.start.ticketWallet")
                         }
                     }
-                    .buttonStyle(.cyPrimary).controlSize(.large).frame(maxWidth: .infinity)
+                    .buttonStyle(.cy(.primary))
                     if !typeSize.isAccessibilitySize {
                         footerSecondaryActions(detail)
                     }
                 }
                 .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.sm)
-                .background(.bar)
             }
         }
         .navigationDestination(item: $merchantApplyID) { registrationID in
@@ -782,12 +781,12 @@ private struct PlayerJourneyLogin: View {
     /// mp-states r3 (MP cy-empty no-permission · 登录): the sign-in is the next step, so `.borderedProminent`.
     var body: some View {
         ContentUnavailableView { Label(key, systemImage: "lock") } actions: { CYStateActions {
-            Button("auth.signIn", action: signIn).buttonStyle(.borderedProminent)
+            Button("auth.signIn", action: signIn).buttonStyle(.cy(.primary))
         } }
     }
 }
 /// mp-states r3: one `ContentUnavailableView` (was a bare sentence over a plain 重试 row). An expired session offers
-/// 登录, not 重试; an unconfigured reader offers nothing (a retry cannot help); a failure keeps `.bordered` 重试.
+/// 登录, not 重试; an unconfigured reader offers nothing (a retry cannot help); a failure keeps `.cy(.secondary)` 重试.
 private struct PlayerJourneyIssue: View {
     let key: String
     let retry: () -> Void
@@ -795,11 +794,11 @@ private struct PlayerJourneyIssue: View {
     var body: some View {
         if key == "playerJourney.login" {
             ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "lock") } actions: { CYStateActions {
-                if let signIn { Button("auth.signIn", action: signIn).buttonStyle(.borderedProminent) }
+                if let signIn { Button("auth.signIn", action: signIn).buttonStyle(.cy(.primary)) }
             } }
         } else {
             ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "exclamationmark.triangle") } actions: { CYStateActions {
-                if key != "playerJourney.notConfigured" { Button("action.retry", action: retry).buttonStyle(.bordered) }
+                if key != "playerJourney.notConfigured" { Button("action.retry", action: retry).buttonStyle(.cy(.secondary)) }
             } }
             .accessibilityIdentifier("playerJourney.issue")
         }

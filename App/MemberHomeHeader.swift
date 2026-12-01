@@ -182,7 +182,7 @@ import SwiftUI
                     .fixedSize(horizontal: fixedLabel, vertical: false)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("member.card.startExplore")
         }
     }
@@ -210,10 +210,8 @@ import SwiftUI
             Menu {
                 moreMenu
             } label: {
-                Label { Text("member.card.more") } icon: { Image(systemName: "ellipsis") }
-                    .labelStyle(.iconOnly)
+                CYGlassIconLabel(systemImage: "ellipsis")
             }
-            .buttonStyle(.bordered).buttonBorderShape(.circle).controlSize(.large)
             .accessibilityLabel(Text("member.card.more"))
             .accessibilityIdentifier("member.card.more")
         }
@@ -379,7 +377,7 @@ import SwiftUI
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text("member.card.pointsHelp"))
                 .accessibilityIdentifier("member.card.pointsHelp")
             }
@@ -701,7 +699,7 @@ private struct MemberAssetRoll: ViewModifier {
                     Spacer(minLength: 8)
                     if let onOpenPointsHelp {
                         Button(action: onOpenPointsHelp) { Text("member.card.pointsHelp") }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.link))
                             .font(.subheadline)
                             .accessibilityIdentifier("member.achievements.pointsHelp")
                     }
@@ -751,7 +749,7 @@ private struct MemberAssetRoll: ViewModifier {
         .contentShape(Rectangle())
         if let onOpenPoints {
             Button(action: onOpenPoints) { content }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .tint(.primary)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
@@ -792,9 +790,9 @@ struct MemberCardActionStyle: ViewModifier {
     let secondary: Bool
     func body(content: Content) -> some View {
         if secondary {
-            content.buttonStyle(.bordered).controlSize(.large)
+            content.buttonStyle(.cy(.secondary))
         } else {
-            content.buttonStyle(.borderedProminent).controlSize(.large)
+            content.buttonStyle(.cy(.primary))
         }
     }
 }

@@ -99,7 +99,7 @@ struct ProfileParticipantsView: View {
                                     Text("participant.list.editShort")
                                         .frame(minWidth: 44, minHeight: 44)
                                 }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.cy(.link))
                                 .pageTemplateControl(label: Text("participant.list.editShort"), traits: .isButton)
                                 .accessibilityValue(card.fullName.isEmpty ? Text("profile.participants.unnamed") : Text(verbatim: card.fullName))
                                 .accessibilityIdentifier("participant.list.editInline.\(card.id)")
@@ -107,7 +107,7 @@ struct ProfileParticipantsView: View {
                                     Image(systemName: "xmark.circle.fill").symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
                                         .frame(minWidth: 44, minHeight: 44)
                                 }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.plain)
                                 .pageTemplateControl(label: Text("participant.form.delete"), traits: .isButton)
                                 .accessibilityValue(card.fullName.isEmpty ? Text("profile.participants.unnamed") : Text(verbatim: card.fullName))
                                 .accessibilityIdentifier("participant.list.deleteInline.\(card.id)")
@@ -207,14 +207,13 @@ enum ProfileParticipantDisplay {
             Label("profile.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark")
         } description: {
             Text("auth.expired")
-        } actions: {
+        } actions: { CYStateActions {
             if rootSignIn.isAvailable {
                 Button("mp.common.signIn") { rootSignIn() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier(identifier + ".action")
             }
-        }
+        } }
         .accessibilityIdentifier(identifier)
     }
 }
@@ -276,12 +275,11 @@ enum ProfileParticipantDisplay {
                         Label("profile.participants.unknown", systemImage: "questionmark.circle")
                     } description: {
                         Text("profile.retryHint")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("action.retry") { loadOwner.start { await reload() } }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("profile.participants.retry")
-                    }
+                    } }
                     .accessibilityIdentifier("profile.participants.unknown")
                 case .ready:
                     ready(page)
@@ -311,12 +309,11 @@ enum ProfileParticipantDisplay {
                 Label("profile.participants.loadFailed", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(LocalizedStringKey(Self.failureDetailKey(result)))
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry") { loadOwner.start { await reload() } }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("profile.participants.retry")
-            }
+            } }
             .accessibilityIdentifier("profile.participants.error")
         }
     }

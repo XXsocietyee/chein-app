@@ -26,7 +26,7 @@ import Accessibility
                 text("login")
                 if let onSignIn {
                     Button(action: onSignIn) { Text("mp.common.signIn") }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.cy(.primary))
                         .accessibilityIdentifier("wallet.analysis.signIn")
                 }
             }
@@ -43,7 +43,7 @@ import Accessibility
                     Label { text("failed") } icon: { Image(systemName: "exclamationmark.circle") }
                 } actions: { CYStateActions {
                     Button { Task { await load() } } label: { text("retry") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary))
                 } }
                 .listRowBackground(Color.clear)
             } else if let slice = model.displayedResult(for: reader) {

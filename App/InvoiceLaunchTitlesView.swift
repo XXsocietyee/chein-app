@@ -60,18 +60,13 @@ import SwiftUI
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // MP keeps 新增发票抬头 visible once loaded and only disables it while a save is pending or writing.
             if facts.showsAdd {
-                VStack(spacing: 0) {
-                    Divider()
-                    Button { adding = true } label: {
-                        Text("addTitleLong", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(!facts.canAdd)
-                    .accessibilityIdentifier("invoice.title.add")
-                    .padding()
+                Button { adding = true } label: {
+                    Text("addTitleLong", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity)
                 }
-                .background(.bar)
+                .buttonStyle(.cy(.primary))
+                .disabled(!facts.canAdd)
+                .accessibilityIdentifier("invoice.title.add")
+                .padding()
             }
         }
         .navigationDestination(isPresented: $adding) { InvoiceLaunchTitleEditor(model: model, title: nil) }
@@ -110,7 +105,7 @@ import SwiftUI
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 // a11y-dt r3: a space between the verb and the title, so English reads "Delete Acme Ltd", not "DeleteAcme Ltd".
                 .accessibilityLabel(Text(verbatim: invoiceString("delete") + " " + name))
                 .accessibilityIdentifier("invoice.title.delete.\(title.id)")

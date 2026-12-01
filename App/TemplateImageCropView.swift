@@ -45,16 +45,16 @@ import SwiftUI
                     .accessibilityIdentifier("template.imageCrop.zoom")
                 // One solid action (mini 选取); reset / use-original / cancel stay quiet.
                 Button { confirm(draft.id, rect) } label: { Text("template.imageCrop.confirm").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("template.imageCrop.confirm")
                 Button { horizontal = 0.5; vertical = 0.5; zoom = 1 } label: { Label("template.imageCrop.reset", systemImage: "arrow.counterclockwise") }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.link))
                     .accessibilityIdentifier("template.imageCrop.reset")
                 // Mini pages/crop "使用原图": the identity rect keeps the original bytes unchanged.
                 if let original = try? TemplateImageCropRect(sourceWidth: draft.source.width, sourceHeight: draft.source.height,
                                                              horizontal: 0.5, vertical: 0.5, zoom: 1) {
                     Button { confirm(draft.id, original) } label: { Text("publishParity.crop.useOriginal").frame(maxWidth: .infinity) }
-                        .buttonStyle(.bordered).controlSize(.large)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("template.imageCrop.useOriginal")
                 }
             } else {
@@ -67,7 +67,7 @@ import SwiftUI
                     .accessibilityIdentifier("template.imageCrop.failed")
             }
             Button("image.retained.cancel", role: .cancel) { cancel(draft.id) }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.link))
                 .accessibilityIdentifier("template.imageCrop.cancel")
         }
         .onDisappear { cancel(draft.id) }

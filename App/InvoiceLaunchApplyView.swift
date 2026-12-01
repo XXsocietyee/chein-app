@@ -166,15 +166,13 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                             } label: {
                                 Text("submit", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary))
                             .disabled(!canSubmit).accessibilityIdentifier("invoice.submit")
                         }
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                 }
-                .background(.bar)
             }
         }
         .cyPushedChrome(domain: .player)
@@ -223,7 +221,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
             // Source 全选本单位: only for an opened issuer that matches the current selection (FIN-13-4).
             if let issuer = group.issuerID, activeIssuer == nil || activeIssuer == issuer, model.allows(.apply) {
                 Button { pickAll(issuer: issuer, orders: orders) } label: { invoiceText("pickAll") }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.link))
                     .textCase(nil)
                     .accessibilityIdentifier("invoice.pickAll.\(issuer)")
             }

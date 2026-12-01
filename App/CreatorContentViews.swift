@@ -58,20 +58,18 @@ private struct CreatorContentIssueView: View {
             }
         } description: {
             if showsReasonBelow { reason }
-        } actions: {
+        } actions: { CYStateActions {
             if issue == .login, let onLogin {
                 Button(action: onLogin) { Text("auth.signIn") }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("projects.signInAction")
             }
             if issue != .login && issue != .notConfigured && !isDenied {
                 Button(action: retry) { Text("creatorContent.retry") }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("creatorContent.retry")
             }
-        }
+        } }
     }
     @ViewBuilder private var reason: some View {
         if case .server(let text) = issue { Text(verbatim: text) }
