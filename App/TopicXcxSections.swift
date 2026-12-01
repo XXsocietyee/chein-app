@@ -442,7 +442,7 @@ struct TopicXcxActionBar: View {
                             .modifier(TopicBarHeroSource(sheet: .sessions, namespace: heroNamespace))
                             .pageTemplateControl(label: Text(signUpTitleKey), traits: .isButton)
                             .disabled(topic.merchantClosed && !signUpBrowseOnly)
-                            .accessibilityIdentifier(signUpBrowseOnly ? "topic.cta.sessionsBrowse" : "topic.cta.signUp")
+                            .accessibilityIdentifier("topic.cta.signUp")
                     }
                 }
                 .controlSize(.large)
