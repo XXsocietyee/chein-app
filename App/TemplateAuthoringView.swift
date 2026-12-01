@@ -551,10 +551,16 @@ extension EnvironmentValues {
                 .cyDomainSheet(detents: [.half, .full])
                 .themeDomain(.topicEditor)
         }
-        .confirmationDialog(appLocalized("templateAuthor.discardQuestion", locale: locale), isPresented: $discard, titleVisibility: .visible) {
-            Button(appLocalized("templateAuthor.discard", locale: locale), role: .destructive) { discard = false; model.discard() }
-            Button(appLocalized("templateAuthor.cancel", locale: locale), role: .cancel) { discard = false }
-        }
+        // G11: the discard confirm is the design-system centred modal (MP cy-modal), buttons pinned.
+        .cyModalConfirm(
+            isPresented: $discard,
+            title: appLocalized("templateAuthor.discardQuestion", locale: locale),
+            cancelTitle: appLocalized("templateAuthor.cancel", locale: locale),
+            confirmTitle: appLocalized("templateAuthor.discard", locale: locale),
+            isDestructive: true,
+            onCancel: { discard = false },
+            onConfirm: { discard = false; model.discard() }
+        )
         .onChange(of: model.coordinator.messageKey) { _, key in
             if let key { toastMessage = appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale) }
         }

@@ -687,12 +687,17 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                     .cyPushedChrome(domain: .merchant)
             }
         }
-        .confirmationDialog(Text("merchant.status.pauseTitle"), isPresented: $confirmsPause, titleVisibility: .visible) {
-            Button("merchant.status.pauseConfirm", role: .destructive) { Task { await setBusinessStatus(.closed) } }
-            Button("merchant.status.keepOpen", role: .cancel) {}
-        } message: {
-            Text("merchant.status.pauseMessage")
-        }
+        // G11: the pause confirm is the design-system centred modal (MP cy-modal), buttons pinned.
+        .cyModalConfirm(
+            isPresented: $confirmsPause,
+            title: appLocalized("merchant.status.pauseTitle", locale: locale),
+            message: appLocalized("merchant.status.pauseMessage", locale: locale),
+            cancelTitle: appLocalized("merchant.status.keepOpen", locale: locale),
+            confirmTitle: appLocalized("merchant.status.pauseConfirm", locale: locale),
+            isDestructive: true,
+            onCancel: { confirmsPause = false },
+            onConfirm: { confirmsPause = false; Task { await setBusinessStatus(.closed) } }
+        )
         .cyToast(verbatimMessage: $toastMessage)
         .navigationDestination(for: MerchantWorkbenchBusinessRoute.self) { route in
             Group {

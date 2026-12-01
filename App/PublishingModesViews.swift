@@ -600,14 +600,19 @@ extension QuickPublishingView {
             draft = .init(); draftID = UUID(); review = nil; localReview = false; message = ""
             wizardStep = 0; wizardBlock = nil; abandonConfirm = false
         }
-        .alert(PlayAreaPopupCopy.text("放弃未发布的活动？", "Give up this unpublished activity?", locale: locale), isPresented: $abandonConfirm) {
-            Button(PlayAreaPopupCopy.text("继续编辑", "Keep editing", locale: locale), role: .cancel) { abandonConfirm = false }
-                .accessibilityIdentifier("publishModes.abandon.keepEditing")
-            Button(PlayAreaPopupCopy.text("放弃", "Give up", locale: locale), role: .destructive) { abandonConfirm = false; dismiss() }
-                .accessibilityIdentifier("publishModes.abandon.confirm")
-        } message: {
-            Text(verbatim: PlayAreaPopupCopy.text("已填写的活动内容不会保留。", "What you entered in this activity will not be kept.", locale: locale))
-        }
+        // G11: the abandon confirm is the design-system centred modal (MP cy-modal), buttons pinned.
+        .cyModalConfirm(
+            isPresented: $abandonConfirm,
+            title: PlayAreaPopupCopy.text("放弃未发布的活动？", "Give up this unpublished activity?", locale: locale),
+            message: PlayAreaPopupCopy.text("已填写的活动内容不会保留。", "What you entered in this activity will not be kept.", locale: locale),
+            cancelTitle: PlayAreaPopupCopy.text("继续编辑", "Keep editing", locale: locale),
+            confirmTitle: PlayAreaPopupCopy.text("放弃", "Give up", locale: locale),
+            isDestructive: true,
+            cancelIdentifier: "publishModes.abandon.keepEditing",
+            confirmIdentifier: "publishModes.abandon.confirm",
+            onCancel: { abandonConfirm = false },
+            onConfirm: { abandonConfirm = false; dismiss() }
+        )
         .onAppear { submission.setActive(scenePhase == .active); cover.appear(active: scenePhase == .active); localClear.appear(active: scenePhase == .active); timeRange.setActive(scenePhase == .active); identityRegistration.appear(active: scenePhase == .active); templateSelection.setActive(scenePhase == .active) }
         .onChange(of: scenePhase) { _, phase in
             submission.setActive(phase == .active)

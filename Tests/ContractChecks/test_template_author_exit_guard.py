@@ -10,7 +10,8 @@ class ExitGuardSourceContracts(unittest.TestCase):
         self.assertEqual(HOST.count('.modifier(TemplateAuthoringExitGuard('),1)
         self.assertIn('overlaysOpen: { preview || discard || previewMissing || media.review != nil }',HOST)  # design hand-off r1 CF-45 preview gate
         # native r2: cyModalConfirm became a system confirmationDialog with the same title key; CYPillButton became a plain Button with the same action
-        self.assertIn('.confirmationDialog(appLocalized("templateAuthor.discardQuestion", locale: locale), isPresented: $discard',HOST)
+        # G11-editor: back to the design-system centred modal (cyModalConfirm), same title key and actions.
+        self.assertIn('.cyModalConfirm(\n            isPresented: $discard,\n            title: appLocalized("templateAuthor.discardQuestion", locale: locale),',HOST)
         # r10 C-T5: the same save action now sits in the ⋯ menu (MP temp/index.wxml:1492-1494 bar has no 保存到此设备).
         self.assertIn('Button { model.save() } label: { Text("templateAuthor.saveLocal") }',HOST)
         self.assertIn('.accessibilityIdentifier("templateAuthor.saveLocal")',HOST)

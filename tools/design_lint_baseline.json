@@ -1,6 +1,6 @@
 {
   "note": "G11 design-system lint baseline: violations per file on this tree. Only lower it (python3 tools/check_design_lint.py --update). Target: empty.",
-  "totals": {"system button style": 1736, "custom button style": 4, "light background": 19},
+  "totals": {"system button style": 1715, "custom button style": 4, "light background": 19},
   "files": {
     "App/AIGuide/AIGuideSheet.swift": {"system button style": 1},
     "App/AccountCollectionCouponsView.swift": {"system button style": 2},
@@ -120,12 +120,7 @@
     "App/CommunityTrustPlayerViews.swift": {"system button style": 4},
     "App/ContextualPickers.swift": {"system button style": 2},
     "App/ContextualReviewComposer.swift": {"system button style": 3},
-    "App/CooperationBrowserView.swift": {"system button style": 9},
-    "App/CooperationComponents.swift": {"system button style": 1},
-    "App/CooperationContextualViews.swift": {"system button style": 2},
     "App/CouponCodeView.swift": {"light background": 2, "system button style": 3},
-    "App/CouponManagementFixtureSupport.swift": {"system button style": 1},
-    "App/CouponManagementView.swift": {"system button style": 7},
     "App/DesignFixtures/D6Fixtures.swift": {"system button style": 4},
     "App/DesignFixtures/E3Fixtures.swift": {"custom button style": 1},
     "App/DiscoveryComponents.swift": {"system button style": 3},
@@ -371,7 +366,6 @@
     "App/RegistrationStripePaySection.swift": {"system button style": 6},
     "App/RequestReferenceRow.swift": {"system button style": 1},
     "App/RetainedImageSelectionView.swift": {"system button style": 1},
-    "App/RewardCouponSelector.swift": {"system button style": 1},
     "App/RoamBrowserView.swift": {"system button style": 3},
     "App/RoamExperienceComponents.swift": {"system button style": 4},
     "App/RoamFinishReportView.swift": {"system button style": 7},

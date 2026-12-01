@@ -204,10 +204,16 @@ extension EnvironmentValues {
             }
         }
         .interactiveDismissDisabled(dirty)
-        .confirmationDialog(appLocalized("chapterStory.discardQuestion", locale: locale), isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button(appLocalized("chapterStory.discard", locale: locale), role: .destructive) { confirmLeave = false; dismiss() }
-            Button(appLocalized("chapterStory.keepEditing", locale: locale), role: .cancel) { confirmLeave = false }
-        }
+        // G11: the discard confirm is the design-system centred modal (MP cy-modal), buttons pinned.
+        .cyModalConfirm(
+            isPresented: $confirmLeave,
+            title: appLocalized("chapterStory.discardQuestion", locale: locale),
+            cancelTitle: appLocalized("chapterStory.keepEditing", locale: locale),
+            confirmTitle: appLocalized("chapterStory.discard", locale: locale),
+            isDestructive: true,
+            onCancel: { confirmLeave = false },
+            onConfirm: { confirmLeave = false; dismiss() }
+        )
         .alert(MerchantCloseCopy.text("节点NPC已保存", "Node NPC Saved", locale), isPresented: $showResultSheet) {
             Button(PlayCloseCopy.close(locale)) { showResultSheet = false }
                 .accessibilityIdentifier("projectNodeNPC.result.close")
