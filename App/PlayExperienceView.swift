@@ -1458,6 +1458,7 @@ struct PlayThemeMusicKey: Equatable {
     @State private var nodeToastMessage: String?
     /// This screen's own submission settled as done (the button shows 已完成 in place).
     @State private var justSubmitted = false
+    @State private var showReferenceImage = false
     /// MP 扫码到达 fallback: location could not be read, so this stop's device section scans the station code.
     @State private var scanArrival = false
     /// Native r2: the stage result shown in place as a medium sheet after this screen's own submission.
@@ -1749,6 +1750,14 @@ struct PlayThemeMusicKey: Equatable {
         if let card = model.aiScores[node.id] { PlayAIScoreSection(card: card) }
     }
 
+    /// MP 898094d2 `gp2__ctl-ref` / `openRemoteFallback`: remoteFallbackImage, else the question image, else the station
+    /// photo — opened full screen so the player can carry on when the site is fenced off or cannot be found.
+    private func remoteFallbackImage(_ node: PlayNode) -> String? {
+        let candidates = [node.remoteFallbackImage, node.questionImage,
+                          model.snapshot.flatMap { PlayStationImageResolver.station(for: node, in: $0.result).source }]
+        return candidates.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
+    }
+
     @ViewBuilder
     private func nodeAnswerSection(node: PlayNode, context: PlayInteractionContext?) -> some View {
         if PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node) == .answer {
@@ -1798,6 +1807,26 @@ struct PlayThemeMusicKey: Equatable {
                 }
                 .identifier("playx.answer.review")
                 .disabled(answerPhase == .idle && (!model.canWrite || (blocker != nil && blocker != .busy) || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+            }
+        }
+        // MP: the reference link sits under the game card's controls.
+        if PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node) == .answer,
+           model.snapshot.map({ !$0.isDone(node) }) == true, let reference = remoteFallbackImage(node) {
+            Section {
+                Button { showReferenceImage = true } label: {
+                    Label("playx.remoteFallback.link", systemImage: "photo")
+                }
+                .accessibilityLabel(Text("playx.remoteFallback.a11y"))
+                .accessibilityIdentifier("playx.remoteFallback")
+                .sheet(isPresented: $showReferenceImage) {
+                    NavigationStack {
+                        ScrollView([.horizontal, .vertical]) {
+                            PlayStationArtwork(image: PlayStationImage(source: reference, tier: .station), title: node.name ?? "")
+                        }
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { showReferenceImage = false } } }
+                    }
+                    .presentationDetents([.large])
+                }
             }
         }
     }

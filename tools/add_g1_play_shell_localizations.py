@@ -123,6 +123,9 @@ S = {
     # MP f945f086 submit toast
     'playerSubmission.toast.submitted': ('Task submitted', '任务已提交'),
     'playerSubmission.toast.recorded': ('Evidence recorded', '证据已记录'),
+    # MP 898094d2 gp2__ctl-ref
+    'playx.remoteFallback.link': ("Site fenced off or can't find it? See the reference photo and carry on", '现场被围挡/找不到？查看实景参考图继续'),
+    'playx.remoteFallback.a11y': ("Site fenced off or can't be found: see the reference photo and carry on", '现场被围挡或找不到，查看实景参考图继续'),
 }
 
 
