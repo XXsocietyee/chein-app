@@ -595,7 +595,7 @@ with tempfile.TemporaryDirectory(prefix='questify-current-scaffold-') as directo
     subprocess.run(['python3','-B',str(scratch/'tools/generate_project.py')],check=True,capture_output=True)
     expected=parse_project((scratch/'Questify.xcodeproj/project.pbxproj').read_text())
     assert semantic_project(project)==semantic_project(expected),'Current project settings/targets/membership differ from generator'
-    for name in ('Questify.xcscheme','QuestifyAppUnitTests.xcscheme'):
+    for name in ('Questify.xcscheme','QuestifyAppUnitTests.xcscheme','QuestifyUITests.xcscheme'):
         relative='Questify.xcodeproj/xcshareddata/xcschemes/'+name
         assert ET.canonicalize((ROOT/relative).read_text())==ET.canonicalize((scratch/relative).read_text()),('Current scheme differs',name)
 assert hashlib.sha256(project_path.read_bytes()).hexdigest()==before
