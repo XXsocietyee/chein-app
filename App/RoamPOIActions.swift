@@ -288,6 +288,8 @@ struct RoamPOIActionRows: View {
         }
         .disabled(model.favoritePhase == .working)
         .accessibilityIdentifier("roam.poi.favorite")
+        // The server confirmed the favourite toggle (a reset back to nil plays nothing). On this one row, so it plays once.
+        .cyHaptic(.selection, trigger: model.favoriteOverride, where: CYHapticTransition.isSet)
         if case .failed(let failure) = model.favoritePhase {
             // mp-states r3: MP scene-roam-poi-detail.wxml:46 cy-error 收藏状态没有更新 · sub · 重试.
             failureRow(failure, title: "roam.poi.favorite.failed", retry: { model.toggleFavorite(poiID: node.poiId, current: favorited, actions: actions) })

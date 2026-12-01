@@ -156,6 +156,8 @@ struct RoamPlaceExtrasSection: View {
     @State private var sourcesOpen = false
     @State private var creditOpen = false
     @State private var copiedNotice: String?
+    /// Counts completed copies (place name, quote link, source link) for the copy haptic.
+    @State private var copyTick = 0
     @State private var myStars = 0
     @State private var myText = ""
     @State private var showingReviewSheet = false
@@ -228,6 +230,7 @@ struct RoamPlaceExtrasSection: View {
     @ViewBuilder private var infoRows: some View {
         Button {
             LocalPasteboard.copy(extras.placeName)
+            copyTick += 1
             // MP nearby onPoiXhs toast.
             copiedNotice = c.t("已复制「\(extras.placeName)」，去小红书搜索看看笔记", "Copied “\(extras.placeName)”. Search it on Xiaohongshu for notes.")
         } label: {
@@ -237,6 +240,9 @@ struct RoamPlaceExtrasSection: View {
             .frame(minHeight: CYSpacing.minTouchTarget)
         }
         .accessibilityIdentifier("roam.place.xhs")
+        // Always-present row, so each haptic plays once: a finished copy, and a review the server accepted.
+        .cyHaptic(.success, trigger: copyTick)
+        .cyHaptic(.success, trigger: extras.reviewed, where: CYHapticTransition.turnedOn)
         ForEach(extras.infoRows) { row in
             LabeledContent { Text(verbatim: row.value) } label: { Text(verbatim: row.key) }
         }
@@ -273,6 +279,7 @@ struct RoamPlaceExtrasSection: View {
                 .contextMenu {
                     Button {
                         LocalPasteboard.copy(quote.url)
+                        copyTick += 1
                         copiedNotice = c.t("原文链接已复制，可在浏览器打开", "Source link copied. Open it in a browser.")
                     } label: {
                         Label(c.t("复制原文链接", "Copy source link"), systemImage: "doc.on.doc")
@@ -281,6 +288,7 @@ struct RoamPlaceExtrasSection: View {
                 .accessibilityLabel(Text(verbatim: c.t("查看原文：", "Read source: ") + quote.sourceLabel))
                 .accessibilityAction(named: Text(verbatim: c.t("复制原文链接", "Copy source link"))) {
                     LocalPasteboard.copy(quote.url)
+                    copyTick += 1
                     copiedNotice = c.t("原文链接已复制，可在浏览器打开", "Source link copied. Open it in a browser.")
                 }
         } else {
@@ -403,6 +411,7 @@ struct RoamPlaceExtrasSection: View {
                         Spacer()
                         Button {
                             LocalPasteboard.copy(raw)
+                            copyTick += 1
                         } label: {
                             Image(systemName: "doc.on.doc")
                                 .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())

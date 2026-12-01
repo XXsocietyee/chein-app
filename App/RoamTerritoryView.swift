@@ -197,6 +197,8 @@ import SwiftUI
             .padding(.vertical, CYSpacing.lg)
         }
         .refreshable { await reloadAll() }
+        // A claim or check-in the server accepted (the green banner) is the result moment of this page.
+        .cyHaptic(.success, trigger: statusMessage, where: CYHapticTransition.isSet)
         .cyDomainPageBackground()
         .cyHeroScreen()
         .task { await reloadAll() }
@@ -212,6 +214,7 @@ import SwiftUI
             Text(verbatim: copy("领地", "Territory"))
         }
         .cyAdaptiveSegmented()
+        .cyHaptic(.selection, trigger: selectedTab)
         .onChange(of: selectedTab) { _, _ in Task { await reloadAll() } }
         .accessibilityIdentifier("roamTerritory.tabs")
     }
@@ -228,7 +231,8 @@ import SwiftUI
     }
 
     @ViewBuilder private var nearbySection: some View {
-        HStack(spacing: CYSpacing.sm) {
+        // Stacks at accessibility sizes like the card actions below, so neither label is cut.
+        actionStack {
             CYPillButton(verbatim: copy("刷新附近", "Refresh nearby"), style: .secondary, systemImage: "arrow.clockwise", fullWidth: false) {
                 Task { await loadNearby(useGPS: false) }
             }
@@ -365,7 +369,7 @@ import SwiftUI
         if let cityGameService, let resolvedBoardId = boardId ?? nearby?.boardId ?? leaderboard?.boardId {
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 CYSectionHeader(LocalizedStringKey(copy("统一骰子与审计", "Unified Dice & Audit")))
-                HStack(spacing: CYSpacing.sm) {
+                actionStack {
                     CYPillButton(verbatim: copy("统一掷骰", "Unified Roll"), style: .primary, systemImage: "dice", fullWidth: false) {
                         Task { await rollUnifiedDice(service: cityGameService, boardId: resolvedBoardId) }
                     }
@@ -422,7 +426,7 @@ import SwiftUI
             if let url = uploadedPhotoURL {
                 CYStatusChip(verbatim: copy("照片已上传", "Photo ready") + ": " + String(url.suffix(24)), tone: .success)
             }
-            HStack(spacing: CYSpacing.sm) {
+            actionStack {
                 CYPillButton(verbatim: copy("确认 GPS 占领", "Confirm Claim"), style: .primary, fullWidth: false) {
                     Task { await submitClaim(item) }
                 }

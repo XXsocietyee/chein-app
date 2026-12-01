@@ -108,7 +108,7 @@ import UIKit
                 .disabled(photoSave.inFlight || systemShare != nil || machine.state.isExporting || photoSave.state.phase == .sourceChanged)
                 .accessibilityIdentifier("roam.medalShare.system")
         } else {
-            if case .renderFailed = machine.state { Text("roam.share.renderFailed") }
+            if case .renderFailed = machine.state { Text("roam.share.renderFailed").foregroundStyle(.secondary) }
             CYSharePrepareButton(title: "roam.medalShare.prepare", systemImage: "medal", state: machine.state,
                                  identifier: "roam.medalShare.prepare") { prepare() }
         }
