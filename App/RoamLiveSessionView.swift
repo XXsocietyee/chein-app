@@ -706,6 +706,8 @@ import QuestifyCore
                                        routeStory: owner.settlement?.result?.routeStory))
         // P-040: the settle moment is a system success haptic (the summary itself is the finish report).
         .sensoryFeedback(.success, trigger: RoamSummaryCelebration.settledSessionID(owner)) { old, new in new != nil && new != old }
+        // MP `_triggerCelebration('checkin-success')` (pages/roam/index.js:4582): a confirmed shop check-in is a success haptic.
+        .sensoryFeedback(.success, trigger: owner.record?.confirmedShops.count ?? 0) { old, new in new > old }
         .onChange(of: RoamSummaryCelebration.settledSessionID(owner), initial: true) { _, id in settledSessionChanged(id) }
         .overlay(alignment: .top) {
             if revealToastShown {
