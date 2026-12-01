@@ -76,6 +76,7 @@ import UIKit
             }
             if [.authorizing, .calibrating, .running, .ready].contains(stage.phase) {
                 Button("playkit.sensor.stop", role: .cancel) { stage.interrupt(.interrupted) }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.sensor.stop")
             }
             if !stage.supported { Text("playkit.sensor.error.configurationUnavailable").cyText(.bodyCompact) }

@@ -680,6 +680,7 @@ extension PlayKitScreen {
         if !done, step > 0 {
             Section {
                 Button { profileStep = step - 1 } label: { Label("playkit.profile.previous", systemImage: "chevron.backward") }
+                    .buttonStyle(.cy(.text))
                     .disabled(!enabled)
                     .accessibilityIdentifier("playkit.profile.previous")
             }
@@ -898,6 +899,7 @@ extension PlayKitScreen {
                         Spacer(minLength: CYSpacing.sm)
                         if !struck.isEmpty {
                             Button("playkit.qa.restoreAll") { struck = []; save(); onDirty() }
+                                .buttonStyle(.cy(.text))
                                 .accessibilityIdentifier("playkit.qa.restoreAll")
                         }
                     }

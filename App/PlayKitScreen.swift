@@ -126,12 +126,12 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 .frame(maxWidth: .infinity, alignment: .leading)
         } footer: {
             VStack(spacing: CYDS.Space.x2) {
-                CYButton("playkit.discard", variant: .destructive, size: .m) {
+                CYButton("playkit.discard", variant: .destructive) {
                     discardConfirmed = true
                     leaveReview = false
                 }
                 .accessibilityIdentifier("playkit.discard")
-                CYButton("playkit.keepEditing", variant: .secondary, size: .m) { leaveReview = false }
+                CYButton("playkit.keepEditing", variant: .secondary) { leaveReview = false }
                     .accessibilityIdentifier("playkit.keepEditing")
             }
         }
@@ -156,7 +156,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         } footer: {
             VStack(spacing: CYDS.Space.x2) {
                 reviewConfirm(item)
-                CYButton("playkit.cancel", variant: .secondary, size: .m) { cancelReview() }
+                CYButton("playkit.cancel", variant: .secondary) { cancelReview() }
                     .accessibilityIdentifier("playkit.review.cancel")
             }
         }
@@ -182,7 +182,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 if submitted, lifetime == expectedLifetime { issue = nil; dirty = false; completion?() }
             }
         }
-            .buttonStyle(.cy(.primary, .m))
+            .buttonStyle(.cy())
             .disabled(!model.canInteract || model.state?.version != item.version || model.state?.sessionID != item.sessionID)
             .accessibilityIdentifier("playkit.review.confirm")
     }
@@ -193,7 +193,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 Text("playkit.submitQuestion").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("playkit.cancel") { cancelReview() }
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .accessibilityIdentifier("playkit.review.cancel")
             }
             reviewReadback(item)
@@ -341,10 +341,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @ViewBuilder private var recovery: some View {
         if model.phase == "submitting" || model.phase == "loading" { ProgressView("playkit.sending") }
         if model.pending != nil { Text("playkit.pendingBoundary").cyText(.bodyCompact).foregroundStyle(.secondary) }
-        if model.phase == "unknown" { Button("playkit.reconcile") { Task { await model.recover() } }.buttonStyle(.cy(.secondary, .m)).accessibilityIdentifier("playkit." + kind.rawValue + ".reconcile") }
-        if model.phase == "retryable" { Button("playkit.retryExact") { Task { await model.retryExact() } }.buttonStyle(.cy(.secondary, .m)).accessibilityIdentifier("playkit." + kind.rawValue + ".retryExact") }
+        if model.phase == "unknown" { Button("playkit.reconcile") { Task { await model.recover() } }.buttonStyle(.cy(.secondary)).accessibilityIdentifier("playkit." + kind.rawValue + ".reconcile") }
+        if model.phase == "retryable" { Button("playkit.retryExact") { Task { await model.retryExact() } }.buttonStyle(.cy(.secondary)).accessibilityIdentifier("playkit." + kind.rawValue + ".retryExact") }
         if model.pending == nil && model.isCurrent && model.phase != "submitting" {
-            Button("playkit.refresh") { Task { await model.refreshAuthoritative() } }.buttonStyle(.cy(.text, .m)).accessibilityIdentifier("playkit." + kind.rawValue + ".refresh")
+            Button("playkit.refresh") { Task { await model.refreshAuthoritative() } }.buttonStyle(.cy(.text)).accessibilityIdentifier("playkit." + kind.rawValue + ".refresh")
         }
     }
     func prepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
@@ -355,7 +355,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     }
     func submitButton(_ action: String, payload: [String: PlayWireValue], valid: Bool = true) -> some View {
         Button { prepare(action, payload) } label: { cooldownTitle ?? Text("playkit.review") }
-            .buttonStyle(.cy(.primary, .l)).disabled(!enabled || !valid || cooldownBlocksSubmit)
+            .buttonStyle(.cy()).disabled(!enabled || !valid || cooldownBlocksSubmit)
             .accessibilityLabel(cooldownAccessibilityLabel ?? Text("playkit.review"))
             .accessibilityIdentifier("playkit.submit." + kind.rawValue)
     }
@@ -466,6 +466,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                         Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
                     } actions: { CYStateActions {
                         Button("playkit.imageRetry") { attempt += 1 }
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("playkit.imageRetry")
                     } }
                 }

@@ -29,6 +29,7 @@ import simd
             if let issue { Text(LocalizedStringKey("playkitSpatial.error." + issue.rawValue)).cyText(.bodyCompact) }
             if issue == .permissionDenied {
                 Button(action: openCameraSettings) { Text("scanner.openSettings") }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.spatial.openSettings")
                     .accessibilityLabel(Text("scanner.openSettings"))
                     .accessibilityValue(Text("playkitSpatial.error.permissionDenied"))

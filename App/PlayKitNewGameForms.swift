@@ -37,7 +37,7 @@ extension PlayKitScreen {
         .disabled(!enabled)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("playkit.trueFalse." + id)
-        button.buttonStyle(.cy(on ? .primary : .secondary, .l))
+        button.buttonStyle(.cy(on ? .primary : .secondary))
     }
 
     @ViewBuilder var imageGuessForm: some View {
@@ -83,7 +83,7 @@ extension PlayKitScreen {
             } label: {
                 Label("playkit.imageGuess.revealNext", systemImage: "eye")
             }
-            .buttonStyle(.cy(.secondary, .m))
+            .buttonStyle(.cy(.secondary))
             .sensoryFeedback(.selection, trigger: revealLevel)
             .accessibilityIdentifier("playkit.imageGuess.revealNext")
         }

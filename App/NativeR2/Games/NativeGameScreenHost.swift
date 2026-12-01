@@ -438,17 +438,17 @@ extension PlayKitScreen {
             if model.phase == "loading" { ProgressView("playkit.sending") }
             if model.phase == "unknown" {
                 Button("playkit.reconcile") { Task { await model.recover() } }
-                    .buttonStyle(.cy(.secondary, .m))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit." + kind.rawValue + ".reconcile")
             }
             if model.phase == "retryable" {
                 Button("playkit.retryExact") { Task { await model.retryExact() } }
-                    .buttonStyle(.cy(.secondary, .m))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit." + kind.rawValue + ".retryExact")
             }
             if presentation == .inline, model.pending == nil, model.isCurrent, model.phase != "submitting" {
                 Button("playkit.refresh") { Task { await model.refreshAuthoritative() } }
-                    .buttonStyle(.cy(.text, .m))
+                    .buttonStyle(.cy(.text))
                     .accessibilityIdentifier("playkit." + kind.rawValue + ".refresh")
             }
             CYScreenOfflineWriteBanner(routes: ["/api/play/advanced/action"], session: offlineWriteSession.session)
@@ -591,7 +591,7 @@ extension PlayKitScreen {
             ForEach(terminal.images, id: \.self) { url in artwork(url) }
             if terminal.canRetry, presentation != .inline {
                 Button("playkit.terminal.close") { dismiss() }
-                    .buttonStyle(.cy(.secondary, .m))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.terminal.dismiss")
             }
         }

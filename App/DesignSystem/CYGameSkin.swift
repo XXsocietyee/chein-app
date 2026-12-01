@@ -117,8 +117,8 @@ private struct NativeGameChoiceCardBody: View {
         return configuration.label
             .foregroundStyle(ink)
             .padding(CYDS.Space.x3)
+            // §6.7: theme play cards carry no outline.
             .background(fill, in: shape)
-            .overlay(shape.strokeBorder(surface.hairline, lineWidth: CYDS.Size.hairline))
             .contentShape(Rectangle())
             .opacity(isEnabled ? 1 : 0.6)
             .opacity(configuration.isPressed ? 0.7 : 1)

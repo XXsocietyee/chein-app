@@ -56,8 +56,8 @@ import SwiftUI
                 .accessibilityHidden(true)
         }
         .padding(CYSpacing.md)
-        .background(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).fill(base.opacity(light ? 0.08 : 0.12)))
-        .overlay(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).strokeBorder(base.opacity(0.28)))
+        // §6.7: theme play cards carry no outline; the tinted fill alone marks the notice.
+        .background(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).fill(base.opacity(light ? 0.12 : 0.16)))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier("playkit.cooldown")

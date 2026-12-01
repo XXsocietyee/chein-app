@@ -148,6 +148,7 @@ extension PlayKitScreen {
                     } label: {
                         Label("playkit.imageGuess.revealNext", systemImage: "eye")
                     }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.imageGuess.revealNext")
                 }
             } header: {
@@ -467,13 +468,12 @@ extension PlayKitScreen {
         .onChange(of: question?.attempts) { _, _ in editedSinceVerdict = false }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
         .sensoryFeedback(.selection, trigger: selection.marked)
-        .confirmationDialog(Text("playkit.compare.reloadQuestion"), isPresented: $confirmReload, titleVisibility: .visible) {
-            Button("playkit.compare.reload", role: .destructive) {
-                if let question { selection.restore(question, revision: revision); issue = nil }
-            }
-            .accessibilityIdentifier("playkit.compare.reload.confirm")
-            Button("playkit.cancel", role: .cancel) {}
-        }
+        .modifier(PlayKitConfirmSheet(isPresented: $confirmReload, title: "playkit.compare.reloadQuestion",
+                                      confirmTitle: "playkit.compare.reload",
+                                      cancelTitle: "playkit.cancel", destructive: true,
+                                      confirmIdentifier: "playkit.compare.reload.confirm") {
+            if let question { selection.restore(question, revision: revision); issue = nil }
+        })
     }
 
     /// MP `so__fb`: 全标对了 / 次数用完了，这次不扣生命 / 还没标对，再对照一遍 once judged; a changed question and a write
@@ -500,6 +500,7 @@ extension PlayKitScreen {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("playkit.compare.changed")
                         Button("playkit.compare.reload") { confirmReload = true }
+                            .buttonStyle(.cy(.text))
                             .disabled(!enabled)
                             .accessibilityIdentifier("playkit.compare.reload")
                     }
@@ -625,9 +626,9 @@ extension PlayKitScreen {
                 .frame(maxWidth: .infinity, alignment: .leading)
         } footer: {
             VStack(spacing: CYDS.Space.x2) {
-                CYButton("playkit.accusation.confirm", size: .m) { confirmAccusation(target) }
+                CYButton("playkit.accusation.confirm") { confirmAccusation(target) }
                     .accessibilityIdentifier("playkit.accusation.confirm")
-                CYButton("playkit.accusation.thinkAgain", variant: .secondary, size: .m) { confirmOpen = false }
+                CYButton("playkit.accusation.thinkAgain", variant: .secondary) { confirmOpen = false }
                     .accessibilityIdentifier("playkit.accusation.cancel")
             }
         }
@@ -714,6 +715,7 @@ extension PlayKitScreen {
                     Button(action: next) {
                         Label("playkit.accusation.thinkAgain", systemImage: "chevron.right")
                     }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.accusation.next")
                 }
             } header: {
@@ -797,7 +799,7 @@ extension PlayKitScreen {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, CYDS.Space.x4)
         } footer: {
-            CYButton("playkit.accusation.collapse", variant: .secondary, size: .m) { openClue = nil }
+            CYButton("playkit.accusation.collapse", variant: .secondary) { openClue = nil }
                 .accessibilityIdentifier("playkit.accusation.clueClose")
         }
         .accessibilityIdentifier("playkit.accusation.cluePanel")

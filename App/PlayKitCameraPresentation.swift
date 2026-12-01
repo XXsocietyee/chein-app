@@ -45,12 +45,13 @@ import PhotosUI
     @Environment(\.openURL) private var openURL
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button("playkitCamera.openOverlay") { purpose = true }.disabled(!cameraEnabled || !active || authorizing)
+            Button("playkitCamera.openOverlay") { purpose = true }.buttonStyle(.cy()).disabled(!cameraEnabled || !active || authorizing)
             Text("playkitCamera.screenSpaceOnly").cyText(.bodyCompact).foregroundStyle(.secondary)
             if !cameraEnabled { Text("playkitCamera.configGate").cyText(.bodyCompact) }
             if failed { Text("playkitCamera.failedFallback").cyText(.bodyCompact) }
             if denied {
                 Button(action: openCameraSettings) { Text("scanner.openSettings") }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.camera.openSettings")
                     .accessibilityLabel(Text("scanner.openSettings"))
                     .accessibilityValue(Text("scanner.openSettings"))
@@ -65,7 +66,7 @@ import PhotosUI
         .cySheet(isPresented: $showing) {
             ZStack(alignment: .topTrailing) {
                 PlayKitCameraOverlaySurface(overlay: overlay).ignoresSafeArea()
-                Button { showing = false } label: { Label("playkit.close", systemImage: "xmark.circle.fill").padding().background(.regularMaterial, in: Capsule()) }
+                CYGlassIconButton.close { showing = false }
                     .padding()
             }.privacySensitive().presentationDetents([.large])
         }

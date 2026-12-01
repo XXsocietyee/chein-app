@@ -271,8 +271,8 @@ extension EnvironmentValues {
             submitButton(submit)
                 .padding(.horizontal, CYDS.Space.pageX)
                 .padding(.vertical, CYDS.Space.x2)
-                .background(palette.bg.swiftUIColor.ignoresSafeArea(edges: .bottom))
-                // The bar sits outside the stage's skin scope: the button reads the skin's light / dark here too.
+                // §6.3: the primary floats over the stage with no bar, gradient or background behind it.
+                // It sits outside the stage's skin scope: the button reads the skin's light / dark here too.
                 .environment(\.colorScheme, palette.colorScheme)
         }
     }
@@ -281,7 +281,7 @@ extension EnvironmentValues {
         Button(action: submit.action) { submit.title }
         // G11: the one prominent action is the design-system L primary (52 pt pill; the look's radius, cut and
         // colours inside a route look). Disabled dims it; busy swaps the title for the spinner.
-        .buttonStyle(.cy(.primary, .l, isLoading: submit.busy))
+        .buttonStyle(.cy(.primary, isLoading: submit.busy))
         .disabled(!submit.enabled || submit.busy)
         // G-006: VoiceOver keeps the title and hears "sending" as the value while the spinner shows.
         .accessibilityLabel(submit.accessibilityLabel ?? submit.title)
@@ -317,28 +317,28 @@ extension EnvironmentValues {
         ShareLink(item: shareText) {
             Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up")
         }
-        .buttonStyle(.cy(.text, .m))
+        .buttonStyle(.cy(.text))
         .accessibilityIdentifier("nativeGames.result.share")
     }
 
     private var resultFooter: some View {
         VStack(spacing: CYDS.Space.x2) {
             if resultActions.canContinue {
-                CYButton("playkit.story.continue", size: .m) {
+                CYButton("playkit.story.continue") {
                     resultPresented = false
                     resultActions.continueStory()
                 }
                 .accessibilityIdentifier("nativeGames.result.continue")
             }
             if resultActions.canRetry {
-                CYButton("nativeGames.retry", variant: .secondary, size: .m) {
+                CYButton("nativeGames.retry", variant: .secondary) {
                     resultPresented = false
                     resultActions.retry()
                 }
                 .accessibilityIdentifier("nativeGames.result.retry")
             }
             if !resultActions.canContinue {
-                CYButton("nativeGames.done", variant: doneKind, size: .m) { resultPresented = false }
+                CYButton("nativeGames.done", variant: doneKind) { resultPresented = false }
                     .accessibilityIdentifier("nativeGames.result.done")
             }
         }
@@ -491,12 +491,12 @@ extension EnvironmentValues {
         } actions: { CYStateActions {
             if showsSettings, let url = Self.settingsURL {
                 Button("playkit.media.openSettings") { openURL(url) }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy())
                     .accessibilityIdentifier("playkit.sensor.openSettings")
             }
             if let retry {
                 Button("nativeGames.tryAgain", action: retry)
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("nativeGames.permission.retry")
             }
         } }

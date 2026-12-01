@@ -38,7 +38,7 @@ import SwiftUI
                 CYPillButton("playkit.album.complete", action: complete).accessibilityIdentifier("playkit.album.complete")
             }
             CYPillButton("playkit.album.close", style: projection.completionEnabled && !projection.done && complete != nil ? .secondary : .primary,
-                         fullWidth: false, action: close)
+                         action: close)
                 .accessibilityIdentifier("playkit.album.close")
         }
         .padding(.vertical, CYSpacing.lg)

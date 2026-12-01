@@ -372,12 +372,14 @@ import SwiftUI
                         Label(LocalizedStringKey(timing.isPaused ? "playkit.stopwatch.resume" : "playkit.stopwatch.pause"),
                               systemImage: timing.isPaused ? "play.fill" : "pause.fill")
                     }
+                    .buttonStyle(.cy(.secondary))
                     .disabled(!enabled)
                     .accessibilityIdentifier("nativeGames.stopwatch.pause")
                 }
                 // G8: MP reaction / stopwatch / countdown have no 放弃 button (退出 on the stage ends a run).
                 if running, kind == .typeIn {
                     Button("playkit.challenge.abort", role: .destructive) { interrupt() }
+                        .buttonStyle(.cy(.destructive))
                         .accessibilityIdentifier("playkit.challenge.abort")
                 }
             }

@@ -96,6 +96,7 @@ import SwiftUI
             if showsSkip {
                 Section {
                     Button("playkit.sensor.skip") { askSkip() }
+                        .buttonStyle(.cy(.text))
                         .accessibilityIdentifier("playkit.sensor.skip")
                 }
             }
@@ -401,7 +402,7 @@ import SwiftUI
                 if canSkip, segment["done"].bool != true {
                     // MP `onDriftSkip`: stop the run, then ask the server to skip.
                     Button("playkit.compass.drift.skipButton") { stage.interrupt(.interrupted); askSkip() }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .disabled(!enabled || !active)
                         .accessibilityIdentifier("playkit.compass.driftSkip")
                 }

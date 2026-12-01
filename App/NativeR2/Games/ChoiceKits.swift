@@ -173,7 +173,7 @@ import UIKit
                     Text(printing ? LocalizedStringKey("playkit.daily.printing") : LocalizedStringKey("roamSub.w208.stamp.tearHint"))
                     if !printing {
                         Button { tear() } label: { Text("playkit.daily.tearAlt").underline() }
-                            .buttonStyle(.cy(.text, .s, fullWidth: false))
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             .accessibilityLabel(Text("playkit.daily.tearAlt.a11y"))
                             .accessibilityIdentifier("playkit.dailySign.tearTap")
                     }
@@ -198,6 +198,7 @@ import UIKit
                     Button { renderShareImage() } label: {
                         Label("playkit.daily.saveFailed", systemImage: "arrow.clockwise")
                     }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.dailySign.saveRetry")
                 } else {
                     Label("playkit.daily.saving", systemImage: "hourglass").foregroundStyle(.secondary)

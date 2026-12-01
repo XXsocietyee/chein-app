@@ -456,7 +456,7 @@ extension PlayKitScreen {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             } footer: {
-                CYButton("playkit.bingo.panel.ok", size: .m) { nativeIndex = nil }
+                CYButton("playkit.bingo.panel.ok") { nativeIndex = nil }
                     .accessibilityIdentifier("playkit.bingo.panel.ok")
             }
         }
@@ -663,7 +663,7 @@ extension PlayKitScreen {
                         }
                         .foregroundStyle(CYDomainPalette(.game).playkitSilent)
                     }
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .disabled(!active)
                     .accessibilityLabel(Text("playkit.silent.giveUpA11y"))
                     .accessibilityIdentifier("playkit.silentOrder.giveUp")

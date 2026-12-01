@@ -71,3 +71,48 @@ extension PlayKitScreen {
         selected = []
     }
 }
+
+// MARK: - G11: kit confirm sheet
+
+/// G11: a kit confirm is the design-system sheet with its two buttons pinned at the bottom, not a system dialog
+/// or alert. Prompts that open the camera or a picker stay system dialogs (a second presentation cannot start
+/// while a sheet is closing).
+struct PlayKitConfirmSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    let title: LocalizedStringKey
+    var message: LocalizedStringKey? = nil
+    let confirmTitle: LocalizedStringKey
+    let cancelTitle: LocalizedStringKey
+    var destructive = false
+    let confirmIdentifier: String
+    let confirm: () -> Void
+
+    func body(content: Content) -> some View {
+        content.cySheet(isPresented: $isPresented) { sheet }
+    }
+
+    @ViewBuilder private var messageText: some View {
+        if let message {
+            Text(message)
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var sheet: some View {
+        CYSheet(title, onClose: { isPresented = false }) {
+            messageText
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYButton(confirmTitle, variant: destructive ? .destructive : .primary) {
+                    isPresented = false
+                    confirm()
+                }
+                .accessibilityIdentifier(confirmIdentifier)
+                CYButton(cancelTitle, variant: .secondary) { isPresented = false }
+                    .accessibilityIdentifier(confirmIdentifier + ".cancel")
+            }
+        }
+    }
+}

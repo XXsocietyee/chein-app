@@ -193,7 +193,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
         Button(wholeWord ? "playkit.hangman.useCells" : "playkit.hangman.useWholeWord") {
             wholeWord.toggle(); wrong = false; unavailable = false
         }
-        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+        .buttonStyle(.cy(.text, fullWidth: false))
         .disabled(!enabled)
         .accessibilityIdentifier("playkit.hangman.mode")
     }
@@ -366,8 +366,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         Text(verbatim: character).font(.title2.weight(.semibold))
                             .frame(minWidth: cell, minHeight: cell)
                     }
-                    // N-KIT-QUESTO (r10) / G11: letter keys are design-system S secondary buttons (MP playkit-qa letter pool).
-                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                    // N-KIT-QUESTO (r10) / G11: letter keys are key tiles (design-system card style), not buttons.
+                    .buttonStyle(NativeGameChoiceCardStyle(selected: false))
                     .opacity(used ? 0.35 : 1)
                     .disabled(!enabled || used || state.isComplete)
                     .accessibilityLabel(Text("playkit.letterPool.candidate \(character)"))
@@ -397,12 +397,12 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
     private var clearButton: some View {
         Button("playkit.letterPool.clear", systemImage: "delete.left", action: clear)
-            .buttonStyle(.cy(.secondary, .l, fullWidth: false)).disabled(!enabled || !canClear)
+            .buttonStyle(.cy(.secondary)).disabled(!enabled || !canClear)
             .accessibilityIdentifier(identifierPrefix + ".clear")
     }
     private var submitButton: some View {
         Button("playkit.letterPool.submit", action: submit)
-            .buttonStyle(.cy(.primary, .l))
+            .buttonStyle(.cy())
             .disabled(!enabled || !canSubmit)
             .accessibilityIdentifier(submitIdentifier)
     }
@@ -671,13 +671,13 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     .multilineTextAlignment(.center).accessibilityIdentifier("playkit.accusation.unavailable")
             }
         } footer: {
-            CYButton("playkit.accusation.confirm", size: .m) {
+            CYButton("playkit.accusation.confirm") {
                 guard let accuse else { unavailable = true; return }
                 confirmOpen = false
                 accuse(suspect.id)
             }
             .accessibilityIdentifier("playkit.accusation.confirm")
-            CYButton("playkit.accusation.thinkAgain", variant: .secondary, size: .m) { confirmOpen = false }
+            CYButton("playkit.accusation.thinkAgain", variant: .secondary) { confirmOpen = false }
                 .accessibilityIdentifier("playkit.accusation.cancel")
         }
         .accessibilityIdentifier("playkit.accusation.confirmPanel")
@@ -697,7 +697,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 Text(verbatim: clue.text).cyText(.body).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
             }
         } footer: {
-            CYButton("playkit.accusation.collapse", variant: .secondary, size: .m) { openClue = nil }
+            CYButton("playkit.accusation.collapse", variant: .secondary) { openClue = nil }
                 .accessibilityIdentifier("playkit.accusation.clueClose")
         }
         .accessibilityIdentifier("playkit.accusation.cluePanel")
