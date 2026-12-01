@@ -288,7 +288,7 @@ import SwiftUI
 
     private func hero(_ card: PlayCircleCard) -> some View {
         let count = card.raw["recordedMerchantCount"].tolerantInteger ?? card.records.count
-        let combination = model.offers.compactMap { $0["candidateName"].text }.filter { !$0.isEmpty }.joined(separator: ChannelCopy.text("＋", " + ", locale: locale))
+        let combination = model.offers.compactMap { $0["candidateName"].text }.filter { !$0.isEmpty }.joined(separator: ChannelCopy.isChinese(locale) ? "\u{FF0B}" : " + ")
         return VStack(alignment: .leading, spacing: CYSpacing.sm) {
             // K50 pages/play/circle hero: theme name → subtitle → 本地组合 → progress → invite (MP order).
             if Self.themeCodes.contains(card.themeCode) {

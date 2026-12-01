@@ -159,6 +159,8 @@ extension EnvironmentValues {
             }
         }
         .padding(.vertical, CYSpacing.sm)
+        // One stop per topic (name, status, amount, badge), also when the row is not a link.
+        .accessibilityElement(children: .combine)
     }
     private func topicAmount(_ topic: CoopFinanceProfit.Topic) -> some View {
         Text(verbatim: topic.status != .unsettled && topic.status != .settlementUnknown ? topic.income.map { LocaleDisplay.money($0, negative: false, locale: locale) } ?? "—" : "—")
