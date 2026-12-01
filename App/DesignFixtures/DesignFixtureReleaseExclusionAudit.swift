@@ -331,7 +331,6 @@ enum DesignFixtureReleaseExclusionAudit {
         "ParityShotsGameTransport",
         "ParityShotsHUDHost",
         "ParityShotsHangmanHost",
-        "ParityShotsLookReader",
         "ParityShotsStationHost",
         "ParityShotsStoryHost",
         "PassCardFixture",

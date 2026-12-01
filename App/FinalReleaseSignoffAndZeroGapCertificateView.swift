@@ -99,6 +99,12 @@ public struct FinalReleaseCertificateSnapshot: Sendable, Equatable {
         corePillars: FinalReleaseSignoffAndZeroGapCertificateContract.canonicalPillars
     )
 
+    public static var defaultUnverifiedPillars: [ReleaseCertificatePillarRow] {
+        defaultUnverified.pillars
+    }
+
+    #if DEBUG
+    /// DEBUG only (G10-polish 3): no Release build carries this synthetic certificate or its id.
     /// Synthetic preview fixture snapshot; uses `.previewFixture` Core pillars so Core evaluation
     /// keeps `isZeroGapCertified == false` and prevents preview fixtures from masquerading as formal signoff.
     public static let previewReadyFixture = FinalReleaseCertificateSnapshot(
@@ -107,13 +113,10 @@ public struct FinalReleaseCertificateSnapshot: Sendable, Equatable {
         corePillars: FinalReleaseSignoffAndZeroGapCertificateContract.previewFixturePillars()
     )
 
-    public static var defaultUnverifiedPillars: [ReleaseCertificatePillarRow] {
-        defaultUnverified.pillars
-    }
-
     public static var previewFixturePillars: [ReleaseCertificatePillarRow] {
         previewReadyFixture.pillars
     }
+    #endif
 
     public static var defaultPillars: [ReleaseCertificatePillarRow] {
         defaultUnverified.pillars
@@ -189,7 +192,7 @@ public struct FinalReleaseCertificateSnapshot: Sendable, Equatable {
                 statusText = "PASSED"
                 blockerNote = nil
             } else if pillar.isPreviewFixture {
-                statusText = "PREVIEW_FIXTURE_NOT_FORMAL"
+                statusText = "PREVIEW_NOT_FORMAL"
                 blockerNote = "预览/测试夹具不可作为正式签收证据"
             } else {
                 statusText = meta?.defaultStatusText ?? pillar.status.rawValue.uppercased()

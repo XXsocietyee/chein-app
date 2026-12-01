@@ -619,7 +619,13 @@ struct JourneyReportView: View {
                     // At accessibility sizes the two pills stack so 结算 / Share keep full words.
                     let barLayout = reportTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
                     barLayout {
-                        if let onOpenSettle { CYPillButton("mp.report.settle", style: .secondary, action: onOpenSettle).accessibilityIdentifier("journeyReport.settle") }
+                        // G10-polish 2: 结算 alone is the bar's one primary (as the settle page footer). Beside 分享 it is
+                        // the MP secondary: primary ink on a neutral fill (the tinted `.bordered` label failed AA in dark).
+                        if let onOpenSettle {
+                            CYPillButton("mp.report.settle", style: Self.settleStyle(hasShare: shareURL != nil), action: onOpenSettle)
+                                .tint(shareURL == nil ? nil : Color.primary)
+                                .accessibilityIdentifier("journeyReport.settle")
+                        }
                         if let shareURL {
                             // MP report wxml `jn-share` aria-label 分享本局.
                             JourneyIssuedShareButton(fallback: shareURL, issue: onIssueShare, identifier: "journeyReport.share",
@@ -629,10 +635,15 @@ struct JourneyReportView: View {
                     }
                 }
             } else if report.inProgress {
-                MPBottomBar { CYPillButton("mp.report.refresh", style: .secondary, action: onRetry).accessibilityIdentifier("journeyReport.refresh") }
+                // MP `cy-btn variant="secondary"` 刷新结果: primary ink on a neutral fill (same contrast fix as 结算).
+                MPBottomBar { CYPillButton("mp.report.refresh", style: .secondary, action: onRetry).tint(.primary).accessibilityIdentifier("journeyReport.refresh") }
             }
         }
     }
+
+    /// 结算 in the finished report's bottom bar: the primary action when it stands alone, secondary beside 分享
+    /// (MP report wxml `jn-footer`: 结算 secondary, 分享 primary).
+    static func settleStyle(hasShare: Bool) -> CYPillStyle { hasShare ? .secondary : .primary }
 
     /// A List row that opens something: title (+ sub) on the left, value and a disclosure chevron on the right.
     static func chevronRow(_ title: Text, sub: Text? = nil, value: Text? = nil) -> some View {
