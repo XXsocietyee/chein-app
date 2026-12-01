@@ -2811,19 +2811,22 @@ public enum ReleaseMoneyWriteSwitch {
     /// Owner 2026-11-25: a production or non-production host turns payment, refund, host-cancel refund,
     /// payout, and withdrawal on. Virtual goods stay off in the installed derivation.
     nonisolated(unsafe) public static var testDerivation: (@Sendable (ReleaseMoneyWriteKind) -> Bool)?
-    public static var paymentEnabled: Bool { isEnabled(.payment) }
-    public static var payoutEnabled: Bool { isEnabled(.payout) }
-    public static var withdrawalEnabled: Bool { isEnabled(.withdrawal) }
-    public static var virtualGoodsEnabled: Bool { isEnabled(.virtualGoods) }
-    public static var refundEnabled: Bool { isEnabled(.refund) }
-    public static var hostCancelRefundEnabled: Bool { isEnabled(.hostCancelRefund) }
+    public static var paymentEnabled: Bool { testDerivation?(.payment) ?? false }
+    public static var payoutEnabled: Bool { testDerivation?(.payout) ?? false }
+    public static var withdrawalEnabled: Bool { testDerivation?(.withdrawal) ?? false }
+    public static var virtualGoodsEnabled: Bool { testDerivation?(.virtualGoods) ?? false }
+    public static var refundEnabled: Bool { testDerivation?(.refund) ?? false }
+    public static var hostCancelRefundEnabled: Bool { testDerivation?(.hostCancelRefund) ?? false }
 
-    /// Owner 2026-12-01 (v1 without IAP): a Release build closes payment, payout, withdrawal and virtual goods
-    /// whatever derivation is installed. The installed derivation itself also closes them on the production host.
     public static func isEnabled(_ kind: ReleaseMoneyWriteKind) -> Bool {
-        if ReleaseCommerce.closesInThisBuild(kind) { return false }
-        guard let derivation = testDerivation else { return false }
-        return derivation(kind)
+        switch kind {
+        case .payment: return paymentEnabled
+        case .payout: return payoutEnabled
+        case .withdrawal: return withdrawalEnabled
+        case .virtualGoods: return virtualGoodsEnabled
+        case .refund: return refundEnabled
+        case .hostCancelRefund: return hostCancelRefundEnabled
+        }
     }
 
     /// True when `path` is a money-moving write and that write's own switch is on. Virtual goods never open here.
