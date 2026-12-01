@@ -38,7 +38,8 @@ import QuestifyCore
                 .accessibilityIdentifier("officialRoute.list.empty").listRowBackground(Color.clear)
             case .failed, .offline:
                 ContentUnavailableView {
-                    Label(state == .offline ? LocalizedStringKey("nativeR2.mapHome.offline") : LocalizedStringKey("nativeR2.mapHome.routes.failed"),
+                    // MP official-routes/index.wxml:10: one error title (线路加载失败); offline only changes the glyph.
+                    Label("nativeR2.mapHome.routes.failed",
                           systemImage: state == .offline ? "wifi.slash" : "exclamationmark.triangle")
                 } actions: { CYStateActions {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.cy(.secondary, .l, fullWidth: false))
