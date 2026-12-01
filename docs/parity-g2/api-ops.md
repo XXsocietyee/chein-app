@@ -30,61 +30,70 @@ and the Python checks were run (see "Checks").
 | topic settings / recruit permission strings | `pages/club/topic-detail/index.js:1236` | `Core/ClubGovernanceContracts.swift` (`.topicSettings`, `.recruit`), `Core/ClubGovernanceCommands.swift` (`.saveTopicSettings`, `.endTopic`) | `ClubTopicSettingServiceImpl.java:61,181,186,259`; `ClubChapterRecruitServiceImpl.java:65`; `ClubPermissionPolicy.java:22` | BUG → FIXED | 5b3c7923e |
 | coop `candidates/received` omits merchant `scope` | `pages/coop/list/index.js:541` | `Core/CooperationService.swift` `registrations/inbox`, `Core/CooperationReading.swift`, `App/CooperationBrowserView.swift:48` | `ApiCoopController.java:1574-1584` | BUG → FIXED | fc03a171e |
 
-Tests added/updated: `Tests/CoreTests/ParityG2ApiOpsTests.swift` (new), `Tests/CoreTests/ClubBadgeSourceReceiptTests.swift` (new),
+| dead MPGap clients: deposit status/create/refund-retry, operator-invite accept, claim search, manual aftercare case, template shelf scope | `coop/list/index.js:890,914,1157`; `team/index.js:815`; `merchant-claim-sheet/index.js:79`; `aftercare/detail/index.js:109`; `fabu/index.js:9333` | `Core/MPGap/MerchantCoop/MerchantGapRound4.swift`, `MerchantGapOperations.swift`, `MerchantGapRemaining.swift` (`claimExistingStore` deprecated), `Core/MPGap/Member/MemberRound2Service.swift` | `ApiCoopController.java:159,211,685`; `MerchantOperatorAcceptRequest {token, requestId}`; `MerchantSearchQuery.name`; `ApiMerchantAftercareController.java:50` (POST + param); `ApiTemplateController.myTemplateList(scope)` | BUG → FIXED | e6d0a68da |
+| 找商家 `chapter-application/invitable` without `scope` or coordinates | `pages/coop/nearby/index.js:179,343`; links `coop/list:820`, `invite:788` | `Core/ChapterReplacementInvitation.swift` (`scope`), `MerchantContentService.invitableRows`, `NearbyMerchantCoordinator.searchCoordinates`, `App/NearbyMerchantTopicSections.swift`, `MPReviewedPageScreen.swift`, `CooperationBrowserView.swift`, `CooperationContextualViews.swift` | `ApiMerchantChapterApplicationController.java:101-113,289` | PARTIAL → FIXED | bbe086970 |
+| orient alternatives (找不到时换个方式) personal-only, readback without `scope` | `fabu/theme-runtime-structure.js:338`; `runtime-structure-editor.wxml:68` (no scope gate) | `Core/PlayerParityBRoutes.swift` `orientAlternatives(merchantScope:)`, `App/PlayerParityBViews.swift`, `App/ProjectEditDetailForms.swift` | `ApiTopicController.authorSavedDetail(id, scope)` | PARTIAL → FIXED | d53261828 |
+| coop workbench registrations + confirm/reject without merchant `scope` | `pages/coop/list/index.js:541` | `Core/CooperationFlowService.swift` (`.merchantRegistrations`), `App/CooperationFlowWorkbench.swift` | `ApiCoopController.java:1574-1584` | PARTIAL → FIXED | 7ff3e945b |
+| coop-center 广场 paging (`recruit-routes`) | `pages/merchant/coop-center/index.js:132-195` | `Core/MerchantContentService.loadRecruitRoutes`, `Core/MerchantCoopCenterPlaza.page`, `App/MerchantCoopCenterView.swift` (`loadMoreRoutes`), `MerchantCoopCenterSessionBinding.swift` | `ApiMerchantController.java:1218` | PARTIAL → FIXED (code); route admission GATED-owner | 0d8a3e2f6 |
+| verify-records 「今天」 (`desk/arrivals/today`) | `pages/merchant/verify-records/index.js:146-166`, `view-model.js:69-111`, `index.wxml:20-47` | `Core/MerchantCoopReads.swift` `MerchantDeskArrivalsToday`, `MerchantBusinessService.arrivalsToday`, `App/MerchantVerifyRecordsSections.swift` `MerchantVerifyRecordsTodaySection`, 4 new `Localizable.xcstrings` keys | `ApiMerchantDeskController.java:120` (VERIFY_RECORD_READ) | MISSING → FIXED (code); route admission GATED-owner | b1402c41b |
+| coop invite without `requestId` | `pages/coop/invite/index.js:865` | `Core/CooperationFlowContracts.swift` (`CoopFlowInvitation.requestID`, not a review row) | `ApiCoopController.invite` (requestId dedupe, `/invite/requests`) | PARTIAL → FIXED | 5272a57e5, 6d98dfa78 |
+
+Tests added/updated: `Tests/CoreTests/ParityG2ApiOpsTests.swift` (new; pricing scope, coop scope, invitable request,
+workbench scope, coop-center page parsing, arrivals-today grouping, invite requestId), `Tests/CoreTests/ClubBadgeSourceReceiptTests.swift` (new),
 `ClubGroupCodeActivityOnlyTests`, `MPFirstClubWriteRouteR10Tests`, `ClubOperationsTests`, `K60ClubOperationsContractTests`,
-`ClubTopicMerchantListTests`, `ClubTopicMerchantContentTests`, `ClubTopicSettingsReturnTests`, and the Python checks
-`test_club_story_projection.py` and `test_club_customer_permissions.py`. The old assertions that pinned the wrong
-wire contract were changed to the backend contract; no test was deleted.
+`ClubTopicMerchantListTests`, `ClubTopicMerchantContentTests`, `ClubTopicSettingsReturnTests`, `K60CoopDepositContractTests`,
+`G2OpsRound4Tests`, `MPGapG1Round2Tests`, `PlayerParityBRoutesTests`, and the Python checks `test_club_story_projection.py`,
+`test_club_customer_permissions.py` and `test_native_entry_wiring.py` (a source-slice marker). The old assertions that pinned
+the wrong wire contract were changed to the backend contract; no test was deleted.
 
-## Open items (not fixed here)
+## Remaining rows (each is GATED-owner, BLOCKED-backend or OK with a reason)
 
-| item | verdict | why not fixed / what is needed |
+| item | verdict | concrete reason |
 |---|---|---|
-| check-in detail / topic customers blocked for 核销员 (`EVENT_CHECKIN`) | GATED-owner | Backend `ClubCrmAppServiceImpl.java:194-205,342-350` allows `canGovernClub` **or** `EVENT_CHECKIN`, but the app's local preflight requires `club:member:list:read`. `ClubCustomerPermissionTests.testReceiptEnrollmentAndContactVisibilityRemainIndependent` pins that denial on purpose. Widening it is a privacy decision; the server masks phone numbers without MEMBER_LIST_READ. **Owner decision:** allow `club:event:checkin` for `.checkin` / `.topicCustomers`. |
-| template save/publish via `api/template/author-requests/submit|read` | BLOCKED-backend | The backend has no `author-requests` mapping (searched `chengyinhub-admin` and `chengyinhub-system`), so every app template save/publish returns 404. **Owner decision:** either ship that controller, or have the app post straight to `/api/template/draft` and `/publish` the way the MP does. The template authoring files belong to the G1 lanes (`App/Template*`). |
-| `merchant/desk/arrivals/today` (verify-records "today" block) | MISSING | Only a path constant exists (`Core/MerchantCoopLaneBContract.swift:9`). |
-| coop-center `recruit-routes` paging | PARTIAL | The builder `Core/MerchantCoopCoverageA.swift:21` has no caller; the list stops at the first 10 rows from marketing-home. |
-| `chapter-application/invitable` omits `scope` and coordinates | PARTIAL | `Core/ChapterReplacementInvitation.swift:62-69` / `MerchantContentService.swift:316`; rows aren't sorted by distance, and a MERCHANT operator resolves to their own publisher identity. |
-| orient alternatives `author-saved-detail` without `scope` | PARTIAL | `Core/PlayerParityBRoutes.swift:97-101`. |
-| coop `invite` without `requestId` | PARTIAL | No replay protection and no `/invite/requests` receipt, unlike MP `invite/index.js:868`. |
-| CoopFlow workbench registrations (`CoopFlowRead.registrations`, confirm/reject `scope: nil`) | PARTIAL | Consistent with itself (own topics only). The browser path is fixed. |
-| badge `original-receipt`, roles `assign-receipt` / `revoke-receipt` recovery reads | PARTIAL / BLOCKED-backend | The backend has no such endpoints. A request left UNKNOWN after a network loss stays locked until the user checks; the MP reconciles against the list instead. |
-| NPC voice enroll without `voiceRequestId` etc. | PARTIAL | `Core/StoreCharacterContracts.swift:283`. The backend accepts the shorter body. |
-| payout-receiver bind needs a WeChat `jsCode` | GATED-owner | A native app can't get one without the WeChat SDK. |
-| MPGap clients with wrong shapes (deposit status/create/refund-retry, invite accept `inviteToken`, club search `keyword`, claims submit, aftercare manual-case GET) | PARTIAL (dead code) | Only tests reference them; the live callers are correct. Money paths stay owner-gated. |
+| check-in detail / topic customers for 核销员 (`EVENT_CHECKIN`) | GATED-owner | The backend (`ClubCrmAppServiceImpl.java:194-205,342-350`) allows `canGovernClub` **or** `EVENT_CHECKIN` and masks phone numbers without MEMBER_LIST_READ. The app's local preflight requires `club:member:list:read`, and `ClubCustomerPermissionTests.testReceiptEnrollmentAndContactVisibilityRemainIndependent` pins that denial on purpose. Widening it is a privacy decision. |
+| template save/publish via `api/template/author-requests/submit|read` | BLOCKED-backend | There is no `author-requests` mapping in `chengyinhub-admin` or `chengyinhub-system`, so every app template save/publish returns 404. The owner either ships that controller or approves a direct `/api/template/draft|publish` path. The template authoring files belong to the G1 lanes (`App/Template*`). |
+| badge `original-receipt`, roles `assign-receipt` / `revoke-receipt` | BLOCKED-backend | These endpoints don't exist on the backend. The normal create, grant, assign and revoke results are confirmed now (87269f741). A request left UNKNOWN after a network loss stays locked until the user checks; the MP reconciles against the list instead. |
+| `merchant/desk/arrivals/today`, `merchant/recruit-routes` route admission | GATED-owner | The code is in place. Both paths are missing from `ChinaReviewedRouteCapability` (the reviewed production route table), so the China deployment hides 「今天」 and the paging until the owner admits them. Other hosts use them already. |
+| payout-receiver bind (`jsCode`) | GATED-owner | `ApiClubController.java:2736` only accepts a WeChat `wx.login` code, which a native app can't get without the WeChat SDK. The owner needs a non-WeChat binding route. |
+| NPC voice re-record (`voiceRequestId`, `voicePreviousIntentId`, `voiceDuplicateChargeConsent`) | GATED-owner | The app's `{voiceSample, voiceConsent}` is a valid backend call: `NpcVoiceEnrollmentService.enroll` uses the sample hash as an idempotent identity. A second paid attempt on the same sample needs the MP's duplicate-charge consent journal, which is a charge decision. |
+| cast preset voice preview (`GET topic/cast/voice?preset=`) | GATED-owner | Owner decision 2026-11-24 #7 (`App/MPGap/AccountPublish/AccountPublishR8Mounts.swift:322-324`): no live cast calls from the editor. The client (`AccountPublishGapClient.previewCastVoice`) is correct on the wire. |
+| topic-node template picker (`template/my-list draft_status`) | GATED-owner | The app's `ProjectStoryTemplateClient` is a personal draft shelf (`draft_status=0`) by design. The MP fabu picker lists published and in-review templates (`draft_status=1`, `status` 0/1; in-review not selectable). Which one the editor should offer is a product decision. |
+| `coop/invite/request(s)` readback and `CoopFlowRead.depositStatus` without callers | GATED-owner | The invite write and the deposit pay flow stay behind their separate enablement and money switches (`CoopFlowMutation.requiresSeparateEnablement`, `ReleaseMoneyWriteSwitch`). Both readers are correct on the wire. |
+| host apply: MP pre-checks `/api/merchant/access/me` | OK (server-enforced) | The app already blocks merchant-role accounts (`Core/ClubHostApplyPort.swift:172`, `App/ClubGovernanceViews.swift:1645`). A player account with an inactive merchant record is refused by `become-leader` at submit, which the MP itself relies on ("后端提交时仍会兜底拒绝", `apply/index.js:126`). |
+| `ClubGapClient` catalog (`api/club/workbench`, `notices`, `settlements/export`, …) | BLOCKED-backend (fixture-only) | Only design fixtures use it, and the backend has none of these paths. No runtime screen calls it. |
+| legacy `api/club/set-member-role` | OK | The backend endpoint is live (`ApiClubController.java:2374`). The MP's `roles/assign` path is also implemented and used by the app's role screen. |
+| `MerchantAIInsightClient.fetchSources` sends `days` | OK | The server ignores the field. |
 
 ## Checks
 
-- `python3 tools/check_scaffold.py`: PASS (5530 Swift source files, 22800 bilingual keys, project equivalence).
-- `Tests/ContractChecks/test_*.py`, each file run on its own: 26 files fail on this branch, and the **same 26 fail the same
-  way on the untouched `origin/ui/combined-r7`**. They are environment imports (`flutter_source`, `/home/user/app-audit`),
-  not regressions. Every club, coop, badge and pricing check that touches the files changed here passes.
+- `python3 tools/check_scaffold.py`: PASS (5530 Swift source files, 22804 bilingual keys, project equivalence).
+- `Tests/ContractChecks/test_*.py`, each file run on its own: the same set fails here and on the untouched
+  `origin/ui/combined-r7`, all from missing environment files (`flutter_source`, `/home/user/app-audit`). Every check that
+  touches a changed file was re-run after each fix and passes or matches the base.
 - No Swift toolchain was available here, so nothing was compiled. The changes reuse existing initialisers and
   signatures, and every new protocol requirement has a default implementation.
 
 ## Counts per verdict (whole scope, 287 endpoints, grouped rows)
 
-| verdict | club | merchant + pricing | coop / publish / assets | total |
-|---|---|---|---|---|
-| OK | 28 | 52 | ~52 | ~132 |
-| BUG → FIXED in this lane | 4 | 2 | 1 | 7 |
-| BUG still open (dead code, MPGap clients nobody calls) | 0 | 0 | 5 | 5 |
-| GATED-owner | 2 (check-in staff) + 1 (payout jsCode) | 0 | 0 | 3 |
-| BLOCKED-backend | 0 | 0 | 1 (template author-requests) | 1 |
-| MISSING | 0 | 1 (desk arrivals today) | 0 | 1 |
-| PARTIAL | 4 | 7 | 7 | 18 |
+| verdict | count |
+|---|---|
+| OK | ~135 |
+| BUG / MISSING / PARTIAL → FIXED in this lane | 13 rows (7 first pass + 6 second pass), plus 7 dead-client shapes |
+| GATED-owner | 9 |
+| BLOCKED-backend | 3 |
+| BUG / MISSING / PARTIAL still open | 0 |
 
 ## Owner decisions needed
 
-1. Allow `club:event:checkin` (核销员 / event lead) to open check-in detail and topic customers in the app, as the backend
-   and the MP already do (`Core/ClubGovernanceContracts.swift`, `.checkin`/`.topicCustomers`, plus the pinned test).
-2. Template save/publish: ship `api/template/author-requests/submit|read` on the backend, or approve a direct
-   `/api/template/draft|publish` path in the app.
-3. Admit `/api/merchant/desk/arrivals/today` to the China reviewed-route registry (`ChinaReviewedRouteCapability`) so
-   the verify-records "今天" block can be built.
-4. Payout receiver binding on iOS needs a non-WeChat binding route (the backend only accepts a `wx.login` `jsCode`).
-5. Badge / role "original-receipt" recovery endpoints don't exist on the backend. Either add them, or accept
-   list-based reconciliation like the MP.
+1. Allow `club:event:checkin` to open check-in detail and topic customers (`Core/ClubGovernanceContracts.swift` and the pinned test).
+2. Template save/publish: ship `api/template/author-requests/*`, or approve the direct `/api/template/draft|publish` path.
+3. Admit `/api/merchant/desk/arrivals/today` and `/api/merchant/recruit-routes` to `ChinaReviewedRouteCapability`.
+4. A payout-receiver binding route that works without WeChat.
+5. Badge/role recovery: add the `original-receipt` / `assign-receipt` / `revoke-receipt` endpoints, or accept list-based checking.
+6. NPC voice re-record with duplicate-charge consent.
+7. Cast preset voice preview (reverse 2026-11-24 #7?).
+8. Topic-node template picker: the personal draft shelf or the MP's published/in-review list.
+9. Coop invite and deposit switches (`requiresSeparateEnablement`, money switches).
 
 ## For G1
 
@@ -329,4 +338,4 @@ Transports checked:
 | GET /api/club-direct-merchant/merchant | earnings-overview:59 GET | Core/PayoutReceiverClient.swift:21,25,38,499; App/ClubPayoutReceiverView.swift:553 | ApiClubDirectMerchantReceivableController.java:21 GET `@RequestParam topicId?` | OK | Shown in the payout-receiver view, not merged into the earnings-month card. |
 | GET submission/mine, accrual/mine; POST submission, submission/{id}/appeal, /cancel | subpackageA/pages/video-bounty/index.js:55,70,97,113 | Core/VideoBountySource.swift:145-214,339-358 (GET / JSON POST, adds `requestId`); App/MPParityKit.swift:283; App/VideoBountySession.swift:10 | ApiVideoBountyController.java:66,90,60,72,80 | OK | The extra `requestId` is ignored (unknown properties are not a failure). |
 
-STATUS: PARTIAL - 7 operator-side contract bugs fixed (pricing scope, group-code form, club address, badge receipts, topic-setting permissions, coop scope); 5 owner decisions and 1 backend block remain
+STATUS: DONE - 13 operator-side contract rows and 7 dead-client shapes fixed; every remaining row is GATED-owner (9) or BLOCKED-backend (3) with a concrete reason
