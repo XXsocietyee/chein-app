@@ -94,6 +94,10 @@ S = {
     # merchant/aftercare/detail step-1 button
     'merchant.business.aftercare.continue': ('Continue', '继续'),
     # utils/withdraw-cs.js:9
+    # club/badges create validation (pages/club/utils/club-badge.js:59-61)
+    'clubBadge.validation.nameRequired': ('Enter a badge name', '请填写勋章名'),
+    'clubBadge.validation.nameTooLong': ('Badge names can be up to 120 characters', '勋章名最多 120 个字'),
+    'clubBadge.validation.descTooLong': ('Descriptions can be up to 255 characters', '说明最多 255 个字'),
     'cooperation.withdraw.detail': ('Add the support WeChat account; the amount is confirmed and handled offline.', '添加客服微信，确认金额后线下处理'),
 }
 

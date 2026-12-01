@@ -384239,6 +384239,57 @@
           }
         }
       }
+    },
+    "clubBadge.validation.nameRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a badge name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写勋章名"
+          }
+        }
+      }
+    },
+    "clubBadge.validation.nameTooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Badge names can be up to 120 characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "勋章名最多 120 个字"
+          }
+        }
+      }
+    },
+    "clubBadge.validation.descTooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descriptions can be up to 255 characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明最多 255 个字"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

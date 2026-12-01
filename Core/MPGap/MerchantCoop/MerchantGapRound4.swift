@@ -176,7 +176,8 @@ public struct MerchantRound4Client {
         )
     }
 
-    /// `MC7-29-5`: Accept operator invite via `POST api/merchant/operators/invite/accept` with `inviteToken`.
+    /// `MC7-29-5`: Accept operator invite via `POST api/merchant/operators/invite/accept`. The backend
+    /// `MerchantOperatorAcceptRequest` reads `token` (ApiMerchantOperatorController.java:167-173), not `inviteToken`.
     public func acceptOperatorInvite(inviteToken: String, token: String) async throws {
         let trimmed = inviteToken.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw APIError.invalidRequest }
@@ -184,7 +185,7 @@ public struct MerchantRound4Client {
             configuration: configuration,
             transport: transport,
             path: "api/merchant/operators/invite/accept",
-            body: ["inviteToken": trimmed],
+            body: ["token": trimmed],
             token: token
         )
     }
