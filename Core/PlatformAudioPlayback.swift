@@ -26,6 +26,10 @@ public enum PlatformAudioEvent: Sendable { case playing, ended, failed, interrup
     func resume()
     func stop()
 }
+/// MP `_duckBgm` / `_clipVolume`: a driver that can lower its level without pausing (music under narration).
+@MainActor public protocol PlatformAudioVolumeControlling: AnyObject {
+    func setVolume(_ volume: Float)
+}
 @MainActor @Observable public final class PlatformAudioPlayback {
     public private(set) var state: PlatformAudioState = .gated
     public private(set) var source: PlatformMediaSource?
@@ -68,6 +72,8 @@ public enum PlatformAudioEvent: Sendable { case playing, ended, failed, interrup
         invalidate(); consentedSource = nil; state = enabled && source.map { policy.allows($0.url) } == true ? .idle : .gated
     }
     public func dispose() { invalidate(); source = nil; consentedSource = nil; state = .disposed }
+    /// Lowers or restores the level; a driver without volume control ignores it (never pauses).
+    public func setVolume(_ volume: Float) { (driver as? PlatformAudioVolumeControlling)?.setVolume(max(0, min(1, volume))) }
     private func invalidate() { generation += 1; driver.stop() }
 }
 @MainActor public final class SyntheticPlatformAudioDriver: PlatformAudioDriving {

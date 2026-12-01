@@ -79,3 +79,50 @@ final class PlayFullStoryH3Tests: XCTestCase {
         return try PlaySnapshot(scope: .topic(9), result: wire(data).decoded())
     }
 }
+
+/// MP pages/play/utils/story-narration.js and sound-prefs.js.
+@MainActor final class PlayStoryNarrationTests: XCTestCase {
+    private func voice(_ key: String) -> ChapterStoryVoice { ChapterStoryVoice(key: key, url: "https://media.example/\(key).m4a") }
+    func testEachLineOnceInOrderNewBatchPreemptsAndDuckFlipsOnlyOnChange() {
+        var started: [String] = [], halts = 0, ducks: [Bool] = []
+        let queue = PlayStoryNarrationQueue(on: true, start: { started.append($0.key) }, halt: { halts += 1 }, duck: { ducks.append($0) })
+        XCTAssertTrue(queue.reveal([voice("a"), voice("b")]))
+        XCTAssertEqual(started, ["a"]); XCTAssertEqual(ducks, [true])
+        queue.finished()
+        XCTAssertEqual(started, ["a", "b"]); XCTAssertEqual(ducks, [true])
+        XCTAssertFalse(queue.reveal([voice("a")]))           // read once
+        queue.reveal([voice("c"), voice("d")])              // preempts b
+        XCTAssertEqual(halts, 1); XCTAssertEqual(started.last, "c")
+        queue.stop()
+        XCTAssertNil(queue.current); XCTAssertEqual(ducks, [true, false])
+        queue.finished()                                      // late end after stop: nothing
+        XCTAssertEqual(started.count, 3)
+    }
+    func testOffStillMarksReadSoOnStartsFromTheNextLine() {
+        var started: [String] = []
+        let queue = PlayStoryNarrationQueue(on: false, start: { started.append($0.key) }, halt: {}, duck: { _ in })
+        XCTAssertFalse(queue.reveal([voice("a")]))
+        queue.setOn(true)
+        XCTAssertFalse(queue.reveal([voice("a")]))
+        XCTAssertTrue(queue.reveal([voice("b")]))
+        XCTAssertEqual(started, ["b"])
+        XCTAssertFalse(queue.reveal([ChapterStoryVoice(key: "x", url: "http://insecure/x.m4a")]))
+    }
+    func testSoundPreferencesPerAccountWithLegacyMusicSeed() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlayStoryNarrationTests"))
+        defaults.removePersistentDomain(forName: "PlayStoryNarrationTests")
+        defaults.set(false, forKey: PlatformBGMPreference.storageKey)
+        let first = PlaySoundPreferences.read(member: "cn:7", defaults: defaults)
+        XCTAssertTrue(first.voiceOn); XCTAssertFalse(first.musicOn)
+        XCTAssertEqual(defaults.object(forKey: "play.musicOn.cn:7") as? Bool, false)
+        PlaySoundPreferences.write(member: "cn:7", music: false, on: false, defaults: defaults)
+        XCTAssertFalse(PlaySoundPreferences.read(member: "cn:7", defaults: defaults).voiceOn)
+        XCTAssertTrue(PlaySoundPreferences.read(member: "cn:8", defaults: defaults).voiceOn)
+    }
+    func testTextBlockVoiceHangsOnItsFirstParagraphWithChapterKey() throws {
+        let block = try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"type":"text","key":"k1","content":"一\n二","voice":"https://m.example/v.m4a"}"#.utf8))
+        let voice = try XCTUnwrap(ChapterStoryVoice(block: block, chapterID: 8))
+        XCTAssertEqual(voice.key, "8|k1")
+        XCTAssertNil(ChapterStoryVoice(block: try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"type":"text","voice":"ftp://x"}"#.utf8)), chapterID: 8))
+    }
+}

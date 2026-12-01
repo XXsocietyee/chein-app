@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import SwiftUI
 #if canImport(QuestifyCore)
 import QuestifyCore
 #endif
@@ -123,5 +124,93 @@ import QuestifyCore
     deinit {
         let id = id
         Task { @MainActor in PlayBackgroundMusic.shared.release(owner: id) }
+    }
+}
+
+/// MP pages/play/utils/sound-prefs.js: the two play sound switches (旁白 / 背景音乐) for the signed-in account on this
+/// device. One shared, observable copy so the tools sheet, the theme music and the story reader agree.
+@MainActor @Observable final class PlaySoundSettings {
+    static let shared = PlaySoundSettings()
+    private(set) var member: String?
+    private(set) var voiceOn = true
+    private(set) var musicOn = true
+    @ObservationIgnored private var loaded = false
+
+    /// Rereads when the account changes (MP `_syncSoundPrefs`).
+    func sync(member: String?) {
+        guard !loaded || member != self.member else { return }
+        let prefs = PlaySoundPreferences.read(member: member)
+        self.member = member; voiceOn = prefs.voiceOn; musicOn = prefs.musicOn; loaded = true
+    }
+    func setVoice(_ on: Bool) {
+        voiceOn = on
+        PlaySoundPreferences.write(member: member, music: false, on: on)
+    }
+    func setMusic(_ on: Bool) {
+        musicOn = on
+        PlaySoundPreferences.write(member: member, music: true, on: on)
+        if !on { PlayBackgroundMusic.shared.stopAll() }
+    }
+    var voiceBinding: Binding<Bool> { Binding(get: { self.voiceOn }, set: { self.setVoice($0) }) }
+    var musicBinding: Binding<Bool> { Binding(get: { self.musicOn }, set: { self.setMusic($0) }) }
+}
+
+/// MP story-narration.js on one dedicated player: each paragraph's `voice` is read once when it comes into view, in
+/// display order; while it speaks the music is lowered (theme 0.1 / station 0.14 via `PlayBackgroundMusic.duck`, the
+/// chapter music clip to 0.3 through `ducked`), never paused. Follows 旁白. Leaving the page or going to the background
+/// stops it and nothing resumes. A line that cannot play is skipped silently.
+@MainActor @Observable final class PlayStoryNarrator {
+    private(set) var ducked = false
+    private(set) var playback: PlatformAudioPlayback?
+    @ObservationIgnored private let makeAudio: @MainActor () -> PlatformAudioPlayback
+    @ObservationIgnored private let scope: UUID
+    @ObservationIgnored private var queue: PlayStoryNarrationQueue?
+    @ObservationIgnored private var pending: [(order: Int, voice: ChapterStoryVoice)] = []
+    @ObservationIgnored private var flushScheduled = false
+
+    init(on: Bool, scope: UUID, makeAudio: @escaping @MainActor () -> PlatformAudioPlayback) {
+        self.scope = scope; self.makeAudio = makeAudio
+        queue = PlayStoryNarrationQueue(on: on, start: { [weak self] in self?.start($0) },
+                                        halt: { [weak self] in self?.playback?.suspend() },
+                                        duck: { [weak self] in self?.setDucked($0) })
+    }
+
+    var playbackState: PlatformAudioState? { playback?.state }
+    var speakingKey: String? { queue?.current?.key }
+
+    /// A paragraph with a voice came into view; nearby reveals in the same pass are read in display order.
+    func reveal(_ voice: ChapterStoryVoice, order: Int) {
+        pending.append((order, voice))
+        guard !flushScheduled else { return }
+        flushScheduled = true
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            guard let self else { return }
+            self.flushScheduled = false
+            let batch = self.pending.sorted { $0.order < $1.order }.map(\.voice)
+            self.pending = []
+            self.queue?.reveal(batch)
+        }
+    }
+    /// The player reported the end (or a failure) of the current line.
+    func playbackChanged(_ state: PlatformAudioState?) {
+        if state == .ended || state == .failed { queue?.finished() }
+    }
+    func setOn(_ on: Bool) { queue?.setOn(on) }
+    func stop() { pending = []; queue?.stop() }
+    func dispose() { stop(); playback?.dispose(); playback = nil }
+
+    private func start(_ item: ChapterStoryVoice) {
+        guard let url = URL(string: item.url) else { queue?.finished(); return }
+        let player = playback ?? makeAudio()
+        playback = player
+        player.select(PlatformMediaSource(url: url, scope: scope))
+        player.approveSelectedMedia()
+        player.toggle()
+        if player.state == .gated || player.state == .failed { queue?.finished() }
+    }
+    private func setDucked(_ on: Bool) {
+        ducked = on
+        PlayBackgroundMusic.shared.duck("storyVoice", on)
     }
 }

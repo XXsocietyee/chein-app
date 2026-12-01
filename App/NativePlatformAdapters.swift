@@ -15,6 +15,9 @@ protocol NativePlatformAudioDownloading: AnyObject {
     func stop()
 }
 extension AVAudioPlayer: NativePlatformAudioPlaying {}
+/// MP `_clipVolume`: the level a clip plays at (lowered under story narration). AVAudioPlayer has it; stubs need not.
+@MainActor protocol NativePlatformAudioLevel: AnyObject { var volume: Float { get set } }
+extension AVAudioPlayer: NativePlatformAudioLevel {}
 /// P-083 / P-084: position, length and speed for the story player. AVAudioPlayer has them; test stubs need not.
 @MainActor protocol NativePlatformAudioTimed: AnyObject {
     var currentTime: TimeInterval { get set }
@@ -97,7 +100,7 @@ private final class ApprovedAudioDownload: NSObject, NativePlatformAudioDownload
 /// Playback-only category, never requests microphone access. P-083: with `continuesInBackground` (story narration,
 /// `storyNarration()`), leaving the app keeps the spoken audio going (Info.plist `audio` background mode); every
 /// other signal (calls, unplugged headphones, media reset) still stops or pauses exactly as before.
-@MainActor final class NativePlatformAudioDriver: NSObject, PlatformAudioDriving, AVAudioPlayerDelegate {
+@MainActor final class NativePlatformAudioDriver: NSObject, PlatformAudioDriving, PlatformAudioVolumeControlling, AVAudioPlayerDelegate {
     private let dependencies: NativePlatformAudioDependencies
     private var player: (any NativePlatformAudioPlaying)?
     private var download: (any NativePlatformAudioDownloading)?
@@ -115,6 +118,12 @@ private final class ApprovedAudioDownload: NSObject, NativePlatformAudioDownload
     var continuesInBackground = false
     /// P-084: the listener's speed; kept across clips of the same driver.
     private var preferredRate: Float = 1
+    /// MP `CLIP_VOLUME`: 1, or 0.3 while story narration speaks; kept across clips of the same driver.
+    private var level: Float = 1
+    func setVolume(_ volume: Float) {
+        level = volume
+        (player as? any NativePlatformAudioLevel)?.volume = volume
+    }
     private var timed: (any NativePlatformAudioTimed)? { player as? any NativePlatformAudioTimed }
     override convenience init() { self.init(dependencies: .live) }
     /// Story narration driver: keeps playing in the background, with Now Playing and remote commands.
@@ -163,6 +172,7 @@ private final class ApprovedAudioDownload: NSObject, NativePlatformAudioDownload
                     let player = try self.dependencies.makePlayer(data)
                     self.player = player; player.delegate = self
                     if let timed = player as? any NativePlatformAudioTimed { timed.enableRate = true; timed.rate = self.preferredRate }
+                    (player as? any NativePlatformAudioLevel)?.volume = self.level
                     guard player.prepareToPlay(), player.play() else { self.finish(.failed); return }
                     self.audible = true
                     PlatformAudioTransportRegistry.active = self

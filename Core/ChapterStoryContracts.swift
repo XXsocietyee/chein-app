@@ -13,6 +13,12 @@ public struct ChapterStoryDocument: Equatable {
     /// chapter gate and end card rather than in the flow (mini-program l-editor v2).
     public var openingLine: String? { capLine("open") }
     public var closingLine: String? { capLine("end") }
+    /// MP story-narration.js: the cap blocks' own `voice` recordings (read when the line is shown).
+    public var openingVoice: ChapterStoryVoice? { capVoice("open") }
+    public var closingVoice: ChapterStoryVoice? { capVoice("end") }
+    private func capVoice(_ kind: String) -> ChapterStoryVoice? {
+        blocks.last { $0["type"].text == "cap" && $0["cap"].text == kind }.flatMap { ChapterStoryVoice(block: $0, chapterID: chapterID) }
+    }
     private func capLine(_ kind: String) -> String? {
         blocks.last { $0["type"].text == "cap" && $0["cap"].text == kind }.flatMap { ParticipationRecord.text($0["content"]) }
     }
@@ -49,6 +55,23 @@ extension ProjectChapterAtmosphere {
     }
 }
 
+/// MP pages/play/index.js:3908 `voiceOf`: a text / cap block's pure-voice recording, hung on the first paragraph the
+/// block lays out. The key is chapter + block key (or the URL), so re-laying the chapter still knows it is the same line.
+/// Only https is kept here; the player also requires an approved media host.
+public struct ChapterStoryVoice: Equatable, Hashable, Sendable {
+    public let key: String
+    public let url: String
+    public init(key: String, url: String) { self.key = key; self.url = url }
+    init?(block: PlayWireValue, chapterID: Int) {
+        guard var url = block["voice"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !url.isEmpty else { return nil }
+        if url.lowercased().hasPrefix("http://") { url = "https://" + url.dropFirst("http://".count) }
+        guard url.lowercased().hasPrefix("https://") else { return nil }
+        let blockKey = block["key"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.key = "\(chapterID)|" + ((blockKey?.isEmpty == false ? blockKey : nil) ?? url)
+        self.url = url
+    }
+}
+
 public struct ChapterStorySegment: Equatable, Identifiable {
     public enum Content: Equatable {
         case text(String), image(String), audio(String), voice(speaker: String, text: String)
@@ -72,6 +95,8 @@ public struct ChapterStorySegment: Equatable, Identifiable {
     public let odd: Int
     /// Author alt text: image accessibility label, or the same-version transcript of an audio block.
     public var alt: String? = nil
+    /// MP story-narration.js: this paragraph's narration, read once when it scrolls into view.
+    public var voice: ChapterStoryVoice? = nil
 }
 public struct ChapterStoryDreamImage: Equatable { public let url: String; public let line: String? }
 /// One reading-column paragraph with an optional margin speaker. Never a bubble.
@@ -117,6 +142,90 @@ public enum PlatformBGMPreference {
         (defaults.object(forKey: storageKey) as? Bool) ?? defaultValue
     }
     public static func set(_ enabled: Bool, in defaults: UserDefaults) { defaults.set(enabled, forKey: storageKey) }
+}
+
+/// MP pages/play/utils/sound-prefs.js (2026-11-25 owner): the play tools have exactly two independent switches.
+/// 旁白 (`voiceOn`): every human voice — chapter narration and the station voice guide. 背景音乐 (`musicOn`): all music —
+/// theme loop, chapter music clip and station music. Stored per account on this device; unreadable means on. When
+/// music was never stored it is seeded from the legacy keys (either one stored false means off) and written at once;
+/// 旁白 always defaults on.
+/// MP pages/play/utils/story-narration.js `createStoryNarration`, as pure state: one voice at a time; each key is read
+/// once; a newly revealed batch replaces what is playing and what is queued; with 旁白 off, reveals are still recorded
+/// as read, so switching it on starts from the next paragraph; background / leaving stops without queueing.
+/// `start` and `halt` are the caller's player; `duck` flips only when the ducked state changes.
+@MainActor public final class PlayStoryNarrationQueue {
+    public private(set) var isOn: Bool
+    public private(set) var current: ChapterStoryVoice?
+    private var queue: [ChapterStoryVoice] = []
+    private var seen = Set<String>()
+    private var ducked = false
+    private let start: (ChapterStoryVoice) -> Void
+    private let halt: () -> Void
+    private let duck: (Bool) -> Void
+    public init(on: Bool, start: @escaping (ChapterStoryVoice) -> Void, halt: @escaping () -> Void, duck: @escaping (Bool) -> Void) {
+        isOn = on; self.start = start; self.halt = halt; self.duck = duck
+    }
+    private func setDuck(_ value: Bool) {
+        guard ducked != value else { return }
+        ducked = value; duck(value)
+    }
+    private func play(_ item: ChapterStoryVoice) {
+        current = item; setDuck(true); start(item)
+    }
+    /// Paragraphs that just came into view, in display order. Returns true when one started.
+    @discardableResult public func reveal(_ list: [ChapterStoryVoice]) -> Bool {
+        var fresh: [ChapterStoryVoice] = []
+        for item in list where !item.key.isEmpty && item.url.lowercased().hasPrefix("https://") && !seen.contains(item.key) {
+            seen.insert(item.key); fresh.append(item)
+        }
+        guard isOn, let first = fresh.first else { return false }
+        queue = Array(fresh.dropFirst())
+        if current != nil { halt() }
+        play(first)
+        return true
+    }
+    /// The player finished or failed the current line: go on to the next queued one.
+    public func finished() {
+        guard current != nil else { return }
+        current = nil
+        if isOn, !queue.isEmpty { play(queue.removeFirst()); return }
+        queue = []
+        setDuck(false)
+    }
+    public func setOn(_ value: Bool) {
+        isOn = value
+        if !value { stop() }
+    }
+    /// Background, leaving the flow or switching off: stop, drop the queue, lift the music. No resume.
+    public func stop() {
+        queue = []
+        if current != nil { halt() }
+        current = nil
+        setDuck(false)
+    }
+}
+
+public enum PlaySoundPreferences {
+    public static let voiceKey = "play.voiceOn"
+    public static let musicKey = "play.musicOn"
+    public static func key(_ base: String, member: String?) -> String {
+        let id = member?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return id.isEmpty ? base : base + "." + id
+    }
+    public static func read(member: String?, defaults: UserDefaults = .standard) -> (voiceOn: Bool, musicOn: Bool) {
+        let voice = defaults.object(forKey: key(voiceKey, member: member)) as? Bool
+        var music = defaults.object(forKey: key(musicKey, member: member)) as? Bool
+        if music == nil {
+            let seeded = (defaults.object(forKey: PlatformNarrationAutoplayPreference.storageKey) as? Bool) != false
+                && (defaults.object(forKey: PlatformBGMPreference.storageKey) as? Bool) != false
+            defaults.set(seeded, forKey: key(musicKey, member: member))
+            music = seeded
+        }
+        return (voice ?? true, music ?? true)
+    }
+    public static func write(member: String?, music: Bool, on: Bool, defaults: UserDefaults = .standard) {
+        defaults.set(on, forKey: key(music ? musicKey : voiceKey, member: member))
+    }
 }
 
 /// `utils/motion-preference.js`. Primary key wins when it is a bool, including false.
@@ -175,26 +284,28 @@ public enum ChapterStoryProjection {
         var result: [ChapterStorySegment] = []
         var mood: String?
         var odd = 0
-        func append(_ content: ChapterStorySegment.Content, id: String, alt: String? = nil) {
-            result.append(.init(id: id, content: content, mood: mood, odd: odd, alt: alt))
+        func append(_ content: ChapterStorySegment.Content, id: String, alt: String? = nil, voice: ChapterStoryVoice? = nil) {
+            result.append(.init(id: id, content: content, mood: mood, odd: odd, alt: alt, voice: voice))
         }
         func fill(_ text: String) -> String {
             let value = substitute(text, variables: variables)
             return cast.map { CastStoryVariables.fill(value, profile: $0.profile, config: $0.config) } ?? value
         }
-        func paragraphs(_ raw: String?, prefix: String, who: String? = nil) {
+        func paragraphs(_ raw: String?, prefix: String, who: String? = nil, voice: ChapterStoryVoice? = nil) {
             guard let raw else { return }
             var named = false
+            var voice = voice
             for (index, value) in raw.components(separatedBy: .newlines).enumerated() {
                 let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !trimmed.isEmpty else { continue }
                 // `who` is drawn once, in the margin beside the first paragraph; never a 「某某：」 prefix.
                 if let who, !named {
                     named = true
-                    append(.line(.init(speaker: .named(who), text: fill(trimmed))), id: "\(prefix).\(index)")
+                    append(.line(.init(speaker: .named(who), text: fill(trimmed))), id: "\(prefix).\(index)", voice: voice)
                 } else {
-                    append(.text(fill(trimmed)), id: "\(prefix).\(index)")
+                    append(.text(fill(trimmed)), id: "\(prefix).\(index)", voice: voice)
                 }
+                voice = nil
             }
         }
         func altText(_ raw: PlayWireValue) -> String? { ParticipationRecord.text(raw["altText"]) }
@@ -245,7 +356,8 @@ public enum ChapterStoryProjection {
                     if !lines.isEmpty { append(.optionalReading(subtitle: subtitle?.isEmpty == false ? subtitle : nil, paragraphs: lines), id: id) }
                 } else {
                     let who = block["who"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    paragraphs(block["content"].text, prefix: id, who: who?.isEmpty == false ? who : nil)
+                    paragraphs(block["content"].text, prefix: id, who: who?.isEmpty == false ? who : nil,
+                               voice: ChapterStoryVoice(block: block, chapterID: chapter.chapterID))
                 }
                 odd = previousOdd
             case "line":

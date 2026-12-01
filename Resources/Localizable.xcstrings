@@ -174839,13 +174839,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autoplay narration"
+            "value": "Narration"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "旁白自动播放"
+            "value": "旁白"
           }
         }
       }

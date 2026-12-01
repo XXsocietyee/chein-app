@@ -84,6 +84,8 @@ S = {
     # pages/play/utils/cast-play.js:471, :492
     'cast.voice.offline': ('The network is weak. Try again.', '网络不太好，请再试一次'),
     'cast.voice.playFailed': ("This line can't play right now", '这句暂时放不了'),
+    # pages/play/index.wxml:462-468 (two sound switches) + utils/sound-prefs.js
+    'playTools.pref.narration': ('Narration', '旁白'),
 }
 
 

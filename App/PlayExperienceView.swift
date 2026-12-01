@@ -316,8 +316,10 @@ struct PlayThemeMusicKey: Equatable {
         }
         .onChange(of: model.chapterStories.count) { _, _ in presentTitleCardIfNeeded(model.snapshot?.result.topicID) }
         // PLAY-r11-1: theme music loops under the run and follows 背景音乐 (MP _startThemeBgm / toggleThemeBgm).
-        .task(id: PlayThemeMusicKey(url: model.snapshot?.result.topicAudioURL, enabled: playBGMOn)) {
-            PlayBackgroundMusic.shared.startTheme(rawURL: model.snapshot?.result.topicAudioURL, enabled: playBGMOn,
+        // MP sound-prefs.js: 背景音乐 / 旁白 are stored per account on this device.
+        .task(id: PlayThemeMusicKey(url: model.snapshot?.result.topicAudioURL, enabled: PlaySoundSettings.shared.musicOn)) {
+            PlaySoundSettings.shared.sync(member: model.soundMember)
+            PlayBackgroundMusic.shared.startTheme(rawURL: model.snapshot?.result.topicAudioURL, enabled: PlaySoundSettings.shared.musicOn,
                                                   approvedHosts: approvedArtworkHosts, owner: musicLifetime.id)
         }
         .task(id: model.snapshot?.result.teamID ?? model.snapshot?.result.topicID) {
@@ -828,8 +830,8 @@ struct PlayThemeMusicKey: Equatable {
         PlayToolsAndLeadSheetView(
             chapterCount: model.snapshot?.result.chapters.count ?? 0,
             completedCount: doneChapterIDs.count,
-            bgmEnabled: $playBGMOn,
-            narrationAutoplay: $playNarrationOn,
+            bgmEnabled: PlaySoundSettings.shared.musicBinding,
+            narrationAutoplay: PlaySoundSettings.shared.voiceBinding,
             reduceMotionOverride: playReducedMotionBinding,
             onClose: { showPlayTools = false },
             showsContentRows: false,

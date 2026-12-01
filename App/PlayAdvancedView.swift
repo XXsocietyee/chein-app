@@ -34,7 +34,7 @@ import SwiftUI
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     /// Read once per station open; the 背景音乐 toggle lives on the play page, which owns the stored preference.
-    private var stationBGMOn: Bool { PlatformBGMPreference.isEnabled(in: .standard) }
+    private var stationBGMOn: Bool { PlaySoundSettings.shared.musicOn }
     @ViewBuilder var body: some View {
         Group {
             if !model.hasCurrentReadLifetime { Text("playMode.recoveryBlocked") }

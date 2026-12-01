@@ -213,6 +213,10 @@ public struct PlayCompletionReview: Equatable {
     private var advancedReadyNodeIDs: Set<Int> = []
     private var hintUnknownNodes: Set<Int> = []
     private var unknownHintRequests: [String: [Int: Int]] = [:]
+    /// MP sound-prefs.js `member`: the account the two sound switches are stored under on this device.
+    public var soundMember: String? {
+        currentSession().map { $0.namespace + ":" + String($0.accountID) }
+    }
     public var identity: String? {
         currentSession().map { PlayRunStorageKey.make(session: $0, scope: scope) + ":" + String($0.epoch) }
     }

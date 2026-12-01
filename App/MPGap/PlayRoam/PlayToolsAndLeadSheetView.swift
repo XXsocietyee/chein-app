@@ -250,7 +250,7 @@ public struct PlayToolsAndLeadSheetView: View {
                                     symbol: "point.topleft.down.to.point.bottomright.curvepath", identifier: "playTools.loc.track")
                     }
                 }
-                // MP pages/play/index.wxml 游玩工具 sheet: 背景音乐 / 到站自动播放 / 减少动态效果.
+                // MP pages/play/index.wxml:462-468 游玩工具: two independent switches 背景音乐 / 旁白 (sound-prefs.js), then 减少动态效果.
                 Section("playTools.preferences.section") {
                     Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
                         .accessibilityIdentifier("playTools.pref.bgm")

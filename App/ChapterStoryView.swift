@@ -35,6 +35,10 @@ import UIKit
     @State private var resumeTried = false
     @State private var zoomedImage: ChapterStoryZoomedImage?
     @State private var castCard: ChapterStoryCastCard?
+    /// MP story-narration.js: one narrator per open reader; read lines are remembered for this visit.
+    @State private var narrator: PlayStoryNarrator?
+    @State private var viewportHeight: CGFloat = 0
+    private var sound: PlaySoundSettings { PlaySoundSettings.shared }
     /// MP story-kit-card.js `storyTasks.show`: the 延伸任务 half sheet.
     @State private var showsStoryTasks = false
     /// Reading rhythm (mini-program reading-motion.js): fade, then settle. Tap shows the rest at once.
@@ -164,7 +168,13 @@ import UIKit
             .onChange(of: chapterID) { _, _ in audioPresentationID = UUID(); audioURL = nil; resumeTried = false; readingSegmentID = nil; zoomedImage = nil }
             .onChange(of: nodeID) { _, _ in audioPresentationID = UUID(); audioURL = nil; zoomedImage = nil }
             .onChange(of: model.identity) { _, _ in audioPresentationID = UUID(); advancedVariables = [:]; dirtyNodes = []; activeInlineNodeID = nil; audioURL = nil; resumeTried = false; readingSegmentID = nil; zoomedImage = nil }
+            .onChange(of: narrator?.playbackState) { _, state in narrator?.playbackChanged(state) }
+            .onChange(of: chapterID) { _, _ in narrator?.stop() }
+            .onDisappear { narrator?.dispose(); narrator = nil }
+            .onChange(of: sound.voiceOn) { _, on in narrator?.setOn(on) }
             .onChange(of: scenePhase) { _, phase in
+                // MP story-narration.js pause(): going to the background stops narration; it does not resume.
+                if phase != .active { narrator?.stop() }
                 // P-083: native r2 narration continues in the background (the mini player owns that rule); r1 stops it.
                 if NativeR2Flags.storyFlow { if phase != .active { zoomedImage = nil }; return }
                 audioPresentationID = UUID(); if phase != .active { audioURL = nil; zoomedImage = nil }
@@ -172,6 +182,25 @@ import UIKit
             .onDisappear { audioMounted = false; audioURL = nil; audioPresentationID = UUID(); advancedVariables = [:]; dirtyNodes = []; zoomedImage = nil }
             // P-082: native r2 reads in the route's domain (no dark route → light reader jump); r1 keeps the player domain.
             .cyDomainScreen(NativeR2Flags.storyFlow ? hostDomain : .player)
+    }
+
+    /// MP index.js:1917-1922: a voiced paragraph inside the viewport (below the top band, above the bottom edge) counts as
+    /// read and is narrated, unless the chapter gate covers the flow. The cap opening voice goes with the first paragraph.
+    private func revealNarration(_ offsets: [String: CGFloat]) {
+        guard let narrator, visible, !showGate, viewportHeight > 0 else { return }
+        let lower = viewportHeight - 40
+        for (index, segment) in segments.enumerated() {
+            guard let top = offsets[segment.id], top < lower, top > -viewportHeight else { continue }
+            if index == 0, let opening = chapter?.openingVoice { narrator.reveal(opening, order: -1) }
+            if let voice = segment.voice { narrator.reveal(voice, order: index) }
+            if index == segments.count - 1, let closing = chapter?.closingVoice { narrator.reveal(closing, order: segments.count) }
+        }
+    }
+
+    private func mountNarrator() {
+        sound.sync(member: model.soundMember)
+        guard narrator == nil, let makeAudio else { return }
+        narrator = PlayStoryNarrator(on: sound.voiceOn, scope: mediaScope, makeAudio: makeAudio)
     }
 
     /// MP story-resume.js `gates`: the opening gate shows once per chapter per run, also across re-entry.
@@ -185,6 +214,7 @@ import UIKit
     private var chapterStoryLifecycle: some View {
         chapterStoryChrome
             .onAppear {
+                mountNarrator()
                 audioMounted = true; if !gateSeen && visible && chapter != nil { openGateOnce() }
                 if !showGate { presentChapterVideoIfNeeded() }
             }
@@ -263,7 +293,8 @@ import UIKit
         if NativeR2Flags.storyFlow, visible, audioMounted, makeAudio != nil, !orderedAudioURLs.isEmpty {
             NR2MiniAudioPlayer(title: chapter?.title ?? chapterPosition?.name, urls: orderedAudioURLs,
                                selected: audioURL.flatMap { currentAudioURLs.contains($0) ? $0 : nil },
-                               scope: mediaScope, makeAudio: makeAudio, select: scopedAudioSelection())
+                               scope: mediaScope, makeAudio: makeAudio, select: scopedAudioSelection(),
+                               ducked: narrator?.ducked ?? false)
                 .id(audioPresentationID)
         }
     }
@@ -286,7 +317,13 @@ import UIKit
                     .simultaneousGesture(TapGesture().onEnded { revealSettled = true })
             }
             .coordinateSpace(.named(Self.scrollSpace))
+            .background(GeometryReader { proxy in
+                Color.clear
+                    .onAppear { viewportHeight = proxy.size.height }
+                    .onChange(of: proxy.size.height) { _, height in viewportHeight = height }
+            })
             .onPreferenceChange(ChapterSegmentOffsetKey.self) { offsets in
+                revealNarration(offsets)
                 // The last segment whose top has reached the upper band is where the reader is.
                 let order = segments.map(\.id)
                 let reached = order.last { (offsets[$0] ?? .infinity) <= 120 } ?? order.first

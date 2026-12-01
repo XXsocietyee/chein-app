@@ -345,8 +345,8 @@ struct FreeExplorationStoreName: View {
         .cySheet(isPresented: $showEmergencyHelp) { PlayEmergencyHelpSheet() }
         .sheet(isPresented: $showPlayTools) {
             PlayToolsAndLeadSheetView(
-                bgmEnabled: $playBGMOn,
-                narrationAutoplay: $playNarrationOn,
+                bgmEnabled: PlaySoundSettings.shared.musicBinding,
+                narrationAutoplay: PlaySoundSettings.shared.voiceBinding,
                 reduceMotionOverride: freeReducedMotionBinding,
                 onClose: { showPlayTools = false },
                 showsContentRows: false,

@@ -172,6 +172,8 @@ import SwiftUI
     let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
     /// The reader's guarded selection (identity / presentation checks live there).
     let select: (String) -> Void
+    /// MP `CLIP_VOLUME`: the chapter music clip drops to 0.3 while story narration speaks (never paused).
+    var ducked = false
     @State private var model: PlatformAudioPlayback?
     @State private var review = false
     @State private var playAfterSelect = false
@@ -195,6 +197,10 @@ import SwiftUI
 
     var body: some View {
         VStack(spacing: 0) {
+            Color.clear.frame(width: 0, height: 0)
+                .onChange(of: ducked) { _, now in model?.setVolume(now ? 0.3 : 1) }
+                .onChange(of: state) { _, now in if now == .playing { model?.setVolume(ducked ? 0.3 : 1) } }
+                .accessibilityHidden(true)
             NR2StoryAudioProgress(isActive: isLoaded)
                 .opacity(isLoaded ? 1 : 0)
             HStack(spacing: 12) {
