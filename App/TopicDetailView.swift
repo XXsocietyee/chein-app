@@ -395,17 +395,12 @@ struct TopicDetailView: View {
                     .accessibilityIdentifier("topic.transferClub.open")
                 }
                 if value.betaFlag == 1 {
-                    // Source topic-beta block: badge plus feedback note; the owner's 转为正式主题 inside it (index.wxml:138).
+                    // Source topic-beta block (index.wxml:133-140): the Beta 试玩 badge, then the owner's 转为正式主题.
+                    // G8-journey T: the MP block has no feedback note line any more (only a stale `.topic-beta__note` style).
                     VStack(alignment: .leading, spacing: 8) {
-                        // a11y-dt: badge and note stack at accessibility sizes so the note is not wrapped beside the badge.
-                        let betaLayout = typeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                            : AnyLayout(HStackLayout(spacing: 8))
-                        betaLayout {
-                            Text("topic.source.betaBadge").font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.tint)
-                            Text("topic.source.betaNote").font(.caption).foregroundStyle(.secondary)
-                        }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+                        Text("topic.source.betaBadge").font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .fixedSize(horizontal: false, vertical: true)
                         if ownerGraduates {
                             Button {
                                 showingGraduateBetaConfirm = true
