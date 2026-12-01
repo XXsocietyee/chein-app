@@ -164,7 +164,7 @@ public struct MerchantStoreDecor: Decodable, Equatable {
         a.gallery == b.gallery && a.tags == b.tags && a.categoryID == b.categoryID && a.categoryIds == b.categoryIds &&
         a.categoryIDsReplacement == b.categoryIDsReplacement && a.featuredType == b.featuredType && a.featuredID == b.featuredID &&
         a.serviceTag == b.serviceTag && a.serviceText == b.serviceText && a.locationLat == b.locationLat &&
-        a.locationLng == b.locationLng && a.locationVerified == b.locationVerified
+        a.locationLng == b.locationLng && a.locationVerified == b.locationVerified && a.addressReplacement == b.addressReplacement
     }
     public mutating func selectIndustries(_ ids: [Int], catalog: [MerchantStoreIndustry]) throws {
         guard !categorySourceUnavailable, (1...5).contains(ids.count), Set(ids).count == ids.count,
@@ -179,6 +179,13 @@ public struct MerchantStoreDecor: Decodable, Equatable {
     public var locationLat: Double?
     public var locationLng: Double?
     public var locationVerified: Int?
+    /// G2 pages-ops (MP decor geoLocate, index.js:1221-1230): a map pin saves `address` with the coordinates.
+    /// Nil omits `address` (the server keeps it); the backend refuses an address without both coordinates or over 255.
+    public var addressReplacement: String?
+    public mutating func pinLocation(latitude: Double, longitude: Double, address: String) {
+        locationLat = latitude; locationLng = longitude
+        addressReplacement = address.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     private enum CodingKeys: String, CodingKey {
         case coverImage, slogan, cityRole, storyTitle, gallery, tags, categoryId, categoryIds, sysCategoryList, featuredType, featuredId
         case serviceTag, serviceText, locationLat, locationLng, locationVerified
@@ -230,6 +237,10 @@ public struct MerchantStoreDecor: Decodable, Equatable {
          "featuredId": featuredID as Any? ?? NSNull(), "serviceTag": serviceTag as Any? ?? NSNull(),
          "serviceText": serviceText as Any? ?? NSNull(), "locationLat": locationLat as Any? ?? NSNull(),
          "locationLng": locationLng as Any? ?? NSNull(), "locationVerified": locationVerified as Any? ?? NSNull()]
+        if let address = addressReplacement {
+            guard !address.isEmpty, address.count <= 255, locationLat != nil, locationLng != nil else { throw APIError.invalidRequest }
+            fields["address"] = address
+        }
         if let ids = categoryIDsReplacement {
             guard (1...5).contains(ids.count), Set(ids).count == ids.count, ids.allSatisfy({ $0 > 0 && $0 <= Int(Int32.max) }) else { throw APIError.invalidRequest }
             // Only explicit replacement is writable. Omission preserves current server industries.

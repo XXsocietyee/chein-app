@@ -77,5 +77,17 @@ final class G2PagesOpsParityTests: XCTestCase {
                                                  message: nil, data: .object([:]))
         XCTAssertFalse(single.tagsAdded)
     }
+
+    /// MP decor geoLocate → decor/save {locationLat, locationLng, address}; no pin keeps `address` out of the body.
+    func testDecorLocationPinAddsAddressOnlyWithCoordinates() throws {
+        var decor = try JSONDecoder().decode(MerchantStoreDecor.self, from: Data(#"{"slogan":"Hi"}"#.utf8))
+        XCTAssertNil(try decor.fields()["address"])
+        decor.pinLocation(latitude: 31.23, longitude: 121.47, address: " 南京东路 1 号 ")
+        let fields = try decor.fields()
+        XCTAssertEqual(fields["address"] as? String, "南京东路 1 号")
+        XCTAssertEqual(fields["locationLat"] as? Double, 31.23)
+        decor.locationLng = nil
+        XCTAssertThrowsError(try decor.fields())
+    }
 }
 #endif

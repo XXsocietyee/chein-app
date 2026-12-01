@@ -98,6 +98,10 @@ S = {
     'merchantPredict.confirm.cancel': ('Not yet', '再想想'),
     # merchant/customer (index.js:725)
     'merchant.customers.batchTagAdded': ('Tag added', '标签已添加'),
+    # merchant/decor 店铺地址 (index.wxml:376-378)
+    'merchantDecor.location.title': ('Store address', '店铺地址'),
+    'merchantDecor.location.choose': ('Choose the store location', '选择门店位置'),
+    'merchantDecor.location.pinned': ('Location set', '已选择门店位置'),
     # club/detail 俱乐部设置 (index.wxml:725-760)
     'club.settings.toolsSection': ('Project tools', '项目工具'),
     'club.settings.publishTopic': ('Publish a topic', '发布主题'),
