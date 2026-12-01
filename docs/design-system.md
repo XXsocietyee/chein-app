@@ -1,6 +1,8 @@
 # 城瘾 iOS design system: usage guide (G11 v2)
 
-Spec: `docs/design-ref/DESIGN-SYSTEM.md` (branch `parity/g1-briefs`); **section 6 (owner verdicts, 2026-12-01) overrides the earlier sections**. Reference frames: `docs/design-ref/refs-1201/*.jpg`. Code: `App/DesignSystem`. Lint: `tools/check_design_lint.py`.
+Spec: `docs/design-ref/DESIGN-SYSTEM.md` (branch `parity/g1-briefs`); **sections 6 and 7 (owner, 2026-12-01) override the earlier sections**, and `docs/design-ref/DESIGN-LANGUAGE.md` is the owner's design language. Reference frames: `docs/design-ref/refs-1201/*.jpg`, `refs-1201b/`.
+
+**Native first.** If Apple has the component, use Apple's: its gestures are right and it improves with iOS. Draw something only where there is no native one, and only inside `App/DesignSystem`. Code: `App/DesignSystem`. Lint: `tools/check_design_lint.py`.
 One implementation per component. If a screen needs something that is not here, add it to `App/DesignSystem`, not to the screen. The mini-program is the only reference for any screen it has; the black / white / grey colour scheme is the owner's choice.
 
 ## What changed in v2 (commit `feat(ds): G11 设计系统 v2（业主审阅）`)
@@ -12,12 +14,15 @@ One implementation per component. If a screen needs something that is not here, 
 | Small top-right text action | S button | grey pill `CYTextPill` |
 | Glass | `.ultraThinMaterial` + drawn rim | Apple's native glass `.cyGlass(in:)` (`.glassEffect()` on iOS 26, material before); no drawn rim or sheen |
 | Page primary | pinned bar (`cyPinnedPrimary`) | floats with nothing behind it: `cyFloatingPrimary` |
-| Bottom sheet | edge to edge, title + ✕ | **floating card**, 10 pt from the sides and bottom, radius 32, grab bar, centred title, **no ✕** |
-| Option sheet | sheet with ✕ | the same floating sheet, a Cancel button, no ✕ |
+| Bottom sheet | edge to edge, title + ✕ | the **native sheet** (`.presentationDetents`): floating inset Liquid Glass on iOS 26, a material before; centred title, **no ✕**. Nothing is drawn by hand |
+| Full screen | `cyFullScreenCover` | `.cyFullScreen` adds the glass ✕ at top left |
+| Layered | none | a sheet on a sheet, or `CYSheetStack` to drill down inside one |
+| Action list | sheet with ✕ | native `confirmationDialog` / `Menu`: `.cyOptionDialog`, `CYOptionMenu` |
+| Card to detail | `cyHeroSource` / `cyHeroDestination` | also named `cyZoomSource` / `cyZoomDestination` |
 | Chip | optional icon | **icon required** |
-| Photo card | none | `CYPhotoCard`: text on a progressive blur |
+| Photo card | black gradient | **every** photo card uses the progressive blur (`CYProgressiveBlur`; `CYPhotoCard`, `CYImageCard`) |
 | Theme surfaces | hairline strokes, rims | **no strokes**; PAPER aged paper with deckle edges and a corner curl, SURVIVAL minimal brushed metal, CYBER refined |
-| Tab bar | system `TabView` bar | two glass capsules (player), one light capsule (merchant) |
+| Tab bar | system `TabView` bar | two glass capsules (player), one light capsule (merchant); the avatar morph uses `GlassEffectContainer` + `glassEffectID` on iOS 26 |
 
 ## 1. Two worlds
 
@@ -141,9 +146,9 @@ ScrollView { content }
 CYCard { VStack(alignment: .leading) { title; detail } }
 ```
 
-### Photo card: `CYPhotoCard`
+### Photo card: `CYPhotoCard`, `CYImageCard`, `CYProgressiveBlur`
 
-Text sits on a blur that grows toward the bottom of the photo (reference `refs-1201/cardgrad.jpg`), not on a black gradient.
+Every photo card puts its text on a progressive blur: the photo gets blurrier and darker toward the bottom (reference `refs-1201/cardgrad.jpg`). It is layered blurs with gradient masks, implemented once in `CYProgressiveBlur`; never a plain black gradient or a masked fade.
 
 ```swift
 CYPhotoCard(aspectRatio: 3 / 4) {
@@ -152,6 +157,10 @@ CYPhotoCard(aspectRatio: 3 / 4) {
     Text(route.name).cyText(.cardTitle)
     Text(route.summary).cyText(.meta)
 }
+
+CYImageCard(verbatim: topic.name, fallback: "topic.untitled", meta: topic.meta, imageURL: topic.cover)   // same blur
+
+hero.overlay { CYProgressiveBlur(start: 0.5) { hero } }               // a full-bleed entry photo with a big title
 ```
 
 ### Row: `CYRow` (= `CYListRow`)
@@ -179,9 +188,9 @@ CYChipRow(allTitle: "全部", items: categories, selection: $categoryID, icon: {
 CYSegmented([CYSegment(Mode.list, "列表"), CYSegment(Mode.map, "地图")], selection: $mode)
 ```
 
-### Floating bottom sheet: `CYSheet` (MP `cy-sheet`)
+### Half-height sheet: `CYSheet` (MP `cy-sheet`)
 
-A floating card: 10 pt from both sides and the bottom, all four corners rounded 32, grab bar, centred title, buttons pinned at the bottom. **No ✕**: swipe down, tap outside, or a Cancel button. It hugs its content by default; pass detents only when the content changes height. Reference `refs-1201/sheetA.jpg`.
+The **native** sheet with `.presentationDetents`. On iOS 26 the system sheet is already floating, inset, transparent Liquid Glass and turns opaque at full height; before iOS 26 it is the system sheet on a material. `CYSheet` only lays out the content: centred title, body, buttons pinned at the bottom. **No ✕**: swipe down, tap outside, or a Cancel button. It hugs its content by default; pass detents when the content changes height.
 
 ```swift
 .cySheet(isPresented: $confirming) {
@@ -198,11 +207,53 @@ A floating card: 10 pt from both sides and the bottom, all four corners rounded 
 CYSheet("筛选", detents: [.half, .full]) { FilterList() } footer: { CYButton("完成", action: apply) }
 ```
 
-Inside `cyThemePlay` the same sheet takes the look surface, with no stroke: STARDUST native glass, PAPER aged paper (yellowed fibres, stains, deckle edges, a corner curl), SURVIVAL minimal brushed metal, CYBER cut panel with one neon bar.
+Inside `cyThemePlay` the same sheet takes the look, with no stroke: STARDUST is the system glass, PAPER aged paper (yellowed fibres, stains, deckle edges, a corner curl), SURVIVAL minimal brushed metal, CYBER cut panel with one neon bar.
 
-### Option sheet: `CYOptionSheet` (MP `cy-option-sheet`)
+### Full screen: `.cyFullScreen`
 
-The same floating sheet with an action list and a Cancel button. Destructive items (删除 / 移出 / 退出 / 注销 / 撤回 / 拉黑 …) are red.
+`fullScreenCover` with a glass ✕ at top left (play, camera, scan, settlement). `showsClose: false` where leaving must go through the flow's own exit.
+
+```swift
+.cyFullScreen(isPresented: $scanning) { PosterScanView() }
+```
+
+### Layered: sheet on sheet, `CYSheetStack`
+
+Present another `.cySheet` from inside a sheet and the system recedes the parent. To drill down inside one sheet, use a `NavigationStack` in it:
+
+```swift
+.cySheet(isPresented: $preparing) {
+    CYSheetStack {
+        DepartureSetup()                                              // NavigationLink → teammates → invite
+            .navigationTitle("出发前")
+    }
+}
+```
+
+### Action list: `.cyOptionDialog`, `CYOptionMenu` (MP `cy-option-sheet`)
+
+The native `confirmationDialog` or `Menu`. Destructive items (删除 / 移出 / 退出 / 注销 / 撤回 / 拉黑 …) take `role: .destructive`. A decision that cannot be undone is a native `.alert`.
+
+```swift
+.cyOptionDialog("更多", isPresented: $showsMore, items: [
+    CYOptionSheetItem(id: "share", title: "分享", systemImage: "square.and.arrow.up"),
+    CYOptionSheetItem(id: "delete", title: "删除", systemImage: "trash", isDanger: true)
+]) { id in handle(id) }
+
+CYOptionMenu(items: items, onSelect: handle) { CYGlassIconLabel(systemImage: "ellipsis") }
+```
+
+`CYOptionSheet` (the list drawn inside a sheet) stays for its call sites; the lint lists them as `option sheet`.
+
+### Card to detail: `cyZoomSource`, `cyZoomDestination`
+
+`.navigationTransition(.zoom(sourceID:in:))`: the detail grows out of the card it was opened from (iOS 18+; plain push before and under Reduce Motion).
+
+```swift
+@Namespace private var zoom
+NavigationLink(value: route) { RouteCard(route).cyZoomSource(route.id, in: zoom) }
+    .navigationDestination(for: Route.self) { RouteDetail($0).cyZoomDestination($0.id, in: zoom) }
+```
 
 ### Centred modal: `CYModalPanel`, `CYModal` (MP `cy-modal`)
 
@@ -254,10 +305,11 @@ MP sources are the paths named in DESIGN-SYSTEM.md §2b (repository `chengyinhub
 | L1 first-level page (tab root) | `pages/index`, `pages/template`, `pages/roam`, `pages/member`; custom `tabBar` | `.cyPageL1(tab)` + `.cyCapsuleTabRoot()` | `DiscoveryTemplateBrowserView`, `ClubHomeView`, `AccountView` |
 | L2 second-level page (pushed) | `components/cy/cy-nav-bar` | `.cyPageL2("key")`, one `.cyFloatingPrimary { CYButton(…) }` | `ClubPostReferenceView`, `SessionNearbyTeamView` |
 | L2 overlay (hero photo / map) | `cy-nav-bar` transparent variant | `.cyPageL2Overlay(heroScrolledAway:)` + `CYHeroBackButton` | `ClubHomeView` hero pages, `CityRoamRootView` |
-| L3 full-screen flow / overlay | play, roam live, camera, finish pages | `.cyPageL3(onClose:)` in a `cyFullScreenCover` | `RoamPosterScanView`, `CityClaimFlow` |
-| Floating sheet peek / half / full | `components/cy/cy-sheet` | `CYSheet` | confirmations, filters, station half-sheet |
+| L3 full-screen flow / overlay | play, roam live, camera, finish pages | `.cyFullScreen(isPresented:)` (glass ✕), or `.cyPageL3(onClose:)` for a pushed flow | `RoamPosterScanView`, `CityClaimFlow` |
+| Half-height sheet peek / half / full | `components/cy/cy-sheet` | `CYSheet` in the native `.sheet` | confirmations, filters, station half-sheet |
+| Layered | `cy-sheet` on `cy-sheet` | nested `.cySheet`, `CYSheetStack` | 出发前 → 选队友 → 邀请 |
 | Centred modal | `components/cy/cy-modal` | `CYModalPanel`, `CYModal` | rules, destructive confirm |
-| Option sheet | `components/cy/cy-option-sheet` | `CYOptionSheet` | `TicketWalletDetailView`, `RoamPOIActions` |
+| Action list | `components/cy/cy-option-sheet` | `.cyOptionDialog`, `CYOptionMenu` (native) | `TicketWalletDetailView`, `RoamPOIActions` |
 | Toast (+ undo) | `components/cy/cy-toast` | `CYToast` / `.cyToast` | every write result |
 | Look pop-up (theme play) | `pages/play/look-tokens.wxss`, game-proto `.gm-pop` | `CYSheet` / `CYModalPanel` inside `.cyThemePlay(look)` (`CYPopSurface`) | in-play pop-ups |
 | Tabs | `components/cy/cy-tabs` | `CYTabs`, `CYSegmented` | list filters |
@@ -285,6 +337,7 @@ It fails on: raw hex colours, fixed font sizes and violet outside `App/DesignSys
 - removed button sizes (`size: .m / .s / .md / .sm / .xs`, `.cy(kind, .m)`),
 - raw materials in a screen (`.ultraThinMaterial` …; use `.cyGlass(in:)`),
 - `CYFooterBar(` (use `.cyFloatingPrimary`),
+- `CYOptionSheet(` (use `.cyOptionDialog` / `CYOptionMenu`),
 - light backgrounds or a forced light scheme in player views.
 
 The baseline lists the violations on the tree per file and may only go down; migration lanes bring their files to zero. `tools/check_design_consistency.py` keeps the other one-system rules (raw colours, raw radius, hand-made sheets and scrims).
@@ -294,7 +347,7 @@ The baseline lists the violations on the tree per file and may only go down; mig
 - Until a screen is migrated, a system `.borderedProminent` button in the dark player shell draws a white label on the white accent. Replace it with `CYButton` / `.buttonStyle(.cy(.primary))` first.
 - A `Toggle` takes the accent as its on-colour; on the player side give it `.tint(CYDS.Tone.success)` so the white knob stays visible.
 - `CYSheet(onClose:)` still compiles but is ignored: put a Cancel button in the footer where a sheet cannot be swiped away.
-- `CYSheetContainer` (older name) floats like `CYSheet` but still shows its ✕; move its call sites to `CYSheet`.
+- `CYSheetContainer` (older name) sits in the native sheet like `CYSheet` but still shows its ✕; move its call sites to `CYSheet`.
 - Chips that had no icon got a placeholder from `CYChipIcons` (`GlobalSearchView`, `HomeFeedView`, slot chips): replace it with the mini-program filter's own icon.
 - UI flows that tapped `rootTabBar.tab.player.2` (发布) or `.4` (我的) must first tap `rootTabBar.avatar`; `.0`, `.1`, `.3` are unchanged, and 频道 is `rootTabBar.channel`.
 - `CYRadius.card` is still 12 for old call sites; the card surface itself is 16 (`CYDS.Radius.card`).

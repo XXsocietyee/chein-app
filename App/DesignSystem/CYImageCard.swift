@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Cover image with bottom gradient scrim, title and a meta line over it. Remote images are HTTPS-only;
+/// Cover image with the progressive blur, title and a meta line over it. Remote images are HTTPS-only;
 /// without a URL a neutral placeholder tile is shown (also used in debug fixtures).
 struct CYImageCard: View {
     /// `.hero` is full-width and tall (16:10); `.shelf` is a compact 3:2 card, 280pt wide, for horizontal shelves.
@@ -66,18 +66,16 @@ struct CYImageCard: View {
         .cyPressTracking()
     }
 
-    /// Default: text sits on the photo over a bottom scrim.
+    /// Default: text sits on the photo over the progressive blur (G11 §6.6 / §7: every photo card), not on a
+    /// black gradient.
     private var overlayCard: some View {
         Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
             .overlay { cover }
+            .overlay { CYProgressiveBlur { cover } }
             .overlay(alignment: .bottomLeading) {
                 textBlock
                     .foregroundStyle(.white)
-                    .padding(.top, CYSpacing.jumbo)
-                    .background(
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(contrast == .increased ? 0.92 : 0.78), location: 0.7)], startPoint: .top, endPoint: .bottom)
-                    )
             }
     }
 

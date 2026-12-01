@@ -322,12 +322,35 @@ extension View {
     /// raised fill under Reduce Transparency. For glass icon buttons, the tab bar and STARDUST surfaces.
     /// Nothing is drawn by hand: no rim, no sheen.
     func cyGlass<S: Shape>(in shape: S) -> some View {
-        modifier(CYGlassModifier(shape: shape))
+        modifier(CYGlassModifier(shape: shape, morphID: nil, namespace: nil))
+    }
+
+    /// Glass that takes part in a morph: inside a `CYGlassMorphContainer`, shapes with a stable `id` flow into
+    /// each other on iOS 26 (`glassEffectID`). Before iOS 26 it is plain `cyGlass`.
+    func cyGlass<S: Shape>(in shape: S, id: String, namespace: Namespace.ID) -> some View {
+        modifier(CYGlassModifier(shape: shape, morphID: id, namespace: namespace))
+    }
+}
+
+/// Groups glass shapes so they blend and morph together (`GlassEffectContainer` on iOS 26; passthrough before).
+struct CYGlassMorphContainer<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: CYDS.Space.x3) {
+                content
+            }
+        } else {
+            content
+        }
     }
 }
 
 private struct CYGlassModifier<S: Shape>: ViewModifier {
     let shape: S
+    let morphID: String?
+    let namespace: Namespace.ID?
 
     @Environment(\.cyThemeLook) private var look
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -337,7 +360,11 @@ private struct CYGlassModifier<S: Shape>: ViewModifier {
         if reduceTransparency {
             content.background(CYDSSurface(look: look).raised, in: shape)
         } else if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
+            if let morphID, let namespace {
+                content.glassEffect(.regular, in: shape).glassEffectID(morphID, in: namespace)
+            } else {
+                content.glassEffect(.regular, in: shape)
+            }
         } else {
             content.background(.ultraThinMaterial, in: shape)
         }

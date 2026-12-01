@@ -17,6 +17,8 @@ Part 2 (G11, docs/design-ref/DESIGN-SYSTEM.md §5; usage guide docs/design-syste
   raw material          `.ultraThinMaterial` / `.thinMaterial` / `.regularMaterial` / `.thickMaterial` /
                         `.ultraThickMaterial` / `.bar` drawn by a screen (§6.2: glass is Apple's native glass)
                         -> `.cyGlass(in:)`, `CYGlassIconButton`, `CYPhotoCard`
+  option sheet          `CYOptionSheet(` outside App/DesignSystem (§7 native first: an action list is the native
+                        `confirmationDialog` / `Menu`) -> `.cyOptionDialog(...)` or `CYOptionMenu`
   footer bar            `CYFooterBar(` outside App/DesignSystem (§6.3: the page primary floats with no bar or
                         background behind it) -> `.cyFloatingPrimary { CYButton(…) }`
   light background      a white / light surface or a forced light scheme in a player view (the player app is
@@ -373,7 +375,8 @@ LIGHT_BACKGROUND = 'light background'
 BUTTON_SIZE = 'button size'
 RAW_MATERIAL = 'raw material'
 FOOTER_BAR = 'footer bar'
-G11_KINDS = (SYSTEM_BUTTON, CUSTOM_BUTTON, LIGHT_BACKGROUND, BUTTON_SIZE, RAW_MATERIAL, FOOTER_BAR)
+OPTION_SHEET = 'option sheet'
+G11_KINDS = (SYSTEM_BUTTON, CUSTOM_BUTTON, LIGHT_BACKGROUND, BUTTON_SIZE, RAW_MATERIAL, FOOTER_BAR, OPTION_SHEET)
 NOT_PLAYER_PREFIXES = ('App/DesignFixtures/', 'App/NativeGallery/')
 
 SYSTEM_BUTTON_PATTERNS = (
@@ -390,6 +393,7 @@ BUTTON_SIZE_PATTERNS = (
 )
 RAW_MATERIAL_PATTERN = re.compile(r'\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b')
 FOOTER_BAR_PATTERN = re.compile(r'\bCYFooterBar\s*[({]')
+OPTION_SHEET_PATTERN = re.compile(r'\bCYOptionSheet\s*\(')
 CUSTOM_BUTTON_PATTERN = re.compile(r'\bstruct\s+\w+\s*(?:<[^>]*>)?\s*:\s*[^{]*\b(?:Primitive)?ButtonStyle\b')
 WHITE = r'(?:Color\.white|\.white|Color\(\s*\.white\s*\)|Color\(\s*uiColor:\s*\.white\s*\)|Color\(\s*white:\s*(?:1(?:\.0+)?|0?\.9\d*)\s*\))'
 LIGHT_BACKGROUND_PATTERNS = (
@@ -429,6 +433,8 @@ def g11_findings_in(relative, text):
             found.append(Finding(number, RAW_MATERIAL, line[:180]))
         for _ in FOOTER_BAR_PATTERN.finditer(code):
             found.append(Finding(number, FOOTER_BAR, line[:180]))
+        for _ in OPTION_SHEET_PATTERN.finditer(code):
+            found.append(Finding(number, OPTION_SHEET, line[:180]))
         if is_player_view(relative):
             for pattern in LIGHT_BACKGROUND_PATTERNS:
                 for _ in pattern.finditer(code):
@@ -531,6 +537,8 @@ def g11_check_rules():
         '.cyGlass(in: Capsule())': [],
         'CYFooterBar { CYButton("Go") {} }': [FOOTER_BAR],
         '.cyFloatingPrimary { CYButton("Go") {} }': [],
+        'CYOptionSheet(title: "More", items: items, onSelect: pick, onClose: close)': [OPTION_SHEET],
+        '.cyOptionDialog("More", isPresented: $open, items: items, onSelect: pick)': [],
         'struct MyStyle: ButtonStyle {': [CUSTOM_BUTTON],
         'private struct Press<T>: PrimitiveButtonStyle {': [CUSTOM_BUTTON],
         'extension ButtonStyle where Self == CYDSButtonStyle {': [],
