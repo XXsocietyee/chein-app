@@ -1,6 +1,6 @@
 {
   "note": "G11 design-system lint baseline: violations per file on this tree. Only lower it (python3 tools/check_design_lint.py --update). Target: empty.",
-  "totals": {"system button style": 247, "custom button style": 3, "light background": 1, "button size": 6, "raw material": 26, "footer bar": 8, "option sheet": 11},
+  "totals": {"system button style": 247, "custom button style": 3, "light background": 1, "button size": 6, "raw material": 25, "footer bar": 8, "option sheet": 11},
   "files": {
     "App/AIGuide/AIGuideSheet.swift": {"system button style": 1},
     "App/ActiveSessionMiniBar.swift": {"raw material": 1, "system button style": 8},
@@ -15,7 +15,7 @@
     "App/CityAcquisitionPresentationStyle.swift": {"system button style": 4},
     "App/CityAcquisitionView.swift": {"system button style": 2},
     "App/CityKit/CityPropertySheet.swift": {"raw material": 2},
-    "App/CityKit/CityRoamRootView.swift": {"raw material": 2},
+    "App/CityKit/CityRoamRootView.swift": {"raw material": 1},
     "App/CityParticipationFormView.swift": {"system button style": 2},
     "App/CityPlayerValuePanel.swift": {"system button style": 2},
     "App/ClubMerchantDiscoveryView.swift": {"system button style": 1},
