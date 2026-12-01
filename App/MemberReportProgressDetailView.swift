@@ -239,7 +239,7 @@ import SwiftUI
                 Text(LocalizedStringKey(failureKey(failure)), tableName: "MemberReportProgress")
             } actions: { CYStateActions {
                 Button { load(rendered) } label: { Text("report.retry", tableName: "MemberReportProgress") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
             } }
             .accessibilityIdentifier("report.detail.error")
         }
@@ -317,12 +317,11 @@ import SwiftUI
                 }
             } description: {
                 EmptyView()
-            } actions: {
+            } actions: { CYStateActions {
                 Button { showsSignIn = true } label: { Text("report.signIn.action", tableName: "MemberReportProgress") }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("report.detail.signIn")
-            }
+            } }
         case .notFound:
             ContentUnavailableView {
                 Label {
@@ -342,7 +341,7 @@ import SwiftUI
                 EmptyView()
             } actions: { CYStateActions {
                 Button { Task { await resolve() } } label: { Text("report.retry", tableName: "MemberReportProgress") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
             } }
         }
     }

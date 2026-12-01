@@ -116,7 +116,7 @@ import SwiftUI
                     Button("action.reload") {
                         Task { await model.load(permit, access: governance.access) }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .disabled(model.loading)
                     .accessibilityIdentifier("club.statsOverview.reload")
                 } }.listRowBackground(Color.clear)

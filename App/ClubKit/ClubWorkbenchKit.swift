@@ -135,8 +135,7 @@ struct ClubWorkbenchNowCard: View {
                 Button(action: onApprove) {
                     ClubR4Text.text("r4club.now.approve").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("club.workbench.now.approve")
             }
         }
@@ -197,8 +196,7 @@ struct ClubHeaderInviteButton: View {
             Label { ClubR4Text.text("r4club.header.invite") } icon: { Image(systemName: "person.badge.plus") }
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
         .accessibilityHint(OpsR3Text.text("r3club.invite.hint"))
         .accessibilityIdentifier("club.detail.inviteFriends")
     }

@@ -61,7 +61,7 @@ struct NativeChannelContextSelection: Identifiable {let id:NativeChannelMessageI
                         Label("d7.channelContext.failed", systemImage: "exclamationmark.bubble")
                     } actions: { CYStateActions {
                         Button("messaging.retry") { open() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .disabled(model.loading || phase != .active)
                     } }.listRowBackground(Color.clear)
                 }

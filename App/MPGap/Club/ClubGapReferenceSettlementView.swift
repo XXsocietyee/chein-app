@@ -57,15 +57,13 @@ public struct ClubGapFEReferenceSettlementSection: View {
                                     voucherNo = ""
                                     settlingIDs = [item.id]
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
+                                .buttonStyle(.cy(.primary, .s, fullWidth: false))
                             }
                             if role == .merchant && item.canDispute {
                                 Button(FEReferenceSettlementCopy.dispute) {
                                     onDispute(item.id)
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
+                                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                             }
                         }
                     }

@@ -27,7 +27,7 @@ struct OpsGateNoticeView: View {
                         opsText(action.copyKey).cyText(.bodyMedium)
                     } else {
                         Button { perform(action) } label: { opsText(action.copyKey) }
-                            .buttonStyle(.bordered).frame(minHeight: 44)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: 44)
                             .accessibilityIdentifier("opsSafety.action." + action.rawValue)
                     }
                 }
@@ -77,7 +77,7 @@ struct OfflineNodeSafetyView: View {
                             opsText("opsSafety.action.viewAlternativeIfProvided")
                             Text(verbatim: alternative.title).cyText(.bodyCompact)
                         }
-                    }.buttonStyle(.bordered).frame(minHeight: 44).accessibilityIdentifier("opsSafety.offline.alternative")
+                    }.buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: 44).accessibilityIdentifier("opsSafety.offline.alternative")
                 } else {
                     opsText("opsSafety.offline.noAlternative").cyText(.bodyCompact).foregroundStyle(.secondary)
                         .accessibilityIdentifier("opsSafety.offline.noAlternative")

@@ -182,7 +182,7 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
                 .accessibilityIdentifier("club.audience.reload")
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
     }
     private func audienceRow(_ option: ClubNotificationAudienceOption) -> some View {
         VStack(alignment: .leading, spacing: 2) {

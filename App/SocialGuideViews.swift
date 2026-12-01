@@ -82,7 +82,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("mp.common.linkExpired", systemImage: "info.circle")
                 } actions: { CYStateActions {
-                    Button("action.back") { dismiss() }.buttonStyle(.bordered)
+                    Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }.listRowBackground(Color.clear)
             }
             else {
@@ -119,7 +119,7 @@ import SwiftUI
                         ContentUnavailableView {
                             Label(LocalizedStringKey(InformationDetailPageModel.Copy.removed), systemImage: "doc")
                         } actions: { CYStateActions {
-                            Button("guideXcx.backToList") { dismiss() }.buttonStyle(.bordered)
+                            Button("guideXcx.backToList") { dismiss() }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         } }
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .empty(.incompleteLink):
@@ -127,7 +127,7 @@ import SwiftUI
                         ContentUnavailableView {
                             Label(LocalizedStringKey(InformationDetailPageModel.Copy.incompleteLink), systemImage: "link")
                         } actions: { CYStateActions {
-                            Button("action.back") { dismiss() }.buttonStyle(.bordered)
+                            Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         } }
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .unknown:
@@ -135,7 +135,7 @@ import SwiftUI
                         ContentUnavailableView {
                             Label(LocalizedStringKey(InformationDetailPageModel.Copy.unknown), systemImage: "questionmark.folder")
                         } actions: { CYStateActions {
-                            Button("action.back") { dismiss() }.buttonStyle(.bordered)
+                            Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         } }
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .loading, .error, nil:

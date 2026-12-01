@@ -186,8 +186,9 @@ struct ClubPageEndActions: View {
             .padding(.horizontal, CYSpacing.lg)
             .contentShape(Rectangle())
         }
-        // Borderless keeps each row its own tap target inside the host's single List row.
-        .buttonStyle(.borderless)
+        // Plain keeps each row its own tap target inside the host's single List row.
+        .buttonStyle(.plain)
+        .foregroundStyle(CYDS.Tone.danger)
         .accessibilityIdentifier(identifier)
     }
 }

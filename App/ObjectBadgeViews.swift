@@ -72,7 +72,7 @@ private enum ObjectBadgeWallColumns {
                         }
                     } actions: { CYStateActions {
                         Button("action.retry") { partialReloadToken += 1 }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("profile.badges.partial.retry")
                     } }
                     .accessibilityIdentifier("profile.badges.partial")

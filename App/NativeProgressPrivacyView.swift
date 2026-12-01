@@ -91,7 +91,7 @@ import SwiftUI
                     Label(copy.text("p31.channel.unavailable"), systemImage: "lock.shield")
                 } actions: { CYStateActions {
                     Button(copy.text("p31.channel.refresh")) { Task { await open() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
             }
         }

@@ -98,8 +98,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         let prompt = Text("club.tab.createPrompt")
                             .fixedSize(horizontal: false, vertical: true)
                         let create = ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.regular)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         if typeSize.isAccessibilitySize {
                             VStack(alignment: .leading, spacing: CYSpacing.sm) { prompt; create }
                         } else {
@@ -212,7 +211,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                     Label { Text("club.locality.unavailable").accessibilityIdentifier("club.home.locality.unavailable") } icon: { Image(systemName: "wifi.slash") }
                 } actions: { CYStateActions {
                     Button("action.retry") { Task { await loadLocality() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("club.home.locality.retry")
                 } }
             }
@@ -276,7 +275,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 Button { openedClubID = club.id } label: {
                     clubRowLabel(club, section: section, page: page)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .foregroundStyle(.primary)
                 .accessibilityIdentifier(identifier + ".\(club.id)")
                 .cyHeroSource(club.id, in: hero)
@@ -339,8 +338,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 } label: {
                     action == .join ? Text("club.action.join") : Text("club.action.apply")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                 .accessibilityLabel(Text(verbatim: joinSpokenLabel(club, action: action)))
                 .accessibilityIdentifier(section == .nearby ? identifier + ".join" : "club.card." + (action == .join ? "join" : "apply"))
             }

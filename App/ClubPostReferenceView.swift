@@ -46,7 +46,7 @@ import SwiftUI
                 }
             } else { referenceLabel }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .onAppear { sourceActive = true }
         .onDisappear { sourceActive = false }
     }

@@ -31,13 +31,12 @@ struct WalletEarningsEmptyNote: View {
             }
         } description: {
             EmptyView()
-        } actions: {
+        } actions: { CYStateActions {
             if rootTabSwitch.isAvailable {
                 Button { rootTabSwitch(.publish) } label: { Text("wallet.earnings.goPublish") }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("wallet.earnings.goPublish")
             }
-        }
+        } }
     }
 }

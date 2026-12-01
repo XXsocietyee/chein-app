@@ -42,7 +42,7 @@ import UIKit
                     Button("roam.poi.location.openSettings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("media.stamp.openSettings")
                     Button("action.back") { dismiss() }
                 } }
@@ -265,8 +265,7 @@ import UIKit
             }
             Section {
                 Button { dismiss() } label: { Text("roamSub.w208.stamp.done").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("roamSub.w208.stamp.done")
             }
         case .working:
@@ -312,8 +311,7 @@ import UIKit
             Button { requestCamera() } label: {
                 Label("media.stamp.capture", systemImage: "camera.fill").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .padding()
             .background(.bar)
             .accessibilityIdentifier("media.stamp.capture")

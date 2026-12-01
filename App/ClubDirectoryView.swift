@@ -28,17 +28,16 @@ struct ClubDirectoryView<Reader: ClubReading & ObservableObject>: View {
                                 Text("globalSearch.emptyQuery \(submittedName)")
                                 Text("club.emptyDirectoryHint")
                             }
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button {
                                 searchText = ""
                                 submittedName = ""
                             } label: {
                                 Text("club.directory.clearSearch")
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .accessibilityIdentifier("club.directory.clearSearch")
-                        }.listRowBackground(Color.clear)
+                        } }.listRowBackground(Color.clear)
                     } else if rows.isEmpty {
                         ContentUnavailableView {
                             Label { Text("club.tab.empty").accessibilityIdentifier("club.directory.empty") } icon: { Image(systemName: "person.3") }
@@ -203,7 +202,7 @@ private struct ClubDirectoryCard: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .foregroundStyle(.primary)
             .accessibilityIdentifier(identifier)
             if style == .discover {
@@ -222,14 +221,12 @@ private struct ClubDirectoryCard: View {
             Button(action: onOpen) {
                 Label("club.action.join", systemImage: "plus")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.cy(.secondary, .s, fullWidth: false))
             .fixedSize()
             .accessibilityIdentifier(identifier + ".join")
         case .apply:
             Button("club.action.apply", action: onOpen)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                 .fixedSize()
                 .accessibilityIdentifier(identifier + ".join")
         case .pending:

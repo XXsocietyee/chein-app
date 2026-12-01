@@ -111,7 +111,7 @@ extension NativeStepsHostView {
                 skipping = false
             }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
         .disabled(skipping)
         .accessibilityIdentifier("playkit.sensor.skip")
     }
@@ -177,12 +177,11 @@ extension NativeStepsHostView {
                 Button { Task { await stage.submitReviewed(); await refresh() } } label: {
                     Label("nativePlatform.steps.send", systemImage: "paperplane.fill")
                 }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .disabled(!advanced.isCurrent)
                     .accessibilityIdentifier("nativePlatform.steps.send")
                 Button("nativePlatform.cancel", role: .cancel) { stage.interrupt() }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, .s, fullWidth: false))
             } else if stage.phase == "unknown" {
                 Text("nativePlatform.steps.unknownBoundary")
                     .font(.footnote)
@@ -191,21 +190,19 @@ extension NativeStepsHostView {
                 Button { Task { await stage.retryExact(); await refresh() } } label: {
                     Label("nativePlatform.steps.retryExact", systemImage: "arrow.clockwise")
                 }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .disabled(!advanced.isCurrent)
                     .accessibilityIdentifier("nativePlatform.steps.retry")
             } else if ["reading", "signing", "submitting"].contains(stage.phase) {
                 // MP CTA while syncing: 同步中…
                 ProgressView { Text("playkit.walk.syncing") }.accessibilityLabel(Text("playkit.walk.syncing"))
                 Button("nativePlatform.cancel", role: .cancel) { stage.interrupt() }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, .s, fullWidth: false))
             } else {
                 Button { readTapped() } label: {
                     Label("nativePlatform.steps.read", systemImage: "figure.walk")
                 }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .disabled(!advanced.canInteract)
                     .accessibilityIdentifier("nativePlatform.steps.read")
                 if !stage.supported {
@@ -354,15 +351,13 @@ extension NativeStepsHostView {
                         .monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
                     Button("nativePlatform.reminder.cancel", role: .destructive) { stage.cancel() }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.destructive, .l, fullWidth: false))
                         .accessibilityIdentifier("nativePlatform.reminder.cancel")
                 } else {
                     Button { reviewed = stage.window } label: {
                         Label("playkit.window.subscribe", systemImage: "bell")
                     }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .disabled(stage.window == nil || stage.phase == "scheduling" || !active)
                         .accessibilityIdentifier("nativePlatform.reminder.enable")
                 }
@@ -384,7 +379,7 @@ extension NativeStepsHostView {
                 Button { Task { await refresh() } } label: {
                     Label("nativePlatform.reminder.refresh", systemImage: "arrow.clockwise")
                 }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .disabled(!active)
                     .accessibilityIdentifier("nativePlatform.reminder.refresh")
             } else {

@@ -92,8 +92,7 @@ import UIKit
                 Label("share.card.share", systemImage: "square.and.arrow.up")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .simultaneousGesture(TapGesture().onEnded { shareTick += 1 })
             .accessibilityIdentifier("share.card.share")
             if let link { shareLinkButton(link) }
@@ -114,8 +113,7 @@ import UIKit
             Label("share.card.shareLink", systemImage: "link")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
         .accessibilityIdentifier("share.card.shareLink")
     }
 

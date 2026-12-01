@@ -425,7 +425,7 @@ struct ClubCommunityFeedView: View {
                         Label(LocalizedStringKey(clubID == nil ? "club.community.feedFailed" : "club.community.postsFailed"), systemImage: "exclamationmark.triangle")
                     } actions: { CYStateActions {
                         Button("action.retry") { Task { await model.load(operation) } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("club.community.retry")
                     } }
                     .accessibilityIdentifier("club.community.notice")
@@ -569,7 +569,7 @@ struct ClubCommunityFeedView: View {
                 Label("club.community.signInToView", systemImage: "person.crop.circle")
             } actions: { CYStateActions {
                 Button("club.signIn", action: guestSignIn)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("club.community.signIn")
             } }
             .accessibilityIdentifier("club.community.signedOut")
@@ -699,7 +699,7 @@ struct ClubCommunityFeedView: View {
             }
         }
         // Several controls share one List row: each keeps its own hit area.
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
     }
     private func feedSource(_ item: ClubCommunityFeedItem, snapshot: ClubCommunitySnapshot) -> ClubCommunityFeedSource? {
         guard clubID == nil, !model.loading, !model.busy, model.context.feedSourceDestination != nil,
@@ -911,7 +911,7 @@ struct ClubCommunityPostTile: View {
                 }
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("club.community.post.\(post.id)")
         .task(id: identity) {
@@ -1040,7 +1040,7 @@ struct ClubCommunityPostDetailView: View {
                                     ),
                                     compactLabel: true
                                 )
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.plain)
                             }
                         }
                         .accessibilityIdentifier("club.community.detail.comment.\(comment.id)")
@@ -1162,7 +1162,7 @@ struct ClubCommunityComposer: View {
                         discardDraft()
                         dismiss()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .disabled(model.busy || uploading || imageBridge.isBusy || content.count > 300 || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && images.isEmpty))
                     .accessibilityIdentifier("club.community.reviewDraft")
                 }
@@ -1453,7 +1453,7 @@ struct ClubCommunityCommentsView: View {
                                 .disabled(model.busy || model.context.coordinator?.permitsInjectedWrites != true)
                             }
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("club.community.comment.\(comment.id)")
                     }

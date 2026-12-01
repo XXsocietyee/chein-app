@@ -138,7 +138,7 @@ struct RoamFinishReport: Equatable {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
         .disabled(report.record == nil)
         .accessibilityLabel(Text("u10.roamFinish.shareLabel"))
         .accessibilityIdentifier("roam.finishReport.share")
@@ -147,7 +147,7 @@ struct RoamFinishReport: Equatable {
         Button { dismiss() } label: {
             Text("action.done").fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
         }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .accessibilityHint(Text("u10.roamFinish.close"))
             .accessibilityIdentifier("roam.finishReport.close")
     }
@@ -331,7 +331,7 @@ struct RoamFinishReport: Equatable {
                             .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("roam.finishReport.collection")
                 }
                 NavigationLink { RoamHistoryView(reader: history) } label: {

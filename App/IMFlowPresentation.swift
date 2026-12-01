@@ -13,8 +13,7 @@ private struct IMFlowFormPresentation: ViewModifier {
 private struct IMFlowPrimaryActionPresentation: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
     }
 }
 

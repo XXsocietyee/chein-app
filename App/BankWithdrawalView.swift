@@ -162,8 +162,7 @@ import SwiftUI
             } label: {
                 Label("bank.withdrawal.review", systemImage: "checkmark.circle").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .disabled(busy || reader.scope == nil || adapter?.hasUnresolvedOutcome == true)
             .accessibilityIdentifier("bank.withdrawal.review")
             .accessibilityLabel(Text("bank.withdrawal.review"))

@@ -36,7 +36,7 @@ import UniformTypeIdentifiers
                 }
                 Section {
                     Button { model.dismissSheet() } label: { Text(verbatim: nativeWebhookLocalized("d7.webhook.done")).frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .accessibilityIdentifier("webhook.credential.clear")
                 }
             } else {
@@ -44,10 +44,10 @@ import UniformTypeIdentifiers
                     Label(nativeWebhookLocalized("d7.webhook.secret.gone"), systemImage: "key.horizontal")
                 } description: {
                     Text(verbatim: nativeWebhookLocalized("d7.webhook.secret.gone.message"))
-                } actions: {
+                } actions: { CYStateActions {
                     Button { model.dismissSheet() } label: { Text(verbatim: nativeWebhookLocalized("d7.webhook.close")) }
-                        .buttonStyle(.bordered).controlSize(.large)
-                }.listRowBackground(Color.clear)
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                } }.listRowBackground(Color.clear)
             }
         }
         .nativeChannelFlowPage()

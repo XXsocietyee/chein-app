@@ -53,7 +53,7 @@ import SwiftUI
                             Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
                         } actions: { CYStateActions {
                             Button(copy.text("p23.reload")) { reload() }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                                 .disabled(!coordinator.pins.isCurrent || phase != .active)
                                 .accessibilityLabel(Text(verbatim: copy.text("p23.reload")))
                         } }

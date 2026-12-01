@@ -31,8 +31,7 @@ extension EnvironmentValues {
             } label: {
                 Text(titleKey).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .accessibilityIdentifier("club.host.done.create")
         }
     }

@@ -34,11 +34,11 @@ import SwiftUI
                 case .failed:
                     ContentUnavailableView {
                         Label { Text("settingsNative.legal.loadFailed").accessibilityIdentifier("settingsNative.legal.error") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button { Task { await model.load(type: type, market: market) } } label: { Text("settingsNative.retry") }
-                            .buttonStyle(.bordered).controlSize(.large)
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .accessibilityIdentifier(SettingsLegalAgreementPage.retryAccessibilityIdentifier)
-                    }
+                    } }
                 case .loaded(.missing(let reason)):
                     ContentUnavailableView {
                         Label { Text("settingsNative.legal.missingTitle").accessibilityIdentifier("settingsNative.legal.missing") } icon: { Image(systemName: "doc.questionmark") }
@@ -54,11 +54,11 @@ import SwiftUI
                             Label { Text("settingsNative.legal.unknownTitle").accessibilityIdentifier("settingsNative.legal.unknown") } icon: { Image(systemName: "questionmark.circle") }
                         } description: {
                             Text(verbatim: SettingsLegalAgreementPage.unknownDisplay)
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button { Task { await model.load(type: type, market: market) } } label: { Text("settingsNative.retry") }
-                                .buttonStyle(.bordered).controlSize(.large)
+                                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                                 .accessibilityIdentifier(SettingsLegalAgreementPage.retryAccessibilityIdentifier)
-                        }
+                        } }
                     }
                 }
             }

@@ -409,8 +409,7 @@ struct JourneyLandingView: View {
                                 }
                                 .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .disabled(content.busy || content.claimDone)
                             .accessibilityIdentifier("journeyLanding.primary")
                             // Next round (motion): success when the claim lands, warning with the MP inline error.
@@ -794,7 +793,7 @@ struct JourneySeatsView: View {
                     Button { confirmStart = true } label: {
                         Label("mp.seats.goStart", systemImage: "flag.fill").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("journeySeats.start")
                 }
             }
@@ -957,8 +956,7 @@ private struct JourneyInviteSheet: View {
                 Button { sharing = JourneySharedLink(url: url) } label: {
                     Label("mp.seats.invite.send", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("journeySeats.invite.send")
             } else if let error = content.actionError {
                 MPInlineError(text: Text(verbatim: error))
@@ -973,7 +971,7 @@ private struct JourneyInviteSheet: View {
                 ShareLink(item: inviteImage, preview: SharePreview(Text("mp.seats.invite.fallbackTitle"), image: inviteImage)) {
                     Label("gap.team.saveInviteImage", systemImage: "photo").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered).controlSize(.large)
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("journeySeats.invite.saveImage")
             }
             Button("action.close") { dismiss() }.frame(minHeight: CYSpacing.minTouchTarget)

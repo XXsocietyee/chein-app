@@ -112,7 +112,7 @@ struct MemberReportProgressTimeView: View {
                         Text(message, tableName: "MemberReportProgress")
                     } actions: { CYStateActions {
                         Button { load(rendered) } label: { memberReportProgressText("report.retry") }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     } }
                     .accessibilityIdentifier("report.progress.error").listRowBackground(Color.clear)
                 }
@@ -122,7 +122,7 @@ struct MemberReportProgressTimeView: View {
                     Label { memberReportProgressText("report.signIn.title").accessibilityIdentifier("report.progress.signIn") } icon: { Image(systemName: "person.crop.circle") }
                 } actions: { CYStateActions {
                     Button { showsSignIn = true } label: { memberReportProgressText("report.signIn.action") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .accessibilityIdentifier("report.progress.signIn.action")
                 } }.listRowBackground(Color.clear)
             } else {

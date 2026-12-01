@@ -29,7 +29,7 @@ import UIKit
                         Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
                             .frame(maxWidth: codeSide, maxHeight: codeSide)
                             .padding(12)
-                            .background(Color.white)
+                            .cyQRQuietZone()
                             .accessibilityLabel(Text("groupCode.image", tableName: "ClubGroupCodeDisplay"))
                             .privacySensitive().accessibilityIdentifier("club.gov.groupCode")
                         // mp-club r3 pass 8 (MP club-game-code-sheet wxml:9-24): code card, then the session name, then save.
@@ -56,7 +56,7 @@ import UIKit
                             Button(action: onReissue) {
                                 Label("clubR8b.retry", systemImage: "arrow.clockwise").frame(minHeight: 44)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityLabel(Text("clubR3b.groupCode.reissue"))
                             .accessibilityIdentifier("club.groupCode.imageRetry")
                         }
@@ -70,8 +70,7 @@ import UIKit
                         Button(action: onReissue) {
                             Label("clubR3b.groupCode.reissue", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .accessibilityIdentifier("club.groupCode.reissue")
                     } else {
                         Text("club.gov.expiredCode.hint").font(.subheadline).foregroundStyle(.secondary)

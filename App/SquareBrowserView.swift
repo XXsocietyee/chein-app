@@ -71,7 +71,7 @@ import SwiftUI
                         Text("square.xcx.closedDetail")
                     } actions: { CYStateActions {
                         Button("square.retry") { gateScope = nil; Task { await loadGate(); await load(reset: true) } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("square.retry")
                     } }.listRowBackground(Color.clear)
                 }
@@ -114,7 +114,7 @@ import SwiftUI
                         // ADA 11-28 #12: the next page loads when the end of the feed scrolls into view (MP onReachBottom);
                         // the button stays for VoiceOver and Switch Control.
                         Button { Task { await load(reset: false) } } label: { Text("square.loadMore").frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, .m, fullWidth: false))
                             .accessibilityIdentifier("square.loadMore")
                             .onAppear { Task { await load(reset: false) } }
                     }
@@ -217,7 +217,7 @@ import SwiftUI
         } description: {
             if let message { Text(verbatim: message) }
         } actions: { CYStateActions {
-            if let retry { Button("square.retry", action: retry).buttonStyle(.bordered).accessibilityIdentifier("square.retry") }
+            if let retry { Button("square.retry", action: retry).buttonStyle(.cy(.secondary, .m, fullWidth: false)).accessibilityIdentifier("square.retry") }
         } }
     }
 

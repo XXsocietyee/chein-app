@@ -88,15 +88,13 @@ import SwiftUI
                         Text("welcome.events", tableName: "ClubMemberWelcome")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("club.welcome.events")
                     Button(action: close) {
                         Text("welcome.gotIt", tableName: "ClubMemberWelcome")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderless)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.text, .m, fullWidth: false))
                     .accessibilityIdentifier("club.welcome.close")
                 }
                 .padding(.horizontal)

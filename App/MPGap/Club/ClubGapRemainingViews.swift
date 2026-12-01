@@ -26,7 +26,7 @@ struct ClubGapPlayRecordPickerRow: View {
                     Button { self.selected = nil } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityHidden(true)
                 }
@@ -40,7 +40,7 @@ struct ClubGapPlayRecordPickerRow: View {
             } label: {
                 Label("club.postRef.pick", systemImage: "flag")
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.cy(.text, .s, fullWidth: false))
             .frame(minHeight: 44)
             .accessibilityIdentifier("club.community.postRef")
         }
@@ -135,13 +135,11 @@ public struct ClubGapActivityAndScanActions: View {
         HStack(spacing: 8) {
             if showsUndertake {
                 Button(ClubScanCopy.undertakeTitle, action: onTapUndertake)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
             }
             if showsScanVerify {
                 Button(ClubScanCopy.scanActionTitle, action: onTapScanVerify)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .buttonStyle(.cy(.primary, .s, fullWidth: false))
             }
         }
     }
@@ -158,11 +156,10 @@ struct ClubGapFollowAuthorButton: View {
             Label(isFollowing ? "social.following" : "social.editor.follow",
                   systemImage: isFollowing ? "checkmark" : "plus")
         }
-        .controlSize(.small)
         .disabled(isFollowing)
         .accessibilityIdentifier("club.community.follow")
         // Follow is prominent; the followed state is the quieter bordered button (Podcasts / Music follow buttons).
-        if isFollowing { button.buttonStyle(.bordered) } else { button.buttonStyle(.borderedProminent) }
+        if isFollowing { button.buttonStyle(.cy(.secondary, .s, fullWidth: false)) } else { button.buttonStyle(.cy(.primary, .s, fullWidth: false)) }
     }
 }
 
@@ -215,7 +212,7 @@ public struct ClubGapEventOpsExtrasSection: View {
                         Label(LocalizedStringKey(ClubEventOpsGapCopy.emptyTopicsTitle), systemImage: "sparkles")
                     } actions: { CYStateActions {
                         Button(LocalizedStringKey(ClubEventOpsGapCopy.publishTopicCTA), action: onTapPublishTopic)
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     } }
                 }
             }

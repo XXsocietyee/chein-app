@@ -138,7 +138,7 @@ extension EnvironmentValues {
                 else if let bytes = model.imageBytes, let image = qrBytesMemo.image(for: bytes) {
                     Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
                         .overlay { CouponQRLogoMark() }
-                        .padding(24).background(.white).accessibilityLabel("couponCode.image")
+                        .padding(24).cyQRQuietZone().accessibilityLabel("couponCode.image")
                         .frame(maxWidth: .infinity)
                 } else { CouponQRRenderFailed() }
                 // Source: 二维码 Ns 后自动刷新 under the code. Page model countdown: hidden or unknown is an em dash, a displayed 0 stays 0.
@@ -178,7 +178,7 @@ extension EnvironmentValues {
                 Label("couponCode.notMine", systemImage: "tray")
             } actions: { CYStateActions {
                 Button("couponCode.notMine.back") { dismiss() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("couponCode.notMine.back")
             } }
                 .accessibilityIdentifier("couponCode.notMine")
@@ -192,7 +192,7 @@ extension EnvironmentValues {
                     appearance.actionTask?.cancel()
                     appearance.actionTask = Task { await model.retry(permit: offer) }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .accessibilityIdentifier("couponCode.retry")
             } }
             .accessibilityIdentifier("couponCode.failed")
@@ -224,7 +224,7 @@ extension EnvironmentValues {
             } actions: { CYStateActions {
                 if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                     Button("mp.common.signIn", action: signIn)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .accessibilityIdentifier("couponCode.signIn")
                 }
             } }
@@ -284,7 +284,7 @@ extension CouponCodeView {
         if let image {
             Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
                 .overlay { CouponQRLogoMark() }
-                .padding(24).background(.white).accessibilityLabel("couponCode.image").accessibilityIdentifier("couponCode.qr")
+                .padding(24).cyQRQuietZone().accessibilityLabel("couponCode.image").accessibilityIdentifier("couponCode.qr")
         } else { CouponQRRenderFailed() }
     }
 }

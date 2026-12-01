@@ -145,7 +145,7 @@ import SwiftUI
             Label { Text(verbatim: title) } icon: { Image(systemName: symbol) }
             Spacer(minLength: 0)
             Button(action: clear) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle()) }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text("square.compose.clear \(title)"))
         }
     }
@@ -302,7 +302,7 @@ import SwiftUI
                         Text("square.workspace.draftDeleted.toast")
                         Spacer(minLength: 0)
                         Button { restore(pending) } label: { Text("square.compose.undo") }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, .s, fullWidth: false))
                             .accessibilityIdentifier("square.cloud.draft.undo")
                     }
                     .accessibilityIdentifier("square.cloud.draft.undoBar")
@@ -369,13 +369,13 @@ import SwiftUI
             Label { Text("square.compose.signInToPublish") } icon: { Image(systemName: "lock") }
         } description: {
             Text("square.compose.onceYouSignInYour")
-        } actions: {
+        } actions: { CYStateActions {
             if rootSignIn.isAvailable {
                 Button { signInFromSheet() } label: { Text("mp.common.signIn") }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("square.cloud.signIn")
             }
-        }
+        } }
     }
 
     /// Closes the composer sheet, then opens the root sign-in sheet once the dismissal finished (as `TicketPassSheet`).

@@ -85,7 +85,7 @@ public struct ClubGapCoopPoolSection: View {
                 Text(verbatim: reason)
             } actions: { CYStateActions {
                 Button(action: onRetry) { Text("messaging.retry") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("club.coopPool.retry")
             } }
         case .ready(let items):
@@ -125,15 +125,13 @@ public struct ClubGapCoopPoolSection: View {
                                     applyMessage = ""
                                     applyingItem = item
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
+                                .buttonStyle(.cy(.primary, .s, fullWidth: false))
                                 .disabled(isBusy)
                             } else if let applyID = item.applyID {
                                 Button(ClubCoopPoolCopy.viewApplicationButton) {
                                     onOpenApplication(applyID)
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
+                                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                             }
                         }
                     }
@@ -205,7 +203,7 @@ public struct ClubGapMemberAvatarStrip: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("club.detail.memberStrip.\(item.id)")
             }
             let overflow = max(0, totalCount - min(avatars.count, 4))
@@ -221,7 +219,7 @@ public struct ClubGapMemberAvatarStrip: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text("club.strip.all \(totalCount)"))
                 .accessibilityIdentifier("club.detail.memberStrip.more")
             }

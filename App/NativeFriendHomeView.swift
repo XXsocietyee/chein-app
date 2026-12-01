@@ -167,7 +167,7 @@ import SwiftUI
                             if review.state == .pending {
                                 if !stacked { Spacer(minLength: 0) }
                                 Button { flow.reviewCancellation(review) } label: { text("friend.withdraw") }
-                                    .buttonStyle(.borderless)
+                                    .buttonStyle(.cy(.text, .s, fullWidth: false))
                                     .disabled(!flow.canWrite)
                             }
                         }
@@ -184,7 +184,7 @@ import SwiftUI
                         Button { addingFriend = true } label: {
                             Label { Text("friend.new", tableName: "NativeFriend") } icon: { Image(systemName: "person.badge.plus") }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .disabled(!flow.canWrite)
                     } }
                 }
@@ -306,8 +306,7 @@ import SwiftUI
                                 Label(localized("friend.confirmContinue"), systemImage: "checkmark.circle")
                                     .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .disabled(!flow.canWrite)
                             .accessibilityIdentifier("friend.confirmContinue")
                         }
@@ -357,7 +356,7 @@ import SwiftUI
                 Button { Task { await model.openConversation(item) } } label: {
                     row(item).contentShape(Rectangle())
                 }
-                    .buttonStyle(.borderless).foregroundStyle(.primary)
+                    .buttonStyle(.plain)
                     .disabled(flow.busy).accessibilityIdentifier("friend.chat.\(item.peerID)")
                 if let metadataFactory {
                     Button { model.openMetadata(item,using:metadataFactory) } label: {
@@ -366,7 +365,7 @@ import SwiftUI
                             .contentShape(Rectangle())
                             .accessibilityLabel(Text("friendMeta.title", tableName: "NativeFriendMetadata"))
                     }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .disabled(flow.busy).accessibilityIdentifier("friendMeta.entry.\(item.peerID)")
                 }
             }
@@ -410,7 +409,7 @@ import SwiftUI
     }
     private func action(_ key: String, _ kind: NativeFriendAction, _ item: NativeFriendItem) -> some View {
         return Button { flow.reviewAction(kind, item: item) } label: { Text(verbatim: localized(key)) }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
         .tint(kind == .reject ? Color.red : (kind == .accept ? CYColor.brand : Color.secondary))
         .disabled(!flow.canWrite)
         .accessibilityIdentifier("friend.\(kind.rawValue).\(item.peerID)")

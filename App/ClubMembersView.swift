@@ -191,14 +191,14 @@ struct ClubMembersView<Reader: ClubReading & ObservableObject>: View {
                 memberIdentity(member, directory: directory)
                 reportButton(member, directory: directory)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
         } else {
             HStack(alignment: .center, spacing: CYSpacing.sm) {
                 memberIdentity(member, directory: directory)
                 Spacer(minLength: 0)
                 reportButton(member, directory: directory)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
         }
     }
     @ViewBuilder private func memberIdentity(_ member: ClubMember, directory: ClubMemberDirectory) -> some View {

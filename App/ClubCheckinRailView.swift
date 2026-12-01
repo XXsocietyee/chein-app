@@ -33,7 +33,7 @@ struct ClubCheckinRailView: View {
                     } label: {
                         Text(LocalizedStringKey(stateKind == .error && onReload != nil ? "clubR3b.checkin.reload" : "clubR3b.checkin.back"))
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("club.checkin.state.action")
                 } }
             }

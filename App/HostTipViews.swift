@@ -181,8 +181,7 @@ struct HostTipPlayerScreen: View {
                 HStack(spacing: CYSpacing.sm) {
                     ForEach(shortcuts, id: \.self) { value in
                         Button(action: { amount = value }) { Text(verbatim: value) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .accessibilityIdentifier("hostTip.player.amount.\(value)")
                     }
                 }

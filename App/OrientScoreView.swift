@@ -448,7 +448,7 @@ import QuestifyCore
                     .accessibilityElement(children: .combine)
                     Spacer(minLength: 8)
                     Button("orientScore.choose.view") { onChoose(round.sessionID) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("orientScore.choose.\(round.sessionID)")
                 }
             }

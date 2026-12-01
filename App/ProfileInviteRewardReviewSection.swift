@@ -46,7 +46,7 @@ import SwiftUI
             if review.ledgerState != .complete {
                 Label("profile.inviteRewards.incomplete", systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("profile.inviteRewards.incomplete")
-                Button("profile.inviteRewards.reload", action: reload).disabled(isLoading).buttonStyle(.borderless)
+                Button("profile.inviteRewards.reload", action: reload).disabled(isLoading).buttonStyle(.cy(.text, .s, fullWidth: false))
                     .accessibilityIdentifier("profile.inviteRewards.reload")
             }
             Text("profile.inviteRewards.monthScope").font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

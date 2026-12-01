@@ -100,7 +100,7 @@ import UniformTypeIdentifiers
                                     .frame(minHeight: 44, alignment: .leading)
                                     .contentShape(.rect)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
                             .accessibilityLabel(Text("a11y.label.removeImage \(mediaPosition(item))"))
                         }.accessibilityIdentifier("squareWorkspace.media.\(item.id)")
                     }
@@ -162,7 +162,7 @@ import UniformTypeIdentifiers
                             Button { run { let resumed = try await coordinator.resume(entry); draft = resumed; lane = entry.lane; coordinator.cancelReview() } } label: {
                                 Text("squareWorkspace.resume").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.plain)
                                 .accessibilityIdentifier("squareWorkspace.resume.\(entry.id)")
                             Button(role: .destructive) {
                                 run {
@@ -172,7 +172,7 @@ import UniformTypeIdentifiers
                             } label: {
                                 Text("squareWorkspace.discard").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                                .buttonStyle(.borderless).disabled(entry.pending)
+                                .buttonStyle(.plain).disabled(entry.pending)
                                 .accessibilityIdentifier("squareWorkspace.discard.\(entry.id)")
                         }
                     }
@@ -186,16 +186,16 @@ import UniformTypeIdentifiers
                             Button { run { draft = try post.editableDraft(); lane = .communityV1 } } label: {
                                 Text("squareWorkspace.resume").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             Button { readHistory(postID: post.id) } label: {
                                 Text("squareWorkspace.revisions").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                                 .accessibilityIdentifier("squareWorkspace.revisions.\(post.id)")
                             Button(role: .destructive) { locationReview = post } label: {
                                 Text("squareWorkspace.withdrawLocation").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
                         }
                     }
                     if coordinator.hasMore { CYLoadMoreRow("squareWorkspace.more", isLoading: coordinator.busy) { run { try await coordinator.loadServer(more: true) } } }

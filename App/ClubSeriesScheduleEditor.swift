@@ -73,7 +73,7 @@ import SwiftUI
                                 }
                                     .accessibilityIdentifier("club.schedule.customDate." + item.id.uuidString)
                                 Button(role: .destructive) { pendingRemoval = item } label: { Image(systemName: "minus.circle"); Text("club.schedule.remove") }
-                                    .disabled(schedule.customDates.count <= 1).buttonStyle(.borderless)
+                                    .disabled(schedule.customDates.count <= 1).buttonStyle(.cy(.destructive, .s, fullWidth: false))
                                     .accessibilityLabel(ClubSeriesScheduleRemovalCopy.rowLabel(position: index + 1, day: item.day, locale: locale))
                             }
                         }

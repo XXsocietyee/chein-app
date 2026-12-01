@@ -240,7 +240,7 @@ private struct MessagingConversationListView: View {
     @ViewBuilder private func emptyState(title: LocalizedStringKey, identifier: String, tab: MessagingSegment? = nil) -> some View {
         ContentUnavailableView {
             Label(title, systemImage: "bubble.left.and.bubble.right")
-        } actions: {
+        } actions: { CYStateActions {
             // P032: only a successfully loaded, genuinely empty direct-message list
             // offers Square. Search misses, errors and missing grants do not.
             if tab == .direct || tab == .all, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -256,11 +256,10 @@ private struct MessagingConversationListView: View {
                     if let emptyFeedAction { emptyFeedAction(); return }
                     showsSquare = true
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("messaging.list.emptySquare")
             }
-        }
+        } }
         .accessibilityIdentifier(identifier)
     }
     @ViewBuilder private func rowActions(for conversation: MessagingConversation) -> some View {

@@ -360,7 +360,7 @@ import MapKit
                 Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up")
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityIdentifier("nativeR2.city.finish.medal.share.\(medal.id)")
         }
         .padding(.vertical, 2)

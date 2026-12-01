@@ -67,7 +67,7 @@ import ImageIO
                         Text("preview.clear", tableName: "NativeChannelAttachmentPreview")
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity)
-                    }.buttonStyle(.bordered).controlSize(.large).accessibilityIdentifier("attachmentPreview.clear")
+                    }.buttonStyle(.cy(.secondary, .l, fullWidth: false)).accessibilityIdentifier("attachmentPreview.clear")
                 }
             }.cyText(.body).padding()
         }.nativeChannelScreen().privacySensitive()

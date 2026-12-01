@@ -65,8 +65,7 @@ import SwiftUI
                     Button { adding = true } label: {
                         Text("addTitleLong", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .disabled(!facts.canAdd)
                     .accessibilityIdentifier("invoice.title.add")
                     .padding()
@@ -110,7 +109,7 @@ import SwiftUI
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 // a11y-dt r3: a space between the verb and the title, so English reads "Delete Acme Ltd", not "DeleteAcme Ltd".
                 .accessibilityLabel(Text(verbatim: invoiceString("delete") + " " + name))
                 .accessibilityIdentifier("invoice.title.delete.\(title.id)")

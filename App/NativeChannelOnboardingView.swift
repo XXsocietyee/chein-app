@@ -17,7 +17,7 @@ import SwiftUI
                     Label("d7.channelOnboarding.unavailable", systemImage: "list.bullet.clipboard")
                 } actions: { CYStateActions {
                     Button("d7.channelOnboarding.skip") { welcomeVisit.wrappedValue = true }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .disabled(!parentRouteIsActive() || !channels.isCurrent)
                 } }
             }
@@ -121,7 +121,7 @@ import SwiftUI
                         Label("d7.channelOnboarding.expired", systemImage: "lock.shield")
                     } actions: { CYStateActions {
                         Button("messaging.refresh") { Task { await flow.refresh() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("channelOnboarding.expired.refresh")
                     } }
                 }
@@ -159,7 +159,7 @@ import SwiftUI
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .disabled(!flow.canPrepare)
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)

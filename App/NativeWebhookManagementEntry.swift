@@ -315,7 +315,7 @@ enum NativeWebhookSheet: String, Identifiable {
                     Section { Text(message).fixedSize(horizontal: false, vertical: true) }
                 }
                 Section {
-                    Button(nativeWebhookLocalized("d7.webhook.confirm.submit")) { Task { await model.confirm(confirmation.id) } }.buttonStyle(.borderedProminent).controlSize(.large)
+                    Button(nativeWebhookLocalized("d7.webhook.confirm.submit")) { Task { await model.confirm(confirmation.id) } }.buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .disabled(!model.available || model.coordinator?.busy == true)
                         .accessibilityIdentifier("webhook.confirm.submit")
                     Button(nativeWebhookLocalized("d7.webhook.cancel"), role: .cancel) { model.dismissSheet() }
@@ -363,7 +363,7 @@ enum NativeWebhookSheet: String, Identifiable {
                         model.coordinator?.prepareRecovery(url: pending.redactedFields.contains("url") ? originalURL : nil,
                             avatarURL: pending.redactedFields.contains("avatar_url") ? originalAvatarURL : nil)
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .disabled(!model.available || model.coordinator?.busy == true || pending.binding != model.coordinator?.context?.binding
                         || (pending.redactedFields.contains("url") && originalURL.isEmpty)
                         || (pending.redactedFields.contains("avatar_url") && originalAvatarURL.isEmpty))

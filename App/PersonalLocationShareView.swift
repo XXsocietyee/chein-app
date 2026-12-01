@@ -95,11 +95,13 @@ import SwiftUI
                                 Text(localized("personalLocationShare.retryStop"))
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                             }
+                            .foregroundStyle(CYDS.Tone.danger)
                         } else {
                             Button(role: .destructive) { Task { await coordinator.stop(requestKey: record.id) } } label: {
                                 Text(localized("personalLocationShare.stop"))
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                             }
+                            .foregroundStyle(CYDS.Tone.danger)
                         }
                     }.accessibilityElement(children: .contain)
                 }
@@ -128,6 +130,7 @@ import SwiftUI
                                 Text(localized("personalLocationShare.stopGrant"))
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                             }
+                            .foregroundStyle(CYDS.Tone.danger)
                         }
                     }
                 }
@@ -156,7 +159,7 @@ import SwiftUI
             }
         }
         // Native Form/navigation preserve safe areas and Dynamic Type; no fixed-height content cards.
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .cyHeroScreen()
         .task(id: recipientId) {
             if let recipientId { await coordinator.prepare(recipientId: recipientId) }

@@ -26,7 +26,7 @@ import SwiftUI
                     Label { Text("listError", tableName: "ClubBadge") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button("action.reload") { model.perform { await $0.refresh() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }.listRowBackground(Color.clear)
             }
         }
@@ -92,7 +92,7 @@ import SwiftUI
                     Label { Text("listError", tableName: "ClubBadge") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button { model.perform { await $0.refresh() } } label: { Text("retry", tableName: "ClubBadge") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
             case .loading:
                 EmptyView()
@@ -172,8 +172,7 @@ import SwiftUI
                 } label: {
                     Label { Text("grant", tableName: "ClubBadge") } icon: { Image(systemName: "person.badge.plus") }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                 // CLB-badges-10: MP aria-label 把 X 颁给成员.
                 .accessibilityLabel(Text("clubR3b.badges.grantA11y \(shownName(badge) ?? badge.badgeCode)"))
             }

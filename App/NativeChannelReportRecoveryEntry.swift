@@ -16,7 +16,7 @@ import SwiftUI
                     Label { Text("directory.unavailable", tableName: "NativeChannelReport") } icon: { Image(systemName: "lock.shield") }
                 } actions: { CYStateActions {
                     Button { reopen() } label: { Text("messaging.retry") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .disabled(scenePhase != .active)
                         .accessibilityIdentifier("channel.reportRecovery.reopen")
                 } }

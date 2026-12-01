@@ -93,7 +93,7 @@ extension EnvironmentValues {
                             if model.collection == nil {
                                 CYStateActions {
                                     Button("objects.retry") { Task { await model.load(category: model.category, reader: reader) } }
-                                        .buttonStyle(.bordered)
+                                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                                 }
                             }
                         }
@@ -193,7 +193,7 @@ extension EnvironmentValues {
                             Text("\(frame + 1) / \(card.frames.count)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(Int(frame + 1)) \(Int(card.frames.count))"))
                             Spacer()
                             Button("objects.next") { move(1) }.accessibilityIdentifier("objects.frame.next")
-                        }.buttonStyle(.bordered).frame(minHeight: 44)
+                        }.buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: 44)
                     }
                     if !card.caption.isEmpty { Text(verbatim: card.caption) }
                 }

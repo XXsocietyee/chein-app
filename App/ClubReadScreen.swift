@@ -91,7 +91,7 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                 } actions: { CYStateActions {
                     if rootTabSwitch.isAvailable {
                         Button("settings.title") { rootTabSwitch(.mine) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier(accessibilityPrefix + ".openSettings")
                     }
                 } }
@@ -133,7 +133,7 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                 }
             } actions: { CYStateActions {
                 Button("action.back") { dismiss() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier(accessibilityPrefix + ".back")
             } }
         } else {
@@ -167,7 +167,7 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
         } actions: { CYStateActions {
             if let actionTitle, let action {
                 Button(action: action) { Text(actionTitle) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier(actionID)
             }
         } }

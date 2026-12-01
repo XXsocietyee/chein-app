@@ -95,8 +95,7 @@ import SwiftUI
         } actions: { CYStateActions {
             if let signIn {
                 Button("mp.common.signIn", action: signIn)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("club.publicRoster.signIn")
             }
         } }

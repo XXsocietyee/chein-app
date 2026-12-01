@@ -61,9 +61,9 @@ import SwiftUI
                     if let route = roster.correctionRoute(memberID: member.id, bucket: selected, context: context,
                                                           snapshotGeneration: snapshotGeneration, namespace: namespace) {
                         Button { openCorrection(route) } label: { correctionLabel(route.arrived) }
-                            .buttonStyle(.borderless).accessibilityIdentifier("club.roster.correct.\(member.id)")
+                            .buttonStyle(.plain).accessibilityIdentifier("club.roster.correct.\(member.id)")
                     } else if let arrived = ClubOpsEventAttendance.arrivedTarget(selected), roster.correctionOperable == false {
-                        Button {} label: { correctionLabel(arrived) }.buttonStyle(.borderless).disabled(true)
+                        Button {} label: { correctionLabel(arrived) }.buttonStyle(.plain).disabled(true)
                             .accessibilityIdentifier("club.roster.correct.\(member.id)")
                         Text("clubOpsEvent.roster.closed", tableName: "ClubOpsEvent").cyText(.meta).foregroundStyle(.secondary)
                     } else if selected != .waitlist && member.correctionVersion == nil {

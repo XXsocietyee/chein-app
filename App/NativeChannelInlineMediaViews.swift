@@ -44,7 +44,7 @@ import ImageIO
                     Label("channel.image.show", systemImage: "photo")
                         .frame(maxWidth: .infinity, minHeight: placeholderHeight)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .disabled(!live || !flow.enabled)
                 .accessibilityHint(Text("channel.image.show.hint"))
                 .accessibilityIdentifier("attachmentPreview.load")
@@ -164,7 +164,7 @@ import ImageIO
                             .contentTransition(.symbolEffect(.replace))
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .disabled(!canPlay)
                     .accessibilityLabel(Text(LocalizedStringKey(playing || loading ? "d7.imVoice.stop" : "d7.imVoice.play")))
                     .accessibilityIdentifier("channel.voice.toggle")

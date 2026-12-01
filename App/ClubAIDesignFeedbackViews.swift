@@ -63,8 +63,7 @@ import UIKit
                     if !reduceMotion { CYHaptics.selection.play() }
                     idea = replacement
                 } label: { Label(chip.text, systemImage: "sparkles") }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                 .disabled(permit == nil || scenePhase != .active)
                 .accessibilityIdentifier("club.aiFeedback.idea." + chip.rawValue)
                 .accessibilityLabel(Text(verbatim: chip.text))

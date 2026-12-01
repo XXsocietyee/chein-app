@@ -62,7 +62,7 @@ import SwiftUI
                 Link(destination: url) {
                     Image(systemName: "phone").imageScale(.medium)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text("clubOpsEvent.roster.call"))
                 .accessibilityIdentifier("clubOpsEvent.roster.call.\(member.id)")
             }
@@ -73,8 +73,7 @@ import SwiftUI
                 } label: {
                     Text(LocalizedStringKey(selected == .arrived ? "clubOpsEvent.roster.markAbsent" : "clubOpsEvent.roster.markArrived"), tableName: "ClubOpsEvent")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                 .fixedSize()
                 .disabled(roster.correctionOperable == false)
                 .accessibilityIdentifier("clubOpsEvent.roster.correct.\(member.id)")

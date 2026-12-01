@@ -100,7 +100,7 @@ import SwiftUI
                         Text(emptyDescription)
                     } actions: { CYStateActions {
                         Button { clearSearch() } label: { Text("search.clear", tableName: "NativeChannelMessage") }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("ncm47.search.clear")
                     } }
                     .listRowBackground(Color.clear)
@@ -122,7 +122,7 @@ import SwiftUI
                         Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
                     } actions: { CYStateActions {
                         Button("messaging.retry") { search() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     } }
                     .disabled(!model.isCurrent || model.loading || phase != .active)
                 }

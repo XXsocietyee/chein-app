@@ -251,7 +251,7 @@ import UIKit
                     Button(LocalizedStringKey(kind == .casePicture ? "profile.case.removeNew" : "profile.contactQR.discardNew"), role: .destructive) {
                         model.discardMedia(id: item.id)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.destructive, .s, fullWidth: false))
                     .disabled(model.busy || model.coordinator.isLocked)
                 }
                 .accessibilityElement(children: .contain)
@@ -313,7 +313,7 @@ import UIKit
                 Text("pages.crop.openFailed.reason")
             } actions: { CYStateActions {
                 Button("action.cancel", action: cancel)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
             } }
             .accessibilityIdentifier("profile.avatar.crop.failed")
         }

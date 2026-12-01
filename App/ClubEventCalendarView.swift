@@ -99,7 +99,7 @@ import SwiftUI
                     Label { Text(LocalizedStringKey(failure.localizationKey)) } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button { refresh() } label: { Text("action.retry") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .disabled(model.loading)
                 } }
                 .accessibilityIdentifier("club.calendar.error").listRowBackground(Color.clear)
@@ -167,7 +167,7 @@ import SwiftUI
         Section {
             HStack {
                 Button { shift(-1) } label: { Image(systemName: "chevron.left") }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .frame(minWidth: 44, minHeight: 44)
                     .disabled(month.shifted(by: -1) == nil)
                     .accessibilityLabel("club.calendar.previous")
@@ -182,7 +182,7 @@ import SwiftUI
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Button { shift(1) } label: { Image(systemName: "chevron.forward") }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .frame(minWidth: 44, minHeight: 44)
                     .disabled(month.shifted(by: 1) == nil)
                     .accessibilityLabel("club.calendar.next")
@@ -232,7 +232,7 @@ import SwiftUI
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .accessibilityLabel(Text(verbatim: spokenDay(cell.day) + ", ") + Text("club.calendar.dayCount \(cell.events.count)"))
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("club.calendar.day.\(cell.day.id)")
@@ -342,7 +342,7 @@ import SwiftUI
     @ViewBuilder private func reportButton(_ topicID: Int) -> some View {
         if ClubActivityReportExposure.playerEntryVisible, let source = reportSource(topicID) {
             Button { openReport(source) } label: { Label("club.activityReport.action", systemImage: "flag") }
-                .buttonStyle(.borderless).accessibilityIdentifier("club.activityReport.open.\(topicID)")
+                .buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("club.activityReport.open.\(topicID)")
         }
     }
     private func openReport(_ source: ClubActivityReportSource) {

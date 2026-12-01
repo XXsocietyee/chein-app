@@ -58,8 +58,7 @@ import SwiftUI
                 }
                 if let groupCode {
                     Button("club.activity.groupCode") { groupCode(row.id) }
-                        .buttonStyle(.bordered)  // CLB-r10-nat-detail-09: system button, not a custom pill
-                        .controlSize(.small)
+                        .buttonStyle(.cy(.secondary, .s, fullWidth: false))  // CLB-r10-nat-detail-09: system button, not a custom pill
                         .accessibilityIdentifier("club.activity.groupCode.\(row.id)")
                 }
             }
@@ -110,7 +109,7 @@ import SwiftUI
                         } actions: { CYStateActions {
                             if let onPublish {
                                 Button("club.detail.events.publish", action: onPublish)
-                                    .buttonStyle(.borderedProminent)
+                                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                                     .accessibilityIdentifier("club.detail.events.emptyPublish")
                             }
                         } }
@@ -195,8 +194,7 @@ import SwiftUI
                     SessionTopicDetailView(id: target.topicID, session: session)
                     if !session.clubIdentity.isSignedIn, let onSignIn {
                         Button(action: onSignIn) { Text("club.signIn").frame(maxWidth: .infinity) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .padding()
                             .accessibilityIdentifier("club.publicTopics.detail.signIn")
                     }
@@ -281,10 +279,10 @@ import SwiftUI
             } actions: { CYStateActions {
                 if issue.needsSignIn, let onSignIn {
                     Button(action: onSignIn) { Text("club.signIn") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                 } else {
                     Button { Task { await refresh() } } label: { Text("action.reload") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("club.publicTopics.retry")
                 }
             } }

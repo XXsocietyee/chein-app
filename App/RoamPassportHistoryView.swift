@@ -23,7 +23,7 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
         } actions: { CYStateActions {
             if let signIn {
                 Button("mp.common.signIn", action: signIn)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("roam.serverHistory.signIn")
             }
         } }

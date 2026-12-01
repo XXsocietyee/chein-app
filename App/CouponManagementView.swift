@@ -53,7 +53,7 @@ import SwiftUI
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .accessibilityIdentifier("couponManagement.signIn")
                     }
                 } }
@@ -63,12 +63,11 @@ import SwiftUI
             else if model.core.issue == .forbidden, model.core.rows.isEmpty, !model.core.loading, !model.working {
                 ContentUnavailableView {
                     Label("couponManagement.denied", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button(denyAction.title, action: denyAction.action)
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .accessibilityIdentifier("couponManagement" + (isMerchantMember ? ".denied.back" : ".denied.apply"))
-                }
+                } }
                 .accessibilityIdentifier("couponManagement.denied")
             }
             else {
@@ -382,16 +381,14 @@ private struct CouponManagementDetailItem: Identifiable {
                         } label: {
                             Text("couponManagement.cancel").frame(maxWidth: isAX ? .infinity : nil)
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .disabled(model.working)
 
                         if page.publishGranted, page.editingID == nil {
                             Button { model.run { await model.core.preparePublish() } } label: {
                                 Text("couponManagement.reviewPublish").frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .disabled(model.working || !page.showsPublishAction)
                             .accessibilityIdentifier("couponManagement.publish.review")
                         }

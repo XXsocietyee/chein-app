@@ -69,7 +69,7 @@ import SwiftUI
                     label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                     .accessibilityLabel("club.calendar.next").disabled(month.shifted(by: 1) == nil)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             if model.loading { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
             if model.failureKey == key, let failure = model.failure {
                 Text(LocalizedStringKey(failure.localizationKey))

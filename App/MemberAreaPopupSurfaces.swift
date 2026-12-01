@@ -617,7 +617,7 @@ struct MemberMerchantNPCChatSheet<Content: View>: View {
                             Text(verbatim: appLocalized("memberPopup.merchantNPCChatSheet.1", locale: locale))
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("merchant.npcChat.export")
                     }
                     if onClear != nil {
@@ -627,7 +627,7 @@ struct MemberMerchantNPCChatSheet<Content: View>: View {
                             Text(verbatim: appLocalized("memberPopup.merchantNPCChatSheet.2", locale: locale))
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.cy(.destructive, .s, fullWidth: false))
                         .accessibilityIdentifier("merchant.npcChat.clear")
                     }
                 }
@@ -928,8 +928,7 @@ struct MemberConfirmSheet: View {
                 } label: {
                     Text(verbatim: confirmTitle).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .disabled(confirmDisabled)
                 .memberOptionalIdentifier(confirmIdentifier)
                 Button {
@@ -941,8 +940,7 @@ struct MemberConfirmSheet: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .memberOptionalIdentifier(cancelIdentifier)
             }
             .padding(.horizontal, 16)

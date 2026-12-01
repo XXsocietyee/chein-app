@@ -120,13 +120,12 @@ import UIKit
                         Label {
                             Text(LocalizedStringKey(key)).accessibilityIdentifier("settingsNative.sound.error")
                         } icon: { Image(systemName: "exclamationmark.triangle") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("settingsNative.retry") { Task { await model.load() } }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .disabled(model.state.isBusy)
                             .accessibilityIdentifier("settingsNative.sound.retry")
-                    }
+                    } }
                     .listRowBackground(Color.clear)
                 } else {
                     Section {

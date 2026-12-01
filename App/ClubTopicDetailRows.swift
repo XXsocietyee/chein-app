@@ -56,7 +56,7 @@ struct ClubTopicCustomerRow: View {
                 Button { openURL(callURL) } label: {
                     Image(systemName: "phone").frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityHidden(true)
             }
             if !dynamicTypeSize.isAccessibilitySize { status }
@@ -134,7 +134,7 @@ struct ClubTopicQuickActionRow: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .accessibilityIdentifier("club.topic.quick." + item.id)
             }
         }
@@ -210,14 +210,13 @@ struct ClubTopicCustomersEmpty: View {
                 Label("club.topic.customers.filteredEmpty", systemImage: "line.3.horizontal.decrease.circle")
             } description: {
                 Text("club.topic.customers.filteredEmptyHint")
-            } actions: {
+            } actions: { CYStateActions {
                 if let onClearFilter {
                     Button("club.topic.customers.clearFilter", action: onClearFilter)
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityIdentifier("club.topic.customers.clearFilter")
                 }
-            }
+            } }
             .accessibilityIdentifier("club.topic.customers.empty")
         } else {
             ContentUnavailableView {

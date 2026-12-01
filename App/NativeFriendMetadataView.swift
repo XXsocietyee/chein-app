@@ -146,7 +146,7 @@ import SwiftUI
                                         .contentShape(Rectangle())
                                         .accessibilityLabel(Text("friendMeta.rename", tableName: "NativeFriendMetadata"))
                                 }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.plain)
                                 .disabled(!flow.canManageGroups)
                             }
                         }

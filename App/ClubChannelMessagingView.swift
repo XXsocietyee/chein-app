@@ -282,8 +282,7 @@ public struct ClubChannelMessagingView: View {
                         refreshDirectoryProjection()
                     }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                 .accessibilityIdentifier("club.channel.moderation.retryButton")
             }
             Button {
@@ -293,7 +292,7 @@ public struct ClubChannelMessagingView: View {
                     .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .font(.footnote)
         }
         .padding(.horizontal)
@@ -362,8 +361,7 @@ public struct ClubChannelMessagingView: View {
             Text(copy("查看公约", "Review rules"))
                 .frame(maxWidth: horizontal ? nil : .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.regular)
+        .buttonStyle(.cy(.primary, .m, fullWidth: false))
         .accessibilityIdentifier("club.channel.rulesGate.review")
         if horizontal {
             HStack(spacing: CYSpacing.sm) { label; Spacer(minLength: CYSpacing.sm); button }
@@ -406,7 +404,7 @@ public struct ClubChannelMessagingView: View {
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(copy("频道列表", "Channel list"))
                 .accessibilityIdentifier("club.channel.backToList")
             }
@@ -595,7 +593,7 @@ public struct ClubChannelMessagingView: View {
                                         .frame(maxWidth: .infinity)
                                     .frame(minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.plain)
                             }
 
                             if burstGroups.isEmpty {
@@ -653,8 +651,7 @@ public struct ClubChannelMessagingView: View {
                         )
                         .font(.subheadline.weight(.semibold))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .frame(minHeight: 44)
                     .padding(.bottom, 10)
                 }
@@ -745,7 +742,7 @@ public struct ClubChannelMessagingView: View {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
                     .accessibilityLabel(copy("取消回复", "Cancel reply"))
@@ -791,7 +788,7 @@ public struct ClubChannelMessagingView: View {
                             .font(.title)
                             .frame(minWidth: 44, minHeight: 44)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel(copy("发送", "Send"))
                     .disabled(composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -1091,7 +1088,7 @@ private struct ChannelBurstGroupCard: View {
                                                 onRetrySend(cid)
                                             }
                                             .font(.caption.weight(.semibold))
-                                            .buttonStyle(.borderless)
+                                            .buttonStyle(.plain)
                                             .frame(minHeight: CYSpacing.minTouchTarget)
                                             .contentShape(Rectangle())
                                         }
@@ -1314,7 +1311,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                         unbanNote = ""
                                         pendingUnban = ban
                                     }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                                     .disabled(ban.platformOnly)
                                 }
                             }
@@ -1507,7 +1504,7 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
                     Text(verbatim: message)
                 } actions: { CYStateActions {
                     Button(retryText) { reloadRevision &+= 1 }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("club.channels.error")

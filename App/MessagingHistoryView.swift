@@ -184,8 +184,7 @@ struct MessagingHistoryView: View {
                     // This is the one primary action on the closed screen. Retry stays secondary.
                     if issue.titleKey == "messaging.closed" {
                         Button("im.chat.returnToList") { dismissHistory() }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .accessibilityIdentifier("im.chat.returnToList")
                     }
                 }
@@ -394,7 +393,7 @@ struct MessagingHistoryView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .accessibilityIdentifier("messaging.history.earlier")
                         }
                     }
@@ -1066,19 +1065,17 @@ private struct ChatHistoryStatus: View {
             } else if backKey == nil {
                 Text(LocalizedStringKey(issue.detailKey))
             }
-        } actions: {
+        } actions: { CYStateActions {
             if issue.canRetry {
                 Button("messaging.retry", action: retry)
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".retry")
             } else if let backKey {
                 Button(LocalizedStringKey(backKey)) { dismiss() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".back")
             }
-        }
+        } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }

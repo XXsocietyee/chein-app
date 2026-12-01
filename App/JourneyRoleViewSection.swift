@@ -20,8 +20,7 @@ import SwiftUI
                 }
             case .closed:
                 Button { Task { await model.refresh() } } label: { Text("roleView.open").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("roleView.reopen")
                     .listRowInsets(Self.gutter)
                     .listRowBackground(Color.clear)
@@ -37,8 +36,7 @@ import SwiftUI
                     }
                     .listRowInsets(Self.gutter)
                     Button { Task { await model.refresh() } } label: { Text("roleView.refresh").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .accessibilityIdentifier("roleView.refresh")
                         .e1ActionRow()
                 }
@@ -51,13 +49,11 @@ import SwiftUI
                         }
                         .listRowInsets(Self.gutter)
                         Button { Task { await model.refresh() } } label: { Text("roleView.refresh").frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .accessibilityIdentifier("roleView.refresh")
                             .e1ActionRow()
                         Button("roleView.close") { model.dismiss() }
-                            .buttonStyle(.borderless)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.text, .m, fullWidth: false))
                             .accessibilityIdentifier("roleView.close")
                             .e1ActionRow()
                     }

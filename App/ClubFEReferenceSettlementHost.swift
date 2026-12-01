@@ -94,7 +94,7 @@ enum ClubFEReferenceMoneyWriteGate {
                             Label { Text("feReference.failed", tableName: "PayoutReceiver") } icon: { Image(systemName: "exclamationmark.triangle") }
                         } actions: { CYStateActions {
                             Button { Task { await load() } } label: { Text("feReference.retry", tableName: "PayoutReceiver") }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                                 .accessibilityIdentifier("feReference.retry")
                         } }
                     } header: { Text("feReference.title", tableName: "PayoutReceiver") }

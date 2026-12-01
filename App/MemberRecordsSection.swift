@@ -181,7 +181,7 @@ struct MemberRecordsBadge: Identifiable, Equatable {
                 .fixedSize(horizontal: false, vertical: true)
             if let onStartExplore {
                 Button("member.records.empty.action", action: onStartExplore)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, .s, fullWidth: false))
                     .accessibilityIdentifier("account.records.start")
             }
         }
@@ -200,7 +200,7 @@ struct MemberRecordsBadge: Identifiable, Equatable {
                 Spacer(minLength: 8)
                 if let onOpenBadges {
                     Button("passport.stamps.seeAll", action: onOpenBadges)
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.cy(.text, .s, fullWidth: false))
                         .accessibilityIdentifier("account.records.badges.all")
                 }
             }

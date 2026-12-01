@@ -129,13 +129,13 @@ struct RoamPrivateIssueView: View {
             Label { text } icon: { Image(systemName: "exclamationmark.circle") }
             HStack {
                 if let retry, issue != .signInRequired, issue != .notConfigured {
-                    Button("action.retry", action: retry).buttonStyle(.borderless).accessibilityIdentifier("roam.private.retry")
+                    Button("action.retry", action: retry).buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("roam.private.retry")
                 }
                 // mp-states r3: a signed-out private tool offers the global 登录 (MP require-login) instead of a dead end.
                 if issue == .signInRequired, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                    Button("mp.common.signIn", action: signIn).buttonStyle(.borderless).accessibilityIdentifier("roam.private.signIn")
+                    Button("mp.common.signIn", action: signIn).buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("roam.private.signIn")
                 }
-                if let dismiss { Button("roam.private.dismiss", action: dismiss).buttonStyle(.borderless).accessibilityIdentifier("roam.private.dismiss") }
+                if let dismiss { Button("roam.private.dismiss", action: dismiss).buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("roam.private.dismiss") }
             }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("roam.private.issue")
     }
@@ -518,7 +518,7 @@ struct RoamPrivatePageScope: Hashable {
             presetLayout {
                 ForEach(options) { option in
                     Button { unlockDate = option.date; custom = false } label: { Text(presetKey(option.preset)) }
-                        .buttonStyle(.bordered).tint(!custom && unlockDate == option.date ? CYColor.brand : Color.secondary)
+                        .buttonStyle(.cy(!custom && unlockDate == option.date ? .primary : .secondary, .m, fullWidth: false))
                         .accessibilityAddTraits(!custom && unlockDate == option.date ? .isSelected : [])
                         .accessibilityIdentifier("roam.capsule.unlock.\(option.preset.rawValue)")
                 }
@@ -531,7 +531,7 @@ struct RoamPrivatePageScope: Hashable {
         }
         Section {
             Button("roam.capsule.seal") { guard page.acceptsInput, !page.settlementInFlight else { return }; model.prepareCreate(body: text, unlockDate: unlockDate) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary, .m, fullWidth: false))
                 .disabled(model.isBusy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || unlockDate.isEmpty || model.pending != nil || !model.canWrite)
                 .accessibilityIdentifier("roam.capsule.seal")
             Button("roam.capsule.later") { composing = false }.disabled(model.isBusy).accessibilityIdentifier("roam.capsule.later")

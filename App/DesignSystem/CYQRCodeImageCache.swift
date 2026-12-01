@@ -1,5 +1,6 @@
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import SwiftUI
 import UIKit
 
 /// G6-perf: QR bitmaps for voucher, verification, station and team codes.
@@ -55,5 +56,12 @@ final class CYDecodedBytesMemo {
         bytes = data
         image = UIImage(data: data)
         return image
+    }
+}
+
+extension View {
+    /// The white quiet zone behind a QR image. Scanners need it in the dark player app; it is data, not a surface.
+    func cyQRQuietZone() -> some View {
+        background(Color.white)
     }
 }

@@ -37,7 +37,7 @@ import SwiftUI
                         .accessibilityIdentifier("blacklist.issue")
                 } actions: { CYStateActions {
                     Button { performPresented { await flow.load() } } label: { text("blacklist.retry") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .disabled(flow.busy)
                         .accessibilityIdentifier("blacklist.retry")
                 } }.listRowBackground(Color.clear)

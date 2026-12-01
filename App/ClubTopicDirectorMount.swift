@@ -91,7 +91,7 @@ extension EnvironmentValues {
                         Label("club.topic.director.network", systemImage: "wifi.exclamationmark")
                     } actions: { CYStateActions {
                         Button("club.topic.director.reconnect") { Task { await model.load() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("club.topic.director.retry")
                     } }
                 case .failed(let message):
@@ -101,7 +101,7 @@ extension EnvironmentValues {
                         if let message { Text(verbatim: message) } else { Text("club.topic.director.failedSub") }
                     } actions: { CYStateActions {
                         Button("action.reload") { Task { await model.load() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("club.topic.director.retry")
                     } }
                 }

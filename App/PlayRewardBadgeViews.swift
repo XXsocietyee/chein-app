@@ -111,14 +111,13 @@ import SwiftUI
     var body: some View {
         ContentUnavailableView {
             Label("playBadge.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
-        } actions: {
+        } actions: { CYStateActions {
             if rootSignIn.isAvailable {
                 Button("mp.common.signIn") { rootSignIn() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("playBadge.signIn.action")
             }
-        }
+        } }
         .accessibilityIdentifier("playBadge.signIn")
     }
 }

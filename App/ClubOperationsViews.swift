@@ -252,7 +252,7 @@ struct ClubOperationsWorkspaceView: View {
                     // leaving for the 我的 tab is only the fallback when no root sign-in exists.
                     if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
                         Button { if rootSignIn.isAvailable { rootSignIn() } else { dismiss(); rootTabSwitch(.mine) } } label: { Text("club.host.signIn.action") }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
                 } }.listRowBackground(Color.clear)
@@ -264,7 +264,7 @@ struct ClubOperationsWorkspaceView: View {
                     Label { Text("club.ops.edit.noPermission").accessibilityIdentifier("club.ops.error") } icon: { Image(systemName: "lock") }
                 } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("club.ops.edit.backToClub") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("club.ops.edit.backToClub")
                 } }.listRowBackground(Color.clear)
             } else if let errorKey, target == .create, snapshot == nil {
@@ -278,11 +278,11 @@ struct ClubOperationsWorkspaceView: View {
                     // MP create wxml:18: primary 重新检查, secondary 返回上一页.
                     if !loading, identity != nil {
                         Button("club.ops.recheck") { Task { await load() } }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .accessibilityIdentifier("club.ops.recheck")
                     }
                     Button("team.page.goBack") { dismiss() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("clubCreate.checkFailed.back")
                 } }.listRowBackground(Color.clear)
             } else if let errorKey, target != .create, snapshot == nil, errorKey == "club.ops.readFailed" {
@@ -296,7 +296,7 @@ struct ClubOperationsWorkspaceView: View {
                 } actions: { CYStateActions {
                     if !loading, identity != nil {
                         Button("club.ops.edit.reload") { Task { await load() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("club.ops.recheck")
                     }
                 } }.listRowBackground(Color.clear)
@@ -595,7 +595,7 @@ struct ClubOperationsWorkspaceView: View {
         if inRow {
             button
         } else {
-            button.buttonStyle(.borderedProminent).controlSize(.large)
+            button.buttonStyle(.cy(.primary, .l, fullWidth: false))
         }
     }
     @ViewBuilder private var status: some View {
@@ -1745,8 +1745,7 @@ struct ClubCreateStepBarView: View {
             }
             .frame(maxWidth: .infinity)
         }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .disabled(bar.checking)
     }
 
@@ -1755,8 +1754,7 @@ struct ClubCreateStepBarView: View {
         (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
             if step > 1 {
                 Button { bar.back() } label: { Text(verbatim: bar.backTitle).frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("club.player.create.back")
             }
             if step == 4 {
@@ -1786,8 +1784,7 @@ struct ClubOperationsVisitClosedRow: View {
             Button(action: close) {
                 Text("club.ops.visitClosed.reopen").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .accessibilityIdentifier("clubOps.visitClosed.close")
         }
         .accessibilityIdentifier("clubOps.visitClosed")

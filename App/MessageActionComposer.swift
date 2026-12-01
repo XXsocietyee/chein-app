@@ -165,7 +165,7 @@ struct MessageComposerSubmission: Equatable {
                         Label("poll.create",systemImage:"plus").labelStyle(.iconOnly)
                             .cyText(.sectionTitle, weight: .medium).frame(minWidth:44,minHeight:44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("poll.createEntry")
                 }
                 HStack(alignment:.bottom,spacing:4) {
@@ -217,7 +217,7 @@ struct MessageComposerSubmission: Equatable {
                     .accessibilityLabel(Text("message.send.button"))
                     .accessibilityValue(model.state == .sending ? Text("message.send.sending") : Text(verbatim:""))
                     .sensoryFeedback(.impact(weight:.light),trigger:model.draft.isEmpty)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, .s, fullWidth: false))
                     .disabled(!canCompose || draftIsEmpty)
                     .accessibilityIdentifier("message.send.button")
                 }

@@ -39,7 +39,7 @@ import SwiftUI
             if showsHarness { HStack {
                 Button("couponManagement.fixtureReopen") { context.reopen() }.accessibilityIdentifier("couponManagement.fixture.reopen")
                 Button("couponManagement.fixtureSignOut") { context.signOut() }.accessibilityIdentifier("couponManagement.fixture.signOut")
-            }.buttonStyle(.bordered) }
+            }.buttonStyle(.cy(.secondary, .m, fullWidth: false)) }
             NavigationStack {
                 CouponManagementView(coordinator: context.coordinator, sessionKey: context.session, isSourceVisible: true,
                                      loadSummary: {

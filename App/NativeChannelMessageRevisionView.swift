@@ -42,7 +42,7 @@ import SwiftUI
                     Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button("messaging.retry") { Task { await load() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("ncm47.revisions.retry")
                 } }
                 .disabled(retryBlocked).listRowBackground(Color.clear)

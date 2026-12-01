@@ -122,13 +122,14 @@ import UIKit
                         Button(role: .destructive) {
                             if model.remove(item.id, context: context, allowed: allowed) { changed() }
                         } label: { Text("club.materials.remove", tableName: "ClubHostApplicationMaterials") }
+                            .foregroundStyle(CYDS.Tone.danger)
                             .accessibilityIdentifier("club.materials.remove." + String(index))
                     }
                 }
                 if model.blocksSubmission { Text("club.materials.pending", tableName: "ClubHostApplicationMaterials").accessibilityIdentifier("club.materials.pending") }
                 if model.selectionFailed { Text("club.materials.selectionFailed", tableName: "ClubHostApplicationMaterials").accessibilityIdentifier("club.materials.selectionFailed") }
             }
-        }.buttonStyle(.borderless).accessibilityElement(children: .contain).privacySensitive()
+        }.buttonStyle(.plain).accessibilityElement(children: .contain).privacySensitive()
     }
 }
 

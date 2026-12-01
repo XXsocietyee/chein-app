@@ -21,7 +21,7 @@ import SwiftUI
                 Button("Replace reader") { store.replaceReader() }.accessibilityIdentifier("club.story.fixture.reader")
                 Button("Finish detail") { store.member.finish() }.accessibilityIdentifier("club.story.fixture.finish")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
             .padding(8)
             .background(.regularMaterial)
         }

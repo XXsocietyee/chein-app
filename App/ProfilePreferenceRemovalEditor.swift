@@ -36,13 +36,14 @@ import SwiftUI
                                 Spacer()
                                 if selection.contains(id) {
                                     Button("profile.preferenceRemoval.remove", role: .destructive) { selection.removeAll { $0 == id } }
+                                        .foregroundStyle(CYDS.Tone.danger)
                                         .accessibilityIdentifier("profile.preferenceRemoval.remove.\(id)")
                                 } else {
                                     Button("profile.preferenceRemoval.restore") {
                                         selection = original.filter { $0 == id || selection.contains($0) }
                                     }.accessibilityIdentifier("profile.preferenceRemoval.restore.\(id)")
                                 }
-                            }.buttonStyle(.borderless)
+                            }.buttonStyle(.plain)
                         }
                     } footer: { Text("profile.preferenceRemoval.hint") }
                     Button("profile.preferenceRemoval.clear", role: .destructive) { selection = [] }

@@ -53,19 +53,17 @@ struct MessagingIssueView: View {
             // MP im/list cy-empty no-permission: 登录后查看消息 carries no sub; the 登录 button says it.
             if let message = issue.message { Text(verbatim: message) }
             else if !(needsSignIn && rootSignIn.isAvailable) { Text(LocalizedStringKey(issue.detailKey)) }
-        } actions: {
+        } actions: { CYStateActions {
             if needsSignIn && rootSignIn.isAvailable {
                 Button("mp.common.signIn") { rootSignIn() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".signIn")
             } else if issue.canRetry {
                 Button(action: retry) { Label("messaging.retry", systemImage: "arrow.clockwise") }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".retry")
             }
-        }
+        } }
     }
 }
 

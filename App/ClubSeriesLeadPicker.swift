@@ -153,7 +153,7 @@ import SwiftUI
                 }.disabled(model.loading || permit == nil).accessibilityIdentifier("club.seriesLead.reload")
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .onChange(of: expected) { _, _ in expanded = false }
     }
     /// Mini leadLoadWarning path: the owner default is an explicit tap, never a silent pick.

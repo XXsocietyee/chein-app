@@ -185,8 +185,7 @@ import SwiftUI
 
     private func openButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) { Text("type.open", tableName: "NativeChannelMessage") }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.cy(.secondary, .s, fullWidth: false))
             .accessibilityLabel(Text("type.open", tableName: "NativeChannelMessage"))
     }
 
@@ -194,8 +193,7 @@ import SwiftUI
         NavigationLink(destination: destination) {
             Text(LocalizedStringKey(key), tableName: "NativeChannelMessage")
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
+        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
         .accessibilityLabel(Text(LocalizedStringKey(key), tableName: "NativeChannelMessage"))
         .modifier(NativeChannelBubbleIdentifier(identifier: identifier))
     }

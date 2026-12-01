@@ -6,7 +6,7 @@ struct ClubCommunityFeedSourceEntry: View {
     var openClub: (() -> Void)? = nil
     var body: some View {
         if let openClub {
-            Button(action: openClub) { label }.buttonStyle(.borderless)
+            Button(action: openClub) { label }.buttonStyle(.plain)
                 .frame(minHeight: 44, alignment: .leading)
                 .accessibilityIdentifier("club.feed.source.\(itemID)")
         } else if !name.isEmpty { label }

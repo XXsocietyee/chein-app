@@ -198,14 +198,13 @@ import SwiftUI
                     } icon: {
                         Image(systemName: "person.crop.circle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .accessibilityIdentifier("member.media.signIn")
                     }
-                }
+                } }
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("member.media.signedOut")
             case .unavailable: mediaState("member.media.unavailable", systemImage: "nosign")
@@ -218,12 +217,11 @@ import SwiftUI
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { controller.retry() } label: { Text("member.media.refresh", tableName: "MemberProfile") }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .disabled(!controller.canRetry).accessibilityIdentifier("member.media.retry")
-                }
+                } }
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("member.media.failed")
             case .ready:

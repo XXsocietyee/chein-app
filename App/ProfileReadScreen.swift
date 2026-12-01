@@ -86,14 +86,13 @@ struct ProfileReadScreen<Value, Content: View>: View {
                     // G8 wallet-orders: an empty detail key (MP 我的订单) draws no description line.
                     let detail = issueCopy?.signInDetailKey ?? "auth.expired"
                     if !detail.isEmpty { Text(LocalizedStringKey(detail)) }
-                } actions: {
+                } actions: { CYStateActions {
                     if let signIn {
                         Button("auth.signIn", action: signIn)
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .accessibilityIdentifier(accessibilityPrefix + ".signIn.action")
                     }
-                }
+                } }
                 .accessibilityIdentifier(accessibilityPrefix + ".signIn")
             } else if !reader.isConfigured {
                 ContentUnavailableView("profile.unavailable", systemImage: "network.slash", description: Text("auth.notConfigured"))
@@ -109,14 +108,13 @@ struct ProfileReadScreen<Value, Content: View>: View {
                     } else if !issue.detailKey.isEmpty {
                         Text(LocalizedStringKey(issue.detailKey))
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     if issue.canRetry {
                         Button("action.retry") { loadOwner.start { await reload() } }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .accessibilityIdentifier(accessibilityPrefix + ".retry")
                     }
-                }
+                } }
                 .accessibilityIdentifier(accessibilityPrefix + ".error")
             } else if let value {
                 content(value)

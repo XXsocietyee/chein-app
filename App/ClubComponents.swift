@@ -220,12 +220,11 @@ struct E3FollowButton: View {
     var body: some View {
         Group {
             if state == .follow {
-                button.buttonStyle(.borderedProminent)
+                button.buttonStyle(.cy(.primary, .m, fullWidth: false))
             } else {
-                button.buttonStyle(.bordered)
+                button.buttonStyle(.cy(.secondary, .m, fullWidth: false))
             }
         }
-        .buttonBorderShape(.capsule)
         .sensoryFeedback(.success, trigger: state)
         .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: state)
     }
@@ -481,7 +480,7 @@ struct E3PostCard: View {
                 Button { liked.toggle() } label: {
                     Label { Text(verbatim: count(likes)).monospacedDigit() } icon: { Image(systemName: liked ? "heart.fill" : "heart").symbolEffect(.bounce, value: liked) }
                         .foregroundStyle(liked ? Color.red : CYColor.textSecondary)
-                }.buttonStyle(.borderless).sensoryFeedback(.impact(weight: .light), trigger: liked)
+                }.buttonStyle(.plain).sensoryFeedback(.impact(weight: .light), trigger: liked)
                 Label { Text(verbatim: count(comments)).monospacedDigit() } icon: { Image(systemName: "bubble.left") }.foregroundStyle(CYColor.textSecondary)
                 Spacer(minLength: 0)
             }

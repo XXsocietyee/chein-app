@@ -99,11 +99,11 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                 // Signed out: 登录后查看申诉, primary 登录 (the app sign-in; WeChat sign-in is not offered in the app).
                 ContentUnavailableView {
                     Label { memberScoreText("score.mine.signIn") } icon: { Image(systemName: "person.crop.circle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { showsSignIn = true } label: { Text("mp.common.signIn") }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .accessibilityIdentifier("score.mine.signIn")
-                }.listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             } else {
                 failedState { start() }
             }
@@ -145,7 +145,7 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
             } icon: { Image(systemName: "exclamationmark.triangle") }
         } actions: { CYStateActions {
             Button(action: retry) { memberScoreText("score.mine.retry") }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .accessibilityIdentifier("score.mine.retry")
         } }
     }

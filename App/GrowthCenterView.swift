@@ -295,7 +295,7 @@ extension RootTabSwitch {
                                       loading: model.isLoading, hasIssue: model.issue(key: key) != nil || model.value(key: key)?.center.issue != nil) else { return }
                             badgeExploreConsumed = true; badgePresentationID = UUID()
                             onExploreHome()
-                        }.buttonStyle(.bordered).frame(minHeight: 44)
+                        }.buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: 44)
                             .disabled(badgeExploreConsumed || !badgeVisible || scenePhase != .active)
                             .accessibilityIdentifier("growthExplore.badges.openHome")
                     }

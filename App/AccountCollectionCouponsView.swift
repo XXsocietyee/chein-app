@@ -258,8 +258,7 @@ struct AccountCollectionCouponNavigateButton: View {
             } label: {
                 navigateLabel
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.cy(.secondary, .s, fullWidth: false))
             .padding(.vertical, 8)
             .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
             .accessibilityIdentifier("accountCollection.coupon.list.navigate")

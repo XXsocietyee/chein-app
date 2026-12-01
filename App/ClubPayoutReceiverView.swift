@@ -86,7 +86,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                     Label { Text("clubR3b.payout.clubMissing").accessibilityIdentifier("payoutReceiver.clubMissing") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("clubR3b.checkin.back") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                 } }
             }
         case .failed(let issue):
@@ -98,7 +98,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                     PayoutReceiverIssueText(issue: issue, fallbackKey: "payoutReceiver.statusUnavailable")
                 } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("payoutReceiver.reload")
                 } }
             }
@@ -236,7 +236,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                             Label { PayoutReceiverIssueText(issue: issue, fallbackKey: "clubSettlement.unavailable") } icon: { Image(systemName: "exclamationmark.triangle") }
                         } actions: { CYStateActions {
                             Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         } }
                     }
                 case .ready(let clubs):
@@ -321,7 +321,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                             Label { PayoutReceiverIssueText(issue: issue, fallbackKey: "clubSettlement.unavailable") } icon: { Image(systemName: "exclamationmark.triangle") }
                         } actions: { CYStateActions {
                             Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         } }
                     }
                 case .ready(let summary): ready(summary)

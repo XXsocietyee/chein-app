@@ -119,8 +119,7 @@ struct UsageConsentGateView: View {
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.cy(.primary, .l, fullWidth: false))
         .disabled(!agreementChecked)
         .sensoryFeedback(.success, trigger: agreeTaps)
         .accessibilityIdentifier("authEntry.gate.agree")
@@ -135,8 +134,7 @@ struct UsageConsentGateView: View {
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
         .accessibilityIdentifier("authEntry.gate.decline")
     }
 

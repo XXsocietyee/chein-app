@@ -236,8 +236,7 @@ struct JourneyRankBoardView: View {
                         .cyText(.label)
                         .frame(minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .tint(scopeInMore ? nil : Color.secondary)
                     .accessibilityIdentifier("rankBoard.more")
                 }
@@ -1078,8 +1077,7 @@ struct JourneySettleView: View {
                 } label: {
                     Text("mp.settle.toShare").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("journeySettle.thanks.share")
             }
             .padding(24)
@@ -1289,9 +1287,8 @@ struct JourneySettleView: View {
                         } label: {
                             Label { Text(Self.tagKeys[index]) } icon: { if on { Image(systemName: "checkmark") } }
                         }
-                        // N-JOURNEY-3 (r10): system bordered capsule buttons; selected = accent tint + checkmark.
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
-                        .tint(on ? CYColor.brand : Color.secondary)
+                        // N-JOURNEY-3 (r10): DS pill buttons; selected = primary + checkmark.
+                        .buttonStyle(.cy(on ? .primary : .secondary, .m, fullWidth: false))
                         .accessibilityAddTraits(on ? [.isSelected] : [])
                         .accessibilityIdentifier("journeySettle.tag.\(index)")
                     }
@@ -1335,7 +1332,7 @@ struct JourneySettleView: View {
                     icon: { Image(systemName: "square.and.arrow.down") }
                     .frame(minHeight: CYSpacing.minTouchTarget)
             }
-            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
             .disabled(posterSaver.busy)
             .accessibilityLabel(G5J.text("g5j.settle.savePoster"))
             .accessibilityIdentifier("journeySettle.savePoster")
@@ -1744,8 +1741,7 @@ struct JourneyShareCard: View {
         } label: {
             Text("mp.common.share").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.cy(.primary, .l, fullWidth: false))
         .disabled(issuing)
         .accessibilityIdentifier(identifier)
         .sheet(item: $shared) { link in

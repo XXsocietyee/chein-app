@@ -116,7 +116,7 @@ import Observation
                     } actions: { CYStateActions {
                         if let signIn = signInAction {
                             Button("mp.common.signIn", action: signIn)
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
                                 .accessibilityIdentifier("profile.weekly.signIn.action")
                         }
                     } }
@@ -132,7 +132,7 @@ import Observation
                         EmptyView()
                     } actions: { CYStateActions {
                         Button("action.retry") { model.refresh() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("profile.weekly.retry")
                     } }
                 case .content(let value):
@@ -146,7 +146,7 @@ import Observation
                             .frame(minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("profile.weekly.refresh")
                 }
             }

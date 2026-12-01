@@ -54,7 +54,7 @@ extension EnvironmentValues {
             }
             if let openClub {
                 Button(action: openClub) { sourceClub }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .foregroundStyle(.primary)
                     .accessibilityIdentifier("club.feed.source.\(post.id)")
             } else if post.clubName != nil { sourceClub }

@@ -16,7 +16,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("d7.channelInvite.channelUnavailable", systemImage: "person.badge.plus")
                 } actions: { CYStateActions {
-                    Button { Task { await open() } } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.bordered)
+                    Button { Task { await open() } } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
             }
         }.cyText(.body)
@@ -123,7 +123,7 @@ import SwiftUI
                             }
                             if ["INVITED", "PENDING_REVIEW"].contains(item.state) {
                                 Button(role: .destructive) { flow.prepareRevoke(item) } label: { Text("d7.channelInvite.revoke") }
-                                    .buttonStyle(.borderless)
+                                    .buttonStyle(.cy(.destructive, .s, fullWidth: false))
                                     .disabled(!flow.canWrite || flow.review != nil)
                             }
                         }
@@ -193,7 +193,7 @@ import SwiftUI
                     } else if review.action == "ACCEPT_RULES" { Text("d7.channelInvite.rulesSummary") }
                     else { Text("d7.channelInvite.revokeSummary") }
                     Button { Task { await flow.confirm(); message = ""; checked = [] } } label: { Text("d7.friendInvite.confirm").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent).listRowBackground(Color.clear)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false)).listRowBackground(Color.clear)
                         .disabled(!flow.canWrite)
                     Button { flow.cancelReview() } label: { Text("d7.friendInvite.cancel").frame(maxWidth: .infinity) }.disabled(flow.busy)
                 } header: { Text("d7.friendInvite.confirmTitle") }

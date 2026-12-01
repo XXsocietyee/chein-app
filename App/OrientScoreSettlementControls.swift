@@ -171,14 +171,14 @@ import QuestifyCore
                         Button { Task { await model.recover() } } label: {
                             Text("orientScore.pending.recover").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .disabled(model.busy)
                         .accessibilityIdentifier("orientScore.pending.recover")
                         if model.needsManualReview {
                             Button { confirmManual = true } label: {
                                 Text("orientScore.pending.manual").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .disabled(model.busy)
                             .accessibilityIdentifier("orientScore.pending.manual")
                         }
@@ -186,7 +186,7 @@ import QuestifyCore
                             Button { confirmResume = true } label: {
                                 Text("orientScore.pending.resume").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .disabled(model.busy)
                             .accessibilityIdentifier("orientScore.pending.resume")
                         }

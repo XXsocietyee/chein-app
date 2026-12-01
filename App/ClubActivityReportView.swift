@@ -159,7 +159,7 @@ import SwiftUI
                         Label(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
                     } actions: { CYStateActions {
                         Button("club.activityReport.retry") { Task { await flow.load() } }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     } }
                 }
             }
@@ -169,7 +169,7 @@ import SwiftUI
                         Label("club.activityReport.empty", systemImage: "flag")
                     } actions: { CYStateActions {
                         Button("club.activityReport.retry") { Task { await flow.load() } }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     } }
                 }
             }
