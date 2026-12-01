@@ -536,6 +536,7 @@ struct CYResizableSheet<Content: View>: View {
     let eyebrow: Text?
     let headerStyle: CYSheetHeaderStyle
     let isDirty: Bool
+    let showsCloseButton: Bool
     let primary: CYSheetPrimary?
     let onDone: (() -> Void)?
     let onClose: (() -> Void)?
@@ -559,6 +560,7 @@ struct CYResizableSheet<Content: View>: View {
         eyebrow: Text? = nil,
         headerStyle: CYSheetHeaderStyle = .automatic,
         isDirty: Bool = false,
+        showsCloseButton: Bool = true,
         primary: CYSheetPrimary? = nil,
         onDone: (() -> Void)? = nil,
         onClose: (() -> Void)? = nil,
@@ -570,6 +572,7 @@ struct CYResizableSheet<Content: View>: View {
         self.eyebrow = eyebrow
         self.headerStyle = headerStyle
         self.isDirty = isDirty
+        self.showsCloseButton = showsCloseButton
         self.primary = primary
         self.onDone = onDone
         self.onClose = onClose
@@ -617,7 +620,7 @@ struct CYResizableSheet<Content: View>: View {
                 title: title,
                 eyebrow: eyebrow,
                 style: headerStyle,
-                onClose: close,
+                onClose: showsCloseButton ? close : nil,
                 onDone: onDone
             )
             .background(heightReader { chromeTop = $0 })

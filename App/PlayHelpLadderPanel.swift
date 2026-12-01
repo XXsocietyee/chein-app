@@ -47,8 +47,8 @@ import CoreMotion
     /// Design hand-off r1 PL-15: the hint is a `fit` → `.medium` sheet titled 要点提示吗 (no longer a centred dialog).
     /// The free count is a tag; when the server did not send it, the tag reads "—" with the reason under it.
     var body: some View {
-        // MP play-help.wxml:8 titles the dialog 「提示」.
-        CYResizableSheet(kind: .hint, title: Text("playHelp.title"), onClose: close) {
+        // MP play-help.wxml:8 titles the dialog 「提示」; native half-sheet dismisses by swipe down (no ✕).
+        CYResizableSheet(kind: .hint, title: Text("playHelp.title"), showsCloseButton: false, onClose: close) {
                 if model.readFailed, model.rows.isEmpty, !model.enabled {
                     VStack(alignment: .leading, spacing: CYSpacing.md) {
                         CYStateView.offline(locale: locale) { Task { await model.load() } }

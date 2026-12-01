@@ -859,28 +859,29 @@ import QuestifyCore
     /// a tap on 开始 instead of hold-to-start).
     @ViewBuilder private var actionBar: some View {
         let canStart = [.ready, .locationDenied, .paused].contains(owner.phase)
+        let showsPause = owner.phase == .active
+        let showsStart = canStart && owner.record == nil && purposeAccepted
+        let showsResume = canStart && owner.record != nil && owner.record?.finishRequested == false
         let canFinish = [.active, .paused].contains(owner.phase) && owner.record != nil
-        if owner.phase != .unavailable && (canStart || owner.phase == .active || canFinish) {
+        if owner.phase != .unavailable && (showsPause || showsStart || showsResume || canFinish) {
             HStack(spacing: 12) {
-                if owner.phase == .active {
+                if showsPause {
                     Button { owner.pause() } label: {
                         Label("roam.live.pause", systemImage: "pause.fill").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
                     .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("roam.live.pause")
-                } else if canStart, owner.record == nil {
+                } else if showsStart {
                     // PL-20 / PL-25: 开始 appears only once location use is allowed. Before that the consent card's
                     // single 允许使用位置 button is the only primary on the screen.
-                    if purposeAccepted {
-                        Button { commitGo() } label: {
-                            Label("roam.w208.intro.start", systemImage: "figure.walk")
-                                .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                        }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
-                        .disabled(owner.busy || goCommitted)
-                        .accessibilityIdentifier("roam.live.start")
+                    Button { commitGo() } label: {
+                        Label("roam.w208.intro.start", systemImage: "figure.walk")
+                            .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                } else if canStart, owner.record?.finishRequested == false {
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .disabled(owner.busy || goCommitted)
+                    .accessibilityIdentifier("roam.live.start")
+                } else if showsResume {
                     Button {
                         Task {
                             await SessionOfflineSyncModel.shared.performWriteOptIn(
@@ -907,7 +908,6 @@ import QuestifyCore
                 }
             }
             .padding(.horizontal).padding(.vertical, 8)
-            .background(.bar)
         }
     }
     /// 开始 tapped: start through the same path as before. A refused start re-enables the button.

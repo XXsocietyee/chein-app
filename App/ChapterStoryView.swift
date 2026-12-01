@@ -470,7 +470,9 @@ import UIKit
         ScrollViewReader { reader in
             ScrollView {
                 chapterColumn
-                    .padding(CYSpacing.pageHorizontal).frame(maxWidth: 720).frame(maxWidth: .infinity)
+                    .padding(CYSpacing.pageHorizontal)
+                    .padding(.bottom, CYDS.Size.tabBar + CYDS.Space.x6)
+                    .frame(maxWidth: 720).frame(maxWidth: .infinity)
                     .simultaneousGesture(TapGesture().onEnded { revealSettled = true })
             }
             .coordinateSpace(.named(Self.scrollSpace))

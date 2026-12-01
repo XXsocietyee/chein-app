@@ -37,10 +37,11 @@ import SwiftUI
             if !stats.isEmpty {
                 HStack(spacing: CYSpacing.lg) {
                     ForEach(stats.filter { $0.value != nil }) { stat in
-                        VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xxs) {
                             Text(verbatim: stat.value ?? "").font(.headline).monospacedDigit()
                             Text(LocalizedStringKey(stat.key)).font(.caption).cyStoryMute()
                         }
+                        .fixedSize(horizontal: true, vertical: false)
                         .accessibilityElement(children: .combine)
                     }
                 }

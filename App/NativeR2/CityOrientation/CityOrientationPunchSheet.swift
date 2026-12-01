@@ -41,7 +41,6 @@ import SwiftUI
     @State private var deskConfirmShown = false
     /// MP `previewNodeImages` (index.wxml:1139): the station's photos, full size.
     @State private var photosShown = false
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
     private var node: PlayNode? { model.snapshot?.visibleNodes.first { $0.id == nodeID } }
@@ -81,12 +80,6 @@ import SwiftUI
             content
                 .navigationTitle(Text(verbatim: node?.name ?? "#\(nodeID)"))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("nativeR2.city.close") { dismiss() }
-                            .accessibilityIdentifier("nativeR2.city.punch.close")
-                    }
-                }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -160,28 +153,31 @@ import SwiftUI
                     }
                 }
             } else {
-                List {
-                    stationHeader(snapshot: snapshot, node: node)
-                    arrivalSection(snapshot: snapshot, node: node)
-                    if let failure = model.arrivalFailure, failure.nodeID == nodeID, !done {
-                        PlayArrivalFailureSection(failure: failure,
-                                                  onScan: { if scanArrives { startScan() } else { onOpenTask(nodeID) } },
-                                                  onRefresh: { Task { await model.load() } },
-                                                  onOpenNode: onNext)
+                VStack(spacing: 0) {
+                    List {
+                        stationHeader(snapshot: snapshot, node: node)
+                        arrivalSection(snapshot: snapshot, node: node)
+                        if let failure = model.arrivalFailure, failure.nodeID == nodeID, !done {
+                            PlayArrivalFailureSection(failure: failure,
+                                                      onScan: { if scanArrives { startScan() } else { onOpenTask(nodeID) } },
+                                                      onRefresh: { Task { await model.load() } },
+                                                      onOpenNode: onNext)
+                        }
+                        // WP-02 (MP index.wxml:1207-1212): the guard appeal for this stop, as on the stop page.
+                        PlayGuardAppealSection(scope: model.scope, nodeID: nodeID,
+                                               reference: model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil)
+                        if let reason = refusal, !done {
+                            Section { PlayReviewRefusalRow(refusal: reason, identifier: "nativeR2.city.punch.refusal") }
+                        }
+                        if submittedHere, !done, model.phase != .submitting, let issue = model.issue {
+                            Section { PlayExperienceIssueView(issue: issue) }
+                        }
+                        taskSection(snapshot: snapshot, node: node)
+                        if let card = model.aiScores[nodeID] { PlayAIScoreSection(card: card) }
                     }
-                    // WP-02 (MP index.wxml:1207-1212): the guard appeal for this stop, as on the stop page.
-                    PlayGuardAppealSection(scope: model.scope, nodeID: nodeID,
-                                           reference: model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil)
-                    if let reason = refusal, !done {
-                        Section { PlayReviewRefusalRow(refusal: reason, identifier: "nativeR2.city.punch.refusal") }
-                    }
-                    if submittedHere, !done, model.phase != .submitting, let issue = model.issue {
-                        Section { PlayExperienceIssueView(issue: issue) }
-                    }
-                    taskSection(snapshot: snapshot, node: node)
-                    if let card = model.aiScores[nodeID] { PlayAIScoreSection(card: card) }
+                    .contentMargins(.bottom, CYDS.Space.x3, for: .scrollContent)
+                    bottomActions
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) { bottomActions }
             }
         } else {
             ContentUnavailableView("nativeR2.city.punch.missing", systemImage: "mappin.slash")

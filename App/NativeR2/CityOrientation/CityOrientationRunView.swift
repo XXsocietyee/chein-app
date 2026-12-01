@@ -47,11 +47,11 @@ extension EnvironmentValues {
     /// with no mapped stop, the player's first fix (MP route map: `show-location` off, centred on the route).
     @State private var camera: MapCameraPosition = CYMapRegion.defaultPosition
     @State private var cameraFitted = false
-    @State private var detent: PresentationDetent = .height(120)
-    /// P-053: the peek grows with Dynamic Type so the metrics row is never clipped at accessibility sizes.
-    @ScaledMetric(relativeTo: .title2) private var peekHeight: CGFloat = 120
-    /// P50 (sweep 02:15 P3): a paused run adds the 已暂停 panel title above the metrics, so the peek grows by its height.
-    @ScaledMetric(relativeTo: .headline) private var pausedHeaderHeight: CGFloat = 32
+    @State private var detent: PresentationDetent = .height(152)
+    /// P-053: the peek grows with Dynamic Type so the metrics row and toolbar are never clipped at accessibility sizes.
+    @ScaledMetric(relativeTo: .title2) private var peekHeight: CGFloat = 152
+    /// P50 (sweep 02:15 P3): a paused run adds the 已暂停 panel header (with 52 pt End button) above the metrics.
+    @ScaledMetric(relativeTo: .headline) private var pausedHeaderHeight: CGFloat = 68
     private var peek: CGFloat { model.clock.phase == .paused ? peekHeight + pausedHeaderHeight : peekHeight }
     /// a11y-dt r3: teammate map marker grows with Dynamic Type, capped like Maps pins so it never covers the route.
     @ScaledMetric(relativeTo: .caption) private var teammateMarkerSize: CGFloat = 28
@@ -110,7 +110,7 @@ extension EnvironmentValues {
             // foreground does not stop it. Background reading is gated by the session's active run.
             .onAppear {
                 location.start()
-                if detent == .height(120), peek != 120 { detent = .height(peek) }
+                if detent != .medium, detent != .large { detent = .height(peek) }
             }
             .onChange(of: peek) { old, new in
                 if detent == .height(old) { detent = .height(new) }
