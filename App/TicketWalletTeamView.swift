@@ -290,7 +290,7 @@ struct TicketWalletTeamContext: Hashable {
                     liftedMemberID = liftedMemberID == member.id ? nil : member.id
                 } label: {
                     CYAvatarView(url: Self.memberAvatarURL(member), name: member.name, size: .sm, showAccentRing: member.isCaptain)
-                        .overlay(Circle().strokeBorder(CYDS.Tone.surface, lineWidth: 2))
+                        .overlay(Circle().strokeBorder(CYDS.Tone.card, lineWidth: 2))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: member.name))

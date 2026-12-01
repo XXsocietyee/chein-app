@@ -156,6 +156,7 @@ struct PlayThemeMusicKey: Equatable {
                 .cyThemePlay(themeFacts?.look)
                 .cyEdgeGlow(trigger: arrivalGlowTrigger, look: themeFacts?.look)
                 .onChange(of: cityDoneCount, initial: true) { _, next in
+                    guard let next else { return }
                     guard let previous = lastArrivalDoneCount else { lastArrivalDoneCount = next; return }
                     lastArrivalDoneCount = next
                     if next > previous { arrivalGlowTrigger += 1 }
