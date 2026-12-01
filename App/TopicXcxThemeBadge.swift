@@ -102,21 +102,40 @@ struct TopicXcxStatRow: View {
 
     var body: some View {
         let cells = TopicXcxFacts.statBar(topic)
+        let validDays = topic.productType == 2 ? TopicXcxStatRules.freeExploreValidDays(endDate: topic.endDate) : 0
         // MP wraps the badge and the cells in one `wx:if="{{statBar.length}}"`: no facts, no row.
-        if cells.isEmpty && (topic.locationCount ?? 0) <= 0 {
+        if !TopicXcxStatBar.hasCells(cells, productType: topic.productType) {
             EmptyView()
         } else if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
                 TopicXcxThemeBadgeCell(topic: topic)
-                TopicXcxStatBar(cells: cells, stops: topic.locationCount)
+                TopicXcxStatBar(cells: cells, productType: topic.productType, validDays: validDays)
             }
         } else {
             HStack(alignment: .top, spacing: CYSpacing.md) {
                 TopicXcxThemeBadgeCell(topic: topic)
                 Divider()
-                TopicXcxStatBar(cells: cells, stops: topic.locationCount, maxTiles: 3)
+                TopicXcxStatBar(cells: cells, productType: topic.productType, validDays: validDays)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// G8-journey T: MP stat-bar rules that need the clock.
+enum TopicXcxStatRules {
+    /// MP `topic-detail-facts.js validDays` → `topic-motion.js passWindow` with no pass yet: the natural days (China
+    /// calendar) from today to the last playable day, which is the earlier of 90 days after purchase and the topic's
+    /// end day. A past end gives 0 (the cell is then hidden).
+    static func freeExploreValidDays(endDate: String?, now: Date = Date()) -> Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600) ?? .current
+        var days = 90
+        let raw = endDate?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !raw.isEmpty, let end = SquareXcxTime.date(raw.count == 10 ? raw + " 00:00:00" : raw) {
+            let diff = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: end)).day ?? days
+            days = min(days, diff)
+        }
+        return max(0, days)
     }
 }

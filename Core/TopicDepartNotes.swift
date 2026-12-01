@@ -101,7 +101,10 @@ public enum TopicDepartNotes {
         }
         let parts = TopicXcxFacts.includes(topic).filter { part in
             switch part {
-            case .chapters, .chapterBreakdown, .stops, .plays, .audio, .audioMinutes: return true
+            // G8-journey T (MP topic-detail-facts.js:107-108 `buildContentIncludes`): the 「N 个章节」 line counts the
+            // server's `totalChapterCount` only; with no total the MP says nothing (no count from the visible chapters).
+            case .chapters, .chapterBreakdown: return topic.totalChapterCount > 0
+            case .stops, .plays, .audio, .audioMinutes: return true
             case .medal, .coupon: return false
             }
         }
