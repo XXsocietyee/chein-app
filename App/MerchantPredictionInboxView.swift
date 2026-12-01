@@ -213,6 +213,7 @@ extension MerchantPredictionReading {
     @StateObject private var model: MerchantPredictionInboxModel
     @State private var settlementChoice: String?
     @State private var settlementAcknowledged = false
+    @State private var showsSettlementConfirm = false
     @State private var settlementPublishing = false
     @State private var settlementFailure: MerchantMarketingFailure?
     @State private var settlementWinners: Int?
@@ -350,17 +351,20 @@ extension MerchantPredictionReading {
                                     .accessibilityAddTraits(settlementChoice == option.key ? AccessibilityTraits.isSelected : [])
                                 }
                                 if settlementChoice != nil, settlementWinners == nil {
-                                    Text("merchantMarketing.couponWarning")
-                                        .cyText(.body)
-                                        .foregroundStyle(CYColor.textPrimary)
-                                    Toggle("merchantMarketing.acknowledgeEffects", isOn: $settlementAcknowledged)
+                                    // G2 pages-ops (predict/index.wxml:54-74, index.js:185-205): 就是这个 opens a two-button
+                                    // confirm 公布答案「X」？ that spells out the one-time, coupon-issuing consequence.
+                                    let chosen = selected.round.options.first { $0.key == settlementChoice }
+                                    let chosenLabel = chosen.map { $0.label.isEmpty ? $0.key : $0.label } ?? ""
+                                    Button("merchantPredict.pick") { showsSettlementConfirm = true }
                                         .disabled(settlementPublishing)
-                                        .accessibilityIdentifier("merchant.prediction.acknowledgeEffects")
-                                    Button("merchantMarketing.confirmSettlement") {
-                                        Task { await publishSettlement(selected.round, service: settlement) }
-                                    }
-                                    .disabled(!settlementAcknowledged || settlementPublishing)
-                                    .accessibilityIdentifier("merchant.prediction.confirmSettlement")
+                                        .accessibilityIdentifier("merchant.prediction.confirmSettlement")
+                                        .alert(Text("merchantPredict.confirm.title \(chosenLabel)"), isPresented: $showsSettlementConfirm) {
+                                            Button("merchantPredict.confirm.publish") {
+                                                settlementAcknowledged = true
+                                                Task { await publishSettlement(selected.round, service: settlement) }
+                                            }
+                                            Button("merchantPredict.confirm.cancel", role: .cancel) {}
+                                        } message: { Text("merchantPredict.confirm.message") }
                                 }
                                 if settlementPublishing { ProgressView() }
                                 if let settlementFailure {
