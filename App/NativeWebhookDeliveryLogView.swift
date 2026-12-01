@@ -15,7 +15,7 @@ import SwiftUI
                             Text(nativeWebhookDeliveryText(state)).tag(Optional(state))
                         }
                     }.accessibilityIdentifier("webhook.deliveryLogs.filter")
-                    Toggle(nativeWebhookLocalized("d7.webhook.deliveries.showContent"), isOn: $includePayload)
+                    Toggle(nativeWebhookLocalized("d7.webhook.deliveries.showContent"), isOn: $includePayload).tint(CYDS.Tone.success)
                         .accessibilityIdentifier("webhook.deliveryLogs.includePayload")
                 }.disabled(coordinator.busy)
                 NativeWebhookStatusSection(model: model)

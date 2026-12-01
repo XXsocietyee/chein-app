@@ -148,7 +148,7 @@ import UIKit
             Toggle(LocalizedStringKey(key.titleKey), isOn: Binding(
                 get: { model.state.preferences?[key] ?? preferences[key] },
                 set: { value in Task { await model.set(key, to: value) } }
-            ))
+            )).tint(CYDS.Tone.success)
             .labelsHidden()
             .toggleStyle(.switch)
             .fixedSize()

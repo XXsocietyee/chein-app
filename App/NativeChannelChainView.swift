@@ -116,7 +116,7 @@ import SwiftUI
             Section {
                 TextField("d7.chain.create.title", text: $title)
                 TextField("d7.chain.create.maxSlots", text: $maxSlots).keyboardType(.numberPad)
-                Toggle("d7.chain.create.hasDeadline", isOn: $hasDeadline)
+                Toggle("d7.chain.create.hasDeadline", isOn: $hasDeadline).tint(CYDS.Tone.success)
                 if hasDeadline { DatePicker("d7.chain.deadline", selection: $deadline, displayedComponents: [.date, .hourAndMinute]) }
                 Button("d7.chain.create.submit") {
                     guard let maximum = Int(maxSlots) else { return }

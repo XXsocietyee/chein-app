@@ -336,7 +336,7 @@ struct OwnMediaRow: View {
             if requested { confirmEnable = true } else { Task { await write(enabled: false) } }
         })) {
             Text("member.privacy.homeCity.title", tableName: "MemberProfile")
-        }
+        }.tint(CYDS.Tone.success)
         .disabled(busy)
         .accessibilityIdentifier("member.privacy.homeCity.toggle")
         .accessibilityHint(Text("member.privacy.sheetBody", tableName: "MemberProfile"))

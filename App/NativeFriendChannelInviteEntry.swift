@@ -165,7 +165,7 @@ import SwiftUI
                         ForEach(landing.rules) { rule in
                             DisclosureGroup(rule.title) { Text(verbatim: rule.body).textSelection(.enabled) }
                             if rule.accepted { Text("d7.channelInvite.ruleAgreed").cyText(.label).foregroundStyle(.secondary) }
-                            else { Toggle(LocalizedStringKey(rule.required ? "d7.channelInvite.agreeRequired" : "d7.channelInvite.agree"), isOn: Binding(get: { checked.contains(rule.key) }, set: { if $0 { checked.insert(rule.key) } else { checked.remove(rule.key) } })).disabled(!flow.canWrite || flow.review != nil) }
+                            else { Toggle(LocalizedStringKey(rule.required ? "d7.channelInvite.agreeRequired" : "d7.channelInvite.agree"), isOn: Binding(get: { checked.contains(rule.key) }, set: { if $0 { checked.insert(rule.key) } else { checked.remove(rule.key) } })).tint(CYDS.Tone.success).disabled(!flow.canWrite || flow.review != nil) }
                         }
                         Button { flow.prepareRecipient(message: "", checked: checked) } label: { Text("d7.channelInvite.continue") }
                             .disabled(!flow.canWrite || flow.review != nil || !landing.rules.allSatisfy { !$0.required || $0.accepted || checked.contains($0.key) })

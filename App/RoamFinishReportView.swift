@@ -91,6 +91,8 @@ struct RoamFinishReport: Equatable {
         .toolbar(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.success, trigger: revealed, condition: CYHapticTransition.isOn)
+        // G11: the finish report and its share sheets are plain player black.
+        .cyPlainPlayer()
         .cySheet(isPresented: $showShare) {
             Group { if let record = report.record { NavigationStack { RoamHistoryShareView(record: record, reader: history) } } }
                 .cySheet(detents: [.large])

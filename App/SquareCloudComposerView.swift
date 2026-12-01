@@ -176,7 +176,7 @@ import SwiftUI
             if canAnnounce && clubID != nil && !editing {
                 Toggle(isOn: $asAnnouncement) {
                     Text("square.compose.postAsAnAnnouncement")
-                }
+                }.tint(CYDS.Tone.success)
                 .accessibilityIdentifier("square.cloud.announce")
             }
         }

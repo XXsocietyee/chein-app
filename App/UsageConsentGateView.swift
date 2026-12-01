@@ -58,7 +58,7 @@ struct UsageConsentGateView: View {
     private var agreementToggle: some View {
         Toggle(isOn: $agreementChecked) {
             Text("fixr9.ap.consent.readAndAgree")
-        }
+        }.tint(CYDS.Tone.success)
         .accessibilityIdentifier("authEntry.gate.checkbox")
     }
 

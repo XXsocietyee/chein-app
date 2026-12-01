@@ -165,7 +165,7 @@ import SwiftUI
                 Text("poll.optionLimit")
             }
             Section {
-                Toggle("poll.useDeadline", isOn: $usesDeadline).accessibilityIdentifier("poll.useDeadline")
+                Toggle("poll.useDeadline", isOn: $usesDeadline).tint(CYDS.Tone.success).accessibilityIdentifier("poll.useDeadline")
                 if usesDeadline {
                     DatePicker("poll.deadline", selection: $deadline, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                         .accessibilityIdentifier("poll.deadline")

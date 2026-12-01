@@ -64,4 +64,10 @@ extension View {
     func cyQRQuietZone() -> some View {
         background(Color.white)
     }
+
+    /// The same quiet zone with rounded corners.
+    func cyQRQuietZone(cornerRadius: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return background(Color.white, in: shape)
+    }
 }

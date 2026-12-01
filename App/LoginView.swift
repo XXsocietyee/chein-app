@@ -196,8 +196,7 @@ struct LoginView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .disabled(!showsPasswordForm || working || username.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || password.isEmpty)
                     .accessibilityIdentifier("auth.signIn")
                     .listRowInsets(EdgeInsets())
@@ -290,7 +289,7 @@ struct LoginView: View {
                 HStack(spacing: 16) { agreementLink; privacyLink }
                 VStack(spacing: 4) { agreementLink; privacyLink }
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .font(.footnote.weight(.semibold))
         }
         .frame(maxWidth: .infinity)
@@ -381,9 +380,9 @@ private struct LoginOtherChannelsStyle: ViewModifier {
     let prominent: Bool
     @ViewBuilder func body(content: Content) -> some View {
         if prominent {
-            content.buttonStyle(.borderedProminent).controlSize(.large)
+            content.buttonStyle(.cy(.primary, .l, fullWidth: false))
         } else {
-            content.buttonStyle(.bordered).controlSize(.large)
+            content.buttonStyle(.cy(.secondary, .l, fullWidth: false))
         }
     }
 }

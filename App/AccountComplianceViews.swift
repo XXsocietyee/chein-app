@@ -570,7 +570,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                         Text(section.heading).font(.headline).accessibilityAddTraits(.isHeader); Text(section.body)
                     }
                     // Source content stays exact; availability is not release approval.
-                    Toggle("fixr3.deregister.agreeNotice", isOn: $agreement)
+                    Toggle("fixr3.deregister.agreeNotice", isOn: $agreement).tint(CYDS.Tone.success)
                         .disabled(!model.state.localCancellationConsent.allowsNewConsent)
                         .accessibilityIdentifier("compliance.agreeNotice")
                 } else { Text("compliance.legalMissing") }
@@ -941,7 +941,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             )
             if let sourceText, !sourceText.isEmpty {
                 Text(sourceText).accessibilityIdentifier("compliance.scope.document")
-                Toggle("compliance.scope.agree", isOn: $agreed)
+                Toggle("compliance.scope.agree", isOn: $agreed).tint(CYDS.Tone.success)
                 Button("compliance.scope.confirm") {
                     Task {
                         guard !busy, agreed else { return }; busy = true; defer { busy = false }

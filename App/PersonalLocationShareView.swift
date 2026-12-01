@@ -60,11 +60,11 @@ import SwiftUI
                         ForEach(PersonalLocationShareDisclosure.allCases, id: \.self) { disclosure in
                             Toggle(disclosureTitle(disclosure), isOn: Binding(
                                 get: { coordinator.acknowledgements.contains(disclosure) },
-                                set: { coordinator.acknowledge(disclosure, accepted: $0) }))
+                                set: { coordinator.acknowledge(disclosure, accepted: $0) })).tint(CYDS.Tone.success)
                         }
                         Toggle(localized("personalLocationShare.firstPermission"), isOn: Binding(get: { allowsFirstPermissionRequest }, set: { allowed in
                             cancelConfirmation(); allowsFirstPermissionRequest = allowed
-                        }))
+                        })).tint(CYDS.Tone.success)
                         CYPillButton(verbatim: localized("personalLocationShare.start")) {
                             confirmationTicket = coordinator.makeConfirmationTicket(displayedRecipientId: recipientId,
                                 presentationId: presentationId, allowsFirstPermissionRequest: allowsFirstPermissionRequest)

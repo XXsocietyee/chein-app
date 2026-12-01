@@ -115,7 +115,7 @@ struct PassMembershipView: View {
                     EmptyView()
                 } actions: { CYStateActions {
                     Button("action.retry", action: onRetry)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
                 .accessibilityIdentifier("membership.error")
             case .merchant:
@@ -468,7 +468,7 @@ struct PassLibraryView: View {
                     EmptyView()
                 } actions: { CYStateActions {
                     Button("action.retry") { onLoad(kind) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("passLibrary.retry")
                 } }
                 .accessibilityIdentifier("passLibrary.error").listRowBackground(Color.clear)
@@ -775,10 +775,8 @@ struct PassKeyFrames: View {
                         .foregroundStyle(Self.stageGround)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .tint(.white) // MP `.ky__btn`: white pill, dark label
-                .controlSize(.large)
                     // B-PR-01: no destination bound → the CTA says so by being disabled, never a silent no-op.
                     .disabled(paid == nil ? bindings.membership == nil : bindings.passLibrary == nil)
                     .accessibilityIdentifier("passReveal.start")

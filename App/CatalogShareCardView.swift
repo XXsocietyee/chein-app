@@ -47,7 +47,7 @@ import UIKit
                                     accessibilityPrefix: "share.card.composer") {
                         if base.place != nil || base.silhouette.count == 1 {
                             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                                Toggle("share.card.includePlace", isOn: $includePlace)
+                                Toggle("share.card.includePlace", isOn: $includePlace).tint(CYDS.Tone.success)
                                     .accessibilityIdentifier("share.card.includePlace")
                                     .accessibilityHint(Text("share.card.includePlaceHint"))
                                 Text("share.card.includePlaceHint").cyText(.meta).foregroundStyle(CYColor.textTertiary)

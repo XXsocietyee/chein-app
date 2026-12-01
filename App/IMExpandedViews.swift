@@ -256,7 +256,7 @@ func imShownName(_ name: String) -> String {
                     if let muted = displayedMuted {
                         Toggle(isOn: Binding(get: { muted }, set: { value in
                             review(.mute(conversationID: model.owner.scope.conversationID, muted: value))
-                        })) { Label("d7.chatInfo.mute", systemImage: "bell.slash") }
+                        })) { Label("d7.chatInfo.mute", systemImage: "bell.slash") }.tint(CYDS.Tone.success)
                     } else {
                         Button { review(.mute(conversationID: model.owner.scope.conversationID, muted: true)) } label: {
                             Label("d7.chatInfo.mute", systemImage: "bell.slash")
@@ -740,7 +740,7 @@ private extension IMOutgoingPayload {
                             TextField("d7.imLocation.addressOptional",text:$address)
                             TextField("im.full.latitude",text:$latitude).keyboardType(.numbersAndPunctuation)
                             TextField("im.full.longitude",text:$longitude).keyboardType(.numbersAndPunctuation)
-                            Toggle("d7.imLocation.gpsCoordinates",isOn:$confirmedDatum)
+                            Toggle("d7.imLocation.gpsCoordinates",isOn:$confirmedDatum).tint(CYDS.Tone.success)
                         }
                         Section {
                             Button("d7.imCompose.continue") {

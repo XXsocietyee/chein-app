@@ -441,6 +441,8 @@ enum JourneyFeedbackState: Equatable {
             // Reload once the shared sign-in sheet closes (MP onShow re-reads after login).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
             .mpParityRouteDestination($route)
+            // G11: the report is plain player black, also when it is opened from theme play.
+            .cyPlainPlayer()
     }
 }
 
@@ -868,6 +870,8 @@ extension JourneySettleBinding {
             .task { binding.load() }
             // Reload once the shared sign-in sheet closes (MP onShow re-reads after login).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
+            // G11: settlement, ranking, rating and share are plain player black, never the route look.
+            .cyPlainPlayer()
     }
 }
 

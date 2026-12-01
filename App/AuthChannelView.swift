@@ -295,8 +295,7 @@ struct PhoneSignInForm<AppleContent: View>: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.cy(.primary, .l, fullWidth: false))
         .disabled(!canStart || !validPhone || !validCode || isSigningIn)
         .accessibilityIdentifier("auth.channels.phoneSignIn")
     }
@@ -308,7 +307,7 @@ struct PhoneSignInForm<AppleContent: View>: View {
                 Button("auth.channels.userAgreement") { focus = nil; onAgreement?() }.disabled(onAgreement == nil)
                 Button("auth.channels.privacyPolicy") { focus = nil; onPrivacy?() }.disabled(onPrivacy == nil)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity)

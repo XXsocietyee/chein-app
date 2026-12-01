@@ -257,6 +257,8 @@ import MapKit
             }
         }
         .accessibilityIdentifier("medalScreen")
+        // G11: the finish summary is plain player black, shown from theme play.
+        .cyPlainPlayer()
         .motionR2EdgeGlowOnAppear()
         .overlay { if burst { CYBurst(origin: UnitPoint(x: 0.5, y: 0.22), count: 60, duration: 1.4, style: .confetti, reach: 220) } }
         // P30: the finish moment fires one success haptic when the record is revealed (also under Reduce Motion,

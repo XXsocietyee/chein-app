@@ -953,7 +953,7 @@ import SwiftUI
         }
     }
     private func flagRow(_ key: String) -> some View {
-        Toggle(LocalizedStringKey("club.gov.field." + key), isOn: flagBinding(key)).accessibilityIdentifier("club.gov.input." + key)
+        Toggle(LocalizedStringKey("club.gov.field." + key), isOn: flagBinding(key)).tint(CYDS.Tone.success).accessibilityIdentifier("club.gov.input." + key)
     }
     private func textBinding(_ key: String) -> Binding<String> { Binding(get: { draft.text[key] ?? "" }, set: { draft.text[key] = $0; dirty = true; review = nil; coordinator.cancelReview() }) }
     private func flagBinding(_ key: String) -> Binding<Bool> { Binding(get: { draft.flags[key] ?? false }, set: { draft.flags[key] = $0; dirty = true; review = nil; coordinator.cancelReview() }) }
