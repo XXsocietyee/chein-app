@@ -98,6 +98,8 @@ extension EnvironmentValues {
     @State private var recordedAt = Date()
     /// MP play-stage `nudge()`: a wrong answer flashes a light red rim once (no shaking); off under Reduce Motion.
     @State private var wrongFlash = false
+    /// Motion spec §6.3 答错: bumped on each new wrong reply; the red line shakes 8 / 6 / 4 once (not under Reduce Motion).
+    @State private var wrongShake = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.cyThemeLook) private var look
@@ -206,6 +208,7 @@ extension EnvironmentValues {
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(reduceMotion ? nil : .smooth, value: wrongReply)
         .modifier(NativeGameFeedback(wrongReply: wrongReply, verdict: verdict, celebrate: celebrate))
+        .onChange(of: wrongReply) { _, next in flashWrong(next) }
         .accessibilityIdentifier(identifier)
     }
 
@@ -226,6 +229,7 @@ extension EnvironmentValues {
 
     private func flashWrong(_ next: String?) {
         guard let next, !next.isEmpty, !reduceMotion else { return }
+        wrongShake += 1
         wrongFlash = true
         withAnimation(.easeOut(duration: 0.42).delay(0.06)) { wrongFlash = false }
     }
@@ -260,6 +264,7 @@ extension EnvironmentValues {
                 }
                 .foregroundStyle(CYColor.dangerText)
                 .symbolEffect(.bounce, value: reduceMotion ? nil : wrongReply)
+                .modifier(NativeGameErrorShake(trigger: wrongShake))
                 .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .top).combined(with: .opacity))
                 .accessibilityIdentifier("playkit.qa.wrongReply")
             }
@@ -528,6 +533,27 @@ extension EnvironmentValues {
             .onChange(of: verdict) { old, next in
                 if old != .passed && next == .passed { celebrate() }
             }
+    }
+}
+
+/// Motion spec §6.3 答错 (Error state shake): one horizontal shake of 8 / 6 / 4 pt on each new trigger value.
+/// The error haptic is `NativeGameFeedback`'s. The caller does not bump the trigger under Reduce Motion.
+private struct NativeGameErrorShake: ViewModifier {
+    let trigger: Int
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: CGFloat(0), trigger: trigger) { view, offset in
+            view.offset(x: offset)
+        } keyframes: { _ in
+            KeyframeTrack(\.self) {
+                LinearKeyframe(8, duration: 0.05)
+                LinearKeyframe(-8, duration: 0.08)
+                LinearKeyframe(6, duration: 0.07)
+                LinearKeyframe(-6, duration: 0.07)
+                LinearKeyframe(4, duration: 0.06)
+                LinearKeyframe(0, duration: 0.06)
+            }
+        }
     }
 }
 
