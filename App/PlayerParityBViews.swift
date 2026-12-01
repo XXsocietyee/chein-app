@@ -354,6 +354,8 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
     @Environment(\.playerGapService) private var service
     let topicID: Int
     let taskID: Int
+    /// A merchant-owned topic reads its author detail under `scope=MERCHANT` (MP `operationScope`).
+    var merchantScope = false
     @State private var rows: [OrientAlternativeRow]?
     @State private var dirty: Set<OrientAlternativeType> = []
     @State private var saving = false
@@ -414,7 +416,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
     private func load() async {
         guard let service else { return }
         rows = nil; issue = nil; dirty = []
-        if let drafts = await service.orientAlternatives(topicID: topicID, taskID: taskID) { rows = OrientAlternativeRow.rows(drafts) }
+        if let drafts = await service.orientAlternatives(topicID: topicID, taskID: taskID, merchantScope: merchantScope) { rows = OrientAlternativeRow.rows(drafts) }
         else { issue = "parityB.alt.unread" }
     }
 
@@ -436,7 +438,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
             let reply = await service.saveOrientAlternative(topicID: topicID, taskID: taskID, row: row)
             guard case .ok = reply else { serverIssue = reply.message; issue = "parityB.alt.saveFailed"; return }
         }
-        guard let back = await service.orientAlternatives(topicID: topicID, taskID: taskID) else { issue = "parityB.alt.readbackUnconfirmed"; return }
+        guard let back = await service.orientAlternatives(topicID: topicID, taskID: taskID, merchantScope: merchantScope) else { issue = "parityB.alt.readbackUnconfirmed"; return }
         guard OrientAlternativeRow.confirms(back, dirty: changed) else { issue = "parityB.alt.readbackMismatch"; return }
         rows = OrientAlternativeRow.rows(back); dirty = []; saved = true
     }

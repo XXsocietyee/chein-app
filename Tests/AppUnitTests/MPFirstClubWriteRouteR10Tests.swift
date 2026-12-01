@@ -17,7 +17,7 @@ import XCTest
     }
 
     func testAdmitsTheR10ClubWrites() {
-        for path in ["api/club/event-notification/send", "api/club/event-notification/retry", "api/verify/groupcode/issue",
+        for path in ["api/club/event-notification/send", "api/club/event-notification/retry",
                      "api/club/crm/customers/tag-remark", "api/club/event-ops/series/create", "api/club/event-ops/series/update-future",
                      "api/club/event-ops/attendance/correct", "api/club/topic-setting/save"] {
             XCTAssertTrue(MPFirstClubWriteRoute.accepts(json(path), baseURL: base, token: token), path)
@@ -111,6 +111,10 @@ import XCTest
         let paid = try AuthRequestBuilder.makeFormRequest(url: base.appendingPathComponent("api/topic/chapter/finish"), fields: ["payAmount": "1"], token: token)
         XCTAssertFalse(MPFirstClubWriteRoute.accepts(paid, baseURL: base, token: token))
         XCTAssertFalse(MPFirstClubWriteRoute.accepts(json("api/topic/chapter/recruit"), baseURL: base, token: token))
+        // G2-api-ops: group-code issue is form-encoded (`Long activityId` request parameter); JSON never binds it.
+        let groupCode = try AuthRequestBuilder.makeFormRequest(url: base.appendingPathComponent("api/verify/groupcode/issue"), fields: ["activityId": "55"], token: token)
+        XCTAssertTrue(MPFirstClubWriteRoute.accepts(groupCode, baseURL: base, token: token))
+        XCTAssertFalse(MPFirstClubWriteRoute.accepts(json("api/verify/groupcode/issue", body: #"{"activityId":55}"#), baseURL: base, token: token))
         let form = try AuthRequestBuilder.makeFormRequest(url: base.appendingPathComponent("api/club/event-notification/send"), fields: [:], token: token)
         XCTAssertFalse(MPFirstClubWriteRoute.accepts(form, baseURL: base, token: token))
     }

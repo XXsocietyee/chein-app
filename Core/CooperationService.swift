@@ -25,10 +25,14 @@ public struct CooperationService {
         // Bare data array, NOT pool/list.rows. Historical processed applications must remain visible.
         try await object(direction == .sent ? "api/coop/pool/mine" : "api/coop/pool/received", token: token)
     }
-    public func registrations(token: String) async throws -> CooperationRegistrations {
+    public func registrations(token: String, scope: String? = nil) async throws -> CooperationRegistrations {
         // Object data.rows plus hasMore, NOT a bare list and NOT club applications.
-        try await object("api/coop/candidates/received", token: token)
+        // MP coop/list/index.js:541 sends `{scope}` in the merchant operating view so the server reads the owner's topics.
+        guard let scope = Self.operationScope(scope) else { return try await object("api/coop/candidates/received", token: token) }
+        return try await object("api/coop/candidates/received", body: ["scope": scope], token: token)
     }
+    /// Only the MP's `MERCHANT` operating scope is forwarded; anything else reads the signed-in member's own topics.
+    static func operationScope(_ raw: String?) -> String? { raw == "MERCHANT" ? raw : nil }
     public func pool(token: String) async throws -> CooperationPool {
         try await object("api/coop/pool/list", token: token)
     }
@@ -36,11 +40,11 @@ public struct CooperationService {
         guard topicID > 0 else { throw APIError.invalidRequest }
         return try await object("api/coop/candidates", fields: ["topicId": topicID], token: token)
     }
-    public func inbox(direction: CooperationDirection, token: String) async throws -> CooperationInbox {
+    public func inbox(direction: CooperationDirection, token: String, scope: String? = nil) async throws -> CooperationInbox {
         async let invites = outcome { try await invitations(token: token) }
         async let applies = outcome { try await applications(direction: direction, token: token) }
         async let regs: Result<CooperationRegistrations?, Error> = outcome {
-            direction == .received ? try await registrations(token: token) : nil
+            direction == .received ? try await registrations(token: token, scope: scope) : nil
         }
         let results = await (invites, applies, regs)
         try Task.checkCancellation()
@@ -66,6 +70,9 @@ public struct CooperationService {
         switch result { case .success(let value): return .content(value); case .failure(let error): return .failure(CooperationIssue(error)) }
     }
     private func object<T: Decodable>(_ path: String, fields: [String: Int] = [:], token: String) async throws -> T {
+        try await object(path, body: fields, token: token)
+    }
+    private func object<T: Decodable>(_ path: String, body fields: [String: Any], token: String) async throws -> T {
         guard AuthRequestBuilder.isValidToken(token) else { throw APIError.invalidRequest }
         try Task.checkCancellation()
         var request = try AuthRequestBuilder.makeFormRequest(url: configuration.baseURL.appendingPathComponent(path), fields: [:], token: token)

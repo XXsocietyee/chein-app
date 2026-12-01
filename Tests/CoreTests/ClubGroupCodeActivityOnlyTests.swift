@@ -33,8 +33,12 @@ import FoundationNetworking
         let receipt = try await coordinator.confirm(review)
         XCTAssertEqual(receipt["code"].string, "GC-1")
         XCTAssertEqual(wire.requests.map { $0.url?.path ?? "" }, ["/api/verify/groupcode/issue"])
-        XCTAssertEqual(try JSONDecoder().decode(ClubGovernanceValue.self, from: XCTUnwrap(wire.requests.last?.httpBody)),
-                       .object(["activityId": .integer(55)]))
+        // Backend `issueGroupCode(Long activityId)` binds a request parameter: the body is form data, never JSON.
+        let issued = try XCTUnwrap(wire.requests.last)
+        XCTAssertTrue(issued.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data") == true)
+        let body = String(decoding: try XCTUnwrap(issued.httpBody), as: UTF8.self)
+        XCTAssertTrue(body.contains("name=\"activityId\"\r\n\r\n55\r\n"), body)
+        XCTAssertFalse(body.contains("clubId"))
     }
 
     @MainActor private final class Wire: HTTPTransport {

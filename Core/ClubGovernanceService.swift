@@ -134,7 +134,7 @@ public struct ClubGovernanceService {
         if let productionTransport {
             guard let authorization else { throw ClubGovernanceFailure.notConfigured }
             request = try productionTransport.request(for: command, token: session.token, authorization: authorization)
-        } else { request = try self.request(path: command.operation.path, fields: command.fields, form: [.chapterRecruit, .chapterFinish].contains(command.operation), token: session.token) }
+        } else { request = try self.request(path: command.operation.path, fields: command.fields, form: command.operation.usesForm, token: session.token) }
         try check()
         // Once send starts, ANY ambiguous transport, cancellation or malformed receipt
         // may have committed. Never automatically repeat, replace the key, or reset it.

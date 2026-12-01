@@ -11,7 +11,7 @@ final class ClubTopicMerchantListTests: XCTestCase {
     }
     private func snapshot(_ nodes: ClubGovernanceValue, allowed: Bool = true, fields: [String: ClubGovernanceValue] = [:]) throws -> ClubGovernanceSnapshot {
         let permissions = try ClubGovernancePermissions(value: .object(["active": .bool(true), "club": .object(["id": .integer(81)]), "roleCodes": .array([]),
-            "permissions": .array(allowed ? [.string("club:content:manage")] : []), "canManageRoles": .bool(false)]), scope: scope)
+            "permissions": .array(allowed ? [.string("club:activity:read")] : []), "canManageRoles": .bool(false)]), scope: scope)
         return .init(operation: .recruit, scope: scope, permissions: permissions, value: .object(["nodes": nodes].merging(fields) { _, new in new }))
     }
     private func project(_ nodes: [ClubGovernanceValue]) throws -> ClubTopicMerchantList { try .init(snapshot: snapshot(.array(nodes)), context: context()) }
@@ -72,6 +72,15 @@ final class ClubTopicMerchantListTests: XCTestCase {
         XCTAssertEqual(ClubGovernanceRead.recruit.path, "api/club/recruit/overview")
         XCTAssertEqual(try ClubGovernanceRead.recruit.fields(scope: scope), ["clubId": .integer(81), "topicId": .integer(91)])
         XCTAssertThrowsError(try ClubGovernanceRead.recruit.fields(scope: .init(clubID: 81)))
-        XCTAssertEqual(ClubGovernanceRead.recruit.permission, "club:content:manage")
+        XCTAssertEqual(ClubGovernanceRead.recruit.permission, "club:activity:read")
+        // Content-only operators no longer pass; activity managers do (server ClubPermissionPolicy).
+        let content = try ClubGovernancePermissions(value: .object(["active": .bool(true), "club": .object(["id": .integer(81)]), "roleCodes": .array([]),
+            "permissions": .array([.string("club:content:manage")]), "canManageRoles": .bool(false)]), scope: scope)
+        XCTAssertFalse(content.allows(ClubGovernanceRead.recruit.permission, scope: scope))
+        let manager = try ClubGovernancePermissions(value: .object(["active": .bool(true), "club": .object(["id": .integer(81)]), "roleCodes": .array([]),
+            "permissions": .array([.string("club:activity:manage")]), "canManageRoles": .bool(false)]), scope: scope)
+        XCTAssertTrue(manager.allows(ClubGovernanceRead.recruit.permission, scope: scope))
+        XCTAssertEqual(ClubGovernanceMutation.saveTopicSettings.permission, "club:activity:manage")
+        XCTAssertEqual(ClubGovernanceMutation.endTopic.permission, "club:activity:manage")
     }
 }

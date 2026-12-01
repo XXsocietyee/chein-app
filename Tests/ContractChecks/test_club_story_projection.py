@@ -18,7 +18,8 @@ class ClubStoryProjectionContracts(unittest.TestCase):
             self.assertIn(expected, CORE)
         self.assertIn('case .topicOverview: return "api/topic/info-to-user"', CONTRACT)
         self.assertIn('case .topicOverview: fields = ["id": .string(String(scope.topicID ?? 0))]', CONTRACT)
-        self.assertIn('case .topicSettings, .recruit, .nodeAnswer: return "club:content:manage"', CONTRACT)
+        self.assertIn('case .topicSettings, .recruit: return "club:activity:read"', CONTRACT)
+        self.assertIn('case .nodeAnswer: return "club:content:manage"', CONTRACT)
         self.assertIn('public var usesForm: Bool { self == .topicOverview }', CONTRACT)
         self.assertIn('form: operation.usesForm', SERVICE)
 

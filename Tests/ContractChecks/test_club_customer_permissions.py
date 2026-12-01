@@ -92,6 +92,20 @@ class ClubCustomerPermissionContracts(unittest.TestCase):
         self.assertEqual(contracts_raw.count(governance), 1)
         self.assertEqual(contracts_raw.count(manage), 1)
         contracts_raw = contracts_raw.replace(parity_paging, pre_paging, 1).replace(governance, b'', 1).replace(manage, b'', 1)
+        # G2-api-ops: topic settings/recruit follow the server's ACTIVITY_READ, and ACTIVITY_MANAGE implies it.
+        g2_permission = (
+            '        // G2-api-ops: topic-setting/detail and recruit/overview require ACTIVITY_READ on the server\n'
+            '        // (ClubTopicSettingServiceImpl.java:61, ClubChapterRecruitServiceImpl.java:65), not CONTENT_MANAGE.\n'
+            '        case .topicSettings, .recruit: return "club:activity:read"\n'
+            '        case .nodeAnswer: return "club:content:manage"\n'
+        ).encode()
+        g2_implied = (
+            '        // Every server role with ACTIVITY_MANAGE also carries ACTIVITY_READ (ClubPermissionPolicy.java:22).\n'
+            '        if permission == "club:activity:read", allows("club:activity:manage", scope: scope) { return true }\n'
+        ).encode()
+        self.assertEqual(contracts_raw.count(g2_permission), 1)
+        self.assertEqual(contracts_raw.count(g2_implied), 1)
+        contracts_raw = contracts_raw.replace(g2_permission, b'        case .topicSettings, .recruit, .nodeAnswer: return "club:content:manage"\n', 1).replace(g2_implied, b'', 1)
         self.assertIsInstance(restore_product_source('Core/ClubGovernanceContracts.swift', contracts_raw.replace(r4_uses_form, b'', 1)), bytes)
         self.assertIsInstance(restore_product_source('Core/ClubCustomerHistoryTopicRoute.swift', (ROOT / 'Core/ClubCustomerHistoryTopicRoute.swift').read_bytes()), bytes)
 

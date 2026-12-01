@@ -16,9 +16,15 @@ public struct CooperationReadSession: Equatable {
     var isOfflineExample: Bool { get }
     var scope: UUID { get }
     func inbox(direction: CooperationDirection) async throws -> CooperationInbox
+    /// Merchant operating view (`scope == "MERCHANT"`) reads received registrations for the store owner's topics.
+    func inbox(direction: CooperationDirection, scope: String?) async throws -> CooperationInbox
     func detail(key: CooperationInviteKey) async throws -> CooperationInviteDetail
     func pool() async throws -> CooperationPool
     func candidates(topicID: Int) async throws -> CooperationCandidates
+}
+public extension CooperationReading {
+    /// Offline fixtures have no operating scope; they keep their unscoped inbox.
+    func inbox(direction: CooperationDirection, scope: String?) async throws -> CooperationInbox { try await inbox(direction: direction) }
 }
 @MainActor public final class CooperationSessionReader: CooperationReading {
     private let service: CooperationService?
@@ -41,6 +47,9 @@ public struct CooperationReadSession: Equatable {
     }
     public func inbox(direction: CooperationDirection) async throws -> CooperationInbox {
         try await read { try await $0.inbox(direction: direction, token: $1) }
+    }
+    public func inbox(direction: CooperationDirection, scope: String?) async throws -> CooperationInbox {
+        try await read { try await $0.inbox(direction: direction, token: $1, scope: scope) }
     }
     /// Message-list coop strip. One `api/coop/list` read. Pool and candidate routes stay on `inbox`.
     public func inviteList() async throws -> CooperationInvites {

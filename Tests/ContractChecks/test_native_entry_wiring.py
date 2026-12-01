@@ -9,7 +9,7 @@ class NativeEntryWiringChecks(unittest.TestCase):
     def test_reply_entry_comes_only_from_loaded_received_application(self):
         source = self.read('App/CooperationFlowWorkbench.swift')
         begin = source.index('case .receivedApplications:', source.index('private func sourceActions'))
-        reply = source[begin:source.index('case .registrations:', begin)]
+        reply = source[begin:source.index('case .registrations, .merchantRegistrations:', begin)]
         self.assertIn('loadedSession == reader.session', reply)
         self.assertIn('CoopFlowInvitationContext(receivedApplication: row, session: loadedSession)', reply)
         self.assertIn('inviteContext = context', reply)

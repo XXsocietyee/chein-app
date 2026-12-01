@@ -846,7 +846,8 @@ import SwiftUI
         case "pages/coop/nearby/index":
             // MC8-33-3 (topic/merchantinfo.js:3194,3217): `topicId/topicName` scope the page to that topic (邀请商家).
             SessionNearbyMerchantsView(session: session, topic: positiveID(query["topicId"]).map {
-                CoopNearbyTopicContext(topicID: $0, topicName: (query["topicName"] ?? "").removingPercentEncoding ?? query["topicName"] ?? "")
+                CoopNearbyTopicContext(topicID: $0, topicName: (query["topicName"] ?? "").removingPercentEncoding ?? query["topicName"] ?? "",
+                                       merchantScope: query["scope"] == "MERCHANT") // MP nearby/index.js:179
             })
         case "pages/square/list/index":
             // mp-nav r3: a link lands here as a push on 首页 (system back); no 关闭 that only cleared the old entry sheet,

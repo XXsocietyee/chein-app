@@ -17,6 +17,13 @@ func mcc(_ key: String, _ locale: Locale) -> String {
     @Published private(set) var eventsLoading = true
     @Published private(set) var eventsIssue: Issue?
     @Published private(set) var focusedRouteID: String?
+    /// MP `_routesMore`: marketing-home said more open routes exist, or the last page had `hasMore`.
+    @Published private(set) var routesMore = false
+    @Published private(set) var routesMoreLoading = false
+    /// The session only offers 续读 when `api/merchant/recruit-routes` is a shown route for this deployment.
+    let loadMoreEnabled: Bool
+    private var routesPage = 1
+    private var routesEpoch = UUID()
     let content: MerchantContentService
     let official: any OfficialEventReading
     private let now: () -> Date
@@ -25,8 +32,9 @@ func mcc(_ key: String, _ locale: Locale) -> String {
     private var eventsGeneration = UUID()
     private var officialObservation: OfficialReadInvalidationSubscription?
 
-    init(content: MerchantContentService, official: any OfficialEventReading, focusTopicID: Int?, now: @escaping () -> Date) {
-        self.content = content; self.official = official; self.now = now
+    init(content: MerchantContentService, official: any OfficialEventReading, focusTopicID: Int?, now: @escaping () -> Date,
+         loadMoreEnabled: Bool = false) {
+        self.content = content; self.official = official; self.now = now; self.loadMoreEnabled = loadMoreEnabled
         self.focusTopicID = focusTopicID.flatMap { $0 > 0 ? String($0) : nil }
         officialObservation = official.invalidationSignal?.observe { [weak self] in
             guard let self else { return }
@@ -57,6 +65,8 @@ func mcc(_ key: String, _ locale: Locale) -> String {
             switch result {
             case .success(let plaza):
                 self.routes = plaza.routes; self.routeScope = plaza.scope; self.locateFocus()
+                self.routesPage = 1; self.routesEpoch = UUID(); self.routesMoreLoading = false
+                self.routesMore = plaza.scope != nil
             case .failure(let error):
                 if error as? MerchantCoopCenterFailure == .malformed { self.routeScope = nil }
                 let issue = Self.issue(error)
@@ -66,6 +76,25 @@ func mcc(_ key: String, _ locale: Locale) -> String {
                 }
                 self.routesIssue = issue
             }
+        }
+    }
+
+    /// MP `loadMoreRoutes`: next page appended by id; a failure keeps the list and the same page is asked again next time.
+    func loadMoreRoutes() {
+        guard loadMoreEnabled, routesMore, !routesMoreLoading, !routesInFlight else { return }
+        routesMoreLoading = true
+        let epoch = routesEpoch, page = routesPage + 1, scope = content.scope, service = content, clock = now
+        Task { [weak self] in
+            let result: MerchantCoopCenterPlaza.Page?
+            do { result = try MerchantCoopCenterPlaza.page(try await service.loadRecruitRoutes(page: page), now: clock()) }
+            catch { result = nil }
+            guard let self, epoch == self.routesEpoch, service.scope == scope else { return }
+            self.routesMoreLoading = false
+            guard let result else { return }
+            let seen = Set(self.routes.map(\.id))
+            self.routes += result.routes.filter { !seen.contains($0.id) }
+            self.routesPage = page; self.routesMore = result.hasMore
+            self.routeScope = result.hasMore ? .init(openCount: result.total, shownCount: self.routes.count) : nil
         }
     }
 
@@ -134,8 +163,10 @@ func mcc(_ key: String, _ locale: Locale) -> String {
 
     init(content: MerchantContentService, official: any OfficialEventReading, initialTab: MerchantCoopCenterTab = .plaza,
          focusTopicID: Int? = nil, officialActions: OfficialActionCoordinator? = nil, now: @escaping () -> Date = { Date() },
-         inboxDestination: ((@escaping () -> Void) -> AnyView)? = nil, messagesDestination: (() -> AnyView)? = nil) {
-        _model = StateObject(wrappedValue: MerchantCoopCenterModel(content: content, official: official, focusTopicID: focusTopicID, now: now))
+         inboxDestination: ((@escaping () -> Void) -> AnyView)? = nil, messagesDestination: (() -> AnyView)? = nil,
+         routesLoadMore: Bool = false) {
+        _model = StateObject(wrappedValue: MerchantCoopCenterModel(content: content, official: official, focusTopicID: focusTopicID, now: now,
+                                                                   loadMoreEnabled: routesLoadMore))
         _tab = State(initialValue: initialTab)
         self.officialActions = officialActions; self.inboxDestination = inboxDestination
         self.messagesDestination = messagesDestination
@@ -212,6 +243,12 @@ func mcc(_ key: String, _ locale: Locale) -> String {
             ForEach(Array(model.routes.enumerated()), id: \.offset) { _, route in
                 MerchantCoopCenterRouteCard(route: route, focused: model.focusedRouteID == route.id, content: model.content)
                     .id("route." + route.id)
+            }
+            if model.loadMoreEnabled, model.routesMore, !model.routes.isEmpty {
+                // MP onReachBottom → loadMoreRoutes; re-asks after each appended page while the row stays visible.
+                ProgressView().frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                    .task(id: model.routes.count) { model.loadMoreRoutes() }
+                    .accessibilityIdentifier("merchantCoopCenter.plaza.loadingMore")
             }
             if let scope = model.routeScope {
                 Text(String(format: mcc("merchantCoopCenter.plaza.scope", locale), scope.openCount, scope.shownCount))

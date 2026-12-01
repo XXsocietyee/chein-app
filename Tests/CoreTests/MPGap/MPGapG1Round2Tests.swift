@@ -257,6 +257,10 @@ final class MPGapG1Round2Tests: XCTestCase {
             "/api/template/my-list",
             "/api/orient/scoring/session/99"
         ])
+        // G2-api-ops: the shelf scope travels as `scope`, never `operationScope`.
+        let shelf = String(data: transport.requests[5].httpBody ?? Data(), encoding: .utf8) ?? ""
+        XCTAssertTrue(shelf.contains("scope=MERCHANT"), shelf)
+        XCTAssertFalse(shelf.contains("operationScope"), shelf)
     }
 
     /// R7-PC-B1-6: MP pages/topic/index/index.js:665-669 merchant cards from the bundle catalog.

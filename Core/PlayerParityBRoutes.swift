@@ -93,11 +93,14 @@ extension PlayerGapService {
         return await send(request)
     }
 
-    /// `author-saved-detail` (personal scope): form `{id}`. Returns the node's rows, or nil when the readback
-    /// cannot prove the configs were loaded for this topic and node.
-    public func orientAlternatives(topicID: Int, taskID: Int) async -> [OrientAlternativeType: OrientAlternativeRow]? {
+    /// `author-saved-detail`: form `{id, scope}` (MP theme-runtime-structure.js:338 sends `operationScope`, which is
+    /// "MERCHANT" for a merchant-owned topic and omitted for a personal one). Returns the node's rows, or nil when the
+    /// readback cannot prove the configs were loaded for this topic and node.
+    public func orientAlternatives(topicID: Int, taskID: Int, merchantScope: Bool = false) async -> [OrientAlternativeType: OrientAlternativeRow]? {
+        var form = ["id": String(topicID)]
+        if merchantScope { form["scope"] = "MERCHANT" }
         guard topicID > 0, taskID > 0,
-              let request = try? makeRequest("api/topic/author-saved-detail", method: "POST", form: ["id": String(topicID)]),
+              let request = try? makeRequest("api/topic/author-saved-detail", method: "POST", form: form),
               case .ok(let detail, _) = await send(request) else { return nil }
         return OrientAlternativeRow.drafts(detail, topicID: topicID, taskID: taskID)
     }

@@ -45,7 +45,7 @@ import SwiftUI
         .id(CooperationProjectNavigationHost(scope: reader.scope, authenticated: reader.isAuthenticated, reader: ObjectIdentifier(reader)))
     }
     private var page: some View {
-            CooperationReadScreen(reader: reader, resource: "inbox.\(direction.rawValue)", operation: { try await reader.inbox(direction: direction) }) { snapshot in
+            CooperationReadScreen(reader: reader, resource: "inbox.\(direction.rawValue)", operation: { try await reader.inbox(direction: direction, scope: operationScope) }) { snapshot in
                 let listPage = CoopListPageCoordinator.project(direction: direction, canRead: reader.isConfigured && reader.isAuthenticated,
                                                                inbox: .success(snapshot), canComposeInvite: peerReader != nil, canReadFlowLegs: peerReader != nil)
                 Section {
@@ -308,7 +308,8 @@ import SwiftUI
                     // MC8-30-6 (wxml:225-227 `goInviteOthers`): a declined sent invite offers 再邀别人 → 找商家 for that topic.
                     if direction == .sent, row.status == 2, !row.legacyReadonly, let topic = row.topicId, topic > 0, let topicNearbyDestination {
                         NavigationLink {
-                            topicNearbyDestination(CoopNearbyTopicContext(topicID: topic, topicName: row.topicName ?? ""))
+                            // MP coop/list/index.js:820 carries `&scope=MERCHANT` from the merchant operating view.
+                            topicNearbyDestination(CoopNearbyTopicContext(topicID: topic, topicName: row.topicName ?? "", merchantScope: operationScope == "MERCHANT"))
                         } label: {
                             Label("merchantCoop.list.inviteOthers", systemImage: "person.badge.plus")
                                 .frame(minHeight: CYSpacing.minTouchTarget)

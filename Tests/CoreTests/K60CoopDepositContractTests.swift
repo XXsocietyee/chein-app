@@ -45,18 +45,18 @@ final class K60CoopDepositContractTests: XCTestCase {
 
     // MARK: api/coop/deposit/create/app
 
-    func testDepositCreateAppFromInviteIsFormPostWithInviteID() async throws {
+    func testDepositCreateAppFromInviteIsJSONPostWithInviteID() async throws {
         let recorder = K60CoopDepositRecorder()
         let client = MerchantGapOperationsClient(configuration: try configuration(), transport: recorder)
         let sent = try await client.createDeposit(inviteID: 318, token: depositToken, allowsMoneyWrite: true)
         XCTAssertTrue(sent)
         let request = try onlyRequest(recorder)
-        assertPost(request, path: "api/coop/deposit/create/app", contentTypePrefix: "application/x-www-form-urlencoded")
-        XCTAssertEqual(try bodyText(request), "inviteId=318")
+        assertPost(request, path: "api/coop/deposit/create/app", contentTypePrefix: "application/json")
+        XCTAssertEqual(try bodyText(request), #"{"inviteId":318}"#)
         XCTAssertEqual(CoopFlowFinancialContract.depositCreatePath, "api/coop/deposit/create/app")
     }
 
-    func testDepositCreateAppFromCoopIsJSONPostWithID() async throws {
+    func testDepositCreateAppFromCoopIsJSONPostWithInviteID() async throws {
         let recorder = K60CoopDepositRecorder()
         let client = MerchantRound4Client(configuration: try configuration(), transport: recorder)
         let sent = try await client.createCoopDepositApp(coopID: 52, token: depositToken, allowsMoneyWrite: true)
@@ -65,8 +65,8 @@ final class K60CoopDepositContractTests: XCTestCase {
         assertPost(request, path: "api/coop/deposit/create/app", contentTypePrefix: "application/json")
         let object = try JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any]
         let body = try XCTUnwrap(object)
-        XCTAssertEqual(body.keys.sorted(), ["id"])
-        XCTAssertEqual(body["id"] as? Int, 52)
+        XCTAssertEqual(body.keys.sorted(), ["inviteId"])
+        XCTAssertEqual(body["inviteId"] as? Int, 52)
     }
 
     func testDepositCreateClosedGatesSendNothing() async throws {
@@ -83,15 +83,15 @@ final class K60CoopDepositContractTests: XCTestCase {
 
     // MARK: api/coop/deposit/refund/retry
 
-    func testDepositRefundRetryIsFormPostWithInviteIDAndReceiptKeepsServerMessage() async throws {
+    func testDepositRefundRetryIsJSONPostWithInviteIDAndReceiptKeepsServerMessage() async throws {
         let recorder = K60CoopDepositRecorder()
         recorder.reply = #"{"code":200,"msg":"退款已重新提交","data":{"refundState":"PENDING"}}"#
         let client = MerchantGapOperationsClient(configuration: try configuration(), transport: recorder)
         let sent = try await client.retryDepositRefund(inviteID: 318, token: depositToken, allowsMoneyWrite: true)
         XCTAssertTrue(sent)
         let request = try onlyRequest(recorder)
-        assertPost(request, path: "api/coop/deposit/refund/retry", contentTypePrefix: "application/x-www-form-urlencoded")
-        XCTAssertEqual(try bodyText(request), "inviteId=318")
+        assertPost(request, path: "api/coop/deposit/refund/retry", contentTypePrefix: "application/json")
+        XCTAssertEqual(try bodyText(request), #"{"inviteId":318}"#)
         XCTAssertEqual(CoopFlowFinancialContract.refundRetryPath, "api/coop/deposit/refund/retry")
         let envelope = try JSONDecoder().decode(CoopFlowJSON.self, from: Data(recorder.reply.utf8))
         XCTAssertEqual(try CoopFlowFinancialContract.refundReceipt(envelope), "退款已重新提交")

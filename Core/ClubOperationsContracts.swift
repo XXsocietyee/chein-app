@@ -69,7 +69,7 @@ public struct ClubOperationsDraft: Equatable {
         try validate(original: original)
         var value: [String: Any] = ["name": name.trimmed, "logo": logo, "cover": cover,
             "description": description.trimmed, "clubType": clubType, "activityPrefs": activityPrefs.joined(separator: ","),
-            "city": city.trimmed, "address": city.trimmed, "keywords": keywords.trimmed, "style": style.trimmed]
+            "city": city.trimmed, "keywords": keywords.trimmed, "style": style.trimmed]
         if let original {
             value["id"] = original.club.id
             if original.club.isOwner {
@@ -80,6 +80,8 @@ public struct ClubOperationsDraft: Equatable {
             }
         }
         // memberDiscountPrice is intentionally absent; source preserves its legacy value.
+        // MC-059 (MP scene-club-edit/index.js:256, create/index.js:388): `address` is never sent; the mapper keeps
+        // the stored address only when the field is null, so echoing `city` into it overwrote the real address.
         return value
     }
 }
