@@ -324,12 +324,16 @@ struct IMRemoteAvatar<Fallback: View>: View {
         return url
     }
     var body: some View {
-        if let url {
-            AsyncImage(url: url) { phase in
-                if case .success(let image) = phase { image.resizable().scaledToFill() } else { fallback() }
+        // G6-a11y: decorative; the name always sits next to it, and the fallback asset name must never be spoken.
+        Group {
+            if let url {
+                AsyncImage(url: url) { phase in
+                    if case .success(let image) = phase { image.resizable().scaledToFill() } else { fallback() }
+                }
+            } else {
+                fallback()
             }
-        } else {
-            fallback()
         }
+        .accessibilityHidden(true)
     }
 }
