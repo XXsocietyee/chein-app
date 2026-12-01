@@ -541,3 +541,24 @@ class CurrentCIOriginControls(unittest.TestCase):
                            {'GITHUB_REPOSITORY': ''}, {'GITHUB_EVENT_NAME': 'schedule'}):
                 with self.assertRaisesRegex(ValueError, 'Unexpected current CI origin'):
                     ci.source_identity(root, dict(ok, **change))
+
+
+class SecretScanAllowlistControls(unittest.TestCase):
+    def test_g3_false_positive_exceptions_are_single_path_and_single_exact_line(self):
+        import re, tomllib
+        rule = next(row for row in tomllib.loads((ci.ROOT / '.gitleaks.toml').read_text())['rules']
+                    if row['id'] == 'generic-api-key')
+        entries = [row for row in rule['allowlists'] if row['description'].startswith('G3-ci: ')]
+        self.assertEqual(len(entries), 43)
+        for entry in entries:
+            with self.subTest(entry=entry['paths']):
+                self.assertEqual(set(entry), {'description', 'condition', 'regexTarget', 'paths', 'regexes'})
+                self.assertEqual((entry['condition'], entry['regexTarget']), ('AND', 'line'))
+                self.assertEqual((len(entry['paths']), len(entry['regexes'])), (1, 1))
+                path, pattern = entry['paths'][0], entry['regexes'][0]
+                self.assertTrue(path.startswith('^') and path.endswith('$') and '*' not in path and '+' not in path)
+                self.assertTrue(pattern.startswith('^\\n?[\\t ]*') and pattern.endswith('[\\t ]*$'))
+                body = pattern[len('^\\n?[\\t ]*'):-len('[\\t ]*$')]
+                self.assertNotRegex(body, r'(?<!\\)[.*+?\[\](){}|]', 'exception must be a literal line')
+                for line in ('A' * 64, 'let token = "' + 'Zx9' * 12 + '"', 'clientSecret = "sk_live_' + 'a1' * 12 + '"'):
+                    self.assertIsNone(re.fullmatch(pattern, line))
