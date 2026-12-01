@@ -1133,7 +1133,8 @@ struct JourneyPromoView: View {
             Section {
                 ForEach(content.buckets) { bucket in
                     LabeledContent {
-                        (bucket.amountText.map { Text(verbatim: LocaleDisplay.yuanAmounts(in: $0, locale: locale)) } ?? (bucket.multiCurrency ? Text("mp.promo.multiCurrency") : Text(verbatim: MPText.unknown)))
+                        // MP journey-view.js:373-377 `money`: an unreadable amount is 未知 (UNKNOWN), not a dash.
+                        (bucket.amountText.map { Text(verbatim: LocaleDisplay.yuanAmounts(in: $0, locale: locale)) } ?? (bucket.multiCurrency ? Text("mp.promo.multiCurrency") : Text("mp.promo.unknown")))
                             .monospacedDigit()
                     } label: {
                         Text(bucket.title)
