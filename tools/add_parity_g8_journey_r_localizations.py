@@ -14,6 +14,21 @@ TABLE = ROOT / 'Resources' / 'ParityG8JourneyR.xcstrings'
 # key: (en, zh-Hans)
 S = {
     # key: (en, zh-Hans); zh-Hans verbatim from the mini-program (cite file:line in a comment)
+    # pages/roam/index.js:1775 _recoveryFailure (NOT_FOUND, finish requested, no pending tiles) + wxml:931 settle__minor-act
+    'g8jr.unstarted.note': ('No explored tiles have been reported yet, so this session has not started. Your local record is kept; keep exploring and finish later.',
+                            '尚未产生已上报的探索格子，本次会话还未建立；本机记录已保留，可继续探索后再结束'),
+    'g8jr.unstarted.continue': ('Continue this exploration', '继续本次探索'),
+    # pages/roam/index.wxml:409 pc-action 确认到点 / :411 pc-action--done 已到达 / :408 pc-hint 靠近后可确认地点
+    'g8jr.place.confirm': ('Confirm arrival', '确认到点'),
+    'g8jr.place.arrived': ('Arrived', '已到达'),
+    # pages/roam/index.wxml:460 roam-visit-card__status (checkinOk) 打卡成功 · 可拍照留邮票
+    'g8jr.shop.checkedIn': ('Checked in · take a photo for a stamp', '打卡成功 · 可拍照留邮票'),
+    # pages/roam/index.wxml:550 pcard__rules aria-label 查看玩法说明 (info button on the goal row)
+    'g8jr.hud.rules': ('How to play', '查看玩法说明'),
+    # pages/roam/index.js:780 passport stamp tile value when the local read fails
+    'g8jr.passport.stampUnreadable': ('Local stamps unavailable', '本机邮票暂不可读'),
+    # App-only rule line, rewritten so it names the MP button 确认到点 (wxml:409) instead of the old 我到了
+    'g8jr.rule.arrival': ('Near a place, tap “Confirm arrival”, or check in at a shop.', '到达附近地点后点「确认到点」，或在商家处探店打卡。'),
 }
 
 

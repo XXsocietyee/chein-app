@@ -647,8 +647,23 @@ struct RoamToolUnavailableView: View {
     }
     private func caption(_ tile: RoamPassportHome.Tile) -> Text {
         if let key = tile.subtitleKey { return Text(LocalizedStringKey(key)) }
-        guard case .success(let value)? = currentHome, let count = value.count(tile) else { return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
+        // MP pages/roam/index.js:780: a failed local read says 本机邮票暂不可读 instead of a bare dash.
+        if tile == .stamp, case .failure? = currentHome { return G8JR.text("g8jr.passport.stampUnreadable") }
+        let local: Int? = { if case .success(let value)? = currentHome { return value.count(tile) }; return nil }()
+        // MP pages/roam/index.js:779: 漫游记录 counts the server summary's trips (the same read as the 漫游 stat).
+        let count = tile == .history ? Self.historyTileCount(serverTrips: serverTrips, localCount: local) : local
+        guard let count else { return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
         return tile == .history ? Text("roam.w208.passport.tile.history.count \(count)") : Text("roam.w208.passport.tile.stamp.count \(count)")
+    }
+    /// The server summary's trips, only when that read belongs to the current reader scope.
+    private var serverTrips: Int64? {
+        guard let reader = configuredServerReader, serverScope == reader.scope, case .success(let summary)? = serverSummary else { return nil }
+        return summary.trips
+    }
+    /// G8 R: the 漫游记录 tile caption prefers the server trips (MP `summary.trips + ' 次已完成旅程'`), else the local count.
+    static func historyTileCount(serverTrips: Int64?, localCount: Int?) -> Int? {
+        if let serverTrips { return Int(clamping: serverTrips) }
+        return localCount
     }
     @ViewBuilder private func tileDestination(_ tile: RoamPassportHome.Tile) -> some View {
         switch tile {

@@ -21,6 +21,13 @@ enum RoamPreflightRule: String, CaseIterable, Identifiable {
         case .privacy: return ["roam.live.presencePrivacy", "roam.live.leaveHint"]
         }
     }
+    /// G8 R: the live place button now reads MP 确认到点 (pages/roam/index.wxml:409), so the arrival rule is drawn from the
+    /// G8 table, which names that button. The body key (and its identifier) stays the same.
+    static func g8TableKey(for bodyKey: String) -> String? { bodyKey == "roam.live.ruleArrival" ? "g8jr.rule.arrival" : nil }
+    static func bodyText(_ bodyKey: String) -> Text {
+        if let key = g8TableKey(for: bodyKey) { return G8JR.text(LocalizedStringKey(key)) }
+        return Text(LocalizedStringKey(bodyKey))
+    }
 }
 
 /// Pure reading destination, reachable before entering live roaming. No service/device access,
@@ -39,7 +46,7 @@ enum RoamPreflightRule: String, CaseIterable, Identifiable {
             ForEach(RoamPreflightRule.allCases) { rule in
                 Section {
                     ForEach(rule.bodyKeys, id: \.self) { key in
-                        Text(LocalizedStringKey(key))
+                        RoamPreflightRule.bodyText(key)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("roam.preflightRules.body." + key)
                     }

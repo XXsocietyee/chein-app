@@ -71,6 +71,8 @@ import QuestifyCore
     @AppStorage(RoamFogPreference.storageKey) private var fogOff = false
     @AppStorage(FreeMapKind.storageKey) private var mapKindRaw = FreeMapKind.black.rawValue
     @State private var showTools = false
+    /// MP pcard__rules 查看玩法说明 (pages/roam/index.wxml:550): the HUD info button opens the 怎么玩 sheet.
+    @State private var howToShown = false
     /// MP `cy-map-address-search` (输入地址) on the live map; a pick moves the camera (MP `onSearchPick`).
     @State private var addressSearchShown = false
     @State private var mapCamera: MapCameraPosition = .userLocation(fallback: .automatic)
@@ -192,6 +194,11 @@ import QuestifyCore
             if let discoverDestinations { RoamFirstDiscoverySheet(place: place, destinations: discoverDestinations) }
         }
         .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
+        .sheet(isPresented: $howToShown) {
+            NavigationStack { RoamLiveHowToView() }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $addressSearchShown) {
             RoamLiveAddressSearchSheet(places: owner.places, shops: owner.registeredShops, center: addressSearchCenter,
                                        makeExternalMaps: discoverDestinations?.makeExternalMaps, onPick: pickAddress)
@@ -454,8 +461,14 @@ import QuestifyCore
                     RoamLiveRouteOverviewSection(track: track, paused: false, finished: true)
                 }
                 if owner.canContinueUnstartedRoam {
+                    // MP pages/roam/index.js:1775 recovery line + wxml:931 继续本次探索 (G8 R).
                     Section {
-                        Button("roam.unstarted.continue", systemImage: "arrow.uturn.backward") { owner.continueUnstartedRoam() }
+                        G8JR.text("g8jr.unstarted.note").cyText(.bodyCompact).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("roam.unstarted.note")
+                        Button { owner.continueUnstartedRoam() } label: {
+                            Label { G8JR.text("g8jr.unstarted.continue") } icon: { Image(systemName: "arrow.uturn.backward") }
+                        }
                             .accessibilityIdentifier("roam.unstarted.continue")
                     }
                 }
@@ -768,6 +781,15 @@ import QuestifyCore
                         .accessibilityIdentifier("roam.live.statusTag")
                     }
                 }
+                // MP pcard__rules (pages/roam/index.wxml:550): the info button on the goal row opens 怎么玩.
+                Button { howToShown = true } label: {
+                    Image(systemName: "info.circle")
+                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(G8JR.text("g8jr.hud.rules"))
+                .accessibilityIdentifier("roam.live.hud.rules")
             }
             .textCase(nil)
         }
@@ -961,7 +983,8 @@ import QuestifyCore
                             .accessibilityIdentifier("roam.live.topic.entry")
                         }
                         if owner.registeredShopUnresolved(shop) { Text("roam.live.unknownVisit").cyText(.meta) }
-                        else if owner.registeredShopConfirmed(shop) { Label("roam.live.arrivalConfirmed", systemImage: "checkmark.circle") }
+                        // MP wxml:460 visit card (checkinOk): 打卡成功 · 可拍照留邮票.
+                        else if owner.registeredShopConfirmed(shop) { Label { G8JR.text("g8jr.shop.checkedIn") } icon: { Image(systemName: "checkmark.circle") } }
                         else {
                             Button("roam.live.visitShop") {
                                 Task {
@@ -973,7 +996,7 @@ import QuestifyCore
                             }
                                 .buttonStyle(.borderless)
                                 .disabled(owner.busy || owner.registeredShopGap(shop) != 0)
-                            if let gap = owner.registeredShopGap(shop), gap > 0 { Text("roam.live.walkCloser \(gap)").cyText(.meta).foregroundStyle(.secondary) }
+                            if let gap = owner.registeredShopGap(shop), gap > 0 { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
                         }
                     }.padding(.vertical, 4)
                 }
@@ -1024,9 +1047,12 @@ import QuestifyCore
     private func arrivalButton(_ place: RoamPlace, shop: Bool) -> some View {
         VStack(alignment: .leading) {
             if owner.actionUnresolved(place, shop: shop) { Text("roam.live.unknownVisit").cyText(.meta) }
-            else if owner.actionConfirmed(place, shop: shop) { Label("roam.live.arrivalConfirmed", systemImage: "checkmark.circle") }
+            // MP wxml:411 已到达 (place) / wxml:460 打卡成功 · 可拍照留邮票 (shop).
+            else if owner.actionConfirmed(place, shop: shop) {
+                Label { if shop { G8JR.text("g8jr.shop.checkedIn") } else { G8JR.text("g8jr.place.arrived") } } icon: { Image(systemName: "checkmark.circle") }
+            }
             else {
-                Button(shop ? "roam.live.visitShop" : "roam.live.discover") {
+                Button {
                     Task {
                         let before = owner.actionConfirmed(place, shop: false)
                         if shop { await owner.visitShop(place) } else { await owner.discover(place) }
@@ -1041,12 +1067,15 @@ import QuestifyCore
                                 bizID: MiniProgramAnalytics.bizID(place.id), pagePath: "/pages/roam/index")
                         }
                     }
+                } label: {
+                    // MP wxml:409 pc-action 确认到点 (place); shops keep 探店打卡.
+                    if shop { Text("roam.live.visitShop") } else { G8JR.text("g8jr.place.confirm") }
                 }
                     .disabled(owner.busy || owner.gapMeters(place, shop: shop) != 0)
                 if let gap = owner.gapMeters(place, shop: shop), gap > 0 {
-                    // MP nearby card `zc-far`: 还差 N 米才能打卡 (shops); places keep the walk-closer line (MP 靠近后可确认地点).
+                    // MP nearby card `zc-far`: 还差 N 米才能打卡 (shops); places show the MP pc-hint 靠近后可确认地点 (wxml:408).
                     if shop { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
-                    else { Text("roam.live.walkCloser \(gap)").cyText(.meta).foregroundStyle(.secondary) }
+                    else { Text("roam.g1.discover.near").cyText(.meta).foregroundStyle(.secondary) }
                 }
             }
         }
