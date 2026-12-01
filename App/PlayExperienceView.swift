@@ -433,7 +433,7 @@ struct PlayThemeMusicKey: Equatable {
         PlaySceneWeather.point(model.snapshot?.result.nodes ?? [])
     }
     private var themeFacts: PlayThemePresentationFacts? {
-        model.snapshot?.result.topicID.flatMap { themeReader?.facts(topicID: $0) }
+        PlayThemePresentationFacts.resolve(result: model.snapshot?.result, reader: themeReader)
     }
     /// 主题开场标题卡: once per topic on this device, only for a story route (chapters carry story blocks)
     /// or a product that skips the card pack.

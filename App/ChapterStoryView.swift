@@ -185,11 +185,19 @@ import UIKit
     var body: some View {
         // Split so the type checker does not infer one chapter column plus its modifier chain.
         // MP look-tokens: the route's look (STARDUST / PAPER / SURVIVAL / CYBER × palette) paints the story surface too.
-        chapterStoryWatched.cyThemeLook(themeLook)
+        // G10-looks: the look scope sits INSIDE the domain screen. Outside it, the domain's own tint and palette (set
+        // closer to the content) won, so the look accent never reached the reader's controls.
+        // P-082: native r2 reads in the route's domain (no dark route → light reader jump); r1 keeps the player domain.
+        chapterStoryWatched
+            .modifier(CYStoryLookBar(look: themeLook))
+            .cyThemeLook(themeLook)
+            .cyDomainScreen(NativeR2Flags.storyFlow ? hostDomain : .player)
     }
     private var themeLook: CYThemeLook? {
+        // G10-looks: the look of the `/api/play/nodes` response this reader shows (MP `_applyLook(d.look)`).
+        let facts = PlayThemePresentationFacts.resolve(result: model.snapshot?.result, reader: themeReader)
         // MP play-look.js:55-57: a look without a palette keeps each chapter's own atmosphere palette.
-        model.snapshot?.result.topicID.flatMap { themeReader?.facts(topicID: $0)?.look }?.resolved(chapterPalette: chapter?.atmosphere?.rawValue)
+        return facts?.look?.resolved(chapterPalette: chapter?.atmosphere?.rawValue)
     }
 
     private var chapterStoryWatched: some View {
@@ -218,8 +226,6 @@ import UIKit
                 audioPresentationID = UUID(); if phase != .active { audioURL = nil; zoomedImage = nil }
             }
             .onDisappear { audioMounted = false; audioURL = nil; audioPresentationID = UUID(); advancedVariables = [:]; dirtyNodes = []; zoomedImage = nil }
-            // P-082: native r2 reads in the route's domain (no dark route → light reader jump); r1 keeps the player domain.
-            .cyDomainScreen(NativeR2Flags.storyFlow ? hostDomain : .player)
     }
 
     /// MP index.js:1917-1922: a voiced paragraph inside the viewport (below the top band, above the bottom edge) counts as
@@ -493,9 +499,10 @@ import UIKit
         }
     }
 
-    /// Same column (leading, 28 pt). Each child is its own expression; empty pieces add no row.
+    /// Same column (leading). Each child is its own expression; empty pieces add no row.
+    /// Native r2: MP `.chfull .st-line` paragraph gap (24 pt); r1 keeps 28 pt.
     private var chapterColumn: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: NativeR2Flags.storyFlow ? CYStoryMetrics.paragraphGap : 28) {
             if visible, chapter != nil, model.leadHolds(chapterID: chapterID) {
                 chapterLeadHold
             } else if visible, let chapter {
@@ -628,8 +635,12 @@ import UIKit
     }
 
     private func chapterSegmentRow(index: Int, segment: ChapterStorySegment) -> some View {
-        segmentBody(segment)
-            .cyThemeEdge(mood: NativeR2Flags.storyFlow ? nil : segment.mood, odd: NativeR2Flags.storyFlow ? 0 : segment.odd)
+        // G10-looks: no stroke around a paragraph. MP `.chfull__para` is flowing text (index.wxss:445, 1685-1689);
+        // the per-segment `cyThemeEdge` overlay drew a box around every paragraph, divider and button.
+        let insets = storyTextInsets(segment)
+        return segmentBody(segment)
+            .padding(.leading, insets.leading)
+            .padding(.trailing, insets.trailing)
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(ChapterReadingReveal(index: index, settled: NativeR2Flags.storyFlow || revealSettled || reduceMotion))
             .accessibilityIdentifier("chapterStory.segment." + segment.id)
@@ -638,6 +649,20 @@ import UIKit
                 Color.clear.preference(key: ChapterSegmentOffsetKey.self,
                                        value: [segment.id: proxy.frame(in: .named(Self.scrollSpace)).minY])
             })
+    }
+
+    /// MP index.wxss:1686: a text paragraph reads in a book column (48 pt left, 32 pt right); wide blocks (games, images)
+    /// and a line with a speaker in the margin keep the page inset. Native r2 only.
+    private func storyTextInsets(_ segment: ChapterStorySegment) -> (leading: CGFloat, trailing: CGFloat) {
+        guard NativeR2Flags.storyFlow else { return (0, 0) }
+        let insets = CYStoryMetrics.textInsets(page: CYSpacing.pageHorizontal)
+        switch segment.content {
+        case .text: return insets
+        case .line(let line):
+            if marginName(line) == nil { return insets }
+            return (0, insets.trailing)
+        default: return (0, 0)
+        }
     }
 
     @ViewBuilder private func chapterLockedStop(_ chapter: ChapterStoryDocument) -> some View {
@@ -778,12 +803,22 @@ import UIKit
         }
     }
 
+    /// r1 paragraph. G10-looks: with a look or a 「[手写]」 mark the story face sits on the Text itself; before, the outer
+    /// `.font` lost to the inner `cyText` font, so `storyFont` and the hand face never showed.
+    @ViewBuilder private func legacyStoryText(_ text: String, hand: Bool) -> some View {
+        if hand || storyFont != nil {
+            Text(verbatim: text).cyStoryParagraph(hand: hand, storyFont: storyFont)
+                .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        } else {
+            Text(verbatim: text).cyText(.body)
+                .foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        }
+    }
+
     @ViewBuilder private func segmentBody(_ segment: ChapterStorySegment) -> some View {
         switch segment.content {
         case .text(let text) where NativeR2Flags.storyFlow: NR2NarrationText(text: text, hand: segment.hand, storyFont: storyFont)
-        case .text(let text): Text(verbatim: text).cyText(.body)
-            .font(segment.hand || storyFont != nil ? CYStoryFont.font(storyFont: storyFont, hand: segment.hand) : nil)
-            .foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        case .text(let text): legacyStoryText(text, hand: segment.hand)
         case .image(let url):
             ChapterStoryArtwork(url: url, alt: segment.alt, reader: imageReader) { image in zoomedImage = .init(image: image, alt: segment.alt) }
                 .id(mediaScope)
@@ -803,8 +838,7 @@ import UIKit
                 }
             }
         case .divider:
-            Divider().padding(.vertical, 4)
-                .accessibilityHidden(true)
+            CYStoryDivider()
         case .unsupported:
             Label { Text("chapterStory.unsupportedBlock", tableName: "PlayFullStory") } icon: { Image(systemName: "square.dashed") }
                 .font(CYTypography.caption).foregroundStyle(CYColor.textSecondary)
@@ -816,7 +850,7 @@ import UIKit
                 if !speaker.isEmpty { Text(verbatim: speaker).font(CYTypography.caption).foregroundStyle(CYColor.textSecondary) }
                 Text(verbatim: text).cyText(.body).italic().foregroundStyle(CYColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            }.frame(maxWidth: .infinity, alignment: .leading).cyDomainCard(radius: CYRadius.md, padding: CYSpacing.lg)
+            }.frame(maxWidth: .infinity, alignment: .leading).cyStoryCard()
                 .accessibilityElement(children: .combine)
         case .reveal(let speaker, let lines):
             // MP index.wxml:313-316: the reply on the left like a received bubble; the name only when set; every line shown.
@@ -827,7 +861,7 @@ import UIKit
                         .font(storyFont != nil ? CYStoryFont.font(storyFont: storyFont, hand: true) : .body)
                         .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                         .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(.fill.secondary, in: RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
+                        .background(CYStoryInk.card(themeLook), in: RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
                         .frame(maxWidth: 520, alignment: .leading)
                 }
             }
@@ -869,7 +903,7 @@ import UIKit
                     Text(verbatim: description).cyText(.body).foregroundStyle(CYColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading).cyDomainCard(radius: CYRadius.md, padding: CYSpacing.lg)
+            }.frame(maxWidth: .infinity, alignment: .leading).cyStoryCard()
                 .accessibilityElement(children: .combine)
         case .line(let line) where NativeR2Flags.storyFlow:
             let member = marginMember(line)

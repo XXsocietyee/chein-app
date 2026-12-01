@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 #if canImport(QuestifyCore)
 import QuestifyCore
 #endif
@@ -384,15 +385,44 @@ struct CYLookTransition: View {
 /// (HAND / SONG / KAI / HEI / BOLD, default HAND). A face that is not installed falls back to the system body font,
 /// exactly as the MP does when its font file fails to load. Size and line spacing stay the body text's.
 enum CYStoryFont {
+    /// MP theme-look.js:45-47 STORY_FONTS. HAND is also the fixed face of a 「[手写]」 paragraph (`.cy-story-note`).
+    enum Face: String, Equatable, CaseIterable { case hand = "HAND", song = "SONG", kai = "KAI", hei = "HEI", bold = "BOLD" }
+
+    /// MP normalizeLook: an unknown or missing `storyFont` is HAND; a 「[手写]」 paragraph never follows the route font.
+    static func face(storyFont: String?, hand: Bool) -> Face {
+        if hand { return .hand }
+        let raw = storyFont?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
+        return Face(rawValue: raw) ?? .hand
+    }
+
+    /// Font names tried in order (MP index.wxss:1878-1941 font-family lists). HEI and BOLD are the system face.
+    static func candidates(_ face: Face) -> [String] {
+        switch face {
+        case .hand: return ["LongCang-Regular"]
+        case .song: return ["Songti SC", "STSongti-SC-Regular", "STSong"]
+        case .kai: return ["Kaiti SC", "STKaitiSC-Regular", "STKaiti"]
+        case .hei, .bold: return []
+        }
+    }
+
+    static func isInstalled(_ name: String) -> Bool { UIFont(name: name, size: 17) != nil }
+
+    /// The first candidate this device has, or nil (then `font` falls back like the MP font-family list does).
+    static func installedName(_ face: Face, available: (String) -> Bool = CYStoryFont.isInstalled) -> String? {
+        candidates(face).first(where: available)
+    }
+
     static func font(storyFont: String?, hand: Bool) -> Font {
-        if hand { return .custom("LongCang-Regular", size: 17, relativeTo: .body) }
-        switch storyFont?.uppercased() {
-        // MP index.wxss:1937 "Songti SC","STSong": a CJK Song face; system body when it is not installed.
-        case "SONG": return .custom("Songti SC", size: 17, relativeTo: .body)
-        case "KAI": return .custom("Kaiti SC", size: 17, relativeTo: .body)
-        case "HEI": return .system(.body, design: .default)
-        case "BOLD": return .system(.body, design: .default).weight(.black).italic()
-        default: return .custom("LongCang-Regular", size: 17, relativeTo: .body)
+        font(face(storyFont: storyFont, hand: hand))
+    }
+
+    static func font(_ face: Face) -> Font {
+        if let name = installedName(face) { return .custom(name, size: 17, relativeTo: .body) }
+        switch face {
+        // MP: Song / Kai fall back to a serif; the hand face falls back to the system face.
+        case .song, .kai: return .system(.body, design: .serif)
+        case .bold: return .system(.body, design: .default).weight(.black).italic()
+        case .hand, .hei: return .system(.body, design: .default)
         }
     }
 }

@@ -16,13 +16,7 @@ import UIKit
         guard let owner = currentOwner() else { self.owner = nil; byTopic.removeAll(); return }
         if self.owner != owner { byTopic.removeAll(); self.owner = owner }
         guard let topicID = result.topicID, topicID > 0 else { return }
-        let server = result.themeFacts
-        byTopic[topicID] = PlayThemePresentationFacts(
-            look: server.look.flatMap { CYThemeLook(style: $0.style, palette: $0.palette, neon: $0.neon, climate: $0.climate, volatility: $0.volatility,
-                                                     transition: $0.transition, storyFont: $0.storyFont) },
-            aiGenerated: server.aiGenerated,
-            productType: server.productType,
-            coverURL: server.coverURL)
+        byTopic[topicID] = PlayThemePresentationFacts(server: result.themeFacts)
     }
 
     func facts(topicID: Int) -> PlayThemePresentationFacts? {

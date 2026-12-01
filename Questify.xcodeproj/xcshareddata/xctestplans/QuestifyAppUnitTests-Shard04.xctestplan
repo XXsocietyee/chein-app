@@ -183,6 +183,7 @@
         "FreeExploreBundleLaunchModelTests",
         "FreeExploreBundleReadHostTests",
         "FreeExploreBundleReservationTransportTests",
+        "G10StoryLookTests",
         "G1ProductionGatesEndToEndTests",
         "G2LaunchGuestBrowseTests",
         "G6AccessibilityCopyTests",
