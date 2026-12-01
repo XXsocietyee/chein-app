@@ -105,7 +105,7 @@ import SwiftUI
             } header: {
                 Text(s("activity.hostCancel.header"))
             } footer: {
-                if PlayAreaPopupCopy.paymentsOpen {
+                if ActivityHostCancelRefundGate.open {
                     Text(s("activity.hostCancel.footerPaid"))
                 } else {
                     Text(s("activity.hostCancel.footerUnpaid"))
@@ -227,7 +227,7 @@ import SwiftUI
             }
             .task { await model.loadPreview() }
             .alert(Text(verbatim: s("activity.hostCancel.alertTitle")),
-                   isPresented: Binding(get: { confirming && PlayAreaPopupCopy.paymentsOpen }, set: { if !$0 { confirming = false } })) {
+                   isPresented: Binding(get: { confirming && ActivityHostCancelRefundGate.open }, set: { if !$0 { confirming = false } })) {
                 Button(role: .cancel) { confirming = false } label: {
                     Text(verbatim: s("activity.hostCancel.alertKeep"))
                 }
@@ -263,15 +263,15 @@ import SwiftUI
                 Text(verbatim: detail.summary.name.isEmpty ? s("activity.hostCancel.untitled") : detail.summary.name)
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: PlayAreaPopupCopy.paymentsOpen
+                Text(verbatim: ActivityHostCancelRefundGate.open
                     ? c.tr("将给 \(paidCount) 位已付款玩家全额退款，不可撤销。活动同时下架。")
                     : s("activity.hostCancel.summaryUnpaid"))
-                    .foregroundStyle(PlayAreaPopupCopy.paymentsOpen ? CYColor.dangerText : Color.secondary)
+                    .foregroundStyle(ActivityHostCancelRefundGate.open ? CYColor.dangerText : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityIdentifier("activity.hostCancel.summary")
 
-            if PlayAreaPopupCopy.paymentsOpen {
+            if ActivityHostCancelRefundGate.open {
                 Label { Text(verbatim: s("activity.hostCancel.notifyAttendees")) } icon: { Image(systemName: "bell.badge") }
                 Label { Text(verbatim: s("activity.hostCancel.refundOriginal")) } icon: { Image(systemName: "arrow.uturn.backward.circle") }
                 Label { Text(verbatim: s("activity.hostCancel.unlistedFinal")) } icon: { Image(systemName: "xmark.bin") }
@@ -304,11 +304,11 @@ import SwiftUI
                     Text(verbatim: c.tr(err))
                 } actions: { CYStateActions {
                     Button {
-                        guard PlayAreaPopupCopy.paymentsOpen else { return }
+                        guard ActivityHostCancelRefundGate.open else { return }
                         confirming = true
                     } label: { Text(verbatim: s("action.retry")) }
                     .buttonStyle(.bordered)
-                    .disabled(!model.canSubmit || !PlayAreaPopupCopy.paymentsOpen)
+                    .disabled(!model.canSubmit || !ActivityHostCancelRefundGate.open)
                     .accessibilityIdentifier("activity.hostCancel.retry")
                     .accessibilityLabel(Text(verbatim: s("action.retry")))
                 } }
@@ -335,15 +335,21 @@ import SwiftUI
 
         Section {
             Button(role: .destructive) {
-                guard PlayAreaPopupCopy.paymentsOpen else { return }
+                guard ActivityHostCancelRefundGate.open else { return }
                 confirming = true
             } label: {
                 Text(verbatim: s("activity.hostCancel.confirmButton"))
                     .frame(maxWidth: .infinity)
             }
-            .disabled(!model.canSubmit || !PlayAreaPopupCopy.paymentsOpen)
+            .disabled(!model.canSubmit || !ActivityHostCancelRefundGate.open)
             .accessibilityIdentifier("activity.hostCancel.confirm")
             .accessibilityLabel(Text(verbatim: s("activity.hostCancel.confirmButton")))
         }
     }
+}
+
+/// Owner 2026-12-01 (v1 without IAP): the host's cancel-and-refund is a refund, not a purchase. It follows the Core
+/// host-cancel-refund switch (on for an installed host), not the payment switch that v1 closes.
+enum ActivityHostCancelRefundGate {
+    static var open: Bool { ReleaseMoneyWriteSwitch.hostCancelRefundEnabled }
 }

@@ -57,8 +57,13 @@ class EarningsOverviewPageReady(unittest.TestCase):
         self.assertNotIn("static let isOn = false", cap)
         self.assertIn("static let showsMerchantChoice = false", read("App/WelcomeView.swift"))
         switches = read("Core/ChinaReviewedRouteCapability.swift")
-        for name in ("paymentEnabled", "payoutEnabled", "withdrawalEnabled", "virtualGoodsEnabled"):
-            self.assertIn(f"public static var {name}: Bool {{ testDerivation?", switches)
+        # Owner 2026-12-01 (v1 without IAP): each switch reads `isEnabled`, which closes the money kinds in Release
+        # (`ReleaseCommerce.closesInThisBuild`) before it asks the installed derivation.
+        kinds = {"paymentEnabled": "payment", "payoutEnabled": "payout", "withdrawalEnabled": "withdrawal", "virtualGoodsEnabled": "virtualGoods"}
+        for name, kind in kinds.items():
+            self.assertIn(f"public static var {name}: Bool {{ isEnabled(.{kind}) }}", switches)
+        self.assertIn("if ReleaseCommerce.closesInThisBuild(kind) { return false }", switches)
+        self.assertIn("guard let derivation = testDerivation else { return false }", switches)
         unit = read("Tests/CoreTests/WalletCommerceTests.swift")
         self.assertIn("func testEarningsOverviewFixtureKeepsUnknownAsEmDashAndKnownZero", unit)
         self.assertIn('XCTFail("fixture sent a withdrawal")', unit)

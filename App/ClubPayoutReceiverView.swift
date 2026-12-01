@@ -121,7 +121,8 @@ enum PayoutPageState<Value: Equatable>: Equatable {
             }
             // OWN-D-05.a: bind needs the MP-only wx.login code (MP payout-receiver/index.js:95-121). Without it the page
             // hands off to the mini-program. The hand-off sends nothing, so it shows whether or not the payout area is open.
-            if status.bindKey != nil, PayoutReceiverBridge.weChatCode == nil { Section {
+            // Owner 2026-12-01 (v1 without IAP): with payouts off there is no mini-program hand-off either.
+            if PayoutReceiverBridge.payoutOpen(session), status.bindKey != nil, PayoutReceiverBridge.weChatCode == nil { Section {
                 // CLB-r9-payout-receiver-02: a row that points to the mini-program instead of a button that always fails.
                 Label("payoutReceiver.bind.mpOnly", systemImage: "info.circle")
                     .foregroundStyle(.secondary)
@@ -481,11 +482,14 @@ struct ClubSettlementSessionsSection: View {
 struct ClubPayoutReceiverLink: View {
     let clubID: Int
     var body: some View {
+        // Owner 2026-12-01 (v1 without IAP): payouts are off, so the receiver entry is not built.
+        if ReleaseMoneyWriteSwitch.payoutEnabled {
         Section {
             NavigationLink { ClubPayoutReceiverView(clubID: clubID) } label: {
                 Label { Text("payoutReceiver.title", tableName: "PayoutReceiver") } icon: { Image(systemName: "person.crop.circle.badge.checkmark") }
             }
             .accessibilityIdentifier("clubSettlement.openPayoutReceiver")
+        }
         }
     }
 }
@@ -594,6 +598,10 @@ struct ClubPayoutReceiverLink: View {
     enum Audience { case club, merchant }
     let audience: Audience
     var body: some View {
+        // Owner 2026-12-01 (v1 without IAP): settlement, payout-receiver and payout-account entries follow the payout switch.
+        if ReleaseMoneyWriteSwitch.payoutEnabled { links }
+    }
+    @ViewBuilder private var links: some View {
         switch audience {
         case .club:
             NavigationLink { ClubSettlementMineView() } label: {

@@ -40,6 +40,19 @@ enum ReviewedAreaSwitch {
         testHostOnly(apiHost: apiHost, testOrDebug: testOrDebug)
     }
 
+    /// Owner 2026-12-01 (v1 without IAP): a host cancelling an activity refunds its registrations. That is a refund,
+    /// not a purchase, so it follows an installed host and the Core host-cancel-refund switch, not `moneyPayments`.
+    static func hostCancelRefund(apiHost: String?) -> Bool {
+        guard normalizedHost(apiHost) != nil else { return false }
+        return !ReleaseCommerce.closes(.hostCancelRefund, host: apiHost)
+    }
+
+    /// Owner 2026-12-01 (v1 without IAP): reading what the account already bought is owned-content use, not a
+    /// purchase. It needs an installed host only.
+    static func ownedPurchaseReads(apiHost: String?) -> Bool {
+        normalizedHost(apiHost) != nil
+    }
+
     static func passwordLogin(apiHost: String?, testOrDebug: Bool = compiledTestOrDebug) -> Bool {
         testHostOnly(apiHost: apiHost, testOrDebug: testOrDebug)
     }

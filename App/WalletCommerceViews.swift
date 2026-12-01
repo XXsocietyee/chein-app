@@ -258,7 +258,8 @@ enum WalletPayoutCapability {
         if visibility.withdrawalRecords {
             // R11-PC-D-1 / R9-PC-D5-1 MP-first: 提现 always runs the 暂无提现权限 gate, then the platform CS popup, whether
             // payout is on or off. MP removed the bank form (PG-033; subpackageA/pages/assetcenter/earnings/index.js:61-76).
-            if showsWithdrawalSupport {
+            // Owner 2026-12-01 (v1 without IAP): withdrawals are off, so 提现 (and its 联系客服提现 sheet) is not built.
+            if showsWithdrawalSupport, WalletPayoutCapability.isOn {
                 out.append(.init(title: "withdrawal.support.title", icon: "arrow.up.right", id: "wallet.withdrawalSupport.open", destination: { AnyView(WalletWithdrawPermissionGate()) }))
             }
             // FIN-19-2: 提现记录 is a read; only the apply entry follows the withdrawal switch.
@@ -375,10 +376,11 @@ enum WalletPayoutCapability {
             List {
                 // R7-PC-D5-2: MP order 本人俱乐部结算 · 个人收款 · 提现记录 · 邀请记录. 分析 is a quick action and 我的资产 is
                 // on the page, so neither repeats here.
-                if let clubSettlement {
+                // Owner 2026-12-01 (v1 without IAP): settlement and payout-receiver rows follow the payout switch.
+                if let clubSettlement, ReleaseMoneyWriteSwitch.payoutEnabled {
                     walletRow("wallet.more.clubSettlement", icon: "list.bullet", id: "wallet.clubSettlement.open") { clubSettlement() }
                 }
-                if let personalPayout {
+                if let personalPayout, ReleaseMoneyWriteSwitch.payoutEnabled {
                     walletRow("wallet.more.personalPayout", icon: "creditcard", id: "wallet.personalPayout.open") { personalPayout() }
                 }
                 if visibility.withdrawalRecords {
@@ -1185,7 +1187,7 @@ enum WalletIncomeSegment: Hashable {
                 WalletIssueView(reader: reader, requiresLogin: model.requiresLogin, unavailable: model.unavailable,
                                 failedKey: "withdrawal.history.failed.title", deniedKey: "withdrawal.history.denied.title") { Task { await load() } }
             }
-            if showsSupportContact {
+            if showsSupportContact, WalletPayoutCapability.isOn {
                 Section {
                     Button("withdrawal.support.contact") { showContact = true }
                         .accessibilityIdentifier("wallet.withdrawals.support")

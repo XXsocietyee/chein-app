@@ -1138,11 +1138,11 @@ enum ReviewedPlayerReadRoute {
 
     /// E2E R5: club post lists, feed, comment lists and history for signed-in China players and clubs. Read-only; cached per
     /// context and reissued when the hour-long lease lapses or is revoked.
-    /// Owner 2026-11-13 (money ON for TEST/DEBUG only): the signed-in account's own purchased packages. Open only where
-    /// `ReviewedAreaSwitch.moneyPayments(apiHost:)` opens, so www.chengyinhub.com stays closed.
+    /// The signed-in account's own purchased packages. Owner 2026-12-01 (v1 without IAP): owned content stays usable, so
+    /// this read follows an installed host (`ownedPurchaseReads`), not the payment switch.
     func workshopPurchasedRead(_ context: RuntimeDependencyContext) -> WorkshopPurchasedReadApproval? {
         guard playerWritesEnabled, context.market == .china, ["player", "club", "merchant"].contains(context.role),
-              ReviewedAreaSwitch.moneyPayments(apiHost: context.baseURL.host) else { return nil }
+              ReviewedAreaSwitch.ownedPurchaseReads(apiHost: context.baseURL.host) else { return nil }
         let key = contextKey(context)
         if let existing = workshopPurchasedByContext[key], existing.matches(context) { return existing }
         guard let issued = try? WorkshopPurchasedReadApproval(context: context, expiresAt: Date().addingTimeInterval(3600)) else { return nil }
@@ -1980,7 +1980,7 @@ extension ReviewedProductionFormMutationRoute {
             guard ReviewedAreaSwitch.merchantWrites(apiHost: url.host) else { return false }
         }
         if isActivityCancel {
-            guard ReviewedAreaSwitch.moneyPayments(apiHost: url.host),
+            guard ReviewedAreaSwitch.hostCancelRefund(apiHost: url.host),
                   let reason = fields["reason"], !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   reason.count <= 200 else { return false }
         }

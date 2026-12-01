@@ -3475,7 +3475,7 @@ final class AppSession: ObservableObject {
         return coordinator
     }
     var activityHostCancelAccess: (any ActivityHostCancelAccess)? {
-        guard let api = regionalConfiguration?.apiConfiguration, ReviewedAreaSwitch.moneyPayments(apiHost: api.baseURL.host) else { return nil } // owner #6: refunds TEST-only
+        guard let api = regionalConfiguration?.apiConfiguration, ReviewedAreaSwitch.hostCancelRefund(apiHost: api.baseURL.host) else { return nil } // owner 2026-12-01: a refund, not a purchase
         return ActivityHostCancelHTTPAccess(
             configuration: api,
             transport: runtimeHTTPTransport,

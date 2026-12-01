@@ -317,6 +317,12 @@ enum MPParityRoute: Hashable, Identifiable {
             if let make = bindings.journeyReport { JourneyReportHost(binding: make(scope), scope: scope) } else { unavailable }
         case .journeySettle(let scope):
             if let make = bindings.journeySettle { JourneySettleHost(binding: make(scope), scope: scope) } else { unavailable }
+        // Owner 2026-12-01 (v1 without IAP): payout and settlement pages open only while payouts are on; a link to one
+        // lands on the quiet unavailable state instead of a page whose actions are all closed.
+        case .clubPayoutReceiver where !ReleaseMoneyWriteSwitch.payoutEnabled,
+             .merchantPayoutAccount where !ReleaseMoneyWriteSwitch.payoutEnabled,
+             .clubSettlement where !ReleaseMoneyWriteSwitch.payoutEnabled:
+            unavailable
         case .clubPayoutReceiver(let clubID, let mine):
             ClubPayoutReceiverView(clubID: clubID, mine: mine)
         case .merchantPayoutAccount:

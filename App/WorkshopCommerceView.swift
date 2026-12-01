@@ -6,7 +6,9 @@ import SwiftUI
     var makeOriginalReader: (ModInstallationIdentity) -> H5OriginalInstallReader? = { _ in nil }
     var makeInstallationPair: ((ModInstallationIdentity) -> (controller: ModInstallationController?, originalReader: H5OriginalInstallReader?)?)? = nil
     var initialOfferId: String? = nil
-    var body: some View { NavigationLink { WorkshopCommerceEntry(makeController: makeController, makeInstallationController: makeInstallationController, makeOriginalReader: makeOriginalReader, makeInstallationPair: makeInstallationPair, initialOfferId: initialOfferId) } label: { commerceText("title") } }
+    /// Owner 2026-12-01 (v1 without IAP): the module store sells digital goods; no entry while virtual goods are off.
+    var body: some View { if ReleaseMoneyWriteSwitch.virtualGoodsEnabled { link } }
+    private var link: some View { NavigationLink { WorkshopCommerceEntry(makeController: makeController, makeInstallationController: makeInstallationController, makeOriginalReader: makeOriginalReader, makeInstallationPair: makeInstallationPair, initialOfferId: initialOfferId) } label: { commerceText("title") } }
 }
 @MainActor private struct WorkshopCommerceEntry: View {
     let makeController: () -> WorkshopCommerceController?
