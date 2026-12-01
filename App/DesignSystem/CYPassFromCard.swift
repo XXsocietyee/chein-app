@@ -79,6 +79,10 @@ import SwiftUI
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // G6-a11y: the expanded pass covers the card list; keep VoiceOver inside it and let the Z scrub close it.
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { isPresented = false }
     }
 
     private var passLayer: some View {

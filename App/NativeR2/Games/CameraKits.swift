@@ -370,7 +370,19 @@ import VisionKit
                         .onChange(of: geometry.size.width) { _, width in pageWidth = width }
                 })
                 .simultaneousGesture(SpatialTapGesture().onEnded { value in sideTap(value.location.x) })
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("playkit.album.carousel"))
+                // G6-a11y: the ring wraps like the side taps; swipe up / down pages it for VoiceOver.
+                .accessibilityValue(Text("playkit.album.page \(min(current, projection.photos.count - 1) + 1) \(projection.photos.count)"))
+                .accessibilityAdjustableAction { direction in
+                    let count = projection.photos.count
+                    guard count > 1 else { return }
+                    switch direction {
+                    case .increment: current = (current + 1) % count
+                    case .decrement: current = (current - 1 + count) % count
+                    @unknown default: break
+                    }
+                }
                 .accessibilityIdentifier("playkit.album.ring")
                 // MP `album`: page count right under the photos, then the photo's line (only when it has one).
                 let index = min(current, projection.photos.count - 1)

@@ -22,6 +22,7 @@ import MapKit
             .frame(height: 240)
             .accessibilityLabel(selected.map { Text(verbatim: $0.name) } ?? Text("social1128.place.mapHint"))
             .accessibilityIdentifier("publishModes.placeMap")
+            .accessibilityAddTraits(.allowsDirectInteraction)
             Text("social1128.place.tapHint").font(.footnote).foregroundStyle(.secondary)
                 .padding(.horizontal)
                 .padding(.bottom, CYSpacing.xs)

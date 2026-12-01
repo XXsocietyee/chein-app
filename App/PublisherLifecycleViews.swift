@@ -359,7 +359,7 @@ import SwiftUI
         let sale = await service.fetchTopicPricingSaleStatus(topicID: topicID, scope: pricingScope).data?["message"].text
         let rows = await service.fetchTopicPricingSettlementPending(topicID: topicID, scope: pricingScope).data?.array ?? []
         let pending = rows.filter { $0["topicId"].tolerantInteger == topicID }.map { row -> String in
-            let name = row["activityName"].text ?? "场次"
+            let name = row["activityName"].text ?? (isChinese ? "场次" : "Session")
             let amount = row["money"].double.map { " " + LocaleDisplay.money(text: String(format: "%.2f", $0), locale: locale) } ?? ""
             let reason = row["reason"].text.map { $0.isEmpty ? "" : "\n" + $0 } ?? ""
             return name + amount + reason
@@ -768,6 +768,7 @@ import SwiftUI
             if let budget {
                 LabeledContent {
                     Text(verbatim: "\(budget.totalXP.map(String.init) ?? "—") / \(budget.budget.map(String.init) ?? "—")").monospacedDigit()
+                        .accessibilityLabel(xpUsedSpoken(budget))
                 } label: { Text(verbatim: zh ? "已用 / 上限" : "Used / limit") }
                 LabeledContent {
                     Text(verbatim: budget.remain.map(String.init) ?? "—").monospacedDigit()
@@ -796,6 +797,12 @@ import SwiftUI
         .task(id: [topicID, attempt]) {
             do { budget = try await client.budget(topicID: topicID); failed = false } catch { budget = nil; failed = true }
         }
+    }
+    /// G6-a11y: "120 of 300" instead of "120 slash 300"; an unknown side reads as unknown, not a dash.
+    private func xpUsedSpoken(_ budget: PublisherXPBudget) -> Text {
+        if let used = budget.totalXP, let limit = budget.budget { return Text("a11y.value.ofTotal \(used) \(limit)") }
+        let used = budget.totalXP.map(String.init) ?? "—", limit = budget.budget.map(String.init) ?? "—"
+        return PageTemplateVoiceOver.spoken("\(used) / \(limit)", locale: locale)
     }
     /// A node without a name reads as its position (地点 2 / Stop 2), never its server id.
     static func nodeName(_ name: String?, index: Int, zh: Bool) -> String {

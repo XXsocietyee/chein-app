@@ -545,7 +545,7 @@ import SwiftUI
                         .accessibilityIdentifier("searchMap.templateResult.\(row.id)")
                 }
             } header: {
-                Text("searchMap.templates")
+                sectionTitle("searchMap.templates")
             }
         }
         if !loading, selectedKind == nil {

@@ -52,7 +52,7 @@ import SwiftUI
                 PlayPlayerLeaderboardView(state: leaderboardReadback?.state ?? .hidden)
                 ForEach(projection.nodes) { node in
                     Section {
-                        Text(verbatim: node.name ?? "#\(node.id)").cyText(.cardTitle)
+                        Text(verbatim: node.name ?? "#\(node.id)").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
                         if let clue = node.clue { Text(verbatim: clue) }
                         if let pause = PlayStationPauseNotice(state: node.state, pause: node.pause, fallback: node.fallback) {
                             PlayStationPauseView(notice: pause)
@@ -185,6 +185,7 @@ import SwiftUI
     @State private var toast: String?
     @State private var actionNotice: (id: String, copied: Bool)?
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ScrollView {
@@ -287,14 +288,16 @@ import SwiftUI
 
     private func hero(_ card: PlayCircleCard) -> some View {
         let count = card.raw["recordedMerchantCount"].tolerantInteger ?? card.records.count
-        let combination = model.offers.compactMap { $0["candidateName"].text }.filter { !$0.isEmpty }.joined(separator: "＋")
+        let combination = model.offers.compactMap { $0["candidateName"].text }.filter { !$0.isEmpty }.joined(separator: ChannelCopy.isChinese(locale) ? "\u{FF0B}" : " + ")
         return VStack(alignment: .leading, spacing: CYSpacing.sm) {
             // K50 pages/play/circle hero: theme name → subtitle → 本地组合 → progress → invite (MP order).
             if Self.themeCodes.contains(card.themeCode) {
                 Text(LocalizedStringKey("playx.circle.theme." + card.themeCode + ".name")).cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 Text(LocalizedStringKey("playx.circle.theme." + card.themeCode + ".subtitle")).cyText(.label).foregroundStyle(CYColor.textSecondary)
             } else {
                 Text("playx.circle.title").cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
             }
             Group {
                 if combination.isEmpty {
@@ -556,11 +559,16 @@ import SwiftUI
         ForEach(rows, id: \.code) { row in
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text(verbatim: row.name).cyText(.label).foregroundStyle(CYColor.textPrimary)
-                HStack(spacing: CYSpacing.xs) {
+                // AX sizes: the five keyword capsules stack instead of running off the screen edge.
+                keywordLayout {
                     ForEach(Self.shanghaiKeywords, id: \.self) { keyword in
                         let on = shanghaiDrafts[row.code] == keyword
                         Button { shanghaiDrafts[row.code] = keyword } label: {
-                            G1TJ.text(LocalizedStringKey("g1tj.circle.keyword." + keyword))
+                            // The chosen keyword carries a checkmark, not only the brand tint.
+                            HStack(spacing: CYSpacing.xxs) {
+                                if on { Image(systemName: "checkmark").accessibilityHidden(true) }
+                                G1TJ.text(LocalizedStringKey("g1tj.circle.keyword." + keyword))
+                            }
                         }
                         .buttonStyle(.bordered).buttonBorderShape(.capsule)
                         .tint(on ? CYColor.brand : Color.secondary)
@@ -582,6 +590,12 @@ import SwiftUI
         .buttonStyle(.cySecondary(fullWidth: true))
         .disabled(model.phase != "ready")
         .accessibilityIdentifier("playx.circle.saveKeywords")
+    }
+
+    private var keywordLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.xs))
     }
 
     /// MP keyword values are the Chinese words themselves (the server stores them as sent).

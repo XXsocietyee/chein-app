@@ -273,7 +273,17 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         // Blocked rows stay tappable so the tap can explain why (source toast).
         .disabled(!model.allows(.apply))
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        // The dimming is visual only: VoiceOver hears the same reason the tap's toast gives.
+        .accessibilityHint(blocked ? Text(verbatim: blockedReason(group)) : Text(verbatim: ""))
         .accessibilityIdentifier("invoice.select.\(order.orderId)")
+    }
+
+    /// Same copy as the toast a blocked tap shows (unopened issuer, or another issuer already selected).
+    private func blockedReason(_ group: InvoiceLaunchApplyGroup) -> String {
+        if group.blocked {
+            return MemberPopupCopy.text(InvoiceIssuerSelectionGuard.unenabledIssuerMessage, "Issuer not enabled for invoicing yet", locale: locale)
+        }
+        return MemberPopupCopy.text(InvoiceIssuerSelectionGuard.mixedIssuersMessage, "Orders from different issuers must be applied separately", locale: locale)
     }
 
     private func toggle(_ order: InvoiceLaunchOrder, in all: [InvoiceLaunchOrder]) {

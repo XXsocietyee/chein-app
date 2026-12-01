@@ -225,11 +225,12 @@ struct RoamShareCardParityFooter: View {
             HStack(spacing: 20) {
                 VStack(alignment: .leading) {
                     if let percent = record.explorePct { Text(verbatim: "\(percent)%").cyText(.cardTitle, monospacedDigit: true) }
-                    else { Text(verbatim: "--%").cyText(.cardTitle, monospacedDigit: true) }
+                    else { Text(verbatim: "--%").cyText(.cardTitle, monospacedDigit: true).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
                     Text("roamSub.w208.share.explore").cyText(.caption).foregroundStyle(.secondary)
                 }.accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.share.explore")
                 VStack(alignment: .leading) {
                     Text(verbatim: record.shops.map(String.init) ?? "—").cyText(.cardTitle, monospacedDigit: true)
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: record.shops.map(String.init)))
                     Text("roamSub.w208.share.lit").cyText(.caption).foregroundStyle(.secondary)
                 }.accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.share.lit")
                 if record.footprintCount > 0 {
@@ -330,7 +331,10 @@ struct RoamShareLinkDormantNotice: View {
                     if let shops = snapshot.shops { Text("roamSub.w208.session.shopsValue \(shops)") } else { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
                 }
                 statRow("roam.session.arrived") { Text("roam.session.arrivedValue \(Self.footprintCount(snapshot))") }
-                statRow("roam.experience.explorePct") { Text(verbatim: snapshot.explorePct.map { "\(Int($0))%" } ?? "—") }
+                statRow("roam.experience.explorePct") {
+                    let percent = snapshot.explorePct.map { "\(Int($0))%" }
+                    Text(verbatim: percent ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: percent))
+                }
             }.monospacedDigit()
             Text("roam.experience.rewards").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
             if medals.isEmpty {
@@ -783,6 +787,7 @@ struct RoamPOIMissingView: View {
                 VStack(alignment: .leading) {
                     Text("roamSub.w208.stamp.leftAt").cyText(.caption).foregroundStyle(.secondary)
                     Text(verbatim: slip.leftAtText(locale: locale) ?? "—").cyText(.meta, monospacedDigit: true)
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: slip.leftAtText(locale: locale)))
                 }
             }
             Divider()

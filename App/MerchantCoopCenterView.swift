@@ -155,6 +155,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
     /// MC7-27-4: a failed refresh over a shown list keeps the list and says so.
     @State private var refreshToast: LocalizedStringKey?
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let officialActions: OfficialActionCoordinator?
     private let inboxDestination: ((@escaping () -> Void) -> AnyView)?
     /// MC7-27-1: MP `goInbox` pushes the in-app 消息 home (subpackageB/pages/im/list). When the host provides it, the bell
@@ -178,7 +179,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
                 Text(mcc("merchantCoopCenter.tab.official", locale)).tag(MerchantCoopCenterTab.official)
                 Text(mcc("merchantCoopCenter.tab.plaza", locale)).tag(MerchantCoopCenterTab.plaza)
             } label: { Text(mcc("merchantCoopCenter.title", locale)) }
-            .pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8)
+            .cyAdaptiveSegmented().padding(.horizontal, 16).padding(.vertical, 8)
             .accessibilityIdentifier("merchantCoopCenter.tabs")
             ScrollViewReader { proxy in
                 ScrollView {
@@ -192,7 +193,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
                 .refreshable { model.loadAll() }
                 .onChange(of: model.focusedRouteID) { _, id in
                     guard let id, tab == .plaza else { return }
-                    withAnimation { proxy.scrollTo("route." + id, anchor: .top) }
+                    withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("route." + id, anchor: .top) }
                 }
             }
         }
@@ -367,6 +368,8 @@ struct MerchantCoopCenterRouteCard: View {
             } label: { card }
             .buttonStyle(.plain)
             .accessibilityHint(Text(String(format: mcc("merchantCoopCenter.detail.label", locale), route.title)))
+            // The recommended route is marked only by an accent outline; VoiceOver says it.
+            .accessibilityValue(focused ? Text("discovery.recommended") : Text(verbatim: ""))
         } else {
             card
         }
@@ -389,7 +392,10 @@ struct MerchantCoopCenterRouteCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if let date = dateText { Text(date).cyText(.meta).foregroundStyle(.secondary) }
                     Text(route.title).cyText(.cardTitle).fixedSize(horizontal: false, vertical: true)
-                    if let meta = metaText { Text("◎  " + meta).cyText(.meta).foregroundStyle(.secondary) }
+                    if let meta = metaText {
+                        Text("◎  " + meta).cyText(.meta).foregroundStyle(.secondary)
+                            .accessibilityLabel(Text(verbatim: meta))
+                    }
                 }
             }
             HStack(alignment: .bottom) {

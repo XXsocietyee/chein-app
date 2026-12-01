@@ -380,6 +380,8 @@ import SwiftUI
                 }
                 .accessibilityIdentifier("nearby.radius")
                 .accessibilityLabel(Text(verbatim: PlayAreaPopupCopy.text("范围", "Range", locale: locale)))
+                // G6-a11y: the label replaced the visible "1 km"; VoiceOver keeps it as the value.
+                .accessibilityValue(Text(verbatim: LocaleDisplay.isChinese(locale) ? "\(radius / 1000) km" : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? "\(radius / 1000) km")))
                 Button { showingMapStyle = true } label: {
                     Text(verbatim: mapStyle.title(locale: locale))
                         .cyText(.caption)
@@ -387,6 +389,7 @@ import SwiftUI
                 }
                 .accessibilityIdentifier("nearby.mapStyle")
                 .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("地图样式", "Map style", locale)))
+                .accessibilityValue(Text(verbatim: mapStyle.title(locale: locale)))
                 Spacer(minLength: 8)
                 CYPillButton("nearby.search", style: .secondary, systemImage: "magnifyingglass", fullWidth: false) { Task { await refresh() } }
                     .disabled(model.running).accessibilityIdentifier("nearby.search")
@@ -463,7 +466,8 @@ import SwiftUI
     private func teamCard(_ team: NearbyTeam) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
-                if NearbyTeamPresentation.heading(team).isEmpty { Text("nearby.untitled").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) } else { Text(verbatim: NearbyTeamPresentation.heading(team)).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) }
+                // G6-a11y: the team name heads its card, so the rotor can move card to card.
+                if NearbyTeamPresentation.heading(team).isEmpty { Text("nearby.untitled").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) } else { Text(verbatim: NearbyTeamPresentation.heading(team)).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
                 Spacer(minLength: 8)
                 NearbyTeamBadgeView(badge: NearbyTeamBadge(mode: team.mode))
             }
@@ -506,7 +510,7 @@ import SwiftUI
                     CYStatusChip("nearby.applicant.ticket", tone: .info, systemImage: "ticket")
                     if let date = applicant.appliedAt?.date() { LabeledContent("nearby.appliedAt") { Text(date, style: .relative) } }
                     expiry(applicant.applyExpireTime)
-                    if !applicant.message.isEmpty { Text(verbatim: "“\(applicant.message)”").fixedSize(horizontal: false, vertical: true) }
+                    if !applicant.message.isEmpty { Text(verbatim: appQuoted(applicant.message, locale: locale)).fixedSize(horizontal: false, vertical: true) }
                     actionButton(.handle(team: teamID, applicant: applicant.id, approved: true))
                     actionButton(.handle(team: teamID, applicant: applicant.id, approved: false), style: .secondary)
                 }.padding().accessibilityIdentifier("nearby.applicant.\(applicant.id.rawValue)")

@@ -861,6 +861,7 @@ struct HomeTodayCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.homeTodayFixtureCover) private var fixtureCover
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Kept for DEBUG fixtures that still pass a model; the native card uses the system button press.
     var waveModel: CYPressWaveModel?
 
@@ -974,7 +975,7 @@ struct HomeTodayCard: View {
             Text(verbatim: c.title)
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
-                .lineLimit(3)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             // Design pass explore P1/P2: within a day of the start the card's one number is the ticking time-to-start.

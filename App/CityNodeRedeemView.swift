@@ -294,8 +294,8 @@ extension EnvironmentValues {
     private var nextButton: some View {
         Group {
             if model.coordinator.pendingScope != nil {
-                CYPillButton(verbatim: "核销其他玩家或节点", systemImage: "arrow.right") { raw = ""; model.next() }
-                    .accessibilityLabel(Text(verbatim: "核销其他玩家或节点"))
+                CYPillButton("g6a11y.cityRedeem.nextOther", systemImage: "arrow.right") { raw = ""; model.next() }
+                    .accessibilityLabel(Text("g6a11y.cityRedeem.nextOther"))
             } else {
                 CYPillButton("merchant.cityRedeem.next", systemImage: "arrow.right") { raw = ""; model.next() }
                     .accessibilityLabel(Text("merchant.cityRedeem.next"))

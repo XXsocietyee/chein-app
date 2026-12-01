@@ -48,6 +48,7 @@ struct MarketingConsentOriginalPresentation {
             Text("marketingOriginal.receipt.title", tableName: "MarketingConsentOriginalPresentation")
                 .cyText(.meta)
                 .foregroundStyle(palette.textSecondary)
+                .accessibilityAddTraits(.isHeader)
             factRow(presentation.outcome(receipt.outcome), systemImage: "doc.text.magnifyingglass")
             factRow(presentation.channel(receipt.channel), systemImage: "megaphone")
             if receipt.recorded {
@@ -96,6 +97,7 @@ struct MarketingConsentOriginalPresentation {
                 .cyText(.numericBody)
                 .foregroundStyle(palette.textPrimary)
                 .textSelection(.enabled)
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(shown(value), locale: locale))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cyDomainCard(radius: CYRadius.md, padding: CYSpacing.lg)

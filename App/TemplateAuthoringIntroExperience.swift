@@ -160,7 +160,7 @@ import Combine
                 Text("publishParity.intro.tail").font(.title3.bold())
             }
             .fixedSize(horizontal:false,vertical:true)
-            .accessibilityElement(children:.combine).accessibilityIdentifier("publishParity.intro.value")
+            .accessibilityElement(children:.combine).accessibilityAddTraits(.isHeader).accessibilityIdentifier("publishParity.intro.value")
             Button(action:advance) { Text("templateAuthor.begin").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
                 .disabled(!controller.canContinue || scenePhase != .active).accessibilityIdentifier("templateAuthor.begin")

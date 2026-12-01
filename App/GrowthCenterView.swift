@@ -45,6 +45,7 @@ extension RootTabSwitch {
     private var onExploreHome: (() -> Void)? { rootTabSwitch.growthExploreFallback(injectedExploreHome) }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.cyPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var badgePresentationID = UUID()
     @State private var badgeVisible = false
     @State private var badgeExploreConsumed = false
@@ -74,7 +75,7 @@ extension RootTabSwitch {
                 if !newlyLitBadges.isEmpty {
                     Section {
                         HStack(alignment: .top) {
-                            Image(systemName: "sparkles").symbolEffect(.bounce, value: newlyLitBadges.count).accessibilityHidden(true)
+                            Image(systemName: "sparkles").symbolEffect(.bounce, value: reduceMotion ? 0 : newlyLitBadges.count).accessibilityHidden(true)
                             GrowthNewlyLitBadges(names: newlyLitBadges)
                         }
                         // The whole status is one announcement, never the SF Symbol's
@@ -220,6 +221,9 @@ extension RootTabSwitch {
                         Text(LocaleDisplay.roadNumber(kilometers: mileage, locale: locale), format: .number.precision(.fractionLength(0...1))).monospacedDigit()
                         Text(verbatim: LocaleDisplay.usesMiles(locale) ? "mi" : "km")   // GROWTH-4: one unit, beside the value (label is 累计距离)
                     }
+                    // VoiceOver: the unit in words ("12.5 kilometres" / "12.5公里"), not the letters "k m".
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: spokenMileage(mileage)))
                 } else { Text("growth.unknown").accessibilityLabel(Text("growth.unknownValue")) }
             }.accessibilityIdentifier("growth.mileage")
             // MP index.js:501 overviewError: 部分成长数据暂时不可用.
@@ -235,6 +239,11 @@ extension RootTabSwitch {
             }
         }
         }
+    }
+    private func spokenMileage(_ kilometers: Double) -> String {
+        let unit: UnitLength = LocaleDisplay.usesMiles(locale) ? .miles : .kilometers
+        let distance = Measurement(value: LocaleDisplay.roadNumber(kilometers: kilometers, locale: locale), unit: unit)
+        return distance.formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...1))).locale(locale))
     }
     @ViewBuilder private func growthCount(_ value: Int?, unit: LocalizedStringKey) -> some View {
         if let value = GrowthCenterFormatting.nonnegative(value) {

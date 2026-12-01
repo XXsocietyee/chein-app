@@ -459,6 +459,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Text("activity.cancelled.subtitle").font(.footnote).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("activity.detail.cancelled")
                 }
             }

@@ -185,6 +185,7 @@
         "FreeExploreBundleReservationTransportTests",
         "G1ProductionGatesEndToEndTests",
         "G5JourneyProjectionTests",
+        "G6AccessibilityCopyTests",
         "G6CapabilityGrantTests",
         "GrowthAndLeaderboardParitySectionViewTests",
         "GrowthAuditAvatarDefaultsTests",

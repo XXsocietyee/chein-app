@@ -157,6 +157,7 @@ enum WalletPayoutCapability {
     @State private var isVisible = false
     @State private var showsMore = false
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var format: WalletFormatting { .init(locale: locale) }
     private func t(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
     let reader: WalletCommerceReader
@@ -237,7 +238,8 @@ enum WalletPayoutCapability {
         let items = quickItems
         if !items.isEmpty {
             Section {
-                HStack(alignment: .top, spacing: 8) {
+                // AX sizes: four quarter-width buttons would wrap their labels letter by letter, so they stack full width.
+                quickActionLayout {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         item.primary(index == 0)
                     }
@@ -245,6 +247,11 @@ enum WalletPayoutCapability {
                 }.frame(maxWidth: .infinity)
             }
         }
+    }
+    private var quickActionLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
     }
     private var quickItems: [WalletQuickAction] {
         var out: [WalletQuickAction] = []
@@ -434,6 +441,7 @@ enum WalletPayoutCapability {
                                 .privacySensitive()
                         }
                         .padding(.vertical, 4)
+                        .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("wallet.assets.revolutCard")
                         if value.pendingSettlement.value > 0 { LabeledContent("wallet.pendingSettlement", value: format.amount(value.pendingSettlement, currency: value.currency)) }
                         ForEach(Array(value.complaintPeriod.enumerated()), id: \.offset) { _, item in

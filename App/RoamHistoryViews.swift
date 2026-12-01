@@ -380,6 +380,7 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
     @State private var selectedMedal: RoamMedalShareSelection?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var detailTypeSize
+    @Environment(\.locale) private var detailLocale
     @State private var loaded = false
     @State private var error: Error?
     @State private var loadedOwner: ReadKey?
@@ -440,7 +441,9 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                             .frame(minHeight: 44, alignment: .leading)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text("roam.medalShare.open") + Text(verbatim: ": " + medal.card.name))
+                        // G6-a11y: the English ": " was also spoken in Chinese; join with the reader's own separator.
+                        .accessibilityLabel(Text(verbatim: appJoinedPair(appLocalized("roam.medalShare.open", locale: detailLocale),
+                                                                         medal.card.name, locale: detailLocale)))
                         .accessibilityIdentifier("roam.medalShare.open." + medal.card.kind.rawValue)
                     }
                     // Design pass roam (P8): a kept medal has two exits, share (above) and the collection.

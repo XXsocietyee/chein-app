@@ -10,6 +10,7 @@ import SwiftUI
     @State private var draft = ClubBadgeCreateDraft()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     init(host: ClubBadgeHost) { _model = StateObject(wrappedValue: ClubBadgeHostModel(host: host)) }
     var body: some View {
         let _ = model.revision
@@ -133,8 +134,15 @@ import SwiftUI
         }
     }
 
+    /// G6-a11y: at accessibility sizes the art, name and 颁发 stack so the badge name is not squeezed.
+    private var badgeRowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))
+    }
+
     private func badgeRow(_ badge: ClubBadgeRecord, flow: ClubBadgeManagementFlow) -> some View {
-        HStack(alignment: .center, spacing: CYSpacing.md) {
+        badgeRowLayout {
             if let url = httpsURL(badge.iconUrl) {
                 CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }

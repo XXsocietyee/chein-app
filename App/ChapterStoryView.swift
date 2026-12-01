@@ -1001,6 +1001,15 @@ struct ChapterStoryZoomedImage: Identifiable {
                         .frame(minHeight: proxy.size.height)
                         .accessibilityLabel(alt.map { Text(verbatim: $0) } ?? Text("chapterStory.artwork"))
                         .accessibilityIdentifier("chapterStory.zoom.image")
+                        // G6-a11y: VoiceOver's three-finger zoom stands in for the pinch and the double tap.
+                        .accessibilityZoomAction { action in
+                            switch action.direction {
+                            case .zoomIn: scale = min(4, scale + 1)
+                            case .zoomOut: scale = max(1, scale - 1)
+                            @unknown default: break
+                            }
+                            settled = scale
+                        }
                 }
             }
             .gesture(MagnifyGesture().onChanged { scale = min(4, max(1, settled * $0.magnification)) }.onEnded { _ in settled = scale })

@@ -248,6 +248,8 @@ private struct ProfileComplaintPresentationKey: Hashable {
                 Text(verbatim: "\(used)/500").monospacedDigit()
                     .foregroundStyle(used > 500 ? CYColor.dangerText : Color.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
+                    // "12/500" was read as "12 slash 500".
+                    .accessibilityLabel(Text("a11y.value.characters \(used) \(500)"))
                     .accessibilityIdentifier("profile.complaint.reasonCount")
             }
             Section("profile.complaint.contact") {

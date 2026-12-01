@@ -278,6 +278,11 @@ struct RoamPrivatePageScope: Hashable {
     @State private var unlockDate = ""
     @State private var custom = false
     @State private var lockedTip = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// G6-a11y: the three unlock presets stack at accessibility sizes instead of truncating side by side.
+    private var presetLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+    }
     init(tools: any RoamPrivateToolsServing, isConfigured: Bool, allowsWrites: Bool) {
         self.tools = tools
         self.isConfigured = isConfigured
@@ -510,7 +515,7 @@ struct RoamPrivatePageScope: Hashable {
         Section {
             LabeledContent("roam.capsule.unlockLabel") { Text(verbatim: unlockDate).monospacedDigit() }
                 .accessibilityIdentifier("roam.capsule.unlockDate")
-            HStack {
+            presetLayout {
                 ForEach(options) { option in
                     Button { unlockDate = option.date; custom = false } label: { Text(presetKey(option.preset)) }
                         .buttonStyle(.bordered).tint(!custom && unlockDate == option.date ? CYColor.brand : Color.secondary)

@@ -20,6 +20,13 @@ func appJoinedPair(_ first: String, _ second: String, locale: Locale) -> String 
     first + (locale.language.languageCode?.identifier == "zh" ? "\u{FF0C}" : ", ") + second
 }
 
+/// Joins the non-empty parts for VoiceOver with `appJoinedPair`'s comma (G6-a11y); empty when every part is blank.
+func appJoinedList(_ parts: [String], locale: Locale) -> String {
+    let kept = parts.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    guard let first = kept.first else { return "" }
+    return kept.dropFirst().reduce(first) { appJoinedPair($0, $1, locale: locale) }
+}
+
 import SwiftUI
 private struct AppNavigationTitle: ViewModifier {
     let key: String.LocalizationValue

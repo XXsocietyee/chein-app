@@ -235,6 +235,7 @@ extension EnvironmentValues {
             expectedScope: expectedScope, currentScope: { reader.scope })
             .frame(maxWidth: .infinity, minHeight: 240)
             .accessibilityValue(card.hasRotationFrames ? Text("carousel.position \(frame + 1) \(card.frames.count)") : Text(verbatim: ""))
+            .accessibilityHint(card.hasRotationFrames ? Text("objects.framesHint") : Text(verbatim: ""))
             .accessibilityAdjustableAction { direction in
                 guard card.hasRotationFrames else { return }
                 switch direction { case .increment: move(1); case .decrement: move(-1); @unknown default: break }
@@ -320,6 +321,7 @@ extension EnvironmentValues {
     let currentScope: () -> UUID
     /// MP `cy-spin-card` broken photo: when set, a failed image shows this title (or 这张卡) + 照片没读出来.
     var brokenTitle: String? = nil
+    @Environment(\.locale) private var locale
     @State private var image: UIImage?
     @State private var loadedKey: Key?
     @State private var failed = false
@@ -335,7 +337,7 @@ extension EnvironmentValues {
                 Image(systemName: "photo").cyText(.display).accessibilityHidden(true)
                 if loading { ProgressView("objects.loading") }
                 else if failed, let brokenTitle {
-                    Text(verbatim: brokenTitle.isEmpty ? appLocalized("playCard.thisCard", locale: .current) : brokenTitle).font(.headline)
+                    Text(verbatim: brokenTitle.isEmpty ? appLocalized("playCard.thisCard", locale: locale) : brokenTitle).font(.headline)
                     Text("playCard.photoUnreadable").cyText(.meta)
                 }
                 else { Text(media == nil ? "objects.mediaDisabled" : failed ? "objects.mediaFailed" : "objects.noImage").cyText(.meta) }

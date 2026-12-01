@@ -582,5 +582,6 @@ private struct ParticipantReadbackRow: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .textSelection(.enabled)
+        .accessibilityElement(children: .combine)
     }
 }

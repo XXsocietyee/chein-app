@@ -7,6 +7,7 @@ import SwiftUI
 struct MerchantAftercareProgressView: View {
     let progress: MerchantAftercareProgress
     @State private var phoneTimeZone = TimeZone.current
+    @Environment(\.locale) private var locale
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
@@ -41,6 +42,7 @@ struct MerchantAftercareProgressView: View {
             // Source: tapping the refund number copies it (copyRefundNo).
             Button {
                 LocalPasteboard.copy(progress.refundNumber ?? "#\(progress.refundID)")
+                AccessibilityNotification.Announcement(appLocalized("localCopy.copied", locale: locale)).post()
             } label: {
                 LabeledContent("merchant.aftercareProgress.refundNumber") {
                     Label {

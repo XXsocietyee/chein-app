@@ -546,7 +546,7 @@ extension PlayKitScreen {
                 ForEach(Array(suggestions.enumerated()), id: \.offset) { _, suggestion in
                     Button { text = PlayKitInputContract.limitText(suggestion, toUTF16: maxLength); dirty = true } label: {
                         // MP `dn__chip`: each suggestion reads 「name」.
-                        Label { Text(verbatim: "「\(suggestion)」") } icon: { Image(systemName: text == suggestion ? "checkmark" : "text.cursor") }
+                        Label { Text("g6a11y.quoted \(suggestion)") } icon: { Image(systemName: text == suggestion ? "checkmark" : "text.cursor") }
                     }
                     .disabled(!enabled)
                     .accessibilityLabel(Text("playkit.diy.useSuggestion \(suggestion)"))
@@ -788,6 +788,7 @@ extension PlayKitScreen {
         }
     }
 
+    @Environment(\.locale) private var locale
     let spec: Spec
     let rules: PlayWireValue
     let lastRule: Int
@@ -880,8 +881,7 @@ extension PlayKitScreen {
         let on = selection.contains(row.id) && !isStruck
         let wrong = !finished && wrongID == row.id && !on
         let rowTags = tags(row.id)
-        let line = zip(spec.columns, row.cells).map { "\($0)：\($1.isEmpty ? appLocalized("playkit.qa.cellEmpty", locale: .current) : $1)" }
-            .joined(separator: "，")
+        let line = spokenLine(row)
         GridRow {
             ForEach(Array(row.cells.enumerated()), id: \.offset) { _, cell in
                 Text(verbatim: cell)
@@ -909,6 +909,15 @@ extension PlayKitScreen {
         .accessibilityAction(named: isStruck ? Text("playkit.qa.unstrike") : Text("playkit.qa.strike")) { toggleStrike(row.id) }
         .accessibilityLabel(Text(verbatim: line))
         .accessibilityValue(!rowTags.isEmpty ? Text(rowTags[0]) : isStruck ? Text("playkit.qa.struck") : Text(verbatim: ""))
+    }
+
+    /// "column: value" pairs in the reader's punctuation (G6-a11y: the full-width "：" / "，" were spoken in English too).
+    private func spokenLine(_ row: Row) -> String {
+        let pairs: [String] = zip(spec.columns, row.cells).map { column, cell in
+            let value = cell.isEmpty ? appLocalized("playkit.qa.cellEmpty", locale: locale) : cell
+            return appLocalized("g6a11y.labelValue \(column) \(value)", locale: locale)
+        }
+        return appJoinedList(pairs, locale: locale)
     }
 
     private func toggleStrike(_ id: String) {

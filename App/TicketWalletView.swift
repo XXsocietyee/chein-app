@@ -528,16 +528,19 @@ private struct TicketWalletSubline: View {
     let ticket: TicketWalletTicket
     let typeKey: String?
     var body: some View {
-        line.font(.subheadline).foregroundStyle(.secondary)
+        line(spoken: false).font(.subheadline).foregroundStyle(.secondary)
+            // G6-a11y: "已核销 2/5 家" was read "2 slash 5"; VoiceOver hears "2 of 5".
+            .accessibilityLabel(line(spoken: true))
     }
-    private var line: Text {
+    private func line(spoken: Bool) -> Text {
         var text: Text?
         func append(_ next: Text) {
             text = text.map { $0 + Text(verbatim: " · ") + next } ?? next
         }
         if let typeKey { append(head(typeKey)) }
         if let progress = ticket.exploreProgress {
-            append(Text("ticketWallet.explore.redeemed \(progress.redeemed) \(progress.required)"))
+            append(spoken ? Text("g6a11y.ticketWallet.redeemed \(progress.redeemed) \(progress.required)")
+                          : Text("ticketWallet.explore.redeemed \(progress.redeemed) \(progress.required)"))
         }
         if ticket.showsSharedParty, let party = ticket.party {
             append(Text("ticketWallet.party.share \(party.adultCount) \(party.childCount)"))

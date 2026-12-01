@@ -16,6 +16,7 @@ import MapKit
     @Environment(\.merchantOpenSignIn) private var openSignIn
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.merchantCityTemplateHandoffFactory) private var handoffFactory
     @StateObject private var model: MerchantContentViewModel
     @StateObject private var handoff = MerchantCityTemplateHandoffModel()
@@ -193,19 +194,39 @@ import MapKit
     private var timeline: some View {
         let states = MerchantCityNodeTimeline.states(templateReady: templateID > 0, addressConfirmed: confirmed, submitted: submittedID != nil)
         let titles = ["merchantCityNode.station.template", "merchantCityNode.station.address", "merchantCityNode.station.submit", "merchantCityNode.station.review"]
-        return HStack(alignment: .top, spacing: 6) {
+        // Four columns squeeze each caption to a few characters at accessibility sizes; stack the stations instead.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 6))
+        return layout {
             ForEach(0..<4, id: \.self) { index in
                 VStack(spacing: 4) {
                     Image(systemName: states[index] == .done ? "checkmark.circle.fill" : states[index] == .doing ? "circle.inset.filled" : "circle")
                         .foregroundStyle(states[index] == .todo ? Color.secondary : Color.accentColor)
+                        .accessibilityHidden(true)
                     MerchantCityNodeCopy.text(titles[index]).font(.caption.weight(states[index] == .doing ? .bold : .regular))
                     if let stamp = stamps[index] {
                         Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.station.today", stamp.formatted(date: .omitted, time: .shortened)))
                             .cyText(.meta).foregroundStyle(.secondary)
                     }
                 }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+                    .accessibilityValue(Text(LocalizedStringKey(stationStateKey(states[index]))))
                     .accessibilityIdentifier("cityNodeCreate.station.\(index).\(states[index].rawValue)")
             }
+        }
+    }
+
+    /// Confirm / re-pick sit side by side, and stack at accessibility text sizes.
+    private var addressButtonsLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+    }
+
+    /// The station symbol and bold weight carry the state visually; VoiceOver hears it as text.
+    private func stationStateKey(_ state: MerchantCityNodeStationState) -> String {
+        switch state {
+        case .done: return "merchant.settlementProgress.stepState.done"
+        case .doing: return "merchant.settlementProgress.stepState.current"
+        case .todo: return "merchant.settlementProgress.stepState.pending"
         }
     }
 
@@ -287,7 +308,7 @@ import MapKit
                 if fromProfile && !confirmed {
                     Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.create.profileHint", 80)).cyText(.bodyCompact).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityNodeCreate.address.hint")
-                    HStack {
+                    addressButtonsLayout {
                         Button { confirmProfileAddress() } label: { MerchantCityNodeCopy.text("merchantCityNode.create.confirmAddress") }
                             .buttonStyle(.borderedProminent).disabled(submitting || submittedID != nil).accessibilityIdentifier("cityNodeCreate.address.confirm")
                         Button(action: choose) { MerchantCityNodeCopy.text("merchantCityNode.create.repick") }

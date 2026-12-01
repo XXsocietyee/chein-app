@@ -224,6 +224,7 @@ struct MerchantCampaignTaskFields: View {
                     MerchantEngagementStatus(value: recipient.source.mbText("status"))
                     if let reason = recipient.source.mbText("failureMessage") { Text(reason).font(.footnote) }
                 }
+                .accessibilityElement(children: .combine)
             }
         }
     }

@@ -39,6 +39,7 @@ import SwiftUI
                         MerchantMPAvatar(url: detail.customer.fields.mbText("avatar").flatMap(URL.init(string:)), size: 60)
                         Text(verbatim: detail.customer.title).cyText(.sheetTitle).foregroundStyle(CYColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
                     }
                     MerchantCustomerIdentityLine(lastInteraction: detail.lastInteractionAt)
                     LabeledContent("merchant.business.field.paidAmount") {

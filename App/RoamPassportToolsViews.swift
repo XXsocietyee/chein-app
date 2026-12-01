@@ -916,6 +916,13 @@ struct RoamAnniversaryReadIntent {
 private struct RoamRecapWeekChart: View {
     let weeks: [RoamRecapWeek]
     @Binding var picked: Int?
+    @Environment(\.locale) private var locale
+    /// G6-a11y: the summary was joined with a full-width "，" (spoken in English too) and read in the device language.
+    private var spokenSummary: String {
+        let parts = weeks.map { appLocalized("roam.tools.recap.weekCount \($0.index) \($0.count)", locale: locale) }
+        guard let first = parts.first else { return "" }
+        return parts.dropFirst().reduce(first) { appJoinedPair($0, $1, locale: locale) }
+    }
     /// The 110pt plot stays put. The chart's minimum height scales with the caption instead of locking at 170.
     @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 170
     /// Categorical x value for a week (Swift Charts selection works on the plotted value).
@@ -950,8 +957,7 @@ private struct RoamRecapWeekChart: View {
         .frame(minHeight: chartHeight)
         // TRECAP-6: one summary of every week first (MP `aria-label`).
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: weeks.map { appLocalized("roam.tools.recap.weekCount \($0.index) \($0.count)", locale: .current) }
-            .joined(separator: "，")))
+        .accessibilityLabel(Text(verbatim: spokenSummary))
         .accessibilityIdentifier("roam.tools.recap.weeks")
     }
     private var weekAxis: some AxisContent {

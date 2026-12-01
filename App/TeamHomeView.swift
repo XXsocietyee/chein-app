@@ -89,7 +89,8 @@ private struct TeamHomeRow: View {
                     Text(LocalizedStringKey(team.status.key))
                     Text(verbatim: "·").accessibilityHidden(true)
                     if let joined = team.joinedCount, let max = team.maxMembers {
-                        Text("team.members.count") + Text(verbatim: " \(joined) / \(max)")
+                        (Text("team.members.count") + Text(verbatim: " \(joined) / \(max)"))
+                            .accessibilityLabel(Text("team.members.count") + Text(verbatim: " ") + Text("g6a11y.team.members.ofMax \(joined) \(max)"))
                     } else { Text("team.members.unknown") }
                     Text(verbatim: "·").accessibilityHidden(true)
                     Text(LocalizedStringKey(team.joinMode.key))

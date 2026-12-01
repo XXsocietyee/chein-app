@@ -448,6 +448,8 @@ struct ClubOpsCustomerRecordRow: View {
             }
         }
         .foregroundStyle(Color.primary)
+        // G6-a11y: one stop per record (day, month, title, status) also when the row is not a link.
+        .accessibilityElement(children: .combine)
     }
     private var day: Int? { record.day }
     private var tint: Color {

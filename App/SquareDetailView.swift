@@ -441,7 +441,7 @@ import SwiftUI
             // Mini `act-share` sits right after the other actions (owner 2026-11-09, Threads-style).
             // native-r2 N-24: the system share sheet straight from `ShareLink` (no custom half sheet in between).
             if let route = makeShareRoute(for: post) {
-                ShareLink(item: route.url, preview: SharePreview(route.payload.excerpt ?? "城瘾Hub")) { Image(systemName: "paperplane") }
+                ShareLink(item: route.url, preview: SharePreview(Self.sharePreviewTitle(route.payload.excerpt))) { Image(systemName: "paperplane") }
                     .tint(.primary)
                     .simultaneousGesture(TapGesture().onEnded {
                         MiniProgramAnalytics.track(analytics, "content_share", bizType: "square", bizID: MiniProgramAnalytics.bizID(post.id), pagePath: "/pages/square/detail/index")
@@ -841,6 +841,11 @@ import SwiftUI
     private func commentBarAvatar(_ actions: SocialActionCoordinator) -> String? {
         guard let viewerAvatar, viewerAvatar.memberID == actions.identity.accountID, !viewerAvatar.avatar.isEmpty else { return nil }
         return viewerAvatar.avatar
+    }
+    /// Share-sheet title: the post excerpt, else the localized brand (never a hard-coded Chinese literal).
+    static func sharePreviewTitle(_ excerpt: String?) -> Text {
+        guard let excerpt else { return Text("g6a11y.square.share.brand") }
+        return Text(verbatim: excerpt)
     }
     /// VoiceOver: each comment's ⋯ names its author, so the rotor's button list is not "Actions" repeated.
     static func commentMoreLabel(_ nickname: String?) -> Text {

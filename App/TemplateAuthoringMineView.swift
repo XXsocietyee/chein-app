@@ -71,9 +71,10 @@ import SwiftUI
                             }
                         }
                         .accessibilityLabel(Text(verbatim: row.title))
+                        .accessibilityAddTraits(.isHeader) // G6-a11y: card titles are rotor headings between cards.
                         .accessibilityIdentifier("memberTemplate.mine.\(row.id)")
                     } else {
-                        Text(verbatim: row.title).font(.headline)
+                        Text(verbatim: row.title).font(.headline).accessibilityAddTraits(.isHeader)
                     }
                     if let id = MemberPlayTemplateID(rawValue: row.id), ownerConfiguration != nil {
                         Button { selectedConfiguration = id } label: {

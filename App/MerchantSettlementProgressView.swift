@@ -54,6 +54,7 @@ import UIKit
     let currentSnapshot: () -> MerchantBusinessSnapshot?
     @StateObject private var copyModel = MerchantSettlementVoucherCopyModel()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
 
     var body: some View {
         let displayedIntent = copyModel.intentID
@@ -66,6 +67,7 @@ import UIKit
             }
             if !progress.steps.isEmpty {
                 Text("merchant.settlementProgress.title").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 ForEach(progress.steps) { step in
                     HStack(alignment: .top, spacing: CYSpacing.s2_5) {
                         Image(systemName: symbol(step.state))
@@ -109,6 +111,7 @@ import UIKit
                     .accessibilityIdentifier("merchant.settlementProgress.copyStatus")
             }
         }
+        .onChange(of: copyModel.messageKey) { _, key in announce(key) }
         .onChange(of: progress) { _, _ in copyModel.invalidate() }
         .onChange(of: ObjectIdentifier(reader)) { _, _ in copyModel.invalidate() }
         .onChange(of: reader.scope) { _, _ in copyModel.invalidate() }
@@ -116,6 +119,11 @@ import UIKit
         .onChange(of: reader.isConfigured) { _, _ in copyModel.invalidate() }
         .onChange(of: scenePhase) { _, _ in copyModel.invalidate() }
         .onDisappear { copyModel.invalidate() }
+    }
+    private func announce(_ key: String?) {
+        guard let key else { return }
+        let message = appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
+        AccessibilityNotification.Announcement(message).post()
     }
     private static func writeLocally(_ text: String) {
         UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])

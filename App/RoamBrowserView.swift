@@ -466,7 +466,7 @@ struct RoamBrowserView: View {
         .accessibilityIdentifier("roam.layer")
         Picker("roam.radius", selection: Binding(get: { effectiveRadiusM }, set: { radiusM = $0 })) {
             ForEach(radiusOptions, id: \.self) { radius in
-                Text(verbatim: "\(radius / 1000) km").tag(radius)
+                Text(verbatim: radiusLabel(radius)).tag(radius)
             }
         }
         .accessibilityIdentifier("roam.radius")
@@ -483,6 +483,11 @@ struct RoamBrowserView: View {
                 }
             }.cyAdaptiveSegmented().labelsHidden()
         }
+    }
+    /// Radius choice in the reader's units text (1 km / 1公里); VoiceOver no longer spells a hard-coded "km".
+    private func radiusLabel(_ meters: Int) -> String {
+        let distance = Measurement(value: Double(meters) / 1000, unit: UnitLength.kilometers)
+        return distance.formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(locale))
     }
     private var results: some View {
         let renderedKey = presentationKey

@@ -529,9 +529,9 @@ struct DiscoveryTopicTemplatePreview: View {
                                 .accessibilityHidden(true)
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: chapter.name ?? "").font(.headline).lineLimit(1)
+                            Text(verbatim: chapter.name ?? "").font(.headline).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             if let text = nonempty(chapter.description) {
-                                Text(verbatim: text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                Text(verbatim: text).font(.subheadline).foregroundStyle(.secondary).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             }
                         }
                     }
@@ -547,7 +547,7 @@ struct DiscoveryTopicTemplatePreview: View {
             // parity/g1-template: 章节 / 节点 (all stops) / 总时长; FREE_EXPLORE shows no stat row.
             let stopCount = item.chapters.reduce(0) { $0 + $1.nodes.count }
             if !free && (!item.chapters.isEmpty || stopCount > 0 || Self.fmtSecMinutes(item.totalTime) > 0) {
-                HStack(alignment: .top) {
+                statRowLayout {
                     if !item.chapters.isEmpty {
                         topicStat(Text(verbatim: String(item.chapters.count)), label: "discovery.templateDetail.stat.chapters")
                     }
@@ -631,6 +631,12 @@ struct DiscoveryTopicTemplatePreview: View {
     /// MP `fmtSec`: `Math.round(seconds / 60)`. `0` is `''` and is not drawn.
     private static func fmtSecMinutes(_ seconds: Int?) -> Int {
         Int((Double(max(0, seconds ?? 0)) / 60).rounded())
+    }
+    /// Stat cards side by side; stacked at accessibility sizes so numbers and labels never squeeze (same as 能力).
+    private var statRowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: .top))
     }
     private func topicStat<V: View>(_ value: V, label: LocalizedStringKey) -> some View {
         VStack(spacing: 2) {
@@ -1007,12 +1013,19 @@ extension DiscoveryTopicTemplatePreview {
 /// stat cards (L06-158).
 struct DiscoveryTemplateDifficultyChips: View {
     let item: DiscoveryPlayTemplate
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Two chips in a row; a column at accessibility sizes so a long players text is not pushed off screen.
+    private var chipLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+    }
     var body: some View {
         let difficulty = item.difficulty?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let players = item.playersText ?? ""
         if !difficulty.isEmpty || !players.isEmpty {
             Section {
-                HStack(spacing: CYSpacing.sm) {
+                chipLayout {
                     if !difficulty.isEmpty {
                         Text("discovery.templateDetail.difficultyChip \(difficulty)").modifier(TemplateChipStyle())
                     }

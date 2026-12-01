@@ -199,6 +199,11 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
 private struct AccountCollectionFavoriteCard: View {
     let topic: TopicSummary
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
+    /// VoiceOver "Categories, …": the locale's separator (full-width comma in Chinese), never an English ": ".
+    private func factLabel(_ key: String.LocalizationValue, _ value: String) -> Text {
+        Text(verbatim: appJoinedPair(appLocalized(key, locale: locale), value, locale: locale))
+    }
     /// a11y-dt r3: at accessibility sizes the 64 pt thumbnail and the 88 pt control reserve left the title about
     /// a third of the row; the thumbnail goes above the text (share / unlike sit beside it), same order.
     private var cardLayout: AnyLayout {
@@ -231,7 +236,7 @@ private struct AccountCollectionFavoriteCard: View {
                     if let categories = topic.favoriteCategoryText {
                         Label { Text(verbatim: categories) } icon: { Image(systemName: "tag").accessibilityHidden(true) }
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text("accountCollection.favorites.categories") + Text(verbatim: ": " + categories))
+                            .accessibilityLabel(factLabel("accountCollection.favorites.categories", categories))
                             .accessibilityIdentifier("accountCollection.favorite.categories.\(topic.id)")
                     }
                     // Unknown stop count is an em dash (pages/mylike page model), never 未知 or 0.
@@ -240,7 +245,7 @@ private struct AccountCollectionFavoriteCard: View {
                     if let place = topic.addressName, !place.isEmpty {
                         Label { Text(verbatim: place) } icon: { Image(systemName: "mappin.and.ellipse").accessibilityHidden(true) }
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text("accountCollection.favorites.place") + Text(verbatim: ": " + place))
+                            .accessibilityLabel(factLabel("accountCollection.favorites.place", place))
                     }
                 }
                 .font(.subheadline).foregroundStyle(.secondary)

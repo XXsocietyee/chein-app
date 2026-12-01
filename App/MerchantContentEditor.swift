@@ -332,6 +332,7 @@ import SwiftUI
                 .accessibilityIdentifier("merchantApply.location.open")
                 if !(text["picUrl"] ?? "").isEmpty {
                     LabeledContent("merchantApply.pic.title", value: "\(applyPicBinding.wrappedValue.count)/\(MerchantApplyXcx.maximumPhotos)")
+                        .accessibilityValue(Text("a11y.value.ofTotal \(applyPicBinding.wrappedValue.count) \(MerchantApplyXcx.maximumPhotos)"))
                 }
                 field("limitNum")
                 if case .registrationCreate = kind { field("cooperateDate") }

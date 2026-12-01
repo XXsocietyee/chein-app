@@ -276,6 +276,7 @@ struct MessagingHistoryView: View {
                             }
                         }
                             .frame(width: 28, height: 28).clipShape(Circle())
+                            .accessibilityHidden(true)
                         // a11y-dt r3 run 77: the name used to be dropped at AX sizes, so VoiceOver heard only the
                         // avatar. It stays on one line, capped like the system inline title (long-press shows the Large Content Viewer).
                         MessagingConversationName(conversation: conversation).font(.headline)
@@ -623,11 +624,13 @@ struct MessagingHistoryView: View {
     /// topic and a location card opens Maps in one tap; every other message keeps the message detail push.
     @ViewBuilder private func messageRowLink(_ message: MessagingMessage, accountID: Int, position: ChatGroupPosition,
                                              answersInline: Bool) -> some View {
+        let topicTap: Int? = !answersInline && expanded != nil ? MessagingCardTap.topicID(message) : nil
+        let opensDetail = answersInline || (topicTap == nil && MessagingCardTap.mapItem(message) == nil)
         let bubble = MessagingBubble(message: message, conversation: conversation, accountID: accountID, position: position,
-                                     answersInline: answersInline)
+                                     answersInline: answersInline, opensDetail: opensDetail)
             .environment(\.imRecipientPreview, recipientPreviewInput)
             .imSendFlight(message.id, in: sendFlight.namespace)
-        if !answersInline, expanded != nil, let topicID = MessagingCardTap.topicID(message) {
+        if let topicID = topicTap {
             Button { openCardTopic(topicID, signup: MessagingCardTap.isSignup(message)) } label: { bubble }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("messaging.message.\(message.id)")
@@ -706,6 +709,8 @@ private struct MessagingBubble: View {
     var position: ChatGroupPosition = .single
     /// design-r2-social: when the answers sit under the card, the bubble drops its 「点开即可回应」 hint.
     var answersInline = false
+    /// G6-a11y: a topic / map card opens its own destination, so the "open message details" hint is dropped.
+    var opensDetail = true
     @Environment(\.imRecipientPreview) private var recipientPreview
     @ScaledMetric(relativeTo: .caption) private var avatarSize: CGFloat = 28
     @ScaledMetric(relativeTo: .body) private var noticeIconSide: CGFloat = 36
@@ -738,7 +743,7 @@ private struct MessagingBubble: View {
         // Messages-style notice: system grouped fill in the system bubble shape (no tinted card).
         .background(.quaternary, in: .rect(cornerRadius: CYRadius.bubble, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("messaging.openDetail"))
+        .accessibilityHint(opensDetail ? Text("messaging.openDetail") : Text(verbatim: ""))
     }
     private var bubbleRow: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s2) {
@@ -752,6 +757,7 @@ private struct MessagingBubble: View {
                     }
                         .frame(width: avatarSize, height: avatarSize)
                         .clipShape(Circle())
+                        .accessibilityHidden(true)
                 } else { Color.clear.frame(width: avatarSize, height: 1) }
             }
             ChatMessageBubble(isOwn: isOwn, timestamp: position.showsTail && ChatDisplay.stamp(message.createdAt) != "—" ? ChatDisplay.stamp(message.createdAt) : nil, position: position) {
@@ -766,7 +772,7 @@ private struct MessagingBubble: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("messaging.openDetail"))
+        .accessibilityHint(opensDetail ? Text("messaging.openDetail") : Text(verbatim: ""))
     }
 }
 

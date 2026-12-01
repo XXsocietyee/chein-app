@@ -9,7 +9,7 @@ struct ClubOpsNotifyAudienceRows: View {
                 Text(LocalizedStringKey("club.gov.choice." + row.id))
                 Spacer()
                 if let count = row.count { ClubOpsJoinNotifyCopy.people(count).monospacedDigit().foregroundStyle(.secondary) }
-                else { Text(verbatim: ClubNotifyPage.unknownDisplay).foregroundStyle(.secondary) }
+                else { Text(verbatim: ClubNotifyPage.unknownDisplay).foregroundStyle(.secondary).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
             }.accessibilityIdentifier("clubOpsJN.notify.audience." + row.id)
         }
     }
@@ -71,6 +71,7 @@ struct ClubOpsNotifyCampaignRows: View {
     var outcome: ClubGovernanceMutation? = nil
     /// Page projection. A nil count is an em dash. The older campaign still treats null as 0.
     var delivery: ClubNotifyDeliveryPage? = nil
+    @Environment(\.locale) private var locale
     var body: some View {
         if let key = outcomeKey { ClubOpsJoinNotifyCopy.text(key).font(.headline).accessibilityIdentifier("clubOpsJN.notify.outcome") }
         LabeledContent { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.phase." + campaign.phase.rawValue) } label: { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.status.label") }
@@ -80,6 +81,7 @@ struct ClubOpsNotifyCampaignRows: View {
         LabeledContent {
             if let pending = delivery?.pending, pending.literal == nil {
                 Text(verbatim: pending.displayText).monospacedDigit()
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(pending.displayText, locale: locale))
             } else {
                 Text(delivery?.pending?.literal ?? campaign.pendingCount, format: .number).monospacedDigit()
             }
@@ -107,6 +109,7 @@ struct ClubOpsNotifyCampaignRows: View {
         LabeledContent {
             if let projected, projected.literal == nil {
                 Text(verbatim: projected.displayText).monospacedDigit().foregroundStyle(tint)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(projected.displayText, locale: locale))
             } else {
                 Text(projected?.literal ?? value, format: .number).monospacedDigit().foregroundStyle(tint)
             }

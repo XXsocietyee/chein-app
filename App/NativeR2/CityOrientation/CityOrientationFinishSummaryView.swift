@@ -405,6 +405,7 @@ struct CityOrientationScoreRank: Equatable {
 /// 1 / 5 / 10 / 30 / 100 with past / current / future tiers.
 @MainActor struct PlayMilestoneSection: View {
     let milestone: PlayMilestone
+    @Environment(\.locale) private var locale
     var body: some View {
         Section("playMilestone.section") {
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
@@ -426,7 +427,7 @@ struct CityOrientationScoreRank: Equatable {
             }
             .padding(.vertical, 4)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: milestone.title + "，" + milestone.nextText))
+            .accessibilityLabel(Text(verbatim: appJoinedPair(milestone.title, milestone.nextText, locale: locale)))
             .accessibilityIdentifier("playMilestone.rail")
         }
     }
