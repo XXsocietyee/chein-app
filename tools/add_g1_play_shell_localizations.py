@@ -126,6 +126,21 @@ S = {
     # MP 898094d2 gp2__ctl-ref
     'playx.remoteFallback.link': ("Site fenced off or can't find it? See the reference photo and carry on", '现场被围挡/找不到？查看实景参考图继续'),
     'playx.remoteFallback.a11y': ("Site fenced off or can't be found: see the reference photo and carry on", '现场被围挡或找不到，查看实景参考图继续'),
+    # MP wave2 thumb dock + 线索册 drawer
+    'playClue.title': ('Clue book', '线索册'),
+    'playClue.collected': ('Clues collected', '已收集线索'),
+    'playClue.unnamed': ('Clue', '线索'),
+    'playClue.empty': ('No clues yet. They collect here as the story moves on.', '暂无线索，推进剧情后线索会沉淀在这里'),
+    'playClue.backpack': ('Backpack', '背包'),
+    'playClue.backpack.a11y': ('Open the full backpack', '打开完整背包'),
+    'playClue.close.a11y': ('Close the clue book', '收起线索册'),
+    'playDock.a11y': ('Play shortcuts', '游玩快捷操作'),
+    'playDock.map': ('Map', '地图'),
+    'playDock.map.a11y': ('Open the map', '打开地图'),
+    'playDock.clues.a11y': ('Open the clue book', '打开线索册'),
+    'playDock.hint': ('Hint', '提示'),
+    'playDock.hint.a11y': ('Open the hint', '打开提示'),
+    'playDock.noHint': ('No hint for this stop yet', '当前关卡暂无提示'),
 }
 
 

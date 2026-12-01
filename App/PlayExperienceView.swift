@@ -50,6 +50,9 @@ struct PlayThemeMusicKey: Equatable {
     @State private var selectedNode: Int?
     /// 提示 on the play HUD (401:4731): the stop opens with its hint ladder already up. Cleared once it is used.
     @State private var hintNode: Int?
+    /// MP wave2 thumb dock / 线索册 drawer over the story.
+    @State private var showClueDrawer = false
+    @State private var dockToast: String?
     /// 背包 on the play HUD: the theme (or team) backpack pushed over the play map.
     @State private var showBackpack = false
     /// PLAY-1: MP 章节结算 half sheet (journey/stage-end) when a chapter's last place is done; 底部 = 继续.
@@ -374,6 +377,11 @@ struct PlayThemeMusicKey: Equatable {
 
     private var playExperienceTail: some View {
         playExperienceOuter
+        .sheet(isPresented: $showClueDrawer) {
+            PlayClueDrawer(backpack: backpackModel, evidence: model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [],
+                           openBackpack: (backpackModel != nil || teamBackpackModel != nil) ? { showBackpack = true } : nil)
+        }
+        .cyToast(verbatimMessage: $dockToast)
         .sheet(isPresented: $showCharacter) {
             if let destination = characterDestination, let topicID = model.snapshot?.result.topicID, topicID > 0 {
                 NavigationStack { destination(topicID, activityIDForCharacter) }
@@ -662,6 +670,7 @@ struct PlayThemeMusicKey: Equatable {
                                         advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,
                                         makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
                                         castModel: castModel, nodeDestination: { AnyView(storyGameDestination($0)) })
+                                        .safeAreaInset(edge: .bottom) { storyDock }
                                     }
                                 } label: {
                                     if let title = chapter.name { Label { Text(verbatim: title) } icon: { Image(systemName: "book") } }
@@ -1260,6 +1269,17 @@ struct PlayThemeMusicKey: Equatable {
             return chapter.id
         })
     }
+    /// MP wave2 `.play-dock` under the story: 地图 opens the route map, 线索册 the drawer, 提示 the current stop's hint
+    /// (MP `onDockHint`; no current stop → 当前关卡暂无提示).
+    private var storyDock: some View {
+        PlayThumbDock(
+            onMap: { showRouteMap = true },
+            onClues: { showClueDrawer = true },
+            onHint: {
+                if let stop = hudStop { hintNode = stop.node.id; selectedNode = stop.node.id }
+                else { dockToast = appLocalized("playDock.noHint", locale: locale) }
+            })
+    }
     /// MP P-08 `_leadHolds`: a led city run keeps chapters after the released one on 等待放行 (not in preview).
     private func chapterHeld(_ chapterID: Int) -> Bool {
         guard let snapshot = model.snapshot else { return false }
@@ -1275,6 +1295,7 @@ struct PlayThemeMusicKey: Equatable {
                 advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,
                 makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
                 castModel: castModel, nodeDestination: { AnyView(storyGameDestination($0)) })
+                .safeAreaInset(edge: .bottom) { storyDock }
         } else {
             ContentUnavailableView("play.nr2.reader.locked", systemImage: "lock",
                                    description: Text("play.nr2.reader.locked.detail"))
@@ -1333,7 +1354,7 @@ struct PlayThemeMusicKey: Equatable {
             stillness: configuration.flatMap { configuration in motionModel.flatMap { $0(id, configuration) } },
             preference: preferenceModel.flatMap { $0(id) }, journey: journeyModel.flatMap { $0(id) }, narrative: narrativeModel?(.questions(nodeID: id)), shopNPC: shopNPCModel?(id),
             mediaScope: mediaScope, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
-            makeTeamPool: teamPoolModel, openNode: { selectedNode = $0 }, opensHelp: opensHelp)
+            makeTeamPool: teamPoolModel, openNode: { selectedNode = $0 }, opensHelp: opensHelp, clueBackpack: backpackModel)
         } else { Text("playMode.unavailable") }
     }
     @ViewBuilder private var finishMedalScreen: some View {
@@ -1434,6 +1455,9 @@ struct PlayThemeMusicKey: Equatable {
     /// Opened from 提示 on the play HUD: the hint ladder sheet comes up once the ladder has loaded (no ladder: the
     /// stop's own hint rows are on the page).
     var opensHelp = false
+    /// MP wave2 `gp2__clue-pill` 线索册 on the station card: the theme backpack for the drawer's clues.
+    var clueBackpack: PlayThemeBackpackCoordinator? = nil
+    @State private var showClues = false
     @State private var helpOpenedOnce = false
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
@@ -1665,6 +1689,16 @@ struct PlayThemeMusicKey: Equatable {
         nodeList(context: context)
             .privacySensitive()
             .navigationTitle("playx.task.title")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("playClue.title") { showClues = true }
+                        .accessibilityLabel(Text("playDock.clues.a11y"))
+                        .accessibilityIdentifier("playClue.pill")
+                }
+            }
+            .sheet(isPresented: $showClues) {
+                PlayClueDrawer(backpack: clueBackpack, evidence: model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [])
+            }
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: outcomeState) { old, new in
                 // Only this screen's own submission produces a verdict; a later read never replays one.
