@@ -384953,6 +384953,23 @@
           }
         }
       }
+    },
+    "playx.finish.saveCard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save the finish card"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存通关卡"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

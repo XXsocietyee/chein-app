@@ -89,6 +89,7 @@ S = {
     'playx.advanced.random.count %lld %lld': ('Turned %1$lld / %2$lld', '已翻开 %1$lld / %2$lld'),
     'playx.advanced.random.draw': ('Turn one over', '翻开一张'),
     'playx.advanced.random.drawing': ('Turning…', '翻开中…'),
+    'playx.finish.saveCard': ('Save the finish card', '保存通关卡'),
 }
 
 

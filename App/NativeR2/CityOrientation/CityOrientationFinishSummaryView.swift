@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import UIKit
 
 /// S12/S14 finish summary (Fitness workout summary) with the run ranking.
 /// Same reads as the medal screen it replaces: the run snapshot, the reward medals, the server
@@ -170,6 +171,16 @@ import MapKit
                         }
                     }
                 }
+                // MP chapter-flip finale 保存通关卡 (`saveFinishCard`): the record card as an image, offered through the
+                // system share sheet (存储图像 saves it to Photos without a separate permission prompt here).
+                if let card = finishCardImage {
+                    Section {
+                        ShareLink(item: card, preview: SharePreview(Text(verbatim: recordTitle ?? ""), image: card)) {
+                            Label("playx.finish.saveCard", systemImage: "square.and.arrow.down")
+                        }
+                        .accessibilityIdentifier("playx.finish.saveCard")
+                    }
+                }
                 rankingSection
                 // MP finsheet 我的旅途照片 (`recap.photos`: finished stations with a photo, at most twelve).
                 if let snapshot = model.snapshot {
@@ -246,6 +257,29 @@ import MapKit
         .cyHaptic(.success, trigger: revealed, where: CYHapticTransition.turnedOn)
         .task { await reveal() }
         .task { await loadBoardOnce() }
+    }
+
+    /// The 通关卡: title, date · place and the stat grid, drawn once at 3x for the share sheet.
+    @MainActor private var finishCardImage: Image? {
+        let card = VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: recordTitle ?? appLocalized(String.LocalizationValue(titleKey), locale: locale)).font(.title2.bold())
+            Text(verbatim: dateAndPlace).font(.subheadline).foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 20) {
+                ForEach(metrics) { metric in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(LocalizedStringKey(metric.id)).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: metric.value).font(.title3.bold().monospacedDigit())
+                    }
+                }
+            }
+        }
+        .padding(24)
+        .frame(width: 360, alignment: .leading)
+        .background(Color(uiColor: .systemBackground))
+        .environment(\.locale, locale)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 3
+        return renderer.uiImage.map { Image(uiImage: $0) }
     }
 
     /// fix-1128b #16: one automatic ranking read per open; the retry row covers a failure.
