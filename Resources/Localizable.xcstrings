@@ -3971,13 +3971,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Club membership required"
+            "value": "From a club event. Join to view it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要俱乐部成员身份"
+            "value": "来自俱乐部的活动，加入后查看"
           }
         }
       }
@@ -154074,13 +154074,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City lit up —"
+            "value": "City lit up --%"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "全城已点亮 —"
+            "value": "全城已点亮 --%"
           }
         }
       }
@@ -156563,13 +156563,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reason not provided by the source"
+            "value": "Key partner missing; awaiting a replacement"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "来源未提供原因"
+            "value": "关键承接方缺失，待补位"
           }
         }
       }
@@ -382203,7 +382203,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剩余 %lld"
+            "value": "剩余 %lld 张"
           }
         }
       }
@@ -393114,6 +393114,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "城市探索"
+          }
+        }
+      }
+    },
+    "official.status.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已下线"
+          }
+        }
+      }
+    },
+    "activity.hero.whenTbd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time to be announced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间待定"
+          }
+        }
+      }
+    },
+    "activity.ticket.priceTbd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价格待定"
+          }
+        }
+      }
+    },
+    "activityAssociated.meta.players %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ players"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@人"
+          }
+        }
+      }
+    },
+    "activityAssociated.meta.minutes %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ min"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 分钟"
           }
         }
       }

@@ -55,7 +55,7 @@ import SwiftUI
                     .accessibilityIdentifier("official.filter")
                 }.padding(.horizontal)
                 OfficialReadScreen(reader: reader, isPrivate: privateList, requestID: privateList ? "mine" : "public", onLogin: onLogin,
-                                   issueLabel: mineIssueLabelIfPrivate,
+                                   issueLabel: mineIssueLabelIfPrivate, retriesForbidden: privateList,
                                    load: { if privateList { return try await reader.myEvents() }; return try await reader.events(city: nil) }) { rows in
                     eventList(rows)
                         .onAppear { listLoaded = true }
@@ -131,7 +131,7 @@ import SwiftUI
                 }
             }
             ForEach(visible) { event in
-                NavigationLink { OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin, topicLinks: topicLinks) } label: { OfficialEventCard(event: event) }
+                NavigationLink { OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin, topicLinks: topicLinks) } label: { OfficialEventCard(event: event, showsPaused: false) }
                     // The card draws its own surface (QuestifyImageEntityCard); no cell behind it.
                     .buttonStyle(QuestifyCardButtonStyle()).questifyCardListRow()
                     .accessibilityElement(children: .combine)
