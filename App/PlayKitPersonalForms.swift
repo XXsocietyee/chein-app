@@ -249,6 +249,8 @@ extension PlayKitScreen {
     @State private var cameraPurpose = false
     @State private var uploadReview = false
     @State private var mounted = false
+    /// G6-perf: decode the preview once per capture, not on every body pass.
+    @State private var preview = CYDecodedBytesMemo()
     private var uploadTitle: LocalizedStringKey {
         if model.busy && model.uploadedPhoto == nil { return "playkit.photo.uploading" }
         if model.uploadedPhoto == nil && model.issue != nil { return "playkit.photo.uploadRetry" }
@@ -274,7 +276,7 @@ extension PlayKitScreen {
             if model.busy { ProgressView("playkit.photo.working") }
             if judging { ProgressView("playkit.photo.judging") }
             if capturedIdentity == identity, let output = model.output, case .photo(let bytes, _) = output {
-                if let image = UIImage(data: bytes) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240).accessibilityLabel(Text("playkit.photo.preview")) }
+                if let image = preview.image(for: bytes) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240).accessibilityLabel(Text("playkit.photo.preview")) }
                 if bytes.count > 10 * 1024 * 1024 { Text("playkit.photo.tooLarge") }
                 // MP qa photo CTA (670ab662): 上传中… while the picture goes up, 重试 after an upload that failed.
                 Button { uploadReview = true } label: { Label(uploadTitle, systemImage: "icloud.and.arrow.up").frame(maxWidth: .infinity) }

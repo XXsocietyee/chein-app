@@ -5,8 +5,17 @@ import ImageIO
 /// Approved media only: no account headers, cookies, credentials, persistent cache
 /// or arbitrary redirects. Streaming limits bytes before buffering the entire asset.
 @MainActor enum PlayKitSpatialAssets {
+    /// G6-perf: the byte stream (up to 10 MiB) and the 4096 px thumbnail used to run on the main actor, one hop
+    /// per byte. Both now run in a detached task; cancelling the caller (`loadTask?.cancel()`) cancels it too.
     static func loadImage(_ url: URL, approvedHosts: Set<String>) async throws -> UIImage {
         guard PlayKitCameraAssets.approvedURL(url.absoluteString, hosts: approvedHosts) != nil else { throw PlayKitSpatialError.assetUnavailable }
+        let work = Task.detached(priority: .userInitiated) {
+            try await fetchAndDownsample(url, approvedHosts: approvedHosts)
+        }
+        return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+    }
+
+    private nonisolated static func fetchAndDownsample(_ url: URL, approvedHosts: Set<String>) async throws -> UIImage {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil; configuration.urlCredentialStorage = nil; configuration.urlCache = nil
         configuration.httpShouldSetCookies = false; configuration.requestCachePolicy = .reloadIgnoringLocalCacheData

@@ -8,7 +8,7 @@ import PhotosUI
 @MainActor struct PlayKitViewfinderFrame: View {
     let frame: PlayKitPhotoFrame
     var body: some View {
-        AsyncImage(url: frame.imageURL) { phase in
+        CYAsyncImage(url: frame.imageURL, maxPixel: 2048) { phase in
             if let image = phase.image { image.resizable().scaledToFit().opacity(frame.opacity) }
             else { Color.clear }
         }.padding(.horizontal, 16).allowsHitTesting(false).accessibilityHidden(true)
@@ -126,7 +126,7 @@ import PhotosUI
             GeometryReader { geometry in
                 VStack(spacing: 20) {
                     Spacer()
-                    AsyncImage(url: overlay.imageURL) { phase in
+                    CYAsyncImage(url: overlay.imageURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFit() }
                         else if phase.error != nil { Text("playkit.imageUnavailable").padding().background(.regularMaterial) }
                         else { ProgressView("playkit.imageLoading") }

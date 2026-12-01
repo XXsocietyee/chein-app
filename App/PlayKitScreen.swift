@@ -426,7 +426,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @State private var attempt = 0
     var body: some View {
         if let url = QuestifyCardArtwork.safeURL(source), let host = url.host, approvedHosts.contains(host) {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFit()
                         .accessibilityLabel(alt.map { Text(verbatim: $0) } ?? Text("playkit.image"))

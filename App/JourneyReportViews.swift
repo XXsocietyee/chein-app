@@ -676,7 +676,7 @@ struct JourneyReportView: View {
 
     /// JREPORT-2 (MP report wxml:53-54): a 44 pt thumb of the player's own photo; the row button opens the viewer.
     static func nodeThumb(_ url: URL) -> some View {
-        AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { CYNight.ink2 }
+        CYAsyncImage(url: url, maxPixel: 600) { $0.resizable().scaledToFill() } placeholder: { CYNight.ink2 }
             .frame(width: 44, height: 44)
             .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
             .accessibilityHidden(true)
@@ -720,7 +720,7 @@ struct JourneyNodePhotoPages: View {
         NavigationStack {
             TabView(selection: $selected) {
                 ForEach(photos) { photo in
-                    AsyncImage(url: photo.url) { phase in
+                    CYAsyncImage(url: photo.url, maxPixel: 1200) { phase in
                         switch phase {
                         case .success(let image): image.resizable().scaledToFit()
                         case .failure: CYEmptyState(systemImage: "exclamationmark.triangle", "mp.report.photos.failed", kind: .failure)

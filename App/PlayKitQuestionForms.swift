@@ -125,7 +125,7 @@ extension PlayKitScreen {
             Label { Text(verbatim: target.label) } icon: { Image(systemName: found.contains(target.id) || target.raw["found"].bool == true ? "checkmark.circle.fill" : "circle") }
         }
         if let url = QuestifyCardArtwork.safeURL(raw["imageUrl"].text), let host = url.host, approvedArtworkHosts.contains(host) {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url, maxPixel: 900) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFit().overlay {
                         // The overlay follows the fitted image's actual rectangle, not its outer container.
@@ -279,7 +279,7 @@ extension PlayKitScreen {
 
     @ViewBuilder private var picture: some View {
         if let url = QuestifyCardArtwork.safeURL(option.image), let host = url.host, approvedHosts.contains(host) {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url, maxPixel: 900) { phase in
                 if let image = phase.image { image.resizable().scaledToFill() }
                 else if phase.error != nil { keyPlaceholder }
                 else { ZStack { CYColor.bgRaised; ProgressView() } }
