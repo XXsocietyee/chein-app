@@ -611,13 +611,24 @@ struct PlayJournalListView: View {
     }
 }
 
-/// MP `openStory`: the station's full text with its cover.
+/// MP `openStory` → `components/story-sheet`: the step (第 N 站 / 此刻 …) over the title, the cover only when there is one,
+/// then the text split into paragraphs.
 struct PlayJournalStoryView: View {
     let row: PlayJournalRow
+
+    private var paragraphs: [String] {
+        (row.story ?? "").components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    stepText.font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(verbatim: row.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                }
                 if let cover = row.coverURL, let url = URL(string: cover) {
                     AsyncImage(url: url) { image in
                         image.resizable().scaledToFill()
@@ -629,14 +640,25 @@ struct PlayJournalStoryView: View {
                     .clipShape(.rect(cornerRadius: CYRadius.card))
                     .accessibilityHidden(true)
                 }
-                Text(verbatim: row.story ?? "")
-                    .font(.body)
-                    .textSelection(.enabled)
+                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                    Text(verbatim: paragraph).font(.body).textSelection(.enabled)
+                }
             }
             .padding()
         }
         .navigationTitle(Text(verbatim: row.title))
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("playTools.journal.story")
+    }
+
+    private var stepText: Text {
+        switch row.key {
+        case .station(let number): return Text("playTools.journal.station \(number)")
+        case .step(let number): return Text("playTools.journal.step \(number)")
+        case .now: return Text("playTools.journal.now")
+        case .ahead: return Text("playTools.journal.ahead")
+        case .notYet: return Text("playTools.journal.notYet")
+        }
     }
 }
 
