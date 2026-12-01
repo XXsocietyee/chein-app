@@ -180,7 +180,7 @@ private struct GrowthLeaderboardRow: View {
                 let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
                 layout {
                     GrowthCenterName(name: entry.nickname, fallback: fallback).cyText(.bodyMedium)
-                        .foregroundStyle(palette.textPrimary).lineLimit(2)
+                        .foregroundStyle(palette.textPrimary).lineLimit(stacked ? nil : 2)
                     if isMe { CYStatusChip("growth.board.meTag") }
                 }
                 if let percentage = GrowthCenterFormatting.nonempty(entry.rankPercentage) {

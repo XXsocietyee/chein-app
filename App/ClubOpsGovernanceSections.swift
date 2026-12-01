@@ -245,7 +245,9 @@ struct ClubOpsCaseSection: View {
                     }
                     Spacer()
                     ClubOpsStatusText(label: ClubOpsGovernanceCopy.text("clubOpsGov.caseStatus." + row.status.rawValue), tone: row.status == .pending ? .warning : .neutral)
-                }.accessibilityIdentifier("clubOpsGov.case.\(row.id)")
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("clubOpsGov.case.\(row.id)")
             }
         } header: { Text("club.gov.cases") }
         }

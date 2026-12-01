@@ -301,6 +301,7 @@ private struct CreatorContentIssueView: View {
                                 if let source = row.source { Text(verbatim: source).font(.subheadline).foregroundStyle(.secondary) }
                                 if let date = row.date { Text(verbatim: date).font(.subheadline).foregroundStyle(.secondary) }
                             }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                 }

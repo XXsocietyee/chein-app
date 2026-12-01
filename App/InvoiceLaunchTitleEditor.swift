@@ -51,6 +51,8 @@ import SwiftUI
                     invoiceText("PERSONAL").tag("PERSONAL")
                 } label: { requiredLabel("titleType") }.cyAdaptiveSegmented()
                 TextField(text: $name) { requiredLabel("titleName") }
+                    // The red * is hidden from VoiceOver, so the field says it is required.
+                    .accessibilityHint(Text("participant.form.required"))
                     .accessibilityIdentifier("invoice.title.name")
                 if type == "COMPANY" {
                     // Editing never pre-fills the masked number: the source asks for the full one again (FIN-15-4).

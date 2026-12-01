@@ -63,8 +63,6 @@ import UIKit
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }.frame(minHeight: 44).accessibilityIdentifier("media.stamp.openSettings")
                             .accessibilityLabel(Text("roam.poi.location.openSettings"))
-                            .accessibilityValue(Text("media.stamp.cameraDenied.title"))
-                            .accessibilityHint(Text("media.stamp.cameraDenied.message"))
                     }.accessibilityIdentifier("media.stamp.cameraDenied")
                 } else if cameraIssue {
                     Label("media.stamp.cameraIssue", systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning)
@@ -373,13 +371,14 @@ import UIKit
 /// Stamp created: the scan-success mark completes with orbit dots; VoiceOver hears the result once.
 @MainActor private struct RoamStampCreatedMark: View {
     @State private var landed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         // N-RSTAMP (r10): an SF Symbol with the system bounce effect instead of the drawn mark + orbit dots
         // (MP subpackageP3/stamp-camera created state).
         Image(systemName: "checkmark.seal.fill")
             .font(.largeTitle).imageScale(.large)
             .foregroundStyle(.green)
-            .symbolEffect(.bounce, value: landed)
+            .symbolEffect(.bounce, value: reduceMotion ? false : landed)
             .frame(maxWidth: .infinity, minHeight: 96)
         .cyHaptic(.success, trigger: landed, where: CYHapticTransition.isOn)
         .task {

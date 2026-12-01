@@ -535,8 +535,15 @@ struct CoopListRowActions: View {
     let primary: (LocalizedStringKey, CoopFlowMutation)?
     let identifier: String
     let open: (CoopFlowMutation) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The pair sits side by side, and stacks (trailing, same order) at accessibility text sizes so neither title clips.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+    }
     var body: some View {
-        HStack(spacing: CYSpacing.sm) {
+        layout {
             if let secondary {
                 CYPillButton(secondary.0, style: .secondary) { open(secondary.1) }
                     .accessibilityIdentifier(identifier + ".secondary")

@@ -537,6 +537,7 @@ private struct RoamStampImage: View {
     var readOnlyScope: RoamStampAlbumReadOnlyScope? = nil
     var allowsRemoteImages = true
     var canShowStamp: Bool { readOnlyScope?.isCurrent ?? true }
+    @Environment(\.locale) private var locale
     /// N-ALBUM (r10): the stamp detail as an inset-grouped List: an image row, then LabeledContent
     /// (MP subpackageP3/stamp-album/index/index.wxml detail: photo, caption, number, date). No flip, foil or gradient.
     var body: some View {
@@ -565,7 +566,8 @@ private struct RoamStampImage: View {
                         Label("roam.experience.cityStamp", systemImage: "envelope.badge")
                     }
                     if let date = stamp.createTime {
-                        Text(verbatim: date.replacingOccurrences(of: "T", with: " ")).font(.footnote).foregroundStyle(.secondary)
+                        // Same locale date as the album card (was the raw server "2026-11-01 10:30:00" string).
+                        Text(verbatim: LocaleDisplay.civil(date.replacingOccurrences(of: "T", with: " "), locale: locale)).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
             } else { RoamStampReadOnlyUnavailable() }

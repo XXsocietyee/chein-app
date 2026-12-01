@@ -189,6 +189,7 @@ import QuestifyCore
     /// PLY-25-2: sync / settle / receipt (MP orient-score). Nil in fixtures.
     var settlement: OrientScoreSettlementModel? = nil
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     /// PLY-25-3: MP `boardState` ('' / loading / error); a loaded board is shown in the sheet.
     @State private var boardLoading = false
     @State private var boardFailed = false
@@ -234,7 +235,7 @@ import QuestifyCore
                 Text("orientScore.titlePhase \(summary.phase)").font(.footnote).foregroundStyle(.secondary)
                 Text(verbatim: OrientScoreFormat.withUnit(facts?.totalText ?? summary.total))
                     .cyText(.dataXL)
-                    .contentTransition(.numericText())
+                    .contentTransition(reduceMotion ? .opacity : .numericText())
                     .accessibilityLabel(summary.totalAccessibility)
                 Text("orientScore.precision")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -425,11 +426,18 @@ import QuestifyCore
 @MainActor struct OrientScoreRoundChooser: View {
     let rounds: [OrientSessionView]
     let onChoose: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Phase and time beside 查看此局计分; stacked at accessibility sizes so neither is squeezed.
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+    }
 
     var body: some View {
         Section("orientScore.choose.title") {
             ForEach(rounds, id: \.sessionID) { round in
-                HStack(alignment: .center, spacing: 12) {
+                rowLayout {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(phaseKey(round.phase))
                         if let started = round.startedAt {
