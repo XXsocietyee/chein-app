@@ -223,4 +223,10 @@ final class CoopListPageReadyTests: XCTestCase {
         XCTAssertNotEqual(page.invitationCountText, "0")
         XCTAssertFalse(page.isPartial)
     }
+
+    /// Backend ec3abaa7: withdraw needs the row's club, and `canWithdraw` (when sent) must allow it.
+    func testWithdrawNeedsPendingClubAndServerPermission() throws {
+        let rows = try applications(#"[{"applyId":1,"topicId":2,"status":0,"clubId":3},{"applyId":4,"topicId":2,"status":0,"clubId":5,"canWithdraw":false},{"applyId":6,"topicId":2,"status":0},{"applyId":7,"topicId":2,"status":1,"clubId":3,"canWithdraw":true}]"#)
+        XCTAssertEqual(rows.map(\.withdrawAllowed), [true, false, false, false])
+    }
 }

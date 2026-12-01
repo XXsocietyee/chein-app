@@ -5,10 +5,12 @@ public enum ClubCommunityFailure: Error, Equatable {
 }
 
 public struct ClubCommunityPost: Equatable, Identifiable {
-    public let id: Int, clubID: Int?, authorMemberID: Int?, version: Int, type: Int
+    public let id: Int, clubID: Int?, authorMemberID: Int?, type: Int
+    public private(set) var version: Int
     public let content: String, images: [String], nickname: String, createTime: String
     public let clubName: String
-    public let liked: Bool, pinned: Bool, edited: Bool, viewerCanManage: Bool
+    public let liked: Bool, edited: Bool, viewerCanManage: Bool
+    public private(set) var pinned: Bool
     public let likeCount: Int, commentCount: Int
     /// CLB-detail-03: MP utils/club-post-repost.js `viewerReposted` / `repostCount`.
     public let reposted: Bool, repostCount: Int
@@ -23,6 +25,10 @@ public struct ClubCommunityPost: Equatable, Identifiable {
     public let followMemberID: Int?
     public var hasContent: Bool { !content.isEmpty || !images.isEmpty || (!sportName.isEmpty && (refType == 1 || !sportCover.isEmpty)) }
     public var navigableTopicID: Int? { guard let id = sportTopicID, id > 0 else { return nil }; return id }
+    /// The same post after a confirmed pin / unpin (MP wave2 959a0ea7 `placeClubPostPin`).
+    public func pinning(_ pinned: Bool, version: Int) -> ClubCommunityPost {
+        var copy = self; copy.pinned = pinned; copy.version = version; return copy
+    }
     public init(json: [String: Any]) throws {
         guard let id = json["id"] as? Int, id > 0 else { throw ClubCommunityFailure.invalid }
         self.id = id; clubID = json["clubId"] as? Int; authorMemberID = json["authorMemberId"] as? Int
@@ -125,6 +131,27 @@ public struct ClubCommunitySnapshot {
         self.postPage = postPage; self.feedItems = feedItems ?? posts.map { .original($0) }
         self.feedHasMore = feedHasMore; self.feedRequestedBeforeID = feedRequestedBeforeID; self.feedNextBeforeID = feedNextBeforeID
         self.communityLaneIncluded = communityLaneIncluded; self.communityHasMore = communityHasMore; self.communityNextCursor = communityNextCursor
+    }
+}
+public extension ClubCommunitySnapshot {
+    /// MP wave2 959a0ea7 (club/detail `placeClubPostPin`): a confirmed pin changes only that original post. Pinned goes
+    /// first, ahead of the pinned group; unpinned goes back among the unpinned originals before the first older one.
+    /// Reposts keep their places. Nil when the post is not on screen (the caller then re-reads).
+    func applyingPin(postID: Int, pinned: Bool, version: Int? = nil) -> ClubCommunitySnapshot? {
+        guard let index = feedItems.firstIndex(where: { !$0.isRepost && $0.id == "p\(postID)" }) else { return nil }
+        let old = feedItems[index].post
+        let updated = old.pinning(pinned, version: version ?? (old.pinned != pinned ? old.version + 1 : old.version))
+        var items = feedItems
+        items.remove(at: index)
+        func isOriginal(_ item: ClubCommunityFeedItem) -> Bool { !item.isRepost && item.id.hasPrefix("p") }
+        let at: Int
+        if pinned { at = items.firstIndex(where: isOriginal) ?? 0 }
+        else { at = items.firstIndex(where: { isOriginal($0) && !$0.post.pinned && $0.post.id < postID }) ?? items.count }
+        items.insert(.original(updated), at: at)
+        return ClubCommunitySnapshot(posts: posts.map { $0.id == postID ? updated : $0 }, comments: comments, history: history,
+            clubCount: clubCount, postPage: postPage, feedItems: items, feedHasMore: feedHasMore,
+            feedRequestedBeforeID: feedRequestedBeforeID, feedNextBeforeID: feedNextBeforeID,
+            communityLaneIncluded: communityLaneIncluded, communityHasMore: communityHasMore, communityNextCursor: communityNextCursor)
     }
 }
 public enum ClubCommunityOperation: Equatable {

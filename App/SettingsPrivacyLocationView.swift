@@ -51,6 +51,7 @@ import SwiftUI
     @Environment(\.locale) private var locale
     @State private var showsRoam = false
     @State private var disablingPresence = false
+    @State private var presenceOffFailed = false
     @State private var toastMessage: LocalizedStringKey?
     @State private var toastTone: CYToastTone = .info
     @State private var lastRoamCleanup: ComplianceRoamCleanup = .idle
@@ -84,6 +85,7 @@ import SwiftUI
                 Button {
                     guard let disablePresence, !disablingPresence else { return }
                     disablingPresence = true
+                    presenceOffFailed = false
                     Task {
                         let outcome = await disablePresence()
                         disablingPresence = false
@@ -94,23 +96,22 @@ import SwiftUI
                                 "已关闭附近的人位置分享",
                                 "Nearby presence sharing turned off",
                                 locale: locale))
-                        case .rejected(let msg):
-                            toastTone = .warning
-                            toastMessage = LocalizedStringKey(msg ?? MemberPopupCopy.text(
-                                "关闭位置分享失败，请稍后重试",
-                                "Failed to turn off presence sharing",
-                                locale: locale))
-                        case .unavailable, .failed:
-                            toastTone = .warning
-                            toastMessage = LocalizedStringKey(MemberPopupCopy.text(
-                                "关闭位置分享失败，请稍后重试",
-                                "Failed to turn off presence sharing",
-                                locale: locale))
+                        case .rejected, .unavailable, .failed:
+                            // MP wave2 a1a5f33a (privacy wxml:38 cy-inline-error kind="field"): an inline line under the
+                            // row, no server text; cleared when the next attempt starts.
+                            presenceOffFailed = true
                         }
                     }
                 } label: { Text("member.privacy.presence.off", tableName: "MemberProfile") }
                     .disabled(disablePresence == nil || disablingPresence)
                     .accessibilityIdentifier("member.privacy.presence.off")
+                if presenceOffFailed {
+                    Label { Text(verbatim: MemberPopupCopy.text("附近的人位置分享未能关闭，请重试", "Couldn't turn off nearby presence sharing. Try again.", locale: locale)) }
+                        icon: { Image(systemName: "exclamationmark.circle") }
+                        .font(.footnote)
+                        .foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("member.privacy.presence.offFailed")
+                }
                 }
             } header: { Text("member.privacy.presence.title", tableName: "MemberProfile") } footer: {
                 if disablePresence == nil {

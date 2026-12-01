@@ -334,7 +334,7 @@ public struct MerchantBusinessDocument: Equatable {
             let objects = try object.mbObjects("rows")
             total = object["total"]?.integer
             // A full 50-row page keeps "+" while collected rows are still short of total.
-            more = MerchantVerificationRecordPage.hasMore(pageRowCount: objects.count, collected: objects.count, total: total ?? 0)
+            more = MerchantVerificationRecordPage.hasMore(pageRowCount: objects.count, collected: objects.count, total: total)
             sections = [try section("verifications", objects, .verification)]
         case .operators:
             sections = [try section("operators", object.mbObjects("operators"), .operatorMember), try section("invites", object.mbObjects("invites"), .invite)]

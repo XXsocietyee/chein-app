@@ -140,6 +140,19 @@ import FoundationNetworking
         let model = CouponCodeCoordinator(historyID: 71, service: api, currentSession: { owner })
         await model.confirmPresentation(); XCTAssertEqual(model.phase, .waiting); XCTAssertFalse(model.canDisplay); XCTAssertNil(model.displayToken)
     }
+    /// MP wave2 138a97fc: a not-yet-usable coupon does not poll status or churn tokens; it wakes at its start time.
+    func testWaitingCouponDoesNotPollAndWakesAtStart() async throws {
+        var date = try XCTUnwrap(OrderLifecycleTime.date("2030-01-01 09:00:00"))
+        let api = CouponCodeFixtureService(receipt: try receipt(extra: ",\"startTime\":\"2030-01-01 09:30:00\"")), owner = try session()
+        let model = CouponCodeCoordinator(historyID: 71, service: api, currentSession: { owner }, now: { date })
+        await model.confirmPresentation(); XCTAssertEqual(model.phase, .waiting); XCTAssertEqual(api.issues, 1)
+        for _ in 0..<20 { date = date.addingTimeInterval(30); await model.tick() }
+        XCTAssertEqual(api.polls, 0); XCTAssertEqual(api.issues, 1)
+        date = try XCTUnwrap(OrderLifecycleTime.date("2030-01-01 09:30:01")); await model.tick()
+        XCTAssertEqual(api.issues, 2)
+        let start = try XCTUnwrap(OrderLifecycleTime.date("2030-01-01 12:00:00"))
+        XCTAssertEqual(CouponCodeCoordinator.waitingWake(startTime: "2030-01-01 12:00:00", now: date, fallback: start), date.addingTimeInterval(3600))
+    }
     func testRoleABAGenerationCannotRedisplayCachedCodeWithoutAnInterveningTick() async throws {
         let api = CouponCodeFixtureService(receipt: try receipt())
         var owner = try CouponCodeSession(accountID: 1, epoch: 1, namespace: "synthetic-cn", role: "player", token: "synthetic-token", viewerRevision: 1)

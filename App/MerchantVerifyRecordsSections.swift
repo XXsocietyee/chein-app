@@ -196,7 +196,7 @@ struct MerchantVerifyRecordsSections: View {
             extra += loaded.document.rows.filter { !known.contains($0.id) }
             page = next
             let collected = snapshot.document.rows.count + extra.count
-            let total = loaded.document.total ?? snapshot.document.total ?? 0
+            let total = loaded.document.total ?? snapshot.document.total
             hasMore = MerchantVerificationRecordPage.hasMore(pageRowCount: loaded.document.rows.count, collected: collected, total: total)
         } catch let failure as MerchantBusinessFailure where failure == .disabled {
             stopped = true

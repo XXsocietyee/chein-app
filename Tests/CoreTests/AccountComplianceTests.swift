@@ -162,7 +162,9 @@ extension AccountComplianceTests {
         XCTAssertEqual(form, "member_id=7")
         await coordinator.sendBoundPhoneSMS(explicitlyRequested: true, now: sent.addingTimeInterval(30))
         XCTAssertEqual(auth.smsCalls, 1)
-        XCTAssertEqual(fake.requests.count, 3)
+        XCTAssertEqual(fake.requests.count, 3)        // MP wave2 3b68bd58: 重新发送 stays disabled for 60 s after the send.
+        XCTAssertTrue(coordinator.smsResendLocked(at: sent.addingTimeInterval(59)))
+        XCTAssertFalse(coordinator.smsResendLocked(at: sent.addingTimeInterval(60)))
     }
     func testBoundPhoneMissingDoesNotSendSMS() async throws {
         let context = ComplianceTestContext()

@@ -265,7 +265,14 @@ private struct MemberScoreAppealMineRow: View {
     }
 
     private var title: some View {
-        memberScoreText("score.kind.\(row.kind.rawValue)")
+        // MP wave2 dbbb159f (appeal-mine/view.js:33): an appeal with a node reads 计分申诉 · 第 N 个节点.
+        Group {
+            if row.kind == .appeal, let node = row.nodeID, node > 0 {
+                Text("score.kind.appeal.node \(node)", tableName: "MemberScoreAppealList")
+            } else {
+                memberScoreText("score.kind.\(row.kind.rawValue)")
+            }
+        }
             .foregroundStyle(.primary)
             .fixedSize(horizontal: false, vertical: true)
     }

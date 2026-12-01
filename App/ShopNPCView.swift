@@ -64,6 +64,10 @@ import SwiftUI
                 }
                 else if coordinator.isSuspended { Text("shopNPC.paused") }
                 else { Text("shopNPC.stale") }
+                // MP wave2 d83ff472 (N1-04, npc-chat wxml:12-15): fixed AIGC line on the store track. The MP's second line
+                // 「AI 合成语音」 goes with its cloned-voice playback, which the app does not play.
+                Text("npc.aigc.generated").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                    .accessibilityIdentifier("shopNPC.aigc")
                 Text("shopNPC.disclosure").cyText(.meta).foregroundStyle(CYColor.textTertiary)
                     .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 SafetyDisclosureBanner(policy: safetyPolicy)

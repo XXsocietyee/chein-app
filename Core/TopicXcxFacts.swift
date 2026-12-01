@@ -147,16 +147,23 @@ public enum TopicXcxFacts {
     }
 
     /// Source session text: same day `MM-DD HH:mm–HH:mm`, otherwise `start ~ end`.
+    /// MP wave2 768cf0b1: a side without a clock shows its date only (never 00:00); same day without an end clock
+    /// shows the start alone; a missing start shows the end.
     public static func sessionTime(start: String?, end: String?) -> String? {
-        func parts(_ raw: String?) -> (day: String, time: String)? {
-            guard let raw, raw.count >= 16 else { return nil }
+        func label(_ raw: String?) -> String? {
+            guard let raw, raw.count >= 10 else { return nil }
             let chars = Array(raw)
-            guard chars[4] == "-", chars[7] == "-", chars[13] == ":" else { return nil }
-            return (String(chars[5..<10]), String(chars[11..<16]))
+            guard chars[4] == "-", chars[7] == "-" else { return nil }
+            let day = String(chars[5..<10])
+            guard raw.range(of: #"[ T]\d{1,2}:\d{1,2}"#, options: .regularExpression) != nil, chars.count >= 16, chars[13] == ":" else { return day }
+            return day + " " + String(chars[11..<16])
         }
-        guard let first = parts(start) else { return nil }
-        guard let last = parts(end) else { return first.day + " " + first.time }
-        return first.day == last.day ? "\(first.day) \(first.time)–\(last.time)" : "\(first.day) \(first.time) ~ \(last.day) \(last.time)"
+        guard let first = label(start) else { return label(end) }
+        guard let last = label(end) else { return first }
+        let firstDay = String(first.prefix(5)), lastDay = String(last.prefix(5))
+        guard firstDay == lastDay else { return "\(first) ~ \(last)" }
+        let endClock = String(last.dropFirst(6))
+        return endClock.isEmpty ? first : "\(first)–\(endClock)"
     }
 
     /// Bottom bar states (source `is_join`, `lifecycle` 1/2/7, `selfPlay`).

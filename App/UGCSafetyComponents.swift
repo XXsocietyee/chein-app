@@ -623,6 +623,9 @@ struct UGCSafetyMenuButton: View {
     var compactLabel: Bool = false
     /// ADA 11-28: on detail pages the toolbar shows the standard "···" more glyph, not a top-level Report flag.
     var moreGlyph: Bool = false
+    /// MP wave2 8a7e1589 (topic canReportTopic): nil keeps the Report item; a value shows it only when true
+    /// and the author is not the viewer.
+    var reportGate: Bool? = nil
     var onBlocked: (() -> Void)? = nil
 
     @State private var reportPresented: UGCReportPresentationTarget?
@@ -645,6 +648,7 @@ struct UGCSafetyMenuButton: View {
 
     var body: some View {
         Menu {
+            if reportGate.map({ $0 && (safety?.canActOnAuthor(memberID: presentation.authorMemberID) ?? true) }) ?? true {
             Button {
                 reportPresented = presentation
             } label: {
@@ -656,6 +660,7 @@ struct UGCSafetyMenuButton: View {
             }
             .accessibilityLabel(Text("ugc.safety.action.report", tableName: "UGCSafety"))
             .accessibilityIdentifier("ugc.safety.menu.report")
+            }
 
             if canBlockAuthor {
                 if currentlyBlocked {

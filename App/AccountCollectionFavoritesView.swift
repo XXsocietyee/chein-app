@@ -95,7 +95,7 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
     @ScaledMetric(relativeTo: .body) private var shareGlyph: CGFloat = 16
     private var key: AccountCollectionLoadKey { AccountCollectionLoadKey(reader: reader) }
     @State private var skeletonShown = false
-    private var isLoadingNow: Bool { model.state.isLoading || model.state.loadedScope != key.scope }
+    private var isLoadingNow: Bool { (model.state.isLoading && model.state.visibleRows(scope: key.scope).isEmpty) || model.state.loadedScope != key.scope }
     var body: some View {
         List {
             if reader.isOfflineExample { Label("accountCollection.offlineExample", systemImage: "testtube.2").font(.footnote).foregroundStyle(.secondary) }
@@ -110,6 +110,11 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
             } else if let issue = model.state.issue {
                 AccountCollectionIssueView(issue: issue, retry: { Task { await refresh() } }, favorites: true)
             } else {
+                // MP wave2 6bb7318d (mylike.wxml:18 cy-inline-error kind="data"): a failed refresh keeps the cards.
+                if model.state.refreshIssue != nil {
+                    CYInlineError("accountCollection.favorites.refreshFailed", retryTitle: "action.retry", onRetry: { Task { await refresh() } })
+                        .accessibilityIdentifier("accountCollection.favorites.refreshFailed")
+                }
                 // mylike.wxml 推荐说明: shown once topics exist; honest that unfavoriting keeps recorded interest.
                 if !model.state.visibleRows(scope: key.scope).filter({ !unliked.contains($0.id) }).isEmpty {
                     Button { showRecommendNote = true } label: {
@@ -164,7 +169,7 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
         .cySkeletonTiming(isLoading: isLoadingNow && reader.isAuthenticated && reader.isConfigured, visible: $skeletonShown)
         // mylike.js onPullDownRefresh parity. Native restyle r1 (spec §3.1): pull to refresh is the one refresh.
         .refreshable { await refresh() }
-        .modifier(AccountCollectionReadLifecycle(key: key, refresh: refresh, cancel: model.cancelPending))
+        .modifier(AccountCollectionReadLifecycle(key: key, refresh: refresh, cancel: model.cancelPending).refreshingOnReturn(refreshOnReturn))
         .modifier(TopicUnlikeFlow(controller: unlike) { unliked.insert($0) })
         .cySheet(isPresented: $showRecommendNote) {
             MemberFavoritesRecommendNoteSheet { showRecommendNote = false }
@@ -178,6 +183,10 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
         async let gateReload: Void = reloadGate()
         await model.refresh(reader: reader, pageSize: pageSize)
         await gateReload
+    }
+    private func refreshOnReturn() async {
+        guard reader.isAuthenticated, reader.isConfigured else { model.invalidate(); return }
+        await model.refreshOnReturn(reader: reader, pageSize: pageSize)
     }
     private func reloadGate() async { await retryGate?() }
     private func loadMore() async {
@@ -293,7 +302,7 @@ private struct AccountCollectionFavoriteCard: View {
     @StateObject private var model = AccountCollectionPostsScreenModel()
     private var key: AccountCollectionLoadKey { AccountCollectionLoadKey(reader: reader) }
     @State private var skeletonShown = false
-    private var isLoadingNow: Bool { model.state.isLoading || model.state.loadedScope != key.scope }
+    private var isLoadingNow: Bool { (model.state.isLoading && model.state.visibleRows(scope: key.scope).isEmpty) || model.state.loadedScope != key.scope }
     var body: some View {
         let renderedScope = key.scope
         List {
@@ -324,6 +333,11 @@ private struct AccountCollectionFavoriteCard: View {
                 } }
                 .accessibilityIdentifier("accountCollection.posts.unknown").listRowBackground(Color.clear)
             } else {
+                // MP wave2 6bb7318d (mylike.wxml:18): a failed refresh keeps the saved posts and says so inline.
+                if model.state.refreshIssue != nil {
+                    CYInlineError("accountCollection.favorites.postsRefreshFailed", retryTitle: "action.retry", onRetry: { Task { await refresh() } })
+                        .accessibilityIdentifier("accountCollection.posts.refreshFailed")
+                }
                 if model.state.visibleRows(scope: key.scope).isEmpty {
                     ContentUnavailableView {
                         Label { Text("member.favorites.postsEmpty", tableName: "MemberProfile") } icon: { Image(systemName: "tray") }

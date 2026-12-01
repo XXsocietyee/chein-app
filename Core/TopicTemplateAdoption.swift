@@ -468,11 +468,15 @@ public struct GatedTopicLocationBindingClient: TopicLocationBindingClient {
 
 // MARK: Media attribution (U02-05, GET /api/media/asset/attribution)
 
-/// Player-facing credit: attribution only (mini r2-create b4-u02-05 drops the AI / pending-source marks).
+/// Player-facing credit (mini r2-create b4-u02-05 drops the pending-source mark). MP wave2 d83ff472 (owner-approved
+/// N1-04, topic-adoption.js creditText): `aiGenerated === true` appends 「AI 生成」, joined with 「 · 」.
 public enum MediaAttributionCredit {
-    public static func text(attribution: String?) -> String? {
-        guard let value = attribution?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
-        return String(value.prefix(40))
+    public static let aiGeneratedMark = "AI 生成"
+    public static func text(attribution: String?, aiGenerated: Bool = false) -> String? {
+        var parts: [String] = []
+        if let value = attribution?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty { parts.append(String(value.prefix(40))) }
+        if aiGenerated { parts.append(aiGeneratedMark) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -548,7 +552,7 @@ public struct TopicTemplateAdoptionService: TopicTemplateUsing, TopicLocationBin
         guard let (data, status) = try? await transport.send(request), (200..<300).contains(status),
               let envelope = try? JSONDecoder().decode(AdoptionAttributionEnvelope.self, from: data), envelope.code == 200
         else { return nil }
-        return MediaAttributionCredit.text(attribution: envelope.data?.attribution)
+        return MediaAttributionCredit.text(attribution: envelope.data?.attribution, aiGenerated: envelope.data?.aiGenerated == true)
     }
 
     private func send(_ path: String, fields: [String: String]) async throws -> (code: Int, msg: String?, data: Data) {
@@ -608,7 +612,17 @@ private struct AdoptionStatusEnvelope: Decodable {
 }
 private struct AdoptionDataEnvelope<T: Decodable>: Decodable { let data: T }
 private struct AdoptionAttributionEnvelope: Decodable {
-    struct Payload: Decodable { let attribution: String? }
+    struct Payload: Decodable {
+        let attribution: String?
+        /// Strictly a JSON `true`; any other shape is not an AI mark.
+        let aiGenerated: Bool?
+        enum CodingKeys: String, CodingKey { case attribution, aiGenerated }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            attribution = try c.decodeIfPresent(String.self, forKey: .attribution)
+            aiGenerated = try? c.decodeIfPresent(Bool.self, forKey: .aiGenerated)
+        }
+    }
     let code: Int
     let data: Payload?
 }

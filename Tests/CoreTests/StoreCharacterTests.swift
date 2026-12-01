@@ -50,7 +50,13 @@ import XCTest
     func testAvatarCodesMirrorServerAllowList() {
         XCTAssertEqual(StoreCharacterAvatar.presetIDs, ["p01", "p04", "p07", "p10", "p13", "p17", "p18", "p23", "p25", "p27", "p31", "p36"])
         XCTAssertEqual(StoreCharacterAvatar(code: "px1:p23"), .preset("p23"))
-        XCTAssertEqual(StoreCharacterAvatar(code: "https://example.com/a.png"), .photo("https://example.com/a.png"))
+        // Backend wave2 a3b2b2ca NpcAvatar.isAllowed: /profile/ paths and media-asset ids only; no http(s), no traversal.
+        XCTAssertEqual(StoreCharacterAvatar(code: "/profile/upload/2026/a.png"), .photo("/profile/upload/2026/a.png"))
+        XCTAssertEqual(StoreCharacterAvatar(code: "media-asset:42"), .photo("media-asset:42"))
+        for bad in ["https://example.com/a.png", "http://example.com/a.png", "/profile/../etc", "/profile//x", "\\\\evil.test/profile/x",
+                    "/profile/a@b", "/profile/a b", "/static/a.png", "media-asset:0", "media-asset:01"] {
+            XCTAssertNil(StoreCharacterAvatar(code: bad), bad)
+        }
         XCTAssertNil(StoreCharacterAvatar(code: "px1:p02"))
         XCTAssertNil(StoreCharacterAvatar(code: "javascript:alert(1)"))
     }
@@ -170,7 +176,7 @@ import XCTest
     func testExistingProfileFieldSaveUsesSavedAvatarAndReusesRequestID() async {
         let transport = StoreCharacterTestTransport()
         transport.set(StoreCharacterEndpoint.access, access)
-        transport.set(StoreCharacterEndpoint.profile, #"{"code":200,"data":{"name":"Host","avatar":"https://example.com/a.png","greeting":"Hi","auditStatus":1}}"#)
+        transport.set(StoreCharacterEndpoint.profile, #"{"code":200,"data":{"name":"Host","avatar":"/profile/upload/a.png","greeting":"Hi","auditStatus":1}}"#)
         transport.set(StoreCharacterEndpoint.save, #"{"code":500,"msg":"Sample rejection"}"#)
         let scope = UUID()
         let backend = backend(transport, gates: saveGates, execution: .injectedOfflineHarness, scope: { scope })
@@ -178,7 +184,7 @@ import XCTest
         await coordinator.load()
         coordinator.editField(.knowledge); coordinator.updateField("Menu"); coordinator.saveField()
         guard let first = coordinator.saveConfirmation else { return XCTFail() }
-        XCTAssertEqual(first.payload.avatar, "https://example.com/a.png"); XCTAssertEqual(first.payload.name, "Host")
+        XCTAssertEqual(first.payload.avatar, "/profile/upload/a.png"); XCTAssertEqual(first.payload.name, "Host")
         await coordinator.confirmSave(first.id)
         XCTAssertEqual(coordinator.saveIssue, .rejected("Sample rejection"))
         coordinator.saveField()

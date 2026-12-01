@@ -69,8 +69,6 @@ ENTRIES = [
      "if PlayerLaunch.isHidden(page: page) { playerHomeFallback }"),
     ("myproject?scope=MERCHANT route", "App/MPParityKit.swift",
      'let merchant = query["scope"] == "MERCHANT" && PlayerLaunch.merchantCenterEnabled'),
-    ("Coupon deny 申请成为商家", "App/CouponManagementView.swift",
-     "if isMerchantMember || !PlayerLaunch.merchantCenterEnabled {"),
     ("Coupon forbidden player CTA", "App/MPGap/Member/MemberRound4Views.swift",
      "if isMerchant || !PlayerLaunch.merchantCenterEnabled {"),
     ("Participation 去修改", "App/PlayerJourneyViews.swift",

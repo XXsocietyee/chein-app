@@ -53,7 +53,13 @@ import SwiftUI
         do {
             let count = try await access.read(.customerCount, scope: .init(clubID: clubID), options: [:])
             guard settingsCountsFor == clubID, !Task.isCancelled else { return }
-            if let total = count.value["total"].int, total > 0 { customerCountText = String(format: appLocalized("club.settings.customerCount %lld", locale: locale), total) }
+            if let total = count.value["total"].int {
+                if total > 0 { customerCountText = String(format: appLocalized("club.settings.customerCount %lld", locale: locale), total) }
+            } else {
+                // MP wave2 7d7f0ee9: a read that answers without a numeric total says 暂时读不到, not a blank line.
+                settingsCountsFor = nil
+                customerCountText = appLocalized("club.settings.countUnavailable", locale: locale)
+            }
         } catch {
             guard settingsCountsFor == clubID, !Task.isCancelled else { return }
             settingsCountsFor = nil
@@ -87,6 +93,15 @@ import SwiftUI
 
     /// MP `_topicActivities` (js:1159-1176): one topic's sessions, read when 活动导演台 or 场次工具 is tapped.
     /// Nil means the read failed (MP E-15f: a failure is not "no sessions").
+    /// MP wave2 7d7f0ee9 `bizFailureMessage(res, '场次没能加载，请重试')`: the server's own words when it sent some.
+    static func topicSessionsResult(topicID: Int, clubID: Int, locale: Locale, access: any ClubGovernanceAccess) async -> Result<[ClubManagedDirectorSession], ClubGovernanceFailure> {
+        do {
+            let overview = try await access.read(.topicOverview, scope: .init(clubID: clubID, topicID: topicID), options: [:])
+            return .success(sessions(overview.value["activityList"], locale: locale))
+        } catch {
+            return .failure(error as? ClubGovernanceFailure ?? .unknown(message: nil))
+        }
+    }
     static func topicSessions(topicID: Int, clubID: Int, locale: Locale, access: any ClubGovernanceAccess) async -> [ClubManagedDirectorSession]? {
         guard let overview = try? await access.read(.topicOverview, scope: .init(clubID: clubID, topicID: topicID), options: [:]) else {
             return nil

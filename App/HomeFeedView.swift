@@ -44,6 +44,10 @@ import UIKit
     @State private var keyword = ""
     @State private var categoryID: Int?
     @State private var submittedKeyword = ""
+    /// MP wave2 首页 chips: a local filter over the loaded 主题 rows (no request).
+    @State private var topicChip: HomeTopicChip = .all
+    /// MP wave2 首页 local search (≤ 32 characters): filters the loaded 主题 rows, no request.
+    @State private var topicQuery = ""
     @State private var localSelectedCity: String? = nil
     @State private var localIsNationwide: Bool = false
     private var hasHeroHeader: Bool { showsHeroBanners || viewerNickname != nil || selectedCity != nil || onActionBanner != nil }
@@ -223,6 +227,14 @@ import UIKit
             .homeFeedShelfRows()
         }
     }
+    /// The stream rows after the 首页 chip (topics only; activities are never filtered).
+    private var visibleStreamItems: [HomeFeedItem] {
+        guard kind == .topics, topicChip != .all || !topicQuery.isEmpty else { return model.pagination.items }
+        return model.pagination.items.filter { item in
+            if case .topic(let topic) = item { return topicChip.matches(topic, query: topicQuery) }
+            return true
+        }
+    }
     /// 主题 / 活动: the system segmented picker, then one List row per card, the paging sentinel and the end line.
     @ViewBuilder private var streamSection: some View {
         let permit = model.permit(reader)
@@ -237,8 +249,27 @@ import UIKit
             .cyAdaptiveSegmented()
             .accessibilityIdentifier("homeFeed.kind")
             .accessibilityLabel(Text("homeFeed.content"))
-            ForEach(model.pagination.items) { item in
+            if kind == .topics, !model.pagination.items.isEmpty || !topicQuery.isEmpty {
+                // MP wave2 首页 local search (≤ 32 characters), the kit search row.
+                CYFormSearchRow(prompt: Text("homeFeed.localSearch.prompt"),
+                                text: Binding(get: { topicQuery }, set: { topicQuery = String($0.prefix(32)) }),
+                                identifier: "homeFeed.localSearch")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CYSpacing.sm) {
+                        ForEach(HomeTopicChip.allCases, id: \.self) { chip in
+                            CYFilterChip(LocalizedStringKey("homeFeed.chip." + chip.rawValue), isSelected: topicChip == chip) { topicChip = chip }
+                                .accessibilityIdentifier("homeFeed.chip.\(chip.rawValue)")
+                        }
+                    }
+                }
+            }
+            ForEach(visibleStreamItems) { item in
                 row(item, section: "stream")
+            }
+            if kind == .topics, topicChip != .all || !topicQuery.isEmpty, visibleStreamItems.isEmpty, !model.pagination.items.isEmpty {
+                // MP wave2: 没有匹配的路线 when the chip filters every loaded route out.
+                ContentUnavailableView { Label { Text("homeFeed.noMatchingRoutes") } icon: { Image(systemName: "line.3.horizontal.decrease.circle") } }
+                    .accessibilityIdentifier("homeFeed.noMatchingRoutes")
             }
             if model.pageFailed { retry(Text(LocalizedStringKey("mpfresh.home.streamFailed." + (kind == .topics ? "topics" : "activities") + (model.pagination.items.isEmpty ? ".first" : ".more")), tableName: "MpFresh"), id: "page") { model.schedule(.page, reader: reader, permit: permit) } }
             // ADA 1128 gap 4: empty is only a settled page with no rows. Until that page arrives, say what is happening.
@@ -708,6 +739,11 @@ struct HomeFeedCard: View {
             // Round 4 image parity: MP stream card default (index.wxml:216/253).
             .fallbackArtwork(MPAsset.BannerCover.homeRouteCityPlaceholder)
             .cachingFeedImage()
+            // MP wave2 stats line under the title: {time} · {km} · {tier} · ★{rating}.
+            if case .topic(let topic) = item, let stats = topic.feedFacts.statsLine {
+                Text(verbatim: stats).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    .accessibilityIdentifier("homeFeed.stream.stats")
+            }
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 priceRow
                 timeRow

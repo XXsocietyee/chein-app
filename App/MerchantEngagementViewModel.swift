@@ -79,11 +79,25 @@ import SwiftUI
     func cancel() { detailRead = UUID(); coordinator.cancelReview(); revision += 1 }
     func clearReceipt() { coordinator.clearSensitiveReceipt(); revision += 1 }
     func invalidate() { generation += 1; access = nil; segments = []; coupons = []; campaigns = []; detail = nil; coordinator.invalidate(); revision += 1 }
+    /// MP wave2 27c8c9bf: 导出仍在进行，可稍后再次查询 once a polling run is used up.
+    @Published private(set) var exportStillRunning = false
+    /// Bumped by 重新查询 so the visible `.task` starts a fresh polling run.
+    @Published private(set) var exportPollEpoch = 0
+    func restartExportPolling() { exportStillRunning = false; exportPollEpoch += 1 }
     func pollExportsWhileVisible() async {
+        var policy = MerchantExportPollPolicy()
+        exportStillRunning = false
         while !Task.isCancelled && coordinator.exportTicket?.task.isRunning == true {
-            do { try await Task.sleep(nanoseconds: 1_500_000_000) } catch { return }
+            guard let delay = policy.nextDelay() else {
+                exportStillRunning = policy.showsStillRunning
+                return
+            }
+            do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) } catch { return }
             guard !Task.isCancelled else { return }
-            if coordinator.exportTicket?.task.isRunning == true { await coordinator.refreshExport(); revision += 1 }
+            if coordinator.exportTicket?.task.isRunning == true {
+                await coordinator.refreshExport(); revision += 1
+                policy.record(failed: coordinator.failure != nil)
+            }
         }
     }
 }

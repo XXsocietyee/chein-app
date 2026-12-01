@@ -117,6 +117,15 @@ import XCTest
         let awaited10 = await make(stub).scanGroupMemberTicket(code: "c", activityID: 5)
         XCTAssertEqual(LeadTicketScanOutcome.classify(awaited10, seat: seat), .unknown)
         XCTAssertEqual(LeadTicketScanOutcome.classify(nil, seat: seat), .unknown)
+        // MP wave2 90eaaebb: code + stable errorCode decide; the msg wording does not.
+        func reply(_ body: String) -> (envelope: PlayWireValue?, status: Int)? {
+            (try? JSONDecoder().decode(PlayWireValue.self, from: Data(body.utf8))).map { ($0, 200) }
+        }
+        XCTAssertEqual(LeadTicketScanOutcome.classify(reply(#"{"code":500,"msg":"这张票已经核销过了","data":{"alreadyVerified":true}}"#), seat: seat), .failed(message: "这张票已经核销过了"))
+        XCTAssertEqual(LeadTicketScanOutcome.classify(reply(#"{"code":500,"msg":"x","errorCode":"VERIFIED","data":{"alreadyVerified":true}}"#), seat: seat), .unknown)
+        XCTAssertEqual(LeadTicketScanOutcome.classify(reply(#"{"code":200,"msg":"ok","errorCode":"NOT_REDEEMED","data":"# + receipt + "}"), seat: seat), .unknown)
+        XCTAssertEqual(LeadTicketScanOutcome.classify(reply(#"{"code":200,"msg":"ok","errorCode":"SOMETHING_NEW","data":"# + receipt + "}"), seat: seat), .unknown)
+        XCTAssertEqual(LeadTicketScanOutcome.classify(reply(#"{"code":200,"msg":"ok","errorCode":"VERIFIED","data":"# + receipt + "}"), seat: seat), .verified(message: "ok"))
         stub.replies["api/registration/scan_group_member_ticket"] = (#"{"code":409,"msg":"已在别处核销"}"#, 200)
         let awaited11 = await make(stub).scanGroupMemberTicket(code: "c", activityID: 5)
         XCTAssertEqual(LeadTicketScanOutcome.classify(awaited11, seat: seat), .review(message: "已在别处核销"))

@@ -120,7 +120,12 @@ final class MerchantContractTests: XCTestCase {
         XCTAssertEqual(page.rows.first?.stateText, "Server state")
         XCTAssertEqual(page.rows.first?.acceptStatusText, "Server acceptance")
         XCTAssertEqual(page.total, 204)
+        XCTAssertEqual(page.reportedTotal, 204)
         XCTAssertTrue(page.hasUnloadedRows)
+        // MP wave2 27c8c9bf: no total → 「全部」 without a number and no more-card.
+        let unknown = try decode(MerchantProjectPage.self, #"{"rows":[{"id":7,"bizType":"activity","title":"T"}]}"#)
+        XCTAssertNil(unknown.reportedTotal)
+        XCTAssertEqual(unknown.total, 1)
     }
     func testProjectIdentityIncludesBusinessType() throws {
         let page = try decode(MerchantProjectPage.self, #"{"rows":[{"id":7,"bizType":"topic"},{"id":7,"bizType":"activity"}]}"#)

@@ -334,8 +334,14 @@ struct ClubManagedProjectPermissions: Equatable {
         notice = nil
         Task {
             defer { busyTopicID = nil }
-            // MP E-15f: a failed read is not "no sessions", so it says nothing.
-            guard let sessions = await ClubDetailR8MountModel.topicSessions(topicID: topicID, clubID: clubID, locale: locale, access: access) else {
+            // MP E-15f: a failed read is not "no sessions". MP wave2 7d7f0ee9 (club/detail wxml:458): it now says so,
+            // 场次没能加载，请重试, above the project list until the next successful read.
+            let sessions: [ClubManagedDirectorSession]
+            switch await ClubDetailR8MountModel.topicSessionsResult(topicID: topicID, clubID: clubID, locale: locale, access: access) {
+            case .success(let value): sessions = value
+            case .failure(let failure):
+                let server = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines)
+                notice = server.map { $0.isEmpty ? "club.projects.sessionsLoadFailed" : LocalizedStringKey($0) } ?? "club.projects.sessionsLoadFailed"
                 return
             }
             if sessions.isEmpty {

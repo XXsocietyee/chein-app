@@ -116,10 +116,16 @@ public struct WithdrawalHistoryPage: Equatable {
     public let rows: [WithdrawalHistoryRow]
     /// Present only when the server returns a table; the current source returns a bare list.
     public let total: Int?
-    public init(rows: [WithdrawalHistoryRow], total: Int?) { self.rows = rows; self.total = total }
+    /// MP wave2 0712a836: a bare list, or a page whose rows already cover `total`, is the whole history.
+    /// It offers no further page, and a "load more" that receives it replaces the list instead of appending.
+    public let isComplete: Bool
+    public init(rows: [WithdrawalHistoryRow], total: Int?, isComplete: Bool = false) {
+        self.rows = rows; self.total = total; self.isComplete = isComplete
+    }
     public var mayHaveMore: Bool { total.map { $0 > rows.count } ?? false }
     /// MP `getTotalPage(total, pageSize) > pageNum`. A missing total uses the row count.
     public func showsFurtherPage(pageNum: Int, pageSize: Int = WithdrawalHistoryPage.pageSize) -> Bool {
+        guard !isComplete else { return false }
         let count = total ?? rows.count
         guard pageSize > 0, pageNum > 0, count >= 0 else { return false }
         let pages = count / pageSize + (count % pageSize > 0 ? 1 : 0)
@@ -128,16 +134,18 @@ public struct WithdrawalHistoryPage: Equatable {
     /// `data` must be an array, `{rows}` or `{list}`; any other shape is a load failure, not empty.
     public static func decode(envelope bytes: Data) throws -> WithdrawalHistoryPage {
         let envelope = try JSONDecoder().decode(Envelope.self, from: bytes)
-        return WithdrawalHistoryPage(rows: envelope.rows, total: envelope.total)
+        let complete = envelope.bareList || envelope.total.map { envelope.rows.count >= $0 } == true
+        return WithdrawalHistoryPage(rows: envelope.rows, total: envelope.total, isComplete: complete)
     }
     private struct Envelope: Decodable {
         let rows: [WithdrawalHistoryRow]
         let total: Int?
+        var bareList = false
         enum CodingKeys: String, CodingKey { case data }
         enum TableKeys: String, CodingKey { case rows, list, total }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            if let list = try? c.decode([WithdrawalHistoryRow].self, forKey: .data) { rows = list; total = nil; return }
+            if let list = try? c.decode([WithdrawalHistoryRow].self, forKey: .data) { rows = list; total = nil; bareList = true; return }
             let table = try c.nestedContainer(keyedBy: TableKeys.self, forKey: .data)
             if let list = try? table.decode([WithdrawalHistoryRow].self, forKey: .rows) { rows = list }
             else { rows = try table.decode([WithdrawalHistoryRow].self, forKey: .list) }
@@ -196,9 +204,9 @@ public struct WithdrawalHistoryPage: Equatable {
             let fetched = try await reader.read { try await $0.withdrawalHistory(pageNum: next, token: $1) }
             guard ticket == generation, scope == reader.scope else { return }
             let existing = page?.rows ?? []
-            let accumulated = existing + fetched.rows
+            let accumulated = fetched.isComplete ? fetched.rows : existing + fetched.rows
             let count = fetched.total ?? accumulated.count
-            page = WithdrawalHistoryPage(rows: accumulated, total: count)
+            page = WithdrawalHistoryPage(rows: accumulated, total: count, isComplete: fetched.isComplete)
             pageNumber = next
             phase = accumulated.isEmpty ? .empty : .ready
         } catch {

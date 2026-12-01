@@ -59,6 +59,7 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
                         return AnyView(PublisherLifecycleNavigationLink(session: session, resource: resource))
                     },
                     reviewOwner: session.contextualReviews?.coordinator(.topic(id)),
+                    allReviews: session.topicAllReviewsReader,
                     guestSignIn: session.account == nil ? { promptGuestSignIn() } : nil,
                     selfPlayDestination: { AnyView(SessionTopicSelfPlayView(session: session, topic: $0, ticketSource: ticketSource)) },
                     selfPlayOffered: { _ in session.topicSelfPlayOnSale },

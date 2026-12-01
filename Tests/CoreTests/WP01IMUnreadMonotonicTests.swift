@@ -16,8 +16,8 @@ final class WP01IMUnreadMonotonicTests: XCTestCase {
         XCTAssertThrowsError(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":-1}"#.utf8)))
         XCTAssertThrowsError(try IMUnreadTotalService.decode(Data(#"{"code":401}"#.utf8)))
         XCTAssertThrowsError(try IMUnreadTotalService.decode(Data("not json".utf8)))
-        // Source fallback `res.data || 0` is unchanged: null decodes to zero.
-        XCTAssertEqual(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":null}"#.utf8)), 0)
+        // MP wave2 6bb7318d: null is a failed read (the badge keeps its last count), not 0.
+        XCTAssertThrowsError(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":null}"#.utf8)))
     }
     func testStaleSessionCompletionStillFenced() throws {
         var guardian = IMUnreadTotalMonotonicGuard()

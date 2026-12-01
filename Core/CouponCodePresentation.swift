@@ -352,7 +352,14 @@ public struct CouponCodeReceipt: Decodable {
             guard now() < deadline else { throw CouponCodeFailure.expired }
             receipt = value; expiry = deadline; nextIssue = deadline
             remainingSeconds = max(0, Int(deadline.timeIntervalSince(now()).rounded(.down)))
-            guard value.hasStarted(at: now()) else { phase = .waiting; return }
+            guard value.hasStarted(at: now()) else {
+                // MP wave2 138a97fc (coupon-qr `_holdForStart`/`_armUsableTimer`): before startTime there is no
+                // countdown, no status polling and no token churn; one wake-up at startTime (at most 1 h ahead)
+                // issues a fresh code.
+                phase = .waiting; expiry = nil; remainingSeconds = 0; nextPoll = .distantFuture
+                nextIssue = Self.waitingWake(startTime: value.startTime, now: now(), fallback: deadline)
+                return
+            }
             if value.token == nil {
                 let bytes = try await service.image(value)
                 guard current(stamp), now() < deadline else { return }; imageBytes = bytes
@@ -360,6 +367,11 @@ public struct CouponCodeReceipt: Decodable {
             guard current(stamp) else { return }; phase = .ready; pollDelayed = false
             if nextPoll == .distantFuture { nextPoll = now().addingTimeInterval(5) }
         } catch { fail(error, stamp: stamp, polling: false) }
+    }
+    /// The next wake while a coupon is not usable yet: its start time, in segments of at most an hour.
+    static func waitingWake(startTime: String?, now: Date, fallback: Date) -> Date {
+        guard let start = OrderLifecycleTime.date(startTime) else { return fallback }
+        return min(max(start, now.addingTimeInterval(1)), now.addingTimeInterval(3600))
     }
     private func poll(presentation expected: CouponCodePresentationPermit? = nil) async {
         guard !usesPresentationLifecycle || owns(expected) else { return }

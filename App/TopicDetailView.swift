@@ -25,7 +25,12 @@ struct TopicDetailView: View {
     var unavailableWallet: AnyView? = nil
     /// R7-PC-B1-5: MP `startPrepPlay` → `/pages/play/index?topicId=` after the safety check (pages/topic/index/index.js:714-722).
     var playDestination: ((Int) -> AnyView)? = nil
+    /// MP wave2 查看全部 N 条评价 (`api/comment/list`, owner_type 1). Nil hides the row.
+    var allReviews: ((Int) async -> TopicReviewListClient.Outcome)? = nil
     @State private var showingPlay = false
+    @State private var allReviewRows: [TopicReview]?
+    @State private var allReviewsExpanded = false
+    @State private var allReviewsLoading = false
     @State private var showingSelfPlay = false
     @State private var showingTickets = false
     @State private var showingSessionSelection = false
@@ -125,7 +130,8 @@ struct TopicDetailView: View {
                             authorMemberID: value.ownerMemberID,
                             authorName: value.clubName
                         ),
-                        moreGlyph: true
+                        moreGlyph: true,
+                        reportGate: value.reportableTopic
                     )
                     .accessibilityIdentifier("topic.safety.menu")
                 }
@@ -137,6 +143,7 @@ struct TopicDetailView: View {
         .cyPushedChrome(domain: .player)
         .task(id: key) { await loads.run { await load() } }
         .task(id: key) { await seedFavorite() }
+        .onChange(of: detail?.likedFlag) { _, _ in applyDetailLikeFlag() }
         .onDisappear { loads.cancel(); generation += 1; settleLoading() }
         .cySheet(isPresented: $showsReview) {
             NavigationStack { ContextualReviewComposer(target: .topic(id), owner: reviewOwner) { loads.start { await load() } } }
@@ -585,6 +592,24 @@ struct TopicDetailView: View {
                 } else {
                     TopicReviewsContent(reviews: value.reviews)
                 }
+                // MP wave2 (index.wxml rev-more): more than 5 reviews → 查看全部 N 条评价 / 收起部分评价.
+                if allReviewsExpanded, let rows = allReviewRows {
+                    ForEach(Array(rows.dropFirst(value.reviews.preview.count).enumerated()), id: \.offset) { offset, review in
+                        UGCBlockedFilterContainer(authorName: review.authorName) {
+                            TopicReviewCard(review: review, index: value.reviews.preview.count + offset)
+                        }
+                    }
+                }
+                if let total = value.reviews.commentCount, total > 5, allReviews != nil {
+                    Button { toggleAllReviews(topicID: value.id) } label: {
+                        if allReviewsLoading { Text("topic.reviews.loadingAll") }
+                        else if allReviewsExpanded { Text("topic.reviews.collapse") }
+                        else { Text("topic.reviews.showAll \(total)") }
+                    }
+                    .disabled(allReviewsLoading)
+                    .accessibilityLabel(Text(allReviewsExpanded ? "topic.reviews.collapse.a11y" : "topic.reviews.showAll.a11y"))
+                    .accessibilityIdentifier("topic.reviews.showAll")
+                }
             }
             .environment(\.ugcSafetySubjectID, value.id)
             // mp-home r3 — 故事 (MP topic/index.wxml:343-372): 人物 row first, then 章节 / 护照, then 主要角色.
@@ -745,14 +770,34 @@ struct TopicDetailView: View {
         if let prompt = guestSignIn { prompt(); return }
         action()
     }
+    private func toggleAllReviews(topicID: Int) {
+        if allReviewsExpanded { allReviewsExpanded = false; return }
+        if allReviewRows != nil { allReviewsExpanded = true; return }
+        guard let allReviews, !allReviewsLoading else { return }
+        allReviewsLoading = true
+        Task { @MainActor in
+            let outcome = await allReviews(topicID)
+            allReviewsLoading = false
+            guard topicID == id else { return }
+            switch outcome {
+            case .loaded(let rows): allReviewRows = rows; allReviewsExpanded = true
+            case .unavailable: topicToastMessage = PlayCloseCopy.text("全部评价暂未加载", "All reviews aren't available yet", locale)
+            case .network: topicToastMessage = PlayCloseCopy.text("网络异常，稍后再试", "Network error. Try again later", locale)
+            }
+        }
+    }
+    /// MP wave2 5b29f5a7 (`topicLikeFlag`, `_loadFav(data.id, data)`): the 收藏 state comes from the detail payload's
+    /// isLike / isLiked / liked; there is no `like_list` read on entry. No flag leaves it unknown.
     private func seedFavorite() async {
         guard guestSignIn == nil else { favoriteHost = nil; favorited = nil; return }
         guard let host = favoriteHostFactory?() else { favoriteHost = nil; favorited = nil; return }
         favoriteHost = host; favorited = nil
-        let topicID = id
-        _ = try? await host.controller.performReadback(topicID: topicID, using: host.readLiked)
-        guard topicID == id, !favoriteBusy else { return }
-        if let liked = host.controller.confirmedLiked(topicID: topicID) { favorited = liked }
+        applyDetailLikeFlag()
+    }
+    /// A tap made after the detail request started wins over the late flag.
+    private func applyDetailLikeFlag() {
+        guard favoriteHost != nil, !favoriteBusy, favorited == nil, let value = detail, value.id == id, let liked = value.likedFlag else { return }
+        favorited = liked
     }
     /// MP `toggleFav`: optimistic flip, `api/topic/like {id, type}`, roll back with a toast on failure.
     private func toggleFavorite(topicID: Int) {

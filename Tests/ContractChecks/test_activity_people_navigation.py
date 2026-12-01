@@ -29,7 +29,7 @@ class ActivityPeopleNavigationChecks(unittest.TestCase):
     def test_display_projection_never_uses_record_or_owner_id(self):
         model = self.read('Core/ActivityPeople.swift')
         self.assertIn('host = hosts.first?.person', model)
-        self.assertIn('case memberId, memberRealName, nickname', model)
+        self.assertIn('case memberId, memberNickname, memberRealName, nickname', model)
         self.assertIn('1...9_007_199_254_740_991', model)
         self.assertIn('guard preview.count <= 5 else', model)
         self.assertIn('self.snapshotID == snapshotID', model)

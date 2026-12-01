@@ -222,3 +222,23 @@ public struct MerchantEngagementReview: Equatable, Identifiable {
         try await delivery.deliverSynthetic(phone: contact.phone, purpose: contact.purpose)
     }
 }
+
+/// MP wave2 27c8c9bf (merchant/customer/index.js:864-960): at most 20 status polls per run; a failed poll backs off
+/// `min(30 s, 1.5 s · 2^failures)` and more than 6 failures in a row stop. Exhausting the polls without a failing last
+/// poll shows 「导出仍在进行，可稍后再次查询」. A manual refresh or a new export starts a fresh run.
+public struct MerchantExportPollPolicy: Equatable {
+    public static let maxPolls = 20
+    public static let maxConsecutiveFailures = 6
+    public private(set) var polls = 0
+    public private(set) var failures = 0
+    public init() {}
+    /// Seconds to wait before the next poll, or nil when this run must stop.
+    public func nextDelay() -> Double? {
+        guard polls < Self.maxPolls, failures <= Self.maxConsecutiveFailures else { return nil }
+        guard failures > 0 else { return 1.5 }
+        return min(30, 1.5 * pow(2, Double(failures)))
+    }
+    public mutating func record(failed: Bool) { polls += 1; failures = failed ? failures + 1 : 0 }
+    /// The run ran out of polls and the last one did not fail: the export is simply still going.
+    public var showsStillRunning: Bool { polls >= Self.maxPolls && failures == 0 }
+}

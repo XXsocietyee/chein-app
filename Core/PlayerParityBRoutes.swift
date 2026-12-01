@@ -324,8 +324,27 @@ public enum LeadTicketScanOutcome: Equatable {
         if [400, 401, 403, 404, 405, 413, 415, 426, 429].contains(reply.status) { return .failed(message: nil) }
         guard reply.status == 200, let envelope, envelope.object != nil else { return .unknown }
         let data = envelope["data"]
-        if code == 200 { return seat.matchesReceipt(data) ? .verified(message: message) : .unknown }
-        if code == 500, data["alreadyVerified"].bool == true, message == "该订单已核销" { return .failed(message: message) }
+        // MP wave2 90eaaebb (merchant-verification.js errorCodeClass): the outcome follows the code and a stable
+        // `errorCode`, never the Chinese msg. An unknown errorCode, or a class contradicting the code, stays unknown.
+        let coded = errorCodeClass(envelope["errorCode"].text)
+        if coded == .unknown { return .unknown }
+        if code == 200 {
+            if coded == .failure { return .unknown }
+            return seat.matchesReceipt(data) ? .verified(message: message) : .unknown
+        }
+        if code == 500 {
+            if coded == .success { return .unknown }
+            if data["alreadyVerified"].bool == true { return .failed(message: message) }
+        }
+        return .unknown
+    }
+
+    enum ErrorCodeClass { case none, success, failure, unknown }
+    /// MP `SUCCESS_ERROR_CODES` / `FAILURE_ERROR_CODES`.
+    static func errorCodeClass(_ raw: String?) -> ErrorCodeClass {
+        guard let raw, !raw.isEmpty else { return .none }
+        if ["VERIFIED", "ALREADY_RECORDED"].contains(raw) { return .success }
+        if ["NOT_REDEEMED", "ALREADY_VERIFIED", "NEED_CHOICE"].contains(raw) { return .failure }
         return .unknown
     }
 

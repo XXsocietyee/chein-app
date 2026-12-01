@@ -77,15 +77,16 @@ import FoundationNetworking
         XCTAssertEqual(Set(body.keys), ["applyId"])
     }
 
-    func testPoolWithdrawIsJSONPostWithTopicIDOnly() async throws {
+    func testPoolWithdrawIsJSONPostWithTopicAndClubID() async throws {
         let t = CoopWriteRecorder()
         t.replies = [#"{"code":200,"msg":"已撤回","data":{"topicId":5012,"withdrawn":true}}"#]
-        let result = try await openCoopWriter(t).perform(.withdraw(topicID: 5012), session: try coopWriteSession())
+        let result = try await openCoopWriter(t).perform(.withdraw(topicID: 5012, clubID: 77), session: try coopWriteSession())
         let request = try XCTUnwrap(t.requests.first)
         assertCoopWrite(request, "/api/coop/pool/withdraw")
         let body = try coopWriteBody(request)
-        XCTAssertEqual(Set(body.keys), ["topicId"])
+        XCTAssertEqual(Set(body.keys), ["topicId", "clubId"])
         XCTAssertEqual(body["topicId"] as? Int, 5012)
+        XCTAssertEqual(body["clubId"] as? Int, 77)
         XCTAssertEqual(result["withdrawn"].flag, true)
     }
 
@@ -119,7 +120,7 @@ import FoundationNetworking
         let t = CoopWriteRecorder()
         let service = try openCoopWriter(t)
         let session = try coopWriteSession()
-        let operations: [CoopFlowMutation] = [.decline(applyID: 0, scope: nil), .withdraw(topicID: 0),
+        let operations: [CoopFlowMutation] = [.decline(applyID: 0, scope: nil), .withdraw(topicID: 0, clubID: 77), .withdraw(topicID: 5012, clubID: 0),
                                               .confirm(registrationID: 0, scope: nil), .reject(registrationID: -1, scope: nil)]
         for operation in operations {
             do { _ = try await service.perform(operation, session: session); XCTFail("id must be positive") }
@@ -384,7 +385,7 @@ import FoundationNetworking
         let service = try shippedCoopWriter(t)
         let session = try coopWriteSession()
         let operations: [CoopFlowMutation] = [
-            .decline(applyID: 611, scope: nil), .withdraw(topicID: 5012), .confirm(registrationID: 712, scope: nil),
+            .decline(applyID: 611, scope: nil), .withdraw(topicID: 5012, clubID: 77), .confirm(registrationID: 712, scope: nil),
             .reject(registrationID: 713, scope: nil), .deleteTemplate(id: 91), .attachPerks(inviteID: 802, templateIDs: [91]),
             .reconfirmOffer(id: 4401), .pauseOffer(id: 4401), .withdrawOffer(id: 4401, reason: "店铺装修"),
             .review(topicID: 5013, memberID: 77, rating: 4, comment: nil), .complaint(topicID: 5012, reason: "原因"),

@@ -40,6 +40,8 @@ import SwiftUI
     @State private var categoryPresentationID = UUID()
     @State private var filterPresentationID = UUID()
     @State private var filterSheetVisible = false
+    /// MP wave2 4bbf1363: a filtered search ran; the next search from the field drops category/date/price.
+    @State private var filtersConsumed = false
     @State private var retainedResults = GlobalSearchRetainedResults()
     @State private var isVisible = false
     /// Search lifecycle (docs/release/state-machines/views.md); results live in `retainedResults`.
@@ -521,6 +523,20 @@ import SwiftUI
                     .accessibilityIdentifier("searchMap.result.\(row.id)")
             }
         }
+        // MP wave2 a13a2980 (discover-search.js PLAYER_TAB_KEY): for players a topic template is a 主题, so it also
+        // lists under the 主题 tab. Merchants keep templates on the all-results page only.
+        if selectedKind == .topic, themeDomain != .merchant, let templateResults {
+            let topicTemplates = templateResults.rows.filter { $0.kind == .topicTemplate }
+            if !topicTemplates.isEmpty {
+                Section {
+                    ForEach(topicTemplates) { row in
+                        NavigationLink { templateLanes?.destination(row) } label: { GlobalTemplateResultRow(row: row) }
+                            .disabled(row.previewOnly)
+                            .accessibilityIdentifier("searchMap.templateResult.\(row.id)")
+                    }
+                }
+            }
+        }
         if selectedKind == nil, let templateResults, !templateResults.rows.isEmpty {
             Section {
                 ForEach(templateResults.rows) { row in
@@ -575,6 +591,7 @@ import SwiftUI
     }
     private func applyFilter(_ next: GlobalSearchQuery) {
         // Invalidate synchronously, including category-only searches cleared to an empty query.
+        filtersConsumed = next.isNarrowed
         filter = next; invalidate(); Task { await search() }
     }
     private func setKeyword(_ value: String) {
@@ -596,6 +613,7 @@ import SwiftUI
     }
     /// Keyboard Search and the search button. No keyword and no category is a prompt, not a request.
     private func submitSearch() {
+        if filtersConsumed, filter.isNarrowed { filtersConsumed = false; filter = filter.keywordOnly(); invalidate() }
         guard filter.canSearch else {
             emptySearchNotice = LocalizedStringKey("searchMap.needKeywordOrCategory")
             return

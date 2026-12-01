@@ -242,7 +242,7 @@ import XCTest
         XCTAssertNil(favoriteResult)
         stub.replies["api/media/asset/attribution"] = ok(#"{"attribution":"Photo by Lin","aiGenerated":true}"#)
         let credit = await service.assetCredit(reference: "https://m/1.jpg")
-        XCTAssertEqual(credit, "Photo by Lin")
+        XCTAssertEqual(credit, "Photo by Lin · AI 生成") // MP wave2 d83ff472 (N1-04, owner-approved) shows the AI mark again
         XCTAssertEqual(URLComponents(url: stub.last.url!, resolvingAgainstBaseURL: false)?.queryItems, [.init(name: "reference", value: "https://m/1.jpg")])
         stub.replies["api/object-card/rename"] = ok(#"{"title":"Lamp"}"#)
         let renamed = await service.renameObjectCard(id: 4, title: "Lamp ")

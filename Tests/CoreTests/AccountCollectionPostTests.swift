@@ -185,6 +185,15 @@ final class AccountCollectionPostTests: XCTestCase {
         await model.loadMore(scope: scope, currentScope: { scope }) { _ in throw APIError.unauthorized }
         XCTAssertTrue(model.visibleRows(scope: scope).isEmpty); XCTAssertEqual(model.issue, .login)
     }
+    /// MP wave2 6bb7318d: a failed refresh with saved posts on screen keeps them and reports inline.
+    @MainActor func testRefreshFailureKeepsShownSavedPosts() async throws {
+        let model = AccountCollectionPostsModel(), scope = UUID()
+        await model.refresh(scope: scope, currentScope: { scope }) { try self.page([11, 12]) }
+        await model.refresh(scope: scope, currentScope: { scope }) { throw URLError(.notConnectedToInternet) }
+        XCTAssertEqual(model.visibleRows(scope: scope).map(\.id), [11, 12]); XCTAssertNil(model.issue); XCTAssertEqual(model.refreshIssue, .network)
+        await model.refresh(scope: scope, currentScope: { scope }) { try self.page([13]) }
+        XCTAssertEqual(model.visibleRows(scope: scope).map(\.id), [13]); XCTAssertNil(model.refreshIssue)
+    }
     @MainActor func testNewRefreshWinsAndOldFailureCannotReplaceIt() async throws {
         for fails in [false, true] {
             let model = AccountCollectionPostsModel(), scope = UUID(), latch = SavedPostLatch<AccountCollectionPostPage>()

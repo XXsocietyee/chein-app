@@ -24,6 +24,23 @@ private extension KeyedDecodingContainer where Key == TopicKey {
         return value.flatMap { $0.isFinite ? $0 : nil }
     }
     func money(_ key: String) -> Decimal? { try? decode(Decimal.self, forKey: TopicKey(key)) }
+    /// MP wave2 5b29f5a7 `topicLikeFlag`: the first of isLike / isLiked / liked that is present and not null or "";
+    /// true or 1 is liked, anything else is not. None present → unknown (nil).
+    func likeFlag() -> Bool? {
+        for key in ["isLike", "isLiked", "liked"] {
+            let k = TopicKey(key)
+            guard contains(k), (try? decodeNil(forKey: k)) != true else { continue }
+            if let b = try? decode(Bool.self, forKey: k) { return b }
+            if let n = try? decode(Double.self, forKey: k) { return n == 1 }
+            if let t = try? decode(String.self, forKey: k) {
+                let trimmed = t.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty { continue }
+                return Double(trimmed) == 1
+            }
+            return false
+        }
+        return nil
+    }
     func flag(_ key: String) -> Bool {
         if let b = try? decode(Bool.self, forKey: TopicKey(key)) { return b }
         return (try? decode(Int.self, forKey: TopicKey(key))) == 1
@@ -59,6 +76,8 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
     public let productType: Int?
     /// MP index.js:803 `signupCount || enrollCount || joinCount || signUpCount` (编辑精选 「N 人已报名」). Nil when absent or zero.
     public let signupCount: Int?
+    /// MP wave2 (cc2e9485/898094d2) `/api/topic/list` discovery facts for the 首页 chips and stats line.
+    public let feedFacts: HomeTopicFeedFacts
     public var favoriteCategoryText: String? {
         categoryNames.isEmpty ? nil : categoryNames.joined(separator: " · ")
     }
@@ -96,11 +115,91 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
         productType = c.int("productType")
         signupCount = [c.int("signupCount"), c.int("enrollCount"), c.int("joinCount"), c.int("signUpCount")]
             .compactMap { $0 }.first { $0 > 0 }
+        let difficulty = c.text("difficulty") ?? c.int("difficulty").map(String.init)
+        let tier = c.text("tier") ?? c.int("tier").map(String.init)
+        let level = c.text("difficultyLevel") ?? c.int("difficultyLevel").map(String.init)
+        let solo = (try? c.decode(Bool.self, forKey: TopicKey("soloPlayable"))) ?? (c.int("soloPlayable").map { $0 == 1 })
+        feedFacts = HomeTopicFeedFacts(
+            subtitle: c.text("subtitle"), address: c.text("address"), cityName: c.text("cityName"), city: c.text("city"),
+            cityCode: c.text("cityCode") ?? c.int("cityCode").map(String.init), tierRaw: difficulty ?? tier ?? level,
+            soloPlayable: solo == true, selfPlay: c.int("selfPlay"), minPeople: c.int("minPeople"),
+            totalTimeSeconds: c.number("totalTime") ?? c.text("totalTime").flatMap(Double.init),
+            mileage: c.number("mileage") ?? c.number("totalMileage"),
+            averageRating: c.number("averageRating") ?? c.number("avgRating") ?? c.number("rating"))
     }
     public var clubLabel: String? { clubName ?? merchantName ?? categoryNames.first }
     private static func present(_ raw: String?) -> String? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
         return trimmed
+    }
+}
+
+/// MP wave2 pages/index/index.js (295-345, 1087-1105): the topic facts behind 首页 chips, local search and the stats line.
+public struct HomeTopicFeedFacts: Equatable, Sendable {
+    public let subtitle: String?, address: String?, cityName: String?, city: String?, cityCode: String?
+    public let tierRaw: String?
+    public let soloPlayable: Bool
+    public let selfPlay: Int?, minPeople: Int?
+    public let totalTimeSeconds: Double?, mileage: Double?, averageRating: Double?
+
+    /// `★轻松漫游` / `★★电影剧情` / `★★★深度推理` from difficulty | tier | difficultyLevel, else from the subtitle.
+    public var tierLabel: String? {
+        let raw = (tierRaw ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        if ["1", "light", "easy"].contains(raw) || raw.contains("轻松") { return "★轻松漫游" }
+        if ["2", "movie", "medium"].contains(raw) || raw.contains("电影") { return "★★电影剧情" }
+        if ["3", "hardcore", "hard"].contains(raw) || raw.contains("深度") || raw.contains("硬核") { return "★★★深度推理" }
+        let sub = subtitle ?? ""
+        if sub.contains("★★★") || sub.contains("深度推理") { return "★★★深度推理" }
+        if sub.contains("★★") || sub.contains("电影剧情") { return "★★电影剧情" }
+        if sub.contains("★") || sub.contains("轻松漫游") { return "★轻松漫游" }
+        return nil
+    }
+
+    /// `{time} · {km} · {tier} · ★{rating}`; each part only when known.
+    public var statsLine: String? {
+        var parts: [String] = []
+        if let t = totalTimeSeconds, t.isFinite, t > 0 {
+            if t >= 3600 {
+                let hours = (t / 1800).rounded() / 2
+                parts.append((hours == hours.rounded() ? String(Int(hours)) : String(hours)) + "h")
+            } else { parts.append(String(max(15, Int((t / 60).rounded()))) + "min") }
+        }
+        if let m = mileage, m.isFinite, m > 0 {
+            let km = m > 50 ? m / 1000 : m
+            parts.append(String(format: "%.1fkm", km))
+        }
+        if let tier = tierLabel { parts.append(tier) }
+        if let r = averageRating, r.isFinite, r > 0 { parts.append(String(format: "★%.1f", r)) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// MP wave2 首页 chips (single select). Raw values are the MP keys.
+public enum HomeTopicChip: String, CaseIterable, Sendable {
+    case all, light, movie, hardcore, solo, shanghai
+    /// Verbatim MP chip labels.
+    public var label: String {
+        switch self {
+        case .all: return "全部"; case .light: return "★轻松漫游"; case .movie: return "★★电影剧情"
+        case .hardcore: return "★★★深度推理"; case .solo: return "单人首选"; case .shanghai: return "上海"
+        }
+    }
+    /// MP `_filterTopicFeed`: the query is a substring of the lowercased haystack; then the chip rule.
+    public func matches(_ topic: TopicSummary, query: String = "") -> Bool {
+        let f = topic.feedFacts
+        let tier = f.tierLabel ?? ""
+        let hay = ([topic.name, f.subtitle, topic.addressName, f.address, f.cityName, f.city, f.cityCode, topic.categoryNames.joined(separator: " "), tier]
+            .compactMap { $0 }.joined(separator: " ")).lowercased()
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !q.isEmpty, !hay.contains(q) { return false }
+        switch self {
+        case .all: return true
+        case .light: return tier.contains("轻松") || hay.contains("漫游")
+        case .movie: return tier.contains("电影") || hay.contains("剧情")
+        case .hardcore: return tier.contains("深度") || hay.contains("推理")
+        case .solo: return f.soloPlayable || f.selfPlay == 1 || f.minPeople == 1 || hay.contains("单人")
+        case .shanghai: return ["310100", "shanghai", "sh"].contains((f.cityCode ?? "").lowercased()) || hay.contains("上海")
+        }
     }
 }
 
@@ -334,6 +433,8 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
     public let contentPublisherType: String?
     /// Source `userStatus` / `status` / `rejectReason` for the owner review chip. Nil stays unknown.
     public let userStatus: Int?
+    /// The viewer's 收藏 state from the detail payload (MP wave2 5b29f5a7); nil = the payload did not say.
+    public let likedFlag: Bool?
     public let status: Int?
     public let rejectReason: String?
     public let betaFlag: Int
@@ -409,6 +510,7 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
             publisher = TopicPublisher(name: publisherName, avatar: (avatar?.isEmpty == false) ? avatar : nil)
         } else { publisher = nil }
         userStatus = c.int("userStatus")
+        likedFlag = c.likeFlag()
         status = c.int("status")
         rejectReason = c.text("rejectReason")
         betaFlag = c.int("betaFlag") ?? 0
@@ -442,6 +544,9 @@ public struct TopicPublisher: Equatable, Sendable {
 private struct TopicPublisherMember: Decodable { let avatar: String? }
 
 public extension TopicDetail {
+    /// MP wave2 8a7e1589 `canReportTopic`: not the owner, and public (`status == 1 && userStatus == 1`).
+    /// The viewer-is-author check (`memberId == me`) is applied by the safety menu.
+    var reportableTopic: Bool { !isOwner && status == 1 && userStatus == 1 }
     /// pages/topic/index/index.js `ownerStateText`. Empty when the viewer is not the owner or the topic is public (`userStatus == 1`).
     var ownerReviewLabel: String? {
         guard isOwner, userStatus != 1 else { return nil }

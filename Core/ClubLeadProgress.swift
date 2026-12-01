@@ -67,12 +67,28 @@ public struct ClubLeadProgressSnapshot: Equatable {
         else { stage = pending.isEmpty ? .invite : .pending }
         self.stage = stage; topicCount = rows.count; sentCount = sent.count; pendingCount = pending.count
         hasPartialProjects = projects.isTruncated
-        invitationTimeText = sent.compactMap(\.createdAt).map { String($0.dropFirst(5).prefix(11)) }.filter { !$0.isEmpty }.sorted().last
+        invitationTimeText = Self.latestInvitationLabel(sent.compactMap(\.createdAt))
         // MP detail wxml:411 (第十轮 f3 第 4 项): no timeline before the first topic is published.
         nodes = stage == .publish ? [] : stage.cursor.map { cursor in
             (0..<4).map { index in
                 ClubLeadProgressNode(id: index, state: index < cursor ? .done : (index == cursor ? (stage == .accepted ? .done : .doing) : .todo))
             }
         } ?? []
+    }
+
+    /// MP wave2 006afb51 (club/detail/index.js:588-640): newest by the full timestamp first, then `MM-dd HH:mm`.
+    /// Year-less labels only: take the max unless the months wrap across January, where the order is unknown.
+    static func latestInvitationLabel(_ raw: [String]) -> String? {
+        let values = raw.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "T", with: " ") }.filter { !$0.isEmpty }
+        let dated = values.filter { $0.range(of: #"^\d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil }
+        if let newest = dated.max() {
+            let label = String(newest.dropFirst(5).prefix(11))
+            return label.isEmpty ? nil : label
+        }
+        let bare = values.filter { $0.range(of: #"^\d{2}-\d{2}"#, options: .regularExpression) != nil }.map { String($0.prefix(11)) }
+        let months = bare.compactMap { Int($0.prefix(2)) }
+        guard let minMonth = months.min(), let maxMonth = months.max() else { return nil }
+        if minMonth != maxMonth && (minMonth + (12 - maxMonth)) <= (maxMonth - minMonth) { return nil }
+        return bare.max()
     }
 }

@@ -630,8 +630,8 @@ public struct CityMerchantNode: Equatable {
 
 public enum MediaAssetCredit {
     static func text(_ raw: PlayWireValue) -> String? {
-        guard raw.object != nil, let line = raw["attribution"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty else { return nil }
-        return String(line.prefix(40))
+        guard raw.object != nil else { return nil }
+        return MediaAttributionCredit.text(attribution: raw["attribution"].text, aiGenerated: raw["aiGenerated"].bool == true)
     }
 }
 

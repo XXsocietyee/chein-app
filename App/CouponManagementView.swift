@@ -31,7 +31,7 @@ import SwiftUI
     let loadSummary: (@MainActor () async -> MerchantCouponSummary?)?
     @State private var creating = false
     @State private var summary: MerchantCouponSummary?
-    @State private var applyingMerchant = false
+    @State private var openingWallet = false
     @State private var detailItem: CouponManagementDetailItem?
     @Environment(\.dismiss) private var dismiss
     init(coordinator: CouponManagementCoordinator, sessionKey: CouponManagementSession?, isSourceVisible: Bool = false,
@@ -59,7 +59,7 @@ import SwiftUI
                 } }
             }
             // MKT-10-5: a refused read is the MP no-permission state with one way out (coupon.wxml:10): 返回 for a
-            // merchant member, 申请入驻 (`/pages/merchant/apply/index`) for anyone else.
+            // merchant member; MP wave2 e0b7900d: 查看我的优惠券 (member coupon wallet) for anyone else.
             else if model.core.issue == .forbidden, model.core.rows.isEmpty, !model.core.loading, !model.working {
                 ContentUnavailableView {
                     Label("couponManagement.denied", systemImage: "exclamationmark.triangle")
@@ -168,8 +168,8 @@ import SwiftUI
                 await refreshSummary()
             }
         }
-        .navigationDestination(isPresented: $applyingMerchant) {
-            MPReviewedPageScreen(page: "pages/merchant/apply/index", query: [:])
+        .navigationDestination(isPresented: $openingWallet) {
+            MPReviewedPageScreen(page: "subpackageMember/coupon-wallet/index", query: [:])
         }
         .cySheet(item: $detailItem) { item in
             NavigationStack {
@@ -196,9 +196,10 @@ import SwiftUI
 }
 extension CouponManagementView {
     fileprivate var denyAction: (title: LocalizedStringKey, action: () -> Void) {
-        // Lane G: 申请成为商家 is hidden in Release, so a player gets 返回 here too.
-        if isMerchantMember || !PlayerLaunch.merchantCenterEnabled { return (title: LocalizedStringKey("couponManagement.back"), action: { dismiss() }) }
-        return (title: LocalizedStringKey("couponManagement.forbidden.applyMerchant"), action: { applyingMerchant = true })
+        // MP wave2 e0b7900d (coupon.wxml:10, coupon.js:202-213): a merchant member gets 返回; anyone else gets
+        // 查看我的优惠券, which opens the member coupon wallet (replaces 申请入驻 and the Release 返回 fallback).
+        if isMerchantMember { return (title: LocalizedStringKey("couponManagement.back"), action: { dismiss() }) }
+        return (title: LocalizedStringKey("couponManagement.forbidden.myCoupons"), action: { openingWallet = true })
     }
     /// MP `loadSummary`: silent, merchant scope only, never blocks the list. A stale reply is dropped.
     fileprivate func refreshSummary() async {

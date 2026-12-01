@@ -43,6 +43,17 @@ final class CoopSettlementDetailModelTests: XCTestCase {
         XCTAssertEqual(try CoopSettlementDetailModel.resolve(source: .mybiz, data: decode(#"{"settlements":["# + voided + "]}"), id: 31).timeline.last, .init("void", .key("timeUnknown")))
     }
 
+    /// MP wave2 e2dd071c: 我的分润 = netAmount (a real 0 included), else amount; original/adjustment lines when numeric.
+    func testMerchantShareUsesNetAmountThenAmount() throws {
+        func income(_ fields: String) throws -> CoopSettlementDetailModel {
+            let row = #"{"id":31,"verifiedSales":100,"verifiedHeads":2,"status":0,"shareMode":0,"# + fields + "}"
+            return try CoopSettlementDetailModel.resolve(source: .mybiz, data: decode(#"{"settlements":["# + row + "]}"), id: 31)
+        }
+        XCTAssertEqual(try income(#""amount":30,"netAmount":0"#).lines.last?.value, .money(0))
+        XCTAssertEqual(try income(#""amount":30,"netAmount":null"#).lines.last?.value, .money(30))
+        XCTAssertEqual(try income(#""netAmount":25,"originalAmount":30,"executedAdjustmentAmount":-5"#).lines.suffix(3).map(\.key), ["original", "adjustment", "income"])
+    }
+
     func testMerchantValidationRejectsOutOfRangeTerms() throws {
         for bad in [#""shareMode":1,"shareRate":101"#, #""shareMode":3"#, #""shareMode":2,"fixedFee":-1"#] {
             let row = #"{"id":1,"verifiedSales":0,"verifiedHeads":0,"amount":0,"status":0,"# + bad + "}"

@@ -289,12 +289,16 @@ public enum MerchantUpcomingVisit {
 public struct MerchantProjectPage: Decodable, Equatable {
     public let rows: [MerchantProject]
     public let total: Int
+    /// MP wave2 27c8c9bf (merchant/index wxml:151,188): the server total when it was a real non-negative number.
+    /// Unknown → header 「全部」 and no 「还有 N 个」 card.
+    public let reportedTotal: Int?
     enum CodingKeys: String, CodingKey { case rows, total }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         rows = try c.decode([MerchantProject].self, forKey: .rows)
         let reported = c.merchantInteger(.total)
-        total = reported.flatMap { $0 >= 0 ? $0 : nil } ?? rows.count
+        reportedTotal = reported.flatMap { $0 >= 0 ? $0 : nil }
+        total = reportedTotal ?? rows.count
     }
     public var hasUnloadedRows: Bool { total > rows.count }
 }

@@ -532,10 +532,22 @@ import SwiftUI
     }
 
     private func openDrafts() {
+        // MP wave2 2c53b2cc: an unreadable draft store is not "no drafts"; say so and keep the box closed.
+        guard let rows = readDraftsOrFailure() else {
+            notice = appLocalized("square.compose.draftReadFailed", locale: locale)
+            return
+        }
         draftsLoading = true
         path.append(.drafts)
-        drafts = readDrafts()
+        drafts = rows
         draftsLoading = false
+    }
+
+    /// nil = the draft file exists but cannot be read or decoded (MP `readDrafts` returning null on throw).
+    private func readDraftsOrFailure() -> [SquareCloudDraftRow]? {
+        if let memberID, let topic = SquareComposeRules.topicID(memberID: memberID, clubID: clubID),
+           SquareCloudDraftDisk.isUnreadable(topicID: topic) { return nil }
+        return readDrafts()
     }
 
     private func readDrafts() -> [SquareCloudDraftRow] {
@@ -569,7 +581,8 @@ import SwiftUI
     private func restore(_ pending: SquareCloudDraftUndo) {
         pending.task.cancel()
         undo = nil
-        drafts = readDrafts()
+        if let rows = readDraftsOrFailure() { drafts = rows }
+        else { notice = appLocalized("square.compose.draftReadFailed", locale: locale) }
     }
 
     private func commitDelete(_ row: SquareCloudDraftRow) {
@@ -662,6 +675,13 @@ enum SquareCloudDraftDisk {
         UserDefaults.standard.removeObject(forKey: key)
         guard let url = fileURL(for: key), FileManager.default.fileExists(atPath: url.path) else { return }
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// The draft file exists but its bytes cannot be read or decoded. A missing file is not a failure.
+    static func isUnreadable(topicID: String) -> Bool {
+        guard let url = fileURL(for: draftKey(topicID)), FileManager.default.fileExists(atPath: url.path) else { return false }
+        guard let data = try? Data(contentsOf: url) else { return true }
+        return (try? JSONDecoder().decode(Envelope.self, from: data)) == nil
     }
 
     static func load(topicID: String) -> SquareComposeDraftEnvelope? {

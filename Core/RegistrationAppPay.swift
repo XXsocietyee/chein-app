@@ -10,6 +10,9 @@ public enum RegistrationAppPayStage: Equatable, Sendable {
     case paid
     /// The player cancelled in WeChat, or WeChat refused the order. "Pay again" re-opens WeChat with the same params.
     case cancelled
+    /// MP wave2 8b8012f4: WeChat opened and then failed without a user cancel. The player may have been charged,
+    /// so no "Pay again": 「支付结果未确认，请到订单查看，勿重复支付」 with Refresh.
+    case unconfirmed
     /// The provider answered but the readback is not paid yet (or failed): "Checking payment…" with Refresh.
     case checking
     /// No WeChat SDK provider (not installed, not configured, or money writes closed).
@@ -27,7 +30,8 @@ public enum RegistrationAppPayResolver {
     public static func stage(providerReturn: TopicSelfPlayProviderReturn, paymentStatus: Int?) -> RegistrationAppPayStage {
         if isPaid(paymentStatus) { return .paid }
         switch providerReturn {
-        case .cancelled, .failed: return .cancelled
+        case .cancelled: return .cancelled
+        case .failed: return .unconfirmed
         case .returned, .unknown: return .checking
         }
     }
@@ -58,6 +62,12 @@ public enum RegistrationAppPayResolver {
     /// A manual Refresh read: paid wins, otherwise the player keeps the "Checking payment…" row.
     public static func refreshed(paymentStatus: Int?) -> RegistrationAppPayStage {
         isPaid(paymentStatus) ? .paid : .checking
+    }
+
+    /// A Refresh from the unconfirmed line keeps the warning (and still no "Pay again") until the server says paid.
+    public static func refreshed(from current: RegistrationAppPayStage, paymentStatus: Int?) -> RegistrationAppPayStage {
+        if isPaid(paymentStatus) { return .paid }
+        return current == .unconfirmed ? .unconfirmed : .checking
     }
 
     /// Every in-app pay goes through the APP route (WeChat open-platform prepay), never the MP JSAPI one.

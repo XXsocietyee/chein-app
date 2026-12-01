@@ -19,6 +19,16 @@ final class ActivityPeopleTests: XCTestCase {
         XCTAssertFalse(detail.people.contains(memberID: 501))
     }
 
+    /// MP wave2 a3b2b2ca: the public collaborator VO dropped memberRealName and sends memberNickname.
+    func testHostNameReadsMemberNicknameWithRealNameFallback() throws {
+        let current = try decode(#", "collaboratorsList":[{"id":401,"memberId":21,"memberNickname":"主理人","memberAvatar":"a"}]"#).people
+        XCTAssertEqual(current.host?.memberID, 21)
+        XCTAssertEqual(current.host?.name, "主理人")
+        let both = try decode(#", "collaboratorsList":[{"memberId":21,"memberNickname":" ","memberRealName":"Legacy"}]"#).people
+        XCTAssertEqual(both.host?.name, "Legacy")
+        XCTAssertThrowsError(try decode(#", "collaboratorsList":[{"memberNickname":42}]"#))
+    }
+
     func testMissingAndNullPeopleFieldsStayEmptyAndCountUnknown() throws {
         for fields in ["", #", "collaboratorsList":null,"registrationList":null,"registrationCount":null"#] {
             let people = try decode(fields).people

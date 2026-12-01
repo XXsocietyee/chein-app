@@ -36,6 +36,15 @@ import SwiftUI
         }
         revision &+= 1
     }
+    /// MP wave2 b1025696/fa5cc747: back on 收藏 — fresh (< 60 s) does nothing; otherwise page 1 behind the shown rows.
+    func refreshOnReturn(reader: any AccountCollectionReading, pageSize: Int) async {
+        let scope = reader.scope
+        revision &+= 1
+        await state.refreshOnReturn(scope: scope, currentScope: { reader.scope }) {
+            try await reader.favoriteTopics(pageNumber: 1, pageSize: pageSize)
+        }
+        revision &+= 1
+    }
 }
 /// pages/mylike display marks taken from `AccountCollectionFavoritesPageModel` (unknown is an em dash, never 0 or 未知).
 enum AccountCollectionFavoritesDisplay {
@@ -196,12 +205,15 @@ struct AccountCollectionReadLifecycle: ViewModifier {
     let key: AccountCollectionLoadKey
     let refresh: () async -> Void
     let cancel: () -> Void
+    /// Appearing again (popping back, tab return) may use a lighter refresh; pull-to-refresh always uses `refresh`.
+    var appearRefresh: (() async -> Void)? = nil
+    func refreshingOnReturn(_ refresh: @escaping () async -> Void) -> Self { var copy = self; copy.appearRefresh = refresh; return copy }
     @Environment(\.scenePhase) private var scenePhase
     @State private var visible = false
     @State private var needsRefresh = false
     func body(content: Content) -> some View {
         content
-            .task(id: key) { await refresh() }
+            .task(id: key) { await (appearRefresh ?? refresh)() }
             .refreshable { await refresh() }
             .onAppear { visible = true; needsRefresh = false }
             .onDisappear { visible = false; cancel() }

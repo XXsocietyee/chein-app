@@ -54,11 +54,17 @@ public enum StoreCharacterAvatar: Equatable, Sendable {
     case photo(String)
     public static let defaultPresetID = "p01"
     public static var presetIDs: [String] { MerchantNPCPresetAvatar.all.map(\.id) }
-    /// Mirrors server NpcAvatar.isAllowed: a known preset code, a site path or an http(s) URL.
+    /// Mirrors server NpcAvatar.isAllowed (wave2 a3b2b2ca): a known preset code, a `/profile/…` site path or
+    /// `media-asset:<id>`. http(s) URLs are refused, and after `\` → `/` anything with `//`, `://`, `@`, a space or
+    /// `..` is refused (server copy 形象格式不支持). The server also requires the merchant's own approved attachment.
     public init?(code: String) {
         guard !code.isEmpty else { return nil }
         if let preset = MerchantNPCPresetAvatar.matching(code: code) { self = .preset(preset.id); return }
-        guard !code.hasPrefix("px1:"), code.hasPrefix("/") || code.hasPrefix("https://") || code.hasPrefix("http://") else { return nil }
+        guard !code.hasPrefix("px1:") else { return nil }
+        if code.range(of: #"^media-asset:[1-9][0-9]{0,18}$"#, options: .regularExpression) != nil { self = .photo(code); return }
+        let normalized = code.replacingOccurrences(of: "\\", with: "/")
+        guard normalized.hasPrefix("/profile/"),
+              !["//", "://", "@", " ", ".."].contains(where: { normalized.contains($0) }) else { return nil }
         self = .photo(code)
     }
     public var code: String {
