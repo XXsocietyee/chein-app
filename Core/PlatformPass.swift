@@ -164,7 +164,12 @@ public struct PlatformPass: @unchecked Sendable {
         if status == 401 { throw APIError.unauthorized }
         guard (200..<300).contains(status) else { throw APIError.httpStatus(status) }
         let object = try PlatformPassJSON.object(bytes)
-        guard PlatformPassJSON.isBizOK(object) else { throw APIError.businessCode(PlatformPassJSON.code(object["code"]) ?? -1) }
+        guard PlatformPassJSON.isBizOK(object) else {
+            // MP market/library index.js:71 `(res && res.msg) || '主题库暂未加载'`: the server's own message comes first.
+            let message = (object["msg"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let message, !message.isEmpty { throw PlatformPassLibraryServerMessage(message: message) }
+            throw APIError.businessCode(PlatformPassJSON.code(object["code"]) ?? -1)
+        }
         guard let page = PlatformPassJSON.dictionary(PlatformPassJSON.dataValue(object)),
               let rows = PlatformPassJSON.rows(page["rows"]) else { throw APIError.malformedResponse }
         return rows.compactMap { PlatformPassJSON.dictionary($0).flatMap(PlatformPassLibraryCard.catalog) }
@@ -1220,4 +1225,10 @@ enum MPParityChinaClock {
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         return (parts.year ?? 0, parts.month ?? 0, parts.day ?? 0, parts.hour ?? 0, parts.minute ?? 0)
     }
+}
+
+/// A non-OK public catalog reply that carried a `msg` (MP shows it verbatim as the error title).
+public struct PlatformPassLibraryServerMessage: Error, Equatable {
+    public let message: String
+    public init(message: String) { self.message = message }
 }

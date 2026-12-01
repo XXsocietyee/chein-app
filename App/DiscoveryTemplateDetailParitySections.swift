@@ -57,12 +57,7 @@ struct DiscoveryTemplateDetailParitySections: View {
                 if let question = presentation.questionText {
                     LabeledContent("discovery.templateDetail.nodeQuestion", value: question)
                 }
-                if let node = presentation.nodePreview {
-                    Button { preview = TemplateNodePreviewState(preview: node) } label: {
-                        Label("discovery.templateDetail.previewNode", systemImage: "eye")
-                    }
-                    .accessibilityIdentifier("discovery.templateDetail.previewNode")
-                }
+                // MP opens the node preview only from the 能力 tab's 节点预览 chip, not from 怎么验证.
             } header: { DiscoverySectionHeader("discovery.templateDetail.howVerified", art: MPAsset.FeatureIcon.magnifier) }.discoveryCardRow()
             // The node preview button lives in this section, so its sheet does too.
             .cySheet(item: $preview) { state in Group {
@@ -76,10 +71,21 @@ struct DiscoveryTemplateDetailParitySections: View {
             Section {
                 HStack {
                     Text(verbatim: rating).cyText(.dataXL)
-                    if let count = presentation.commentCount, count > 0 {
-                        Text("discovery.templateDetail.reviewCount \(count)")
-                    } else {
-                        Text("discovery.templateDetail.reviewSource")
+                    VStack(alignment: .leading, spacing: 2) {
+                        // MP templatedetail.wxml:216-218: five stars, filled while `rating >= n`.
+                        let score = Double(rating.trimmingCharacters(in: .whitespaces)) ?? 0
+                        HStack(spacing: 2) {
+                            ForEach(1...5, id: \.self) { n in
+                                Image(systemName: score >= Double(n) ? "star.fill" : "star")
+                                    .font(.footnote).foregroundStyle(CYColor.ratingStar)
+                            }
+                        }
+                        .accessibilityHidden(true)
+                        if let count = presentation.commentCount, count > 0 {
+                            Text("discovery.templateDetail.reviewCount \(count)")
+                        } else {
+                            Text("discovery.templateDetail.reviewSource")
+                        }
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -89,10 +95,8 @@ struct DiscoveryTemplateDetailParitySections: View {
         DiscoveryTemplateNoticeSection()
     }
 
-    /// Use count and duration already render in the base metadata/presentation.
-    private var stats: [DiscoveryPlayTemplateDetailPresentation.Stat] {
-        presentation.stats.filter { $0.kind != .uses && $0.kind != .duration }
-    }
+    /// MP `buildDetailStats` (templatedetail.js:68-82): 采用次数 / 评分 / 预计时长, or 章节 / 节点 / 总时长 for a topic template.
+    private var stats: [DiscoveryPlayTemplateDetailPresentation.Stat] { presentation.stats }
 
     private var showsPublisherRow: Bool {
         if case .named(_, let official) = presentation.publisher { return official }

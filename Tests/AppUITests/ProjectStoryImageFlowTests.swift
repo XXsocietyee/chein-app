@@ -54,7 +54,7 @@ import XCTest
         app.launch(); XCTAssertTrue(revealProjectEditorNameInForm(in: app), app.debugDescription); XCTAssertTrue(app.textFields["projectEdit.name"].waitForExistence(timeout: 5)); assertFixtureEnvironment(in: app, dynamicTypeSize: "large")
         tapEditorMenuItem("projectEdit.saveLocal", menu: "projectEdit.more", in: app); var saved = try inspect(app)
         let chapter = saved.savedDraft.chapters[0]; XCTAssertEqual(chapter.blocks?.count, 2); XCTAssertEqual(saved.storyImageUploadCount, 0)
-        tap("projectEdit.chapter." + chapter.id, app); tap("projectStoryImage.add", app)
+        tap("projectEdit.chapter." + chapter.id, app); tap("projectStoryImage.add", app); tap("projectEdit.add.galleryLayout.1", app) /* parity/g1-template: 图片 → 单图 */
         choose(app); tap("projectStoryImage.cancelLocal", app); XCTAssertFalse(app.buttons["projectStoryImage.upload"].exists)
         choose(app); tap("projectStoryImage.upload", app)
         let reference = app.staticTexts["projectStoryImage.reference"]; XCTAssertTrue(reference.waitForExistence(timeout: 5))

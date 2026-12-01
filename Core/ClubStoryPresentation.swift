@@ -79,6 +79,34 @@ public struct ClubStoryPresentation: Equatable {
         // raw template, answer, hint, feedback or unreviewed source object is retained.
         let value = try ClubGovernanceValidation.validate(snapshot.value, operation: .topicOverview, scope: snapshot.scope)
         guard ClubCustomerHistoryTopicRoute.positiveID(value["id"]) == topicID else { throw ClubGovernanceFailure.targetChanged }
+        chapters = try Self.parseChapters(value, actionable: true)
+        self.topicID = topicID
+        self.clubID = resolvedClubID
+        self.hostScope = resolvedHost
+        isGuest = false
+    }
+
+    /// parity/g1-template, MP pages/club/topic-story index.js:174-189: the page renders from the public
+    /// `POST /api/topic/info-to-user` projection alone (clubId is optional), so a signed-out viewer still sees the
+    /// route and plays. `body` is that reply read with no token. A guest has no governance identity, so every
+    /// card's template / answer action stays off (the answer endpoints are governance-only on the server).
+    public init(guestTopicBody body: Data, topicID: Int) throws {
+        guard topicID > 0 else { throw ClubGovernanceFailure.targetChanged }
+        let envelope = try JSONDecoder().decode(ClubGovernanceValue.self, from: body)
+        guard envelope["code"].int == 200 || envelope["code"] == .string("200") else { throw ClubGovernanceFailure.malformed }
+        let value = try ClubGovernanceValidation.validate(envelope["data"], operation: .topicOverview, scope: .init(topicID: topicID))
+        guard ClubCustomerHistoryTopicRoute.positiveID(value["id"]) == topicID else { throw ClubGovernanceFailure.targetChanged }
+        chapters = try Self.parseChapters(value, actionable: false)
+        self.topicID = topicID
+        clubID = nil
+        hostScope = nil
+        isGuest = true
+    }
+
+    /// True for the signed-out public projection: display only, no template or answer actions.
+    public let isGuest: Bool
+
+    private static func parseChapters(_ value: ClubGovernanceValue, actionable: Bool) throws -> [ClubStoryChapter] {
         let rows = try Self.rows(value["chaptersList"])
         let nodesByChapter = try rows.map { try Self.rows($0["nodes"]) }
         for node in nodesByChapter.flatMap({ $0 }) where node["cmsMemberTemplate"] != .null {
@@ -88,7 +116,7 @@ public struct ClubStoryPresentation: Equatable {
         let nodeIDs = Self.countIDs(nodesByChapter.flatMap { $0 }.map { $0["id"] })
         let templateIDs = Self.countIDs(nodesByChapter.flatMap { $0 }.map { $0["cmsMemberTemplate"]["id"] })
         var sequence = 0
-        chapters = zip(rows.indices, rows).map { index, chapter in
+        return zip(rows.indices, rows).map { index, chapter in
             let chapterID = Self.uniqueID(chapter["id"], counts: chapterIDs)
             var stops: [ClubStoryStop] = []
             var gameplay: [ClubStoryGameplay] = []
@@ -108,7 +136,7 @@ public struct ClubStoryPresentation: Equatable {
                 let templateID = Self.uniqueID(template["id"], counts: templateIDs).flatMap(MemberPlayTemplateID.init(rawValue:))
                 // A missing/ambiguous chapter, node or member-template identity disables
                 // every action for the card, without discarding its safe display content.
-                let interactive = chapterID != nil && nodeID != nil && templateID != nil
+                let interactive = actionable && chapterID != nil && nodeID != nil && templateID != nil
                 gameplay.append(.init(id: sequence, chapterID: interactive ? chapterID : nil,
                     nodeID: interactive ? nodeID : nil, memberTemplateID: interactive ? templateID : nil,
                     sequence: sequence, nodeName: name, title: Self.text(template["title"]) ?? name,
@@ -121,9 +149,6 @@ public struct ClubStoryPresentation: Equatable {
                 description: Self.text(chapter["description"]), totalTime: Self.minutes(chapter["totalTime"]),
                 stops: stops, gameplay: gameplay)
         }
-        self.topicID = topicID
-        self.clubID = resolvedClubID
-        self.hostScope = resolvedHost
     }
 
     /// Club entry posts `api/club/topic-node-answer`. A nil club id posts `api/topic/host-node-answer`.

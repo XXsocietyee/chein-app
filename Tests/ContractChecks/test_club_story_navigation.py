@@ -87,9 +87,11 @@ class ClubStoryNavigationContractTests(unittest.TestCase):
         cards = self.text('App/ClubStoryViews.swift')
         for text in ['stop.sequence', 'stop.name', 'stop.businessTime', 'stop.address', 'stop.imgUrl',
                      'chapter.totalTime', 'chapter.stops.count', 'play.validationMethod', 'play.players',
-                     'play.duration', 'play.difficulty', 'play.nodeName', 'club.story.hoursUnavailable',
+                     'play.duration', 'play.difficulty', 'play.nodeName',
                      'club.story.addressUnavailable', 'if let raw = stop.imgUrl', 'if let raw = play.imgUrl']:
             self.assertIn(text, cards)
+        # parity/g1-template (MP topic-story index.js:74-75): a blank business time stays blank, no invented copy.
+        self.assertNotIn('club.story.hoursUnavailable', cards)
     def test_fragment_is_bilingual_and_covers_all_display_keys(self):
         fragment = json.loads(self.text('Resources/ClubStoryLocalizations.fragment.json'))['strings']
         self.assertGreaterEqual(len(fragment), 25)

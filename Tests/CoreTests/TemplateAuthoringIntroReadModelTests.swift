@@ -50,7 +50,8 @@ import XCTest
         let value = fixture(TemplateAuthoringIntroFixtureData.recommended)
         XCTAssertEqual(value.phase, .ready)
         XCTAssertEqual(value.examples?.pool, .recommended)
-        XCTAssertEqual(value.cards.map(\.id), [11, 12])
+        // parity/g1-template: MP merges the hot list after the recommended one.
+        XCTAssertEqual(value.cards.map(\.id), [11, 12, 99])
         XCTAssertEqual(value.cards[0].categoryName, "Synthetic")
         XCTAssertEqual(value.cards[0].useCount, .value(3))
         XCTAssertEqual(value.cards[0].duration, .value(10))
@@ -58,7 +59,7 @@ import XCTest
         XCTAssertEqual(value.cards[1].duration, .unknown)
         XCTAssertEqual(value.cards[1].categoryName, TemplateAuthoringIntroExamples.defaultCategoryName)
         XCTAssertEqual(value.total, .value(2))
-        XCTAssertFalse(value.cards.map(\.id).contains(99))
+        XCTAssertEqual(value.cards[2].useCount, .value(1))
     }
 
     func testEmptyIsDistinctFromUnknownAndFromLiteralZero() {
@@ -104,12 +105,12 @@ import XCTest
         XCTAssertEqual(negativeDuration?.cards[0].duration.text, "-1")
     }
 
-    func testPrefixStaysThreeAndDecodedHomeNilCountIsUnknown() throws {
+    func testMergedPoolsAndDecodedHomeNilCountIsUnknown() throws {
         let wide = try XCTUnwrap(model(#"{"recommendList":[{"id":1,"title":"A"},{"id":2,"title":"B"},{"id":3,"title":"C"},{"id":4,"title":"D"}]}"#))
-        XCTAssertEqual(wide.cards.map(\.id), [1, 2, 3])
+        XCTAssertEqual(wide.cards.map(\.id), [1, 2, 3, 4])
         let hot = try XCTUnwrap(model(#"{"hotList":[{"id":8,"title":"Hot","useNum":4}],"latestList":[{"id":9,"title":"Late"}]}"#))
         XCTAssertEqual(hot.examples?.pool, .hot)
-        XCTAssertEqual(hot.cards.map(\.id), [8])
+        XCTAssertEqual(hot.cards.map(\.id), [8, 9])
         XCTAssertEqual(hot.cards[0].useCount, .value(4))
         let home = try JSONDecoder().decode(DiscoveryTemplateHome.self, from: Data(#"{"recommendList":[{"id":4,"title":"Named"}],"total":0}"#.utf8))
         let ready = TemplateAuthoringIntroReadModel(home: home)

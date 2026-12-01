@@ -233,7 +233,7 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         // shelf/index.js:405-414, topic-detail/index.js:295-300
         "pages/templatedetail/topic-preview/index": .init(allowed: ["id", "scope", "readonly"], required: [], ids: ["id"]),
         "pages/templatedetail/topic-detail/index": .init(allowed: ["id", "scope", "readonly", "tab"], required: [], ids: ["id"]),
-        "pages/templatedetail/templatedetail": .init(allowed: ["id", "scope", "readonly"], required: ["id"], ids: ["id"]),
+        "pages/templatedetail/templatedetail": .init(allowed: ["id", "scope", "readonly", "tab"], required: ["id"], ids: ["id"]),
         // search2/index.js:505-513, search2/result/index.js:36-50, searchmap/index.js:1175-1190
         "pages/search2/index": .init(allowed: ["keyword"], required: [], ids: []),
         "pages/search2/result/index": .init(allowed: ["keyword", "categoryId", "cityCode", "city_code", "startDate", "endDate", "minPrice", "maxPrice", "sortType"],

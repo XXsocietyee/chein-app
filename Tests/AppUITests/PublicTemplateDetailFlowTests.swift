@@ -10,9 +10,8 @@ final class PublicTemplateDetailFlowTests: XCTestCase {
     func testPublicContentHasNoAdoptionOrRecruitmentForGuest() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["A neighborhood in three chapters"].waitForExistence(timeout: 5))
-        let total = app.staticTexts["discovery.publicTotalStops"]
-        XCTAssertTrue(total.waitForExistence(timeout: 5))
-        XCTAssertEqual(total.label, "Total route stops, 6", "Public preview rows must not replace the authoritative total")
+        // parity/g1-template: MP topic-detail stats are 章节 / 节点 / 总时长; there is no separate route-total row.
+        XCTAssertFalse(app.staticTexts["discovery.publicTotalStops"].exists)
         XCTAssertFalse(app.buttons["templateAuthor.adopt"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["discovery.publicRecruitment"].exists)
         XCTAssertTrue(revealFixtureElement(app.staticTexts["The first corner"], in: app))
@@ -21,8 +20,9 @@ final class PublicTemplateDetailFlowTests: XCTestCase {
     func testMerchantProjectionClearsImmediatelyOnContextChange() {
         let app = launch(["--public-template-merchant"])
         XCTAssertTrue(app.staticTexts["A neighborhood in three chapters"].waitForExistence(timeout: 5))
+        // parity/g1-template: MP topic-detail chapter cards carry no recruitment block, merchant viewer or not.
         let recruitment = app.descendants(matching: .any)["discovery.publicRecruitment"].firstMatch
-        XCTAssertTrue(revealFixtureElement(recruitment, in: app))
+        XCTAssertFalse(recruitment.exists)
         app.buttons["discovery.publicFixture.invalidate"].tap()
         XCTAssertTrue(app.staticTexts["Your account context changed"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["A neighborhood in three chapters"].exists)
@@ -30,7 +30,12 @@ final class PublicTemplateDetailFlowTests: XCTestCase {
     }
     func testEmptyProjectionAndChineseContent() {
         let app = launch(["--public-template-empty"], language: "zh-Hans")
-        XCTAssertTrue(app.staticTexts["暂无公开章节或玩法。"].waitForExistence(timeout: 5))
+        // parity/g1-template: MP has no 详情 empty sentence; 能力 shows 暂无玩法安排.
+        let tabs = app.segmentedControls["template.xb.tabs"]
+        XCTAssertTrue(tabs.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["暂无公开章节或玩法。"].exists)
+        tabs.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts["暂无玩法安排"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["templateAuthor.adopt"].exists)
     }
     func testLoadingCanBeInvalidatedBeforeCompletion() {

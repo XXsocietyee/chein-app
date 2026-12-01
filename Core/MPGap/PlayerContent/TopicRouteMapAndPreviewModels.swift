@@ -79,7 +79,9 @@ public struct TopicTemplatePreviewData: Equatable, Sendable {
 
     static func durationCopy(_ seconds: Int) -> TopicTemplatePreviewCopy {
         let minutes = Int((Double(max(0, seconds)) / 60.0).rounded())
-        if minutes < 60 { return TopicTemplatePreviewCopy(key: "topic.template.preview.minutes", arguments: [String(max(0, minutes))]) }
+        // MP `fmtSec` returns '' under half a minute, so the card has no footer (never 「0 分钟」).
+        guard minutes > 0 else { return TopicTemplatePreviewCopy(key: "") }
+        if minutes < 60 { return TopicTemplatePreviewCopy(key: "topic.template.preview.minutes", arguments: [String(minutes)]) }
         let hours = minutes / 60
         let rem = minutes % 60
         if rem > 0 { return TopicTemplatePreviewCopy(key: "topic.template.preview.hoursMinutes", arguments: [String(hours), String(rem)]) }
@@ -95,7 +97,8 @@ public struct TopicTemplatePreviewData: Equatable, Sendable {
         let name = data["name"].text ?? ""
         let coverURL = data["imgUrl"].text
         let desc = data["description"].text ?? data["intro"].text
-        let productType = data["productType"].tolerantInteger ?? 1
+        // MP `Number(info.productType) === 1`: a missing type is the multi-game checklist, not city orienteering.
+        let productType = data["productType"].tolerantInteger ?? 0
         let totalTime = data["totalTime"].tolerantInteger ?? 0
         let totalDur = formatSeconds(totalTime)
         let finishMedalName = data["finishMedalName"].text
@@ -170,7 +173,7 @@ public struct TopicTemplatePreviewData: Equatable, Sendable {
                 .filter { !$0.isEmpty }
             if !chapterNames.isEmpty {
                 checks.append(chapterNames.joined(separator: " / "))
-                checkCopies.append(TopicTemplatePreviewCopy(key: "topic.template.preview.chapterNames", arguments: chapterNames))
+                checkCopies.append(TopicTemplatePreviewCopy(key: "topic.template.preview.chapterNames", arguments: [chapterNames.joined(separator: " / ")]))
             }
             checks.append("\(gameCards.count) 个小玩法")
             checkCopies.append(TopicTemplatePreviewCopy(key: "topic.template.preview.miniGames", arguments: [String(gameCards.count)]))

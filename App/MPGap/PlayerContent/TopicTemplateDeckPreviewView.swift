@@ -189,11 +189,8 @@ public struct TopicTemplateDeckPreviewView: View {
             Text(card.title)
                 .font(.headline)
 
-            if card.steps.isEmpty {
-                Text("topicPreview.cardBackEmpty")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
+            // MP topic-preview buildDeck: a game card has no steps and its back shows nothing more.
+            if !card.steps.isEmpty {
                 ForEach(Array(card.steps.enumerated()), id: \.offset) { idx, step in
                     HStack(alignment: .top, spacing: CYSpacing.xs) {
                         Text(step == "…" ? "" : "\(idx + 1).")
