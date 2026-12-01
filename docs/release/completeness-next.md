@@ -86,6 +86,8 @@ How to close a row: as in `completeness-missing.md`. Land the change, re-run the
 
 ## CL-01
 
+> G4-closeout (2026-11-30, `f2dec317e`): all 22 rows DONE and re-verified; see `docs/parity-g4/closeout.md`.
+
 **OPT close-out: ALREADY-DONE citation tests and DROP absence checks** — 22 rows.
 
 - Native files to touch: new Tests/CoreTests/OPTTriageClosureTests.swift (one test per id, each asserting the evidence named below still exists), plus absence-check greps written into the matrix rows
@@ -95,32 +97,34 @@ How to close a row: as in `completeness-missing.md`. Land the change, re-run the
 
 | row | status | what is open |
 |---|---|---|
-| `OWN-OPT-001` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `completeness-matrix.md` §Sources read pins the SHAs and TEST 8120. |
-| `OWN-OPT-003` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `SUPPLEMENT.md` §Refresh 3 NX-01 table. |
-| `OWN-OPT-070` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `Tests/CoreTests/ContentContractV1Tests.swift:282`, `Core/PlayExperienceService.swift:366`. |
-| `OWN-OPT-071` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `App/ReviewedAreaSwitch.swift:78`, `Core/ChinaReviewedRouteCapability.swift:2413`. |
-| `OWN-OPT-012` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `/api/registration/cancel-refund` in `Core/OrderLifecycleCoordinator.swift`. |
-| `OWN-OPT-013` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `App/MerchantSettlementProgressView.swift:51`, `App/MerchantBusinessViews.swift:295`. |
-| `OWN-OPT-061` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `App/MerchantHomeView.swift:216`, `App/MerchantPredictionInboxView.swift:165`. |
-| `OWN-OPT-020` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `App/AppCompositionRoot.swift:2574` (`/api/v1/community`). |
-| `OWN-OPT-021` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `Core/SquareGovernanceService.swift:87,92`. |
-| `OWN-OPT-030` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `App/ProjectEditView.swift:269`. |
-| `OWN-OPT-031` | MISSING | ALREADY-DONE. Add a citation test. Evidence: fabu page DONE; ending is server-only (WP-10 `OWN-D-04`). |
-| `OWN-OPT-033` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `App/WalletCommerceViews.swift:71`, `OWN-十六-09` DONE. |
-| `OWN-OPT-040` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `Core/PlayExperienceService.swift:303,385-409`, `Core/PlayExperienceCoordinator.swift`. |
-| `OWN-OPT-041` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `Core/PlayExperienceService.swift:19-25`. |
-| `OWN-OPT-051` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `App/OfficialOrganizerConsoleView.swift:3`, `App/OfficialEventDetailView.swift:68`. |
-| `OWN-OPT-053` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `App/ClubOpsNotifySections.swift:3`, `App/OfficialPrivateViews.swift:20`. |
-| `OWN-OPT-080` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `Core/PublishingAuxiliaryService.swift:33`. The no-mock test is WP-10 D-08.a. |
-| `OWN-OPT-081` | MISSING | ALREADY-DONE. Add a citation test. Evidence: `Core/NPCChatLogDeletion.swift:20`, `Core/NPCChatData.swift:55`. |
-| `OWN-OPT-002` | MISSING | DROP. Close as not native: the 509-lead review is backend and mini-program triage. Native register: `docs/release/cb70-gap-register.md`. |
-| `OWN-OPT-011` | MISSING | DROP. Absence check: `grep -rnE '"/?api/cart/(add|settlement|submit)' App Core` finds no live call site outside the refusal list (`Core/WalletCommerceSafety.swift:323`). The mini-program has no `/api/cart`. |
-| `OWN-OPT-023` | MISSING | DROP. Content-chain migration is backend work. WP-10 `OWN-D-03.b` is the client guard. |
-| `OWN-OPT-050` | MISSING | DROP. Same absence check as WP-10 `OWN-D-02`. |
+| `OWN-OPT-001` | DONE | ALREADY-DONE. Add a citation test. Evidence: `completeness-matrix.md` §Sources read pins the SHAs and TEST 8120. |
+| `OWN-OPT-003` | DONE | ALREADY-DONE. Add a citation test. Evidence: `SUPPLEMENT.md` §Refresh 3 NX-01 table. |
+| `OWN-OPT-070` | DONE | ALREADY-DONE. Add a citation test. Evidence: `Tests/CoreTests/ContentContractV1Tests.swift:282`, `Core/PlayExperienceService.swift:366`. |
+| `OWN-OPT-071` | DONE | ALREADY-DONE. Add a citation test. Evidence: `App/ReviewedAreaSwitch.swift:78`, `Core/ChinaReviewedRouteCapability.swift:2413`. |
+| `OWN-OPT-012` | DONE | ALREADY-DONE. Add a citation test. Evidence: `/api/registration/cancel-refund` in `Core/OrderLifecycleCoordinator.swift`. |
+| `OWN-OPT-013` | DONE | ALREADY-DONE. Add a citation test. Evidence: `App/MerchantSettlementProgressView.swift:51`, `App/MerchantBusinessViews.swift:295`. |
+| `OWN-OPT-061` | DONE | ALREADY-DONE. Add a citation test. Evidence: `App/MerchantHomeView.swift:216`, `App/MerchantPredictionInboxView.swift:165`. |
+| `OWN-OPT-020` | DONE | ALREADY-DONE. Add a citation test. Evidence: `App/AppCompositionRoot.swift:2574` (`/api/v1/community`). |
+| `OWN-OPT-021` | DONE | ALREADY-DONE. Add a citation test. Evidence: `Core/SquareGovernanceService.swift:87,92`. |
+| `OWN-OPT-030` | DONE | ALREADY-DONE. Add a citation test. Evidence: `App/ProjectEditView.swift:269`. |
+| `OWN-OPT-031` | DONE | ALREADY-DONE. Add a citation test. Evidence: fabu page DONE; ending is server-only (WP-10 `OWN-D-04`). |
+| `OWN-OPT-033` | DONE | ALREADY-DONE. Add a citation test. Evidence: `App/WalletCommerceViews.swift:71`, `OWN-十六-09` DONE. |
+| `OWN-OPT-040` | DONE | ALREADY-DONE. Add a citation test. Evidence: `Core/PlayExperienceService.swift:303,385-409`, `Core/PlayExperienceCoordinator.swift`. |
+| `OWN-OPT-041` | DONE | ALREADY-DONE. Add a citation test. Evidence: `Core/PlayExperienceService.swift:19-25`. |
+| `OWN-OPT-051` | DONE | ALREADY-DONE. Add a citation test. Evidence: `App/OfficialOrganizerConsoleView.swift:3`, `App/OfficialEventDetailView.swift:68`. |
+| `OWN-OPT-053` | DONE | ALREADY-DONE. Add a citation test. Evidence: `App/ClubOpsNotifySections.swift:3`, `App/OfficialPrivateViews.swift:20`. |
+| `OWN-OPT-080` | DONE | ALREADY-DONE. Add a citation test. Evidence: `Core/PublishingAuxiliaryService.swift:33`. The no-mock test is WP-10 D-08.a. |
+| `OWN-OPT-081` | DONE | ALREADY-DONE. Add a citation test. Evidence: `Core/NPCChatLogDeletion.swift:20`, `Core/NPCChatData.swift:55`. |
+| `OWN-OPT-002` | DONE | DROP. Close as not native: the 509-lead review is backend and mini-program triage. Native register: `docs/release/cb70-gap-register.md`. |
+| `OWN-OPT-011` | DONE | DROP. Absence check: `grep -rnE '"/?api/cart/(add|settlement|submit)' App Core` finds no live call site outside the refusal list (`Core/WalletCommerceSafety.swift:323`). The mini-program has no `/api/cart`. |
+| `OWN-OPT-023` | DONE | DROP. Content-chain migration is backend work. WP-10 `OWN-D-03.b` is the client guard. |
+| `OWN-OPT-050` | DONE | DROP. Same absence check as WP-10 `OWN-D-02`. |
 
 `OWN-OPT-052` (DROP) closes with WP-11 `OWN-D-07.f`, so it is not repeated here.
 
 ## CL-02
+
+> G4-closeout (2026-11-30, `f2dec317e`): all 16 rows DONE and re-verified; roll-ups satisfied under CL-02.R; see `docs/parity-g4/closeout.md`.
 
 **Condition packages, D-09 and roll-ups close-out** — 16 rows.
 
@@ -131,21 +135,21 @@ How to close a row: as in `completeness-missing.md`. Land the change, re-run the
 
 | row | status | what is open |
 |---|---|---|
-| `OWN-D-09` | MISSING | Citation test. Native scope = mini-program `app.json` minus WeChat-only. Flutter is absent (EXT-10 is already DONE by absence). |
-| `OWN-EXT-01` | MISSING | DROP. Absence check: no role-room or host-transfer type (`grep -rnE 'RoleRoom|HostTransfer|hostAuthority' App Core` = 0). Evidence: `mp:pages/publish/temp/r5-editor.js:7`. |
-| `OWN-EXT-02` | MISSING | DROP. Absence check: no offline map tile store (`grep -rnE 'MKTileOverlay|offlineMap|OfflineMapPack' App Core` = 0). |
-| `OWN-EXT-03` | MISSING | DROP. Absence check: no stored value or member card (`grep -rnE 'storedValue|StoredValue|储值' App Core` = 0). Evidence: `mp:utils/discover-store-card.js:4`. |
-| `OWN-EXT-04` | MISSING | Keep the single-buyer gift (ALREADY-DONE: `App/PassMarketViews.swift:151`), with a citation test. Crowdfunding is dropped: `grep -rnE 'crowdfund|众筹' App Core` = 0. |
-| `OWN-EXT-05` | MISSING | Keep the signed referral token (ALREADY-DONE: `Core/JourneyLoopSource.swift:518`), with a citation test. No multi-level distribution, and attribution is never read from a query parameter. |
-| `OWN-EXT-06` | MISSING | Keep the pass library, pricing and author revenue (ALREADY-DONE: `App/PassMembershipViews.swift:64`, `App/PublisherLifecycleViews.swift:24`), with a citation test. Derivative licensing is dropped. Workshop paid install stays in WP-05. |
-| `OWN-EXT-07` | MISSING | DROP. Closes with WP-10 `OWN-D-08.c`. |
-| `OWN-EXT-08` | MISSING | DROP. Absence check: no embedded script engine (`grep -rnE 'JSContext|WKWebView.*engine|import JavaScriptCore' App Core` = 0 outside legal and web pages). |
-| `OWN-EXT-09` | MISSING | DROP. Absence check: no point expiry (`grep -rnE 'pointsExpire|expiringPoints|积分.*过期' App Core` = 0). |
-| `OWN-EXT-11` | MISSING | DROP. Absence check: no external API client or CRDT (`grep -rnE 'CRDT|Automerge|openapi/' App Core` = 0). |
-| `OWN-22.1` | MISSING | Roll-up. Closes when WP-07 (十六, 十七), WP-08 (十八, 20.1, 20.2) and WP-09 (21.1, 21.2) close, under CL-02.R. |
-| `OWN-22.2` | MISSING | Roll-up of 22.1. |
-| `OWN-十三` | MISSING | Roll-up. Closes when WP-09 (十三-02, -03), WP-07 (-08, -09) and WP-08 (-10, -11) close, under CL-02.R. |
-| `OWN-十一` | MISSING | Roll-up of 十三. |
-| `OWN-十四` | MISSING | Roll-up of 十三. |
+| `OWN-D-09` | DONE | Citation test. Native scope = mini-program `app.json` minus WeChat-only. Flutter is absent (EXT-10 is already DONE by absence). |
+| `OWN-EXT-01` | DONE | DROP. Absence check: no role-room or host-transfer type (`grep -rnE 'RoleRoom|HostTransfer|hostAuthority' App Core` = 0). Evidence: `mp:pages/publish/temp/r5-editor.js:7`. |
+| `OWN-EXT-02` | DONE | DROP. Absence check: no offline map tile store (`grep -rnE 'MKTileOverlay|offlineMap|OfflineMapPack' App Core` = 0). |
+| `OWN-EXT-03` | DONE | DROP. Absence check: no stored value or member card (`grep -rnE 'storedValue|StoredValue|储值' App Core` = 0). Evidence: `mp:utils/discover-store-card.js:4`. |
+| `OWN-EXT-04` | DONE | Keep the single-buyer gift (ALREADY-DONE: `App/PassMarketViews.swift:151`), with a citation test. Crowdfunding is dropped: `grep -rnE 'crowdfund|众筹' App Core` = 0. |
+| `OWN-EXT-05` | DONE | Keep the signed referral token (ALREADY-DONE: `Core/JourneyLoopSource.swift:518`), with a citation test. No multi-level distribution, and attribution is never read from a query parameter. |
+| `OWN-EXT-06` | DONE | Keep the pass library, pricing and author revenue (ALREADY-DONE: `App/PassMembershipViews.swift:64`, `App/PublisherLifecycleViews.swift:24`), with a citation test. Derivative licensing is dropped. Workshop paid install stays in WP-05. |
+| `OWN-EXT-07` | DONE | DROP. Closes with WP-10 `OWN-D-08.c`. |
+| `OWN-EXT-08` | DONE | DROP. Absence check: no embedded script engine (`grep -rnE 'JSContext|WKWebView.*engine|import JavaScriptCore' App Core` = 0 outside legal and web pages). |
+| `OWN-EXT-09` | DONE | DROP. Absence check: no point expiry (`grep -rnE 'pointsExpire|expiringPoints|积分.*过期' App Core` = 0). |
+| `OWN-EXT-11` | DONE | DROP. Absence check: no external API client or CRDT (`grep -rnE 'CRDT|Automerge|openapi/' App Core` = 0). |
+| `OWN-22.1` | DONE | Roll-up. Closes when WP-07 (十六, 十七), WP-08 (十八, 20.1, 20.2) and WP-09 (21.1, 21.2) close, under CL-02.R. |
+| `OWN-22.2` | DONE | Roll-up of 22.1. |
+| `OWN-十三` | DONE | Roll-up. Closes when WP-09 (十三-02, -03), WP-07 (-08, -09) and WP-08 (-10, -11) close, under CL-02.R. |
+| `OWN-十一` | DONE | Roll-up of 十三. |
+| `OWN-十四` | DONE | Roll-up of 十三. |
 
 **CL-02.R (evaluator rule, PROPOSED).** For roll-ups, a child that is `IN-PROGRESS (production off)` counts as satisfied. That status means the call site and the route exist, and only `forcedOff` / `ReleaseMoneyWriteSwitch` keeps them off on purpose. A child that is `screen/code on …, not finished` does not count. Without this rule, 22.1 and 十三 can never close while 十六-12 (host tip) and 十六-13 (OTA code) stay off in production on purpose.

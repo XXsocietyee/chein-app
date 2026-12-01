@@ -2,6 +2,18 @@
 
 Source: `completeness-matrix.md` refresh 2 (app `e3264af9f`, backend hengyin `067da9748`). 169 rows are open: 135 MISSING and 34 IN-PROGRESS. Each open row is in exactly one package below. WP packages are sized for one native worker; NX packages need an owner or hengyin decision before any native work.
 
+> **Refresh (G4-closeout, 2026-11-30, `parity/g4-closeout` from `ui/combined-r7` `f2dec317e`).** The tables below are the refresh 2 snapshot and are kept for history.
+> Re-measured against `completeness-matrix.csv` on the current tree: of the 169 rows listed here, **165 are DONE** and **4 are still open**:
+>
+> | row | current status |
+> |---|---|
+> | `PAGE-pages/club/payout-receiver/index` | IN-PROGRESS |
+> | `API-/api/club/personal-receiver/bind` | IN-PROGRESS |
+> | `PAGE-pages/play/index` | IN-PROGRESS |
+> | `API-/api/merchant/share-code` | IN-PROGRESS |
+>
+> Every CL-01 (22) and CL-02 (16) row, including the five WP-R roll-ups, is DONE (see `docs/parity-g4/closeout.md`). The whole matrix now counts **1789 DONE, 512 IN-PROGRESS, 477 MISSING (2778 rows)**; the open rows are almost all pop-ups (`POP-*`, 580) and API-smoke rows (`SMOKE-*`, 387), packaged in `completeness-remaining-2.md`.
+
 | package | rows | MISSING | IN-PROGRESS | native worker |
 |---|---|---|---|---|
 | [WP-01](#wp-01) Payout receivers and club settlement (money, gated) | 10 | 9 | 1 | yes |
