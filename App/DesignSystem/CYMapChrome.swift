@@ -670,7 +670,7 @@ struct CYPhotoPinCallout<Meta: View>: View {
             .overlay(alignment: .bottom) { card }
             .animation(CYMotion.resolve(CYMotion.moment, reduceMotion: reduceMotion), value: selected)
             // Motion spec 6.5: a selection tick when the pin is picked.
-            .sensoryFeedback(.selection, trigger: selected) { _, picked in picked }
+            .cyHaptic(.selection, trigger: selected, where: CYHapticTransition.turnedOn)
             .zIndex(selected ? 1 : 0)
     }
 

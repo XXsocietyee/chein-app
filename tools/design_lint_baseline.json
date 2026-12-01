@@ -1,6 +1,6 @@
 {
   "note": "G11 design-system lint baseline: violations per file on this tree. Only lower it (python3 tools/check_design_lint.py --update). Target: empty.",
-  "totals": {"system button style": 1902, "custom button style": 4, "light background": 16, "button size": 6, "raw material": 66, "footer bar": 10, "option sheet": 11},
+  "totals": {"system button style": 1872, "custom button style": 4, "light background": 16, "button size": 6, "raw material": 66, "footer bar": 10, "option sheet": 11},
   "files": {
     "App/AICreationHubView.swift": {"system button style": 2},
     "App/AIGuide/AIGuideSheet.swift": {"system button style": 1},
@@ -383,7 +383,6 @@
     "App/PlayKitScreen.swift": {"system button style": 2},
     "App/PlayKitSpatialRevealView.swift": {"raw material": 1},
     "App/PlayOpeningCompletionSection.swift": {"system button style": 2},
-    "App/PlayPlayerAndCircleViews.swift": {"system button style": 2},
     "App/PlayPreferenceOriginalSummaryContent.swift": {"light background": 1},
     "App/PlayPreferenceViews.swift": {"option sheet": 1, "system button style": 1},
     "App/PlayRewardBadgeViews.swift": {"system button style": 2},
@@ -453,7 +452,6 @@
     "App/RewardCouponSelector.swift": {"system button style": 1},
     "App/SearchMapCanvas.swift": {"raw material": 2},
     "App/SearchMapComponents.swift": {"system button style": 2},
-    "App/SearchMapExplorerView.swift": {"system button style": 20},
     "App/SearchMapFixtureSupport.swift": {"system button style": 1},
     "App/SearchMapOfflineBanner.swift": {"system button style": 1},
     "App/SearchMapResultsCapsule.swift": {"system button style": 5},
@@ -528,7 +526,7 @@
     "App/TopicXcxSections.swift": {"system button style": 10},
     "App/TopicXcxThemeBadge.swift": {"system button style": 1},
     "App/UsageConsentGateView.swift": {"system button style": 4},
-    "App/VerificationCodeView.swift": {"light background": 1, "system button style": 8},
+    "App/VerificationCodeView.swift": {"light background": 1},
     "App/VideoBountyView.swift": {"system button style": 3},
     "App/WalkingNavigationView.swift": {"light background": 1, "raw material": 1, "system button style": 1},
     "App/WalletCommerceViews.swift": {"system button style": 9},

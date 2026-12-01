@@ -47,7 +47,7 @@ extension EnvironmentValues {
                 if model.target.kind == .ticket, model.readback != nil {
                     // N-RCODE (r10): system buttons (MP subpackageRoam/citynode-code uses plain wx buttons).
                     Button("verificationCode.checkOrder") { run { await model.checkOrder() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .disabled(model.checkingOrder || model.phase == .loading)
                         .accessibilityIdentifier("verificationCode.checkOrder")
                     if model.checkingOrder { ProgressView() }
@@ -98,9 +98,10 @@ extension EnvironmentValues {
                     ForEach(1...model.seatCount, id: \.self) { seat in Text("ticketSeat.number \(seat)").tag(seat) }
                 }
                 .pickerStyle(.menu)
+                .sensoryFeedback(.selection, trigger: pickedSeat)
                 .accessibilityIdentifier("ticketSeat.picker")
                 Button("ticketSeat.confirm") { let seat = pickedSeat; run { await model.chooseSeat(seat) } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("ticketSeat.confirm")
             }
             .onAppear { pickedSeat = min(max(1, pickedSeat), model.seatCount) }
@@ -116,19 +117,20 @@ extension EnvironmentValues {
                         .accessibilityIdentifier("ticketSeat.verified")
                 }
                 Button("ticketSeat.change") { model.changeSeat() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("ticketSeat.change")
             }
             if model.target.kind == .cityVoucher, autoIssue {
                 // Source citynode-code: 「Ns 后自动刷新」 right under the code, then 出示给商家扫码领券; the code refreshes itself.
                 Text("roamSub.w208.voucher.countdown \(model.remainingSeconds)").monospacedDigit()
+                    .contentTransition(.numericText(value: Double(model.remainingSeconds)))
                     .cyText(.meta).foregroundStyle(.secondary)
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("roamSub.w208.voucher.countdown")
                 Text("roamSub.w208.voucher.desc").cyText(.bodyCompact).foregroundStyle(.secondary).multilineTextAlignment(.center)
             } else {
                 Button("verificationCode.retry") { run { await model.present() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("verificationCode.refresh")
                 // V-02: a ticket code renews itself. The countdown stays on the city voucher only.
                 if model.target.kind != .ticket {
@@ -147,7 +149,7 @@ extension EnvironmentValues {
                     .accessibilityIdentifier("verificationCode.phase")
             } actions: { CYStateActions {
                 Button("roamSub.w208.voucher.retry") { run { await model.present() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("verificationCode.show")
             } }
         } else if model.phase == .failed, model.target.kind == .ticket {
@@ -163,7 +165,7 @@ extension EnvironmentValues {
                 }
             } actions: { CYStateActions {
                 Button("action.retry") { run { await model.present() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("verificationCode.show")
             } }
         } else {
@@ -175,12 +177,12 @@ extension EnvironmentValues {
                 .multilineTextAlignment(.center).accessibilityIdentifier("verificationCode.phase")
             if [.review, .expired, .paused, .failed, .invalid].contains(model.phase) {
                 Button(LocalizedStringKey(model.phase == .review ? "verificationCode.show" : (model.target.kind == .cityVoucher && autoIssue ? "roamSub.w208.voucher.retry" : "verificationCode.retry"))) { run { await model.present() } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("verificationCode.show")
             } else if model.phase == .login, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 // RCODE-1: MP access gate — 登录 opens the root sign-in sheet over this code (mp-states r3), 我的 tab as fallback.
                 Button("verificationCode.signIn", action: signIn)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("verificationCode.signIn")
             }
         }

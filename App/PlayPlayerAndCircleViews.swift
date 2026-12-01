@@ -566,20 +566,15 @@ import SwiftUI
                 keywordLayout {
                     ForEach(Self.shanghaiKeywords, id: \.self) { keyword in
                         let on = shanghaiDrafts[row.code] == keyword
-                        Button { shanghaiDrafts[row.code] = keyword } label: {
-                            // The chosen keyword carries a checkmark, not only the brand tint.
-                            HStack(spacing: CYSpacing.xxs) {
-                                if on { Image(systemName: "checkmark").accessibilityHidden(true) }
-                                G1TJ.text(LocalizedStringKey("g1tj.circle.keyword." + keyword))
-                            }
+                        let word = G1TJ.string(String.LocalizationValue("g1tj.circle.keyword." + keyword), locale: locale)
+                        CYChip(verbatim: word, systemImage: on ? "checkmark.circle.fill" : "tag", isSelected: on) {
+                            shanghaiDrafts[row.code] = keyword
                         }
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                        .tint(on ? CYColor.brand : Color.secondary)
-                        .accessibilityLabel(G1TJ.text("g1tj.circle.keywordFor \(row.name) \(G1TJ.string(String.LocalizationValue("g1tj.circle.keyword." + keyword), locale: locale))"))
-                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .accessibilityLabel(G1TJ.text("g1tj.circle.keywordFor \(row.name) \(word)"))
                         .accessibilityIdentifier("playx.circle.keyword." + row.code + "." + keyword)
                     }
                 }
+                .sensoryFeedback(.selection, trigger: shanghaiDrafts[row.code])
             }
         }
         Button("playx.circle.saveKeywords") {
