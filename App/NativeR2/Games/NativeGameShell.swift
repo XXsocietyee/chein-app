@@ -646,6 +646,51 @@ enum NativeGameVerdictLine {
         case .typeIn: return appLocalized("playkit.verdict.typeInExact", locale: .current)
         // playkit-ballshake/index.js:340
         case .ballShake: return appLocalized("playkit.verdict.ballShakeFull", locale: .current)
+        // G8 sensor: playkit-compass/index.js:368 `对准了，保持了 ' + _holdTotal() + ' 秒`
+        case .compass:
+            let hold = segment["holdSeconds"].double.flatMap { $0 > 0 && $0.isFinite ? $0 : nil } ?? 3
+            return appLocalized("playkit.compass.win \(sensorNumber(hold))", locale: .current)
+        // playkit-quiethold/index.js:249 `安静地撑过了 ' + _total() + ' 秒`
+        case .quietHold:
+            let seconds = segment["seconds"].double.flatMap { $0 > 0 && $0.isFinite ? $0 : nil } ?? 15
+            return appLocalized("playkit.quiet.win \(sensorNumber(seconds))", locale: .current)
+        // playkit-shout/index.js:217 `连续喊满 ' + _total() + ' 秒`
+        case .shout:
+            let seconds = segment["seconds"].double.flatMap { $0 > 0 && $0.isFinite ? $0 : nil } ?? 5
+            return appLocalized("playkit.shout.goal \(sensorNumber(seconds))", locale: .current)
+        // playkit-reaction/index.js:160 `最快 ' + best + ' 毫秒` (server `bestMs`)
+        case .reaction:
+            guard let best = segment["bestMs"].integer, best > 0 else { return nil }
+            return appLocalized("playkit.verdict.reactionBest \(best)", locale: .current)
+        // playkit-stopwatch/index.js:185 `tierLabel · detail`; the server keeps |diff| only (`lastDiffMs`), so the
+        // early / late word cannot be rebuilt: the tier, plus 正好命中 on an exact stop.
+        case .stopwatch:
+            guard segment["passed"].bool == true, let diff = segment["lastDiffMs"].integer, diff >= 0 else { return nil }
+            let tolerance = Double(segment["toleranceMs"].integer ?? 0) / 1000, seconds = Double(diff) / 1000
+            let tier = appLocalized(seconds <= min(0.05, tolerance / 2) ? "playkit.stopwatch.tier.fine" : "playkit.stopwatch.tier.ok", locale: .current)
+            return diff == 0 ? tier + " · " + appLocalized("playkit.stopwatch.exact", locale: .current) : tier
+        // playkit-walk/index.js:119 `走到了 ' + stepsText + ' 步`
+        case .steps:
+            guard let steps = segment["todaySteps"].integer, steps > 0 else { return nil }
+            return appLocalized("playkit.walk.win \(steps.formatted())", locale: .current)
+        // playkit-qa/index.js:662 `stage.win(feedback)` — the server's reply for the right answer (hand mark stripped).
+        case .qa:
+            guard segment["passed"].bool == true,
+                  let reply = PlayKitHandMark.strip(segment["lastFeedback"].text)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !reply.isEmpty else { return nil }
+            return reply
+        // playkit-estimate/index.js:148 `stage.win(result.detail || result.head)` on a HIT.
+        case .estimate:
+            guard segment["submitted"].bool == true, segment["tier"].text == "HIT" else { return nil }
+            let unit = segment["unit"].text
+            if let guess = segment["guess"].double, let answer = segment["answer"].double, guess.isFinite, answer.isFinite {
+                let answerText = PlayGameNumber.text(answer, unit: unit)
+                if guess == answer { return appLocalized("playkit.estimate.detail.exact \(answerText)", locale: .current) }
+                let difference = abs(guess - answer)
+                return appLocalized("playkit.estimate.detail.diff \(PlayGameNumber.text(guess, unit: unit)) \(answerText) \(PlayGameNumber.text(difference, unit: unit))",
+                                    locale: .current)
+            }
+            return appLocalized("playkit.estimate.result.hit", locale: .current)
         default: return nil
         }
     }

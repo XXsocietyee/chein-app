@@ -157,7 +157,10 @@ import SwiftUI
                 Text(verbatim: stopwatchEyebrow).accessibilityIdentifier("nativeGames.stopwatch.eyebrow")
             } else if kind == .typeIn {
                 // MP playkit-typein `g-kicker`: the node title, default 打出这行字.
-                Text(verbatim: typeInKicker).accessibilityIdentifier("nativeGames.type.kicker")
+                // G8: a node title is already the shell heading; only the default kicker is drawn here (no double title).
+                if (segment["title"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty {
+                    Text(verbatim: typeInKicker).accessibilityIdentifier("nativeGames.type.kicker")
+                }
             } else if kind == .reaction {
                 // MP playkit-reaction `rx__k`: server `kicker`, default 变绿就点.
                 Text(verbatim: reactionKicker).accessibilityIdentifier("nativeGames.reaction.kicker")
@@ -217,12 +220,9 @@ import SwiftUI
                     .focused($typingFocused)
                     .disabled(timing.phase != .running || !enabled)
                     .onChange(of: input) { _, value in if value.count > 4096 { input = String(value.prefix(4096)) }; onDirty() }
+                    // G8: MP `ti__input` aria 照着上面那行打一遍; MP typein has no 怎么填 entry and no case line.
+                    .accessibilityLabel(Text("playkit.type.terminal.inputA11y"))
                     .accessibilityIdentifier("playkit.type.field")
-                if let howTo = segment["howTo"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !howTo.isEmpty {
-                    PlayKitHowToButton(text: howTo, identifier: "playkit.type.howTo")
-                }
-            } footer: {
-                Text(segment["caseSensitive"].bool == true ? "playkit.type.caseSensitive" : "playkit.type.caseInsensitive")
             }
         }
         Section {
