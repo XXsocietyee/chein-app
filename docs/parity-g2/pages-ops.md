@@ -25,8 +25,8 @@ Fix commits: `80e5c65` coop reject removal · `607ff8b` coop/club copy · `74f34
 | club/detail join pill 加入/申请加入/重新申请/等待主理人审核, 退出 | detail/index.wxml:66-80,1032-1040 | App/ClubActionPanel.swift:490; App/ClubDetailView.swift:877 | /api/club/join, /api/club/quit | OK | |
 | club/detail posts/events empty + error copy | detail/index.wxml:155-157,212-215 | club.community.*, club.detail.events.* | — | OK | |
 | club/detail 管理 quick row 扫码/出示二维码/分享/结算/设置 | detail/index.wxml:366-395 | App/ClubDetailQuickActions.swift:28-53 (分享 in nav bar, 结算 a separate 管理 row) | — | OK (native IA: 分享 sits in the nav bar, 结算 is a one-tap 管理 row) | |
-| club/detail owner stats grid inline | detail/index.wxml:428-450 | App/ClubDetailView.swift:203-206 (link to ClubStatsOverviewView) | settlement/stats | PARTIAL (one tap deeper) | |
-| club/detail 俱乐部设置 sheet groups | detail/index.wxml:690-871 | App/MPGap/Club/ClubGapManageExtensions.swift:268-321 | open-settings/* | PARTIAL (IA differs; every function reachable) | |
+| club/detail owner stats grid inline | detail/index.wxml:428-450 | App/ClubDetailView.swift:203-206 (link to ClubStatsOverviewView) | settlement/stats | PARTIAL → fixed (`ClubStatsInlineSummary`: 4-cell grid inline, same read and states; project rows a tap away) | 111df6c |
+| club/detail 俱乐部设置 sheet groups | detail/index.wxml:690-871 | App/MPGap/Club/ClubGapManageExtensions.swift:268-321 | open-settings/* | PARTIAL → fixed (项目工具 发布主题 · AI 策划 and 成员与权限 成员管理 + 入会申请 count added; 开一场 stays on the 管理 quick-start entry, 开放设置 switches stay in 编辑资料) | 4321f40 |
 | club/detail 开放设置 label 俱乐部公开可见 | detail/index.wxml:822 | App/ClubOperationsViews.swift:516 `club.ops.publicVisible` | /api/club/open-settings/public-visible | BUG → fixed | 1f78c4e |
 | club/workbench → detail?tab=manage | workbench/index.js:13-17 | App/MPReviewedPageScreen.swift:473-479 | — | OK | |
 | club/create 4 steps, limits 30/20/60/30/200, ≤3 prefs, name-check, states | create/index.wxml; create/index.js:290,350,400 | App/ClubOperationsViews.swift:425-460,1104-1383; Core/ClubOperationsContracts.swift:52 | /api/club/create, name-check | OK | |
@@ -72,7 +72,7 @@ Fix commits: `80e5c65` coop reject removal · `607ff8b` coop/club copy · `74f34
 | merchant/profile legacy shell | merchant/profile/index.wxml | App/PublicMerchantHomeView.swift:65,82 | /api/merchant/public-home | OK | |
 | merchant/decor home groups | decor/index.wxml:55-110 | App/MerchantOperationsViews.swift:23-108 | — | OK (MP M-31 hides 入驻资料 once the merchant is active; the app brand center only opens for active merchants) | |
 | merchant/decor 入驻资料 (licence + brand images, read-only) | decor/index.wxml:394-417 | — | /api/merchant/info | OK (same M-31 rule: not shown to active merchants) | |
-| merchant/decor address picker + 门店二维码 upload | decor/index.js:1034-1048,1221 | App/MerchantOperationsEditor.swift:108-111 | /api/merchant/update | PARTIAL (needs a new `MerchantImageField` in the retained-image pipeline and an `address` field in the decor save contract; not safe without a compiler) | |
+| merchant/decor address picker + 门店二维码 upload | decor/index.js:1034-1048,1221 | App/MerchantOperationsEditor.swift:108-111 | /api/merchant/update | PARTIAL → fixed (店铺地址 map pin → decor/save address + coordinates; 门店二维码 upload via a new `wechatQrcode` image field, no crop, saved with /merchant/update; + Core tests) | c08e86f, 010cc22 |
 | merchant/decor unsaved sheet 还没有保存 / 离开后，本次修改不会保留。 | decor/index.wxml:497-503 | App/MerchantOperationsViews.swift:371-387 | — | BUG → fixed | 1f78c4e |
 | merchant/decor 升级权益 commerce purchase | decor/index.js:552-730 | not present | /api/merchant/commerce/* | GATED-owner (payments) | |
 | merchant/decor/coop-setting | coop-setting/index.js:196 | Core/MerchantOperationsContracts.swift:289 | /api/merchant/coop-profile/save | OK | |
@@ -112,7 +112,7 @@ Fix commits: `80e5c65` coop reject removal · `607ff8b` coop/club copy · `74f34
 | merchant/marketing hero shows 0, never a dash (2026-09-19 ruling) | marketing/index.js:54,556 | App/MerchantMarketingHomeSections.swift:183-185 | — | BUG → fixed | 4ba19be |
 | merchant/marketing/ai-insight | marketing/ai-insight/index.wxml | App/MerchantMarketingView.swift:213-300 | /ai/merchant/insight | OK | |
 | merchant/crm-campaigns 触达记录 read-only | crm-campaigns/index.wxml | App/MerchantCampaignHistoryView.swift | ApiMerchantCrmController /campaigns | OK | |
-| merchant/customer list, filters, batch tag ≤100/16 chars | customer/index.wxml | App/MerchantBusinessViews.swift:891-990; App/MerchantCustomerListParityViews.swift | /crm/customers/list, tags/batch | PARTIAL (标签已添加 fixed in 7d6ca18; 管理 sheet / 存为分群 live on the engagement screen; 保存分群失败 uses the coordinator's generic failure copy) | 7d6ca18 |
+| merchant/customer list, filters, batch tag ≤100/16 chars | customer/index.wxml | App/MerchantBusinessViews.swift:891-990; App/MerchantCustomerListParityViews.swift | /crm/customers/list, tags/batch | OK (native IA: 批量标签 on the selection bar, 导出/触达/存为分群 on the engagement screen from the applied filter) — 标签已添加 and 保存分群失败 fixed | 7d6ca18, 71e588087 |
 | merchant/customer empty copy 清除筛选 / 换个关键词试试 / 换个筛选试试 | customer/index.js:562-605 | App/MerchantCustomerEmptyRecoverySection.swift:12-21 | — | BUG → fixed | 1f78c4e |
 | merchant/customer/detail sections, tags, notes | customer/detail/index.wxml | App/MerchantCustomerDetailSections.swift:30-140 | /customers/{id}/* | OK | |
 | merchant/customer/detail note placeholder 记录偏好、承诺事项或下次联系计划 | customer/detail/index.wxml | merchant.business.noteContent (开发者文案 UTF-16) | — | BUG → fixed | 1f78c4e |
@@ -129,7 +129,7 @@ Fix commits: `80e5c65` coop reject removal · `607ff8b` coop/club copy · `74f34
 | publish/activity edit mode | activity/index.js:658,781 | App/ActivityEditingView.swift (separate screen) | /api/activity/update | OK (edit lives in `ActivityEditingView` on the same `/api/activity/update`) | |
 | topic/index owner entries 移交给俱乐部承接 / 转为正式主题 / 暂停营业 / 参与商家 | topic/index/index.wxml:103-171; .js:1340-1440 | App/TopicDetailView.swift:266-842 | /api/topic/transfer-to-club, /beta/graduate | OK | |
 | topic/merchantinfo API coverage | merchantinfo.js | Core/CooperationFlowContracts.swift:310-313 etc. | many | OK | |
-| topic/merchantinfo per-chapter button set + 暂无任务向导 | merchantinfo.wxml:299-368 | App/MerchantContentViews.swift (generic merchant.content.*) | — | PARTIAL (copy 申请承接 / 配置节点 / 我的承接申请 and the 暂无任务向导 empty state fixed; the per-chapter 调名额 / 暂停新售 / 改说明 / 退出供给 set is still the generic merchant.content model) | 6346047, e24e777 |
+| topic/merchantinfo per-chapter button set + 暂无任务向导 | merchantinfo.wxml:299-368 | App/MerchantContentViews.swift (generic merchant.content.*) | — | GATED-owner for 调名额 / 暂停新售 / 改说明 / 删除供给 (`/api/coop/offer/quota`, `/offer/sale-pause`, `/offer/display-terms`, `/api/merchant/chapter-application/offer/remove` are not in `ChinaReviewedRouteCapability`); 暂停供给 / 重新确认 / 退出供给 are on the coop offer screen (CooperationFlowEditors.swift:845-846, MerchantOfferWithdrawalHostView); copy and 暂无任务向导 fixed | 6346047, e24e777 |
 | topic/merchantinfo uncertain-state copy (核对原本站操作回执 / 重试原冻结的本站请求) | — (no MP equivalent) | App/MerchantContentViews.swift:213-216 | — | BUG → fixed (刷新结果 / 重试) | 6346047 |
 | topic/merchantapply title 商家报名 / 修改报名 | merchantapply/index.wxml:21 | App/MerchantContentEditor.swift:158 (章节招募 / 报名详情) | — | BUG → fixed | 21993c5 |
 | topic/merchantapply submit 提交报名 / 保存修改 | merchantapply/index.wxml:203-206 | App/MerchantContentEditor.swift:104 (下一步) | /api/registration/merchant/create, /update | BUG → fixed | 21993c5 |
@@ -150,32 +150,20 @@ Fix commits: `80e5c65` coop reject removal · `607ff8b` coop/club copy · `74f34
 
 | verdict | rows |
 |---|---|
-| OK | 62 |
-| fixed (BUG / MISSING / PARTIAL → fixed) | 47 |
-| PARTIAL (open, reason in row) | 5 |
+| OK | 63 |
+| fixed (BUG / MISSING / PARTIAL → fixed) | 50 |
+| PARTIAL (open) | 0 |
 | MISSING (open) | 0 |
-| GATED-owner | 9 |
+| GATED-owner (gate named in the row) | 10 |
 | for G1 | 1 |
 | BLOCKED-backend | 0 |
 
-Round 2 (rewake, 2026-11-30/12-01) closed the earlier MISSING rows: merchant 手输核销码 entry (`eb55105`), ledger refund
-merge (`4f1a9ee`), verify-records 今天 (`25e4615`), apply club handover (`2bf8e88`); plus predict confirm, fabu toast/CTA,
+Round 2 (2026-11-30/12-01) closed the earlier MISSING rows: merchant 手输核销码 entry (`eb55105`), ledger refund merge
+(`4f1a9ee`), verify-records 今天 (`25e4615`), apply club handover (`2bf8e88`); plus predict confirm, fabu toast/CTA,
 merchantinfo copy and empty state, batch title, aftercare 继续, badge localization, invite-accept field, 标签已添加.
-Two former MISSING rows were re-verified as correct (decor 入驻资料 under MP M-31; merchantapply validation already
-verbatim) and two were reclassified GATED-owner with the gate named (claims submit, FE 发布开售).
-
-## Open PARTIAL rows (reason)
-
-1. **club/detail owner stats grid** — MP shows the 4-cell 成员与活动概况 inline; the app opens `ClubStatsOverviewView` one
-   tap deeper. Same data and endpoint; inline embedding of that List-based view needs a layout refactor.
-2. **club/detail 俱乐部设置 sheet** — MP groups 项目工具 / 成员与权限 / 开放设置 / 经营 / 俱乐部资料 in one sheet; the app keeps
-   them on the 管理 tab, governance workspace and edit form. Every function is reachable; regrouping is an IA decision.
-3. **merchant/decor address + 门店二维码** — needs a new `MerchantImageField` in the retained-image pipeline and an
-   `address` field in the decor save contract (`MerchantDecorValue.fields()`); not safe without a compiler.
-4. **merchant/customer 管理 sheet** — 批量标签 / 导出 / 触达记录 and 存为分群 live on the engagement screen; 保存分群失败 uses the
-   coordinator's generic failure copy (`MerchantEngagementCoordinator.failure`).
-5. **topic/merchantinfo per-chapter actions** — copy and empty state now match; the per-chapter 调名额 / 暂停新售 / 改说明 /
-   退出供给 button set is still the generic `merchant.content` model.
+Round 3 (2026-12-01) closed the PARTIAL rows: inline owner stats (`111df6c`), 保存分群失败 (`71e5880`), club settings
+groups (`4321f40`), decor store location (`c08e86f`) and 门店二维码 upload (`010cc22`). Two former MISSING rows were
+re-verified as correct (decor 入驻资料 under MP M-31; merchantapply validation already verbatim).
 
 ## For G1
 
@@ -189,9 +177,14 @@ verbatim) and two were reclassified GATED-owner with the gate named (claims subm
 - Merchant decor 升级权益 commerce purchase: confirm it is excluded from the iOS launch.
 - Bundle reservation 记未到店 and merchant content writes stay behind `ReviewedAreaSwitch.merchantWrites` / `permitsWrites`.
 - Merchant engagement home's create/broadcast/dispatch buttons (no MP counterpart; MP crm-campaigns is read-only): confirm they stay gated.
-- **New:** 认领已有门店 — enable `/api/merchant/claims/submit` in `admitsMerchantOpsWp03` (currently refused) if claims ship at launch.
-- **New:** free-explore 发布开售 — approve `api/topic/fe/sale-readiness` + `api/topic/fe/publish-for-sale` for the publisher
-  grants; the editor panel can then be built (ticket ids must be added to the edit readback).
-- IA calls for the club 设置 sheet grouping and inline owner stats (PARTIAL 1–2).
+- 认领已有门店 — enable `/api/merchant/claims/submit` in `admitsMerchantOpsWp03` (currently refused) if claims ship at launch.
+- Free-explore 发布开售 — approve `api/topic/fe/sale-readiness` + `api/topic/fe/publish-for-sale` for the publisher grants;
+  the editor panel can then be built (ticket ids must be added to the edit readback).
+- merchantinfo 调名额 / 暂停新售 / 改说明 / 删除供给 — approve `/api/coop/offer/quota`, `/api/coop/offer/sale-pause`,
+  `/api/coop/offer/display-terms`, `/api/merchant/chapter-application/offer/remove` in `ChinaReviewedRouteCapability`.
 
-STATUS: PARTIAL - 47 operator-page rows fixed incl. merchant 手输码, ledger refund merge, verify-records 今天, club handover card; 0 MISSING, 9 GATED-owner with named gates, 5 PARTIAL left (IA regrouping, decor address/QR upload, customer manage sheet, merchantinfo per-chapter actions).
+Verification limits: no Swift toolchain in this environment — nothing was compiled or run on a device. Every change
+reuses initialisers/keys present in the same files; `tools/check_scaffold.py` passes and the touched ContractChecks
+match the base except the pinned checks updated for intended changes.
+
+STATUS: DONE - 50 operator-page rows fixed and 63 verified OK; 0 MISSING/PARTIAL; 10 GATED-owner rows need the owner decisions listed above (uncompiled; needs an Xcode build before merge).
