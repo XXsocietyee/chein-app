@@ -193,10 +193,14 @@ import SwiftUI
             XCTAssertFalse(selected.isCurrent);XCTAssertNil(owner.selection)
         }
     }
-    @MainActor @Observable private final class CoverProbe {
+    @MainActor @Observable fileprivate final class CoverProbe {
         var covered = false
         var rootAppearances = 0
-        var author = 991, detailAppearances = 0, detailDisappearances = 0, childAppearances = 0, readerCreations = 0
+        var author = 991
+        var detailAppearances = 0
+        var detailDisappearances = 0
+        var childAppearances = 0
+        var readerCreations = 0
     }
     @MainActor private struct RouteFixture: View {
         let owner: ProfileFavoriteNavigationOwner

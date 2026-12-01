@@ -271,7 +271,7 @@ import XCTest
         XCTAssertNil(root.workshopPaidInstallApproval(context))
         XCTAssertNil(root.bundleApprovals.read(context))
         XCTAssertNil(root.makeSession().personalLocationShareScope)
-        XCTAssertFalse(PlayerLaunch.merchantCenterEnabled && (try merchantCenterIsOnInReleaseSource()))
+        XCTAssertFalse(try PlayerLaunch.merchantCenterEnabled && merchantCenterIsOnInReleaseSource())
     }
 
     func testMerchantCenterStaysFalseOutsideDebug() throws {

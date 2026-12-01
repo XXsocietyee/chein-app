@@ -1,7 +1,7 @@
 import XCTest
 @testable import Questify
 
-final class TopicPerkCapacityTests: XCTestCase {
+@MainActor final class TopicPerkCapacityTests: XCTestCase {
     func testMissingAndUnlimitedCapacityShowNoLine() {
         XCTAssertNil(TopicDetailView.perkCapacity(nil))
         XCTAssertNil(TopicDetailView.perkCapacity(2_147_483_647))
