@@ -6,7 +6,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 
 # Exact approved checkpoint/power additions; unrelated keys still require the original fragment.
-CHECKPOINT_POWER_LOCALIZATIONS = {'walking.saved.open': {'en': 'Saved walking destination', 'zh-Hans': '已保存的步行目的地'}, 'walking.saved.retryRead': {'en': 'Retry local read', 'zh-Hans': '重试本机读取'}, 'walking.saved.restoreUnavailable': {'en': "Couldn't reopen the saved destination.", 'zh-Hans': '没能重新打开已保存的目的地。'}, 'walking.power.notice': {'en': 'Low Power Mode is on. Updates are less frequent in the background.', 'zh-Hans': '低电量模式已开启，后台更新会变少。'}, 'walking.saved.notice': {'en': 'Destination saved on this phone.', 'zh-Hans': '目的地已保存在本机。'}, 'walking.saved.remove': {'en': 'Remove saved destination', 'zh-Hans': '移除已保存目的地'}, 'walking.saved.failed': {'en': "Couldn't save the destination.", 'zh-Hans': '目的地没能保存。'}}
+CHECKPOINT_POWER_LOCALIZATIONS = {'walking.saved.open': {'en': 'Saved walking destination', 'zh-Hans': '已保存的步行目的地'}, 'walking.saved.retryRead': {'en': 'Retry local read', 'zh-Hans': '重试本机读取'}, 'walking.saved.restoreUnavailable': {'en': "Couldn't reopen the saved destination.", 'zh-Hans': '没能重新打开已保存的目的地。'}, 'walking.power.notice': {'en': 'Low Power Mode is on. Updates are less frequent in the background.', 'zh-Hans': '低电量模式已开启，后台更新会变少。'}, 'walking.saved.notice': {'en': 'Destination saved on this phone. No route or trip history is saved.', 'zh-Hans': '目的地已保存在本机，不会保存路线或行程记录。'}, 'walking.saved.remove': {'en': 'Remove saved destination', 'zh-Hans': '移除已保存目的地'}, 'walking.saved.failed': {'en': "Couldn't save the destination.", 'zh-Hans': '目的地没能保存。'}}
 
 class WalkingNavigationContracts(unittest.TestCase):
     def read(self, path): return (ROOT/path).read_text()

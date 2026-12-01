@@ -65,10 +65,10 @@ class CityNodeContractChecks(unittest.TestCase):
         used = set()
         for source in APP:
             used |= set(re.findall(r'"(merchantCityNode\.[A-Za-z0-9_.]+)"', read(source)))
-        # Four strings predate the template-handoff redesign (disabled controls + reread replace the unavailable notes);
+        # Two strings predate the template-handoff redesign (templateHint, poster.hintKeep);
         # they stay in the table unrendered, and nothing may use a key that the table lacks.
-        orphans = {'merchantCityNode.create.mapUnavailable', 'merchantCityNode.create.templateHint',
-                   'merchantCityNode.create.templateUnavailable', 'merchantCityNode.poster.hintKeep'}
+        # G4 KG-11 renders create.mapUnavailable and create.templateUnavailable again.
+        orphans = {'merchantCityNode.create.templateHint', 'merchantCityNode.poster.hintKeep'}
         self.assertEqual(used, set(table) - orphans)
         for key, entry in table.items():
             self.assertEqual(set(entry['localizations']), {'en', 'zh-Hans'}, key)
