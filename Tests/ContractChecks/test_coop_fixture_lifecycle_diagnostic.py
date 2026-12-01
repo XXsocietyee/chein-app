@@ -49,7 +49,9 @@ class CoopFixtureLifecycleDiagnosticChecks(unittest.TestCase):
         # Re-pinned for 7ccdecd2f (MP empty art on the empty state) and e79a8b061 MC8-28-4 (guest 登录 button via
         # MerchantCoopSignInState). Presentation only; owner/lifetime tokens and the three reversals above unchanged.
         # Re-pinned for i18n r1 layout: only .pickerStyle(.segmented) -> .cyAdaptiveSegmented(). Tokens above unchanged.
-        self.assertEqual('108904900463f5cb2a123b8970c93c60765d206bf6fb3e1c4eb89f84a694fc9f', hashlib.sha256(normalized.encode()).hexdigest())
+        # Re-pinned by G5-integrator 12-01 (G6-a11y owner fix): unopenable relation card combined into one VoiceOver element.
+        # Tokens above unchanged.
+        self.assertEqual('209e18a7bb2ac09bfd7c49a5c2a16784526cd7c9f7599cf3ce651422ca6c5c52', hashlib.sha256(normalized.encode()).hexdigest())
 
     def test_failure_projection_is_small_and_does_not_change_read_count_label(self):
         source = (ROOT / 'Tests/AppUITests/CoopRelationDiscoveryFlowTests.swift').read_text()

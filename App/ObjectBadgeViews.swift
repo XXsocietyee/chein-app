@@ -279,6 +279,11 @@ struct ObjectBadgeWallBadgeLabel: View {
         case .medal(let value): return value.displayCondition.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
+    /// 如何点亮 for a locked badge, 获得条件 for a lit one (each pair kept literal-adjacent for the l10n check).
+    private var conditionLabel: String {
+        badge.isLocked ? ChannelCopy.text("如何点亮", "How to unlock", locale: locale)
+            : ChannelCopy.text("获得条件", "How it was earned", locale: locale)
+    }
     private var requirement: String {
         switch badge {
         case .identity(let value): return value.unlockHint.isEmpty ? value.statement : value.unlockHint
@@ -301,6 +306,7 @@ struct ObjectBadgeWallBadgeLabel: View {
                         .accessibilityLabel(Text(verbatim: displayName))
                     Text(verbatim: displayName).font(.title2.bold())
                         .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
                     // G1-collect: MP bw-sh-rar — the category pill under the name, then the statement (bw-sh-desc).
                     Text(verbatim: categoryLabel)
                         .cyText(.meta, weight: .semibold).foregroundStyle(.secondary)
@@ -319,7 +325,7 @@ struct ObjectBadgeWallBadgeLabel: View {
                         Text(verbatim: badge.isLocked ? ChannelCopy.text("未点亮", "Not lit", locale: locale) : (obtained ?? "—"))
                     }
                     if !sheetCondition.isEmpty {
-                        LabeledContent(ChannelCopy.text(badge.isLocked ? "如何点亮" : "获得条件", badge.isLocked ? "How to unlock" : "How it was earned", locale: locale)) {
+                        LabeledContent(conditionLabel) {
                             Text(verbatim: sheetCondition).multilineTextAlignment(.trailing)
                         }
                     }
@@ -360,6 +366,12 @@ struct ObjectBadgeWallBadgeLabel: View {
         let name = parameters.name.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty || name == "徽章" ? nil : name
     }
+    /// MP aria-label "{name}，{sub}，静态预览", joined with the reader's own comma (no full-width "，" read in English).
+    private var previewSpokenLabel: String {
+        let parts = [parameters.name, parameters.subtitle].filter { !$0.isEmpty }
+            + [appLocalized("badge3d.toggle.static", locale: locale)]
+        return parts.dropFirst().reduce(parts[0]) { appJoinedPair($0, $1, locale: locale) }
+    }
     var body: some View {
         List {
             if currentScope() == expectedScope {
@@ -369,8 +381,7 @@ struct ObjectBadgeWallBadgeLabel: View {
                         .frame(height: 200).frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
                         // MP aria-label "{name}，{sub}，静态预览".
-                        .accessibilityLabel(Text(verbatim: [parameters.name, parameters.subtitle].filter { !$0.isEmpty }.joined(separator: "，") + "，")
-                            + Text("badge3d.toggle.static"))
+                        .accessibilityLabel(Text(verbatim: previewSpokenLabel))
                         .accessibilityIdentifier("objects.badge.turntable")
                     if let shownName {
                         Text(verbatim: shownName).cyText(.cardTitle, weight: .bold)

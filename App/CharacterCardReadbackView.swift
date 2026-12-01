@@ -44,9 +44,13 @@ import SwiftUI
                 CYEmptyState(systemImage: "person.text.rectangle", "characterCard.unavailable",
                              detailVerbatim: CharacterCardPageModel.unknownStat, messageIdentifier: "characterCard.unknown",
                              actionTitle: "characterCard.refresh", actionIdentifier: "characterCard.refresh") { Task { await model.load() } }
+                    // One stop: without the combine the container label also replaced the Refresh button's own name.
+                    .accessibilityElement(children: .combine)
                     .accessibilityLabel(Text("characterCard.unavailable"))
-                    .accessibilityValue(Text(verbatim: CharacterCardPageModel.unknownStat))
+                    .accessibilityValue(PageTemplateVoiceOver.spoken(optional: CharacterCardPageModel.unknownStat))
                     .accessibilityHint(Text("characterCard.refresh"))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { Task { await model.load() } }
             case .empty:
                 // A failed refresh of a card that had nothing to show keeps that card and the failure.
                 // With no failure, this is the MP missing-param state 链接已失效 · 返回 (character/index.wxml:10).

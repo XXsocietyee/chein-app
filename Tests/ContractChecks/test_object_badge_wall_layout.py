@@ -30,7 +30,9 @@ class ObjectBadgeWallLayoutContracts(unittest.TestCase):
         # parity/g1-collect: route preview = MP badge-3d static preview (徽章 title, name unless 徽章, subtitle, 静态预览);
         # its rarity / style rows (not in the MP page) are removed.
         # mp-states r3 (11-29): account-changed bare Text / CYEmptyState -> ObjectSessionChangedState with 登录 (state only).
-        self.assertEqual(hashlib.sha256(value).hexdigest(), '64b5fecbe69fde07a2503638eb02c07dd1b569961a051d27268662b0bcc2a8b5')
+        # G5-integrator 12-01 (G6-a11y owner fixes): 3D preview spoken label via appJoinedPair (no hard-coded "，"),
+        # 如何点亮/获得条件 label as literal ChannelCopy pairs (same output), badge name `.isHeader`. Accessibility/copy only.
+        self.assertEqual(hashlib.sha256(value).hexdigest(), '5d47b95054b34ccd0024a96301a76c1b946307c68c579c632c431430595369fb')
         self.assertIn('let capturedIdentity = reader.identity', self.wall)
         self.assertIn('ObjectBadgeDetailView(badge: badge, reader: reader, expectedIdentity: capturedIdentity, media: media,', self.wall)
     def test_list_wall_switch_is_not_required(self):
