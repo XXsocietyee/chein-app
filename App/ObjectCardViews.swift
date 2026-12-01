@@ -64,7 +64,8 @@ extension EnvironmentValues {
             if !reader.isAuthenticated {
                 let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
                 CYEmptyState(systemImage: "person.crop.circle", "objectCards.signIn",  // MP 登录后查看自己的册子
-                             actionTitle: signIn == nil ? nil : "auth.signIn", actionIdentifier: "objects.signIn",
+                             // G8-C: MP object-cards wxml:27 cta 去登录.
+                             actionTitle: signIn == nil ? nil : "action.goSignIn", actionIdentifier: "objects.signIn",
                              action: signIn)
             }
             else if !reader.isConfigured { CYEmptyState(systemImage: "rectangle.stack", "objects.disabled") }
