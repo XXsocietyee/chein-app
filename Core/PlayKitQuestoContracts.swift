@@ -55,8 +55,7 @@ public struct PlayKitHangmanProjection: Equatable {
     public let poolMalformed: Bool
 
     public init(segment: PlayWireValue) {
-        // MP `albumKit`: an R5 album is always titled 相册; the segment title is ignored.
-        title = r5 ? "" : (segment["title"].text ?? "")
+        title = segment["title"].text ?? ""
         slots = (segment["slots"].array ?? []).enumerated().map { offset, row in
             let kind = PlayKitHangmanSlot.Kind(rawValue: row["kind"].text ?? "") ?? .blank
             let index = row["i"].integer ?? offset
@@ -103,8 +102,7 @@ public struct PlayKitHangmanProjection: Equatable {
         }
         guard parsed.contains(where: \.isEditable) else { throw PlayExperienceError.malformed }
         if segment["length"] != .null { guard segment["length"].integer == parsed.count else { throw PlayExperienceError.malformed } }
-        // MP `albumKit`: an R5 album is always titled 相册; the segment title is ignored.
-        title = r5 ? "" : (segment["title"].text ?? "")
+        title = segment["title"].text ?? ""
         slots = parsed
         solved = segment["solved"].bool == true
         display = solved ? (segment["display"].text ?? "") : ""

@@ -159,7 +159,7 @@ final class PlayKitSensorStageTests: XCTestCase {
         var run = readyBall(goal: 100); run.beginAfterAcknowledgement()
         for index in 0...400 { run.ingest(x: -9.8, y: 9.8, timestamp: 2 + Double(index) * 0.016, randomUnit: 0.5) }
         XCTAssertGreaterThan(run.hits, 0)
-        XCTAssertLessThanOrEqual(run.hits, 401, "at most one contact per frame, even pinned in a corner"
+        XCTAssertLessThanOrEqual(run.hits, 401, "at most one contact per frame, even pinned in a corner")
     }
     func testBallGapInterruptsInsteadOfRunningWithLastTilt() {
         var run = readyBall(); run.beginAfterAcknowledgement()

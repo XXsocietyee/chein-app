@@ -42,7 +42,8 @@ public struct ClubBadgeCreateDraft: Equatable {
     public var normalizedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     public var normalizedDescription: String { description.trimmingCharacters(in: .whitespacesAndNewlines) }
     public var validation: String? {
-        if normalizedName.isEmpty { return "请填写勋章名" // MP pages/club/utils/club-badge.js:59-61 }
+        // MP pages/club/utils/club-badge.js:59-61
+        if normalizedName.isEmpty { return "请填写勋章名" }
         // Original Java writer truncates at 120 UTF-16 units; do not let a surrogate pair
         // be split even when the mini-program's scalar count would allow the input.
         if normalizedName.utf16.count > 120 { return "勋章名最多 120 个字" }

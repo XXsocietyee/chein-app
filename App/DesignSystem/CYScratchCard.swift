@@ -105,7 +105,7 @@ import SwiftUI
                                     let p1 = CYScratchProgressTracker.Point(x: from.x * scaleX, y: from.y * scaleY)
                                     let p2 = CYScratchProgressTracker.Point(x: to.x * scaleX, y: to.y * scaleY)
                                     UIKitHapticsDriver.ensureInstalled()
-                                    if tracker.stamp(from: p1, to: p2, radius: 16)  // MP `brush: 16` {
+                                    if tracker.stamp(from: p1, to: p2, radius: 16) { // MP `brush: 16`
                                         HapticsService.shared.play(.scratchReveal)
                                         onReveal(max(threshold, tracker.progress))
                                     } else {
