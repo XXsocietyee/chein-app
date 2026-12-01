@@ -607,3 +607,21 @@ enum NativeGameVerdictLine {
         }
     }
 }
+
+/// G8-kits: a kit drawn outside `NativeGameShell` (hangman's own sheet) still stands on its MP stage skin
+/// (`playkit-hangman/index.wxml:6` `skin="qadark"`) or the route look.
+private struct NativeGameStageSurface: ViewModifier {
+    let skin: NativeGameSkin.Name
+    @Environment(\.cyThemeLook) private var look
+    func body(content: Content) -> some View {
+        let palette = NativeGameSkin.resolve(skin, look: look)
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(palette.bg.swiftUIColor.ignoresSafeArea())
+            .modifier(NativeGameSkinScope(palette: palette))
+    }
+}
+
+extension View {
+    func nativeGameStageSurface(_ skin: NativeGameSkin.Name) -> some View { modifier(NativeGameStageSurface(skin: skin)) }
+}
