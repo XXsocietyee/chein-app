@@ -16,6 +16,7 @@ import SwiftUI
     @FocusState private var typingFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     init(kind: PlayKitScreenKind, segment: PlayWireValue, enabled: Bool, active: Bool, onDirty: @escaping () -> Void, requestReview: @escaping PlayKitReviewRequest, revisionIdentity: String = "", currentRevisionIdentity: (() -> String)? = nil) {
         self.kind = kind; self.segment = segment; self.enabled = enabled; self.active = active; self.onDirty = onDirty; self.requestReview = requestReview
         self.revisionIdentity = revisionIdentity; self.currentRevisionIdentity = currentRevisionIdentity
@@ -119,7 +120,7 @@ import SwiftUI
         ZStack {
             Circle().stroke(CYColor.bgRaised, lineWidth: 14)
             Circle().trim(from: 0, to: clockProgress).stroke(timing.phase == .measured ? (resultTone ?? CYColor.textPrimary) : CYColor.textPrimary, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                .rotationEffect(.degrees(-90)).animation(.linear(duration: 0.05), value: clockProgress)
+                .rotationEffect(.degrees(-90)).animation(reduceMotion ? nil : .linear(duration: 0.05), value: clockProgress)
             Text(verbatim: clockLabel).cyText(.data2XL)
                 .foregroundStyle(CYColor.textPrimary).minimumScaleFactor(0.5).lineLimit(1).padding(CYSpacing.xl)
         }

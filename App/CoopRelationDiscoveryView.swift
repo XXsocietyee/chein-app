@@ -173,6 +173,7 @@ extension EnvironmentValues {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text(verbatim: relationLabel(row)))
+                            .accessibilityValue(row.kind == .merchants ? (CoopRelationCardDetails.accessibilitySummary(row) ?? Text(verbatim: "")) : Text(verbatim: ""))
                             .accessibilityIdentifier("cooprelation.open.\(row.kind.rawValue).\(row.id)")
                         } else {
                             VStack(alignment: .leading, spacing: CYSpacing.sm) {

@@ -388,7 +388,13 @@ struct OfficialDetailFactsStrip: View {
             ForEach(facts) { fact in
                 LabeledContent {
                     VStack(alignment: .trailing, spacing: 2) {
-                        value(fact.value).monospacedDigit().foregroundStyle(.primary)
+                        if let count = fact.count {
+                            // G6-a11y: "N/M" is spoken "N of M", not "N slash M".
+                            value(fact.value).monospacedDigit().foregroundStyle(.primary)
+                                .accessibilityLabel(Text("a11y.value.ofTotal \(count.done) \(count.total)"))
+                        } else {
+                            value(fact.value).monospacedDigit().foregroundStyle(.primary)
+                        }
                         sub(fact.sub).font(.footnote).foregroundStyle(.secondary)
                     }
                 } label: {

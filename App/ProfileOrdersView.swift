@@ -405,6 +405,14 @@ private struct ProfileOrderRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var metaIconSide: CGFloat = 16
     @Environment(\.openURL) private var openURL
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+    static func spokenTimeRange(start: String?, end: String?) -> Text? {
+        guard let ends = ProfileOrderTimeRangeText.moments(start: start, end: end) else { return nil }
+        func spoken(_ moment: ProfileOrderTimeRangeText.Moment) -> String {
+            PageTemplateVoiceOver.monthDay(month: moment.month, day: moment.day)
+                + " " + String(format: "%02d:%02d", moment.hour, moment.minute)
+        }
+        return Text("official.w206.window.range.spoken \(spoken(ends.start)) \(spoken(ends.end))")
+    }
     static func mapURL(_ address: String) -> URL? {
         var parts = URLComponents(string: "https://maps.apple.com/")
         parts?.queryItems = [URLQueryItem(name: "q", value: address)]
@@ -452,6 +460,8 @@ private struct ProfileOrderRow: View {
                 // Source row shows the owner's MM.dd HH:mm range; otherwise keep the literal date.
                 if let range = ProfileOrderTimeRangeText.text(start: order.startDate, end: order.endDate) {
                     meta(Text(verbatim: range).monospacedDigit(), mp: MPAsset.FeatureIcon.dOrderIcon).accessibilityIdentifier("profile.orderRow.timeRange")
+                        // G6-a11y: "05.01 10:00 - 05.03 18:00" is spoken with month-day names ("… to …"), not as decimals.
+                        .accessibilityLabel(Self.spokenTimeRange(start: order.startDate, end: order.endDate) ?? Text(verbatim: range))
                 } else if let date = order.participateDate ?? order.startDate, !date.isEmpty {
                     meta(Text(verbatim: LocaleDisplay.civil(date, locale: locale)), mp: MPAsset.FeatureIcon.dOrderIcon)
                 }

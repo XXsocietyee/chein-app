@@ -11,6 +11,16 @@ struct CoopRelationCardDetails: View {
         case .capacity(let value): return Text("cooprelation.venue.capacity \(value)")
         }
     }
+    /// G6-a11y: the openable row is one button labelled by name / category / address, which hid these facts from
+    /// VoiceOver. This is the same hours, venue tags and suitability as one spoken value (nil when there are none).
+    static func accessibilitySummary(_ row: CoopRelationDiscoveryRow) -> Text? {
+        var parts: [Text] = []
+        if let hours = row.hours { parts.append(Text(verbatim: hours)) }
+        parts += row.venueTags.map { CoopRelationCardDetails(row: row).title($0) }
+        if let suit = row.suitText { parts.append(Text(verbatim: suit)) }
+        guard let first = parts.first else { return nil }
+        return parts.dropFirst().reduce(first) { $0 + Text(verbatim: ", ") + $1 }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let hours = row.hours {

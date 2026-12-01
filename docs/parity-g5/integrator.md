@@ -25,6 +25,26 @@ sides changing the same language value in this batch.
 | g5-kits | be35a25b8 | Branched before playkit-a / play-story landed, so it duplicated two features. **Hint charge** (`PlayHintChallenge` / `PlayHintCharge` in Core/PlayHelpLadder.swift, `NativeGameHintSheet`): kept play-story's types and sheet — MP `play-help-panel.js:210-214` reads only `target ?? targetTaps` (g5's extra `count` / `enabled:false` reading is not in the MP); kept g5's `PlayHelpRow.needsCharge` / `.charge`; removed g5's duplicate structs and `App/NativeR2/Games/NativeGameHintCharge.swift` (project regenerated). **Kit drafts** (`PlayKitDraftStore`): kept the G1 store (`Core/PlayKitDraftStore.swift`, MP key `cy_kit_draft:`, profile step kept) and `model.draftScope`; removed g5's second store, `draftAccountScope` and `draftKey` state; g5's call sites mapped (`flushKitDraft` → `saveKitDraft`, new `dropKitDraft` on 放弃 clears the G1 key and resets `dirty` first so the close flush cannot re-save it). **PlayKitScreen**: cooldown `onChange` + `cooldownSeenAttempts` added beside the G1 draft hooks. **NativeGameScreenHost**: G1 terminal section kept, g5 cooldown notice under the controls. **NativeGameSensorKit**: kept playkit-a/c start button (challenge gate; compass attempt is recorded by playkit-a `autoAdvance`). **PlayAdvancedRuntime**: kept `draftScope`. Tests in `PlayKitG5KitParityTests` (draft store, hint challenge / charge) rewritten to the kept APIs; the `enabled:false` → nil assertion dropped (not MP). xcstrings: JSON merge; 4 en/zh values changed on both sides (`playHelp.charge.orb/prompt/cancel`) kept the play-story text (MP visible 取消, aria 取消充能 stays on the a11y label). |
 | g1-play-story (final) | f7d0ab3d6 | PlayHelpLadderPanel.swift: took the lane's two typed sensoryFeedback modifiers over the integrator's interim fix. |
 
+| g6-perf | b64cb15c9 | none. |
+| g6-a11y (PARTIAL; merged on lead instruction) | 3276a7474 | **IMInboxViews.swift**: g6-perf `CYAsyncImage` kept inside g6-a11y's `Group { … }.accessibilityHidden(true)`. **PlayerJourneyViews.swift**: integration's B7 date logic kept, plus g6-a11y spoken range label. pbxproj / app-unit shard test plans regenerated. xcstrings: JSON merge. |
+
+## G6-a11y owner fixes applied by the integrator (lead instruction 12-01)
+
+| item | file | fix | pin / test |
+|---|---|---|---|
+| 1-3 | App/ObjectBadgeViews.swift | spoken 3D preview label via `appJoinedPair`; 如何点亮/获得条件 as literal `ChannelCopy` pairs; badge name `.isHeader` (g6-a11y c5748d1d7 reverted back in) | `test_object_badge_wall_layout` re-pinned 64b5fecb → 5d47b950 with reason |
+| 4-5 | App/PublishingModesViews.swift | place-picker row combined + `.isSelected`, checkmark hidden; collaborator name `lineLimit(isAccessibilitySize ? nil : 1)` (ef2285528 reverted back in) | `test_activity_publishing_wizard` `SUFFIX_SHA` 81fd9549 → b5a3b54c with reason |
+| 6 | App/CoopRelationDiscoveryView.swift | unopenable relation card `.accessibilityElement(children: .combine)` | `test_coop_fixture_lifecycle_diagnostic` re-pinned (with item 9) 108904900 → 2ca3af6f |
+| 7 | App/CharacterCardReadbackView.swift | unknown state combined before label, value via `PageTemplateVoiceOver.spoken(optional:)`, `.isButton` + refresh action | `docs/issue5-hunks/C02-ios-pbx.rnhunk.md` SHA256 line be69f968 → a22fd49b with a reason line (`test_c02_world_party_character`) |
+| 8 | App/OfficialEventDetailView.swift, Core/OfficialEventDetailPresentation.swift | facts strip "N/M": `OfficialDetailFact.count` carries the numbers; value spoken `a11y.value.ofTotal` | — |
+| 9 | App/CoopRelationDiscoveryView.swift, App/CoopRelationCardDetails+Port.swift | openable merchant row: hours / venue tags / suitability as the accessibility value (`CoopRelationCardDetails.accessibilitySummary`) | same pin as item 6 |
+| 10 | App/ProfileOrdersView.swift, Core/ProfileOrderSourcePresentation.swift | order time range spoken with month-day names (`ProfileOrderTimeRangeText.moments`, `official.w206.window.range.spoken`) | — |
+| 11 | App/PlayKitTimedChallengeView.swift | countdown ring animation nil under Reduce Motion | — |
+| 12 | App/ClubEnrollmentView.swift, Tests/AppUITests/ClubEnrollmentFlowTests.swift | status chip hidden from accessibility, person button carries the status as its value; UI test now taps `club.enroll.profile.121` (same 核销详情 destination) | UI test retargeted (not run here) |
+| 13 | (PublishingModes contract pin row) | covered by items 4-5 | — |
+
+Contract checks: full `Tests/ContractChecks` run before and after these fixes — identical result (42 modules fail on both, all pre-existing; e.g. `test_accessibility_hardening_wave` PlayerGapViews pasteboard). Swift not compiled here.
+
 Not merged (STATUS not DONE at last fetch): g1-play-shell, g2-launch, g2-pages-ops, g3-content-render,
 g4-known-gaps, g4-wp11 (all PARTIAL).
 

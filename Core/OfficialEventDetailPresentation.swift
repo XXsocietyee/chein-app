@@ -18,11 +18,18 @@ public enum OfficialDetailFactValue: Equatable {
 public enum OfficialDetailFactSub: Equatable {
     case key(String), countdown(OfficialEventCountdown), hidden
 }
+/// A fact shown as "N/M": the two numbers, so VoiceOver can say "N of M" instead of "N slash M".
+public struct OfficialDetailFactCount: Equatable {
+    public let done: Int
+    public let total: Int
+}
 public struct OfficialDetailFact: Equatable, Identifiable {
     public let id: String
     public let labelKey: String
     public let value: OfficialDetailFactValue
     public let sub: OfficialDetailFactSub
+    /// Set when `value` is the visible "N/M" text (G6-a11y): the spoken form uses these numbers.
+    public var count: OfficialDetailFactCount? = nil
 }
 public enum OfficialDetailMissionAction: Equatable {
     case verified, verify, automatic, unsupported
@@ -218,7 +225,8 @@ public struct OfficialEventDetailPresentation: Equatable {
             facts.append(event.isV2
                 ? OfficialDetailFact(id: "progress", labelKey: "official.detailParity.fact.progress",
                                      value: .verbatim("\(event.completedMissionCount)/\(event.missions.count)"),
-                                     sub: .key("official.detailParity.fact.progressTasks"))
+                                     sub: .key("official.detailParity.fact.progressTasks"),
+                                     count: OfficialDetailFactCount(done: event.completedMissionCount, total: event.missions.count))
                 : OfficialDetailFact(id: "progress", labelKey: "official.detailParity.fact.progress",
                                      value: .verbatim(Self.countText(event.myProgress)),
                                      sub: .hidden))

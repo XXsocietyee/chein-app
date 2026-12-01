@@ -502,12 +502,22 @@ extension EnvironmentValues {
     @ViewBuilder private func profileControl(_ registrant: ClubEnrollmentRegistrant, source: ClubEnrollmentNavigation.Source?) -> some View {
         Button { open(.checkin, source: source) } label: { attendee(registrant) }
             .buttonStyle(.borderless)
+            // G6-a11y: one VoiceOver stop per person; the check-in status chip (same destination) is read as this value.
+            .accessibilityValue(Text(checkinKey(registrant)))
             .accessibilityIdentifier("club.enroll.profile.\(registrant.id)")
     }
     private func checkinControl(_ registrant: ClubEnrollmentRegistrant, source: ClubEnrollmentNavigation.Source?) -> some View {
         Button { open(.checkin, source: source) } label: { checkinChip(registrant) }
             .buttonStyle(.borderless)
+            .accessibilityHidden(true)  // G6-a11y: duplicate of the person button, which speaks this status as its value
             .accessibilityIdentifier("club.enroll.checkin.\(registrant.id)")
+    }
+    private func checkinKey(_ registrant: ClubEnrollmentRegistrant) -> LocalizedStringKey {
+        switch registrant.checkin {
+        case .done: return "club.enroll.checkin.done"
+        case .pending: return "club.enroll.checkin.pending"
+        case .unknown: return "club.enroll.checkin.unknown"
+        }
     }
     private func checkinChip(_ registrant: ClubEnrollmentRegistrant) -> some View {
         let key: LocalizedStringKey

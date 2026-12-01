@@ -22,6 +22,25 @@ public enum ProfileOrderTimeRangeText {
         return start + " - " + end
     }
 
+    /// One end of the range as numbers (G6-a11y): the spoken form says month and day names instead of "05.01".
+    public struct Moment: Equatable {
+        public let month: Int, day: Int, hour: Int, minute: Int
+    }
+    /// The same two ends `text(start:end:)` shows, as numbers; nil whenever `text` is nil.
+    public static func moments(start: String?, end: String?) -> (start: Moment, end: Moment)? {
+        guard let start = component(start).flatMap(moment), let end = component(end).flatMap(moment) else { return nil }
+        return (start, end)
+    }
+    /// Reads back a `MM.dd HH:mm` component produced by `component(_:)`.
+    static func moment(_ shown: String) -> Moment? {
+        let halves = shown.split(separator: " ").map(String.init)
+        guard halves.count == 2 else { return nil }
+        let date = halves[0].split(separator: ".").compactMap { Int($0) }
+        let time = halves[1].split(separator: ":").compactMap { Int($0) }
+        guard date.count == 2, time.count == 2 else { return nil }
+        return Moment(month: date[0], day: date[1], hour: time[0], minute: time[1])
+    }
+
     static func component(_ raw: String?) -> String? {
         guard let raw else { return nil }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
