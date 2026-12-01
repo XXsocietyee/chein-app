@@ -890,6 +890,13 @@ struct SessionRootView: View {
             return try await MerchantDeskManualCodeClient(configuration: configuration, transport: session.runtimeHTTPTransport, gate: .live)
                 .resolve(code: code, token: token)
         })
+        .environment(\.merchantDeskTodayArrivals, MerchantDeskTodayArrivalsAction {
+            guard let configuration = session.regionalConfiguration?.apiConfiguration, let token = session.token else {
+                throw MerchantBusinessFailure.disabled
+            }
+            return try await MerchantDeskTodayArrivalsClient(configuration: configuration, transport: session.runtimeHTTPTransport)
+                .read(token: token)
+        })
         .environment(\.complianceSignupDestination, { AnyView(SessionComplianceSignupView(session: session)) })
         .environment(\.merchantCouponManagementDestination, { AnyView(SessionCouponManagementView()) })
         .environment(\.merchantOpsWp03Bridge, MerchantOpsWp03Bridge(

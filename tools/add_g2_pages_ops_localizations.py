@@ -67,6 +67,12 @@ S = {
     'club.ops.publicVisible': ('Club is publicly visible', '俱乐部公开可见'),
     # merchant/index 更多 (index.js:1495-1510)
     'merchant.workbench.manualCode': ('Enter code manually', '手输核销码'),
+    # merchant/verify-records 今天 (index.wxml:18-46, view-model.js:69-112)
+    'merchant.verifyToday.title': ('Today', '今天'),
+    'merchant.verifyToday.count %lld': ('%lld orders', '%lld 单'),
+    'merchant.verifyToday.failed': ("Couldn't load today's redemptions", '今天的核销加载失败'),
+    'merchant.verifyToday.freeExplore': ('Free explore', '自由探索'),
+    'merchant.verifyToday.store': ('This store', '本店站点'),
 }
 
 # Overrides only: never added to Localizable.xcstrings when the key lives in another table.

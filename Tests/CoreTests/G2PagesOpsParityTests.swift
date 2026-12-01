@@ -24,5 +24,30 @@ final class G2PagesOpsParityTests: XCTestCase {
         XCTAssertFalse(ClubHostApplyPort.canAdvance(step: 2, text: form.text))
         XCTAssertTrue(ClubHostApplyPort.canAdvance(step: 2, text: ["experience": "1-5场"]))
     }
+
+    /// MP pages/merchant/verify-records/view-model.js:69-112 (todayView / shapeTodayRow).
+    func testTodayArrivalsGroupByTopicThenSession() throws {
+        let json = #"""
+        {"code":200,"data":{"date":"2026-11-30","redeemed":[
+          {"redemptionId":1,"topicId":7,"topicName":"夜游老城","activityId":70,"activityName":"周六场","chapterName":"钟楼","redeemedAt":"2026-11-30 09:05:00"},
+          {"redemptionId":2,"topicId":7,"topicName":"夜游老城","activityId":70,"activityName":"周六场","chapterName":null,"redeemedAt":"2026-11-30T01:30:00Z"},
+          {"redemptionId":3,"topicId":null,"topicName":null,"activityId":null,"chapterName":"店内","redeemedAt":null},
+          {"redemptionId":null,"topicId":9}
+        ],"redeemedCount":4}}
+        """#
+        let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let today = try XCTUnwrap(MerchantDeskTodayArrivals.parse(envelope: envelope))
+        XCTAssertEqual(today.total, 3)
+        XCTAssertEqual(today.topics.map(\.id), ["7", "unknown"])
+        XCTAssertEqual(today.topics[0].title, "夜游老城")
+        XCTAssertEqual(today.topics[0].count, 2)
+        XCTAssertEqual(today.topics[0].sessions.map(\.title), ["周六场"])
+        XCTAssertEqual(today.topics[0].sessions[0].items.map(\.time), ["09:05", "09:30"])
+        XCTAssertNil(today.topics[0].sessions[0].items[1].name)
+        XCTAssertNil(today.topics[1].title)
+        XCTAssertNil(today.topics[1].sessions[0].title)
+        XCTAssertNil(MerchantDeskTodayArrivals.parse(envelope: ["code": 200, "data": ["redeemed": "x"]]))
+        XCTAssertNil(MerchantDeskTodayArrivals.parse(envelope: ["code": 500, "data": ["redeemed": []]]))
+    }
 }
 #endif
