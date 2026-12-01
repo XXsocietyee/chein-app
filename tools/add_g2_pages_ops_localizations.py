@@ -98,6 +98,7 @@ S = {
     'merchantPredict.confirm.cancel': ('Not yet', '再想想'),
     # merchant/customer (index.js:725)
     'merchant.customers.batchTagAdded': ('Tag added', '标签已添加'),
+    'merchant.engagement.segmentSaveFailed': ("Couldn't save the segment", '保存分群失败'),
     'merchant.content.noTaskGuide': ('No task guide yet', '暂无任务向导'),
     'merchant.gate.batch.notVisible': ('Settlement batch not visible', '结算批次不可见'),
     # merchant/aftercare/detail step-1 button

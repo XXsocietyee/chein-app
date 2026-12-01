@@ -384409,6 +384409,23 @@
           }
         }
       }
+    },
+    "merchant.engagement.segmentSaveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save the segment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存分群失败"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
