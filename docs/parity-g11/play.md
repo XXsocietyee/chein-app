@@ -93,7 +93,22 @@ Whole tree after this lane: system button style 2041 → 1922, custom button sty
 | `python3 tools/check_design_lint.py` | PASS. Part 1: 0. G11: 121 hits removed in the 32 files of §2, baseline lowered with `--update`. Typography ratchet PASS. |
 | `python3 tools/check_design_consistency.py` | PASS after two fixes: the two state actions now use `CYStateActionButton`, and the stale `App/PlayHUD.swift: button style` allowance was removed from `tools/design_consistency_baseline.json`. |
 | `python3 tools/check_scaffold.py` | PASS (structural checks, bilingual keys, project equivalence). No source file added, so the project file is unchanged. |
-| `Tests/ContractChecks` (source contracts) | See STATUS. |
-| `python3 -B tools/current_ci.py refresh --base 24bc3b29… --required-since 2c2b9d74…`, then `check` | See STATUS. |
+| `python3 -m unittest discover -s Tests/ContractChecks` (6,280 source contracts), base `74c868fba` against this branch | Base: 42 failures, 31 errors. Branch: the same 42 and 31, none new. Six went red on the first run and were handled: five pinned the old system styles in two files of this lane (`test_play_route_map_camera.py`, `test_play_task_outcome_journey.py`) and now pin the DS styles; one is the sha256 manifest line for `App/CharacterCardReadbackView.swift` in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`, updated to the new hash. |
+| `tools/check_player_journey_screens.py` | It already fails on the base at an earlier assertion (`Core/ChapterStoryContracts.swift`). Its `confirmationDialog(` pin for the reader now reads `PlayConfirmSheet(`, so this lane adds no second failure. |
+| The 7 other `tools/check_*.py` / `tools/tests/*.py` that name a changed file | Same exit code on the base and on this branch. |
+| `python3 tools/check_design_fixture_release_exclusion.py` | **FAIL** on this branch ("audit symbols differ from App/DesignFixtures declarations"). This lane added no fixture type (one `static let` inside the existing `ParityShotsData`). Whether the base fails the same way was not yet confirmed when this was written. |
+| `python3 -B tools/current_ci.py refresh --base 24bc3b29… --required-since 2c2b9d74…`, then `check` | `CURRENT_LEDGER_WRITTEN`, then `PASS_CURRENT_SOURCE_LEDGER` (13,771 sources, 29,901 native methods, 7,755 portable). No test method added or removed. |
+| `python3 -B -m unittest tools.tests.test_current_ci tools.tests.test_current_native tools.tests.test_export_current_ui_audit` | 101 tests OK. |
 | Swift build, unit tests, UI tests, screenshots | **Not run.** |
+
+## 5. Things a first build should look at
+
+| Risk | Where |
+|---|---|
+| UI tests that tapped the end-run or the reader's discard button through the system action sheet. The buttons now live in a sheet with identifiers `playx.run.end.confirm` / `.cancel`, `chapterStory.discard.confirm` / `.cancel`, `chapterStory.switch.confirm` / `.cancel`. No UI test in the tree taps the old dialog buttons by identifier; one asserts `playx.run.end` (the map control) is absent, which still holds. | `Tests/AppUITests` |
+| The whole native city run is now inside the look scope: ink as the foreground, the look's accent as the tint and the look's scheme reach the panel's `List`. A light look (PAPER · 黄, any 白 palette) makes the panel light. | `PlayExperienceView.swift` `navigationLayer` |
+| `team()` in the HUD dock and `channel()` on the map are drawn by `.cyGlassIcon` around a label that has its own 44 pt frame and an unread badge offset outside the circle. | `PlayHUD.swift`, `CityOrientationRunView.swift`, `InGameChannelEntryViews.swift` |
+| `CYSheet` hug height opens at the medium detent for one frame (known from ds-core); the end-run, discard and role-card sheets use it. | `CYDSPopups.swift` |
+
+STATUS: DONE, NOT COMPILED - every play-chrome file of the scope is at zero in `tools/check_design_lint.py` (121 hits removed in 32 files; the lane's one custom button style and one forced light scheme are gone), the play page, title card and story reader are inside `cyThemePlay`, the station panel, station half-sheet, hint, tools, 紧急求助, 切换章节 and clue-drawer sheets take the look's pop-up surface (STARDUST jelly glass), and end run, the reader's two discards and the role card are sheets with pinned buttons. Copy, order, flows and identifiers of the MP-parity work are unchanged. The design lint, design consistency and scaffold gates pass (the fixture release-exclusion check fails, see §4) and the source contracts show no new failure against the base; the CI ledger is refreshed and checks. Unverified: Swift compile, unit and UI tests, and how the look surfaces actually render (no macOS here, no CI on this branch). Open for the owner or the lead: the stop / task page is not look-scoped (left to G11-kits), and five system dialogs in play remain (§3).
 
