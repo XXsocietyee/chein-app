@@ -95,9 +95,10 @@ extension MPParityBindings {
         let priceText = selling.count > 1
             ? String(localized: LocalizedStringResource("mp.pass.store.from \(price)", locale: locale))
             : price
-        let cities = Set(selling.map(\.city).filter { !$0.isEmpty })
+        // G8-pages club (MP utils/discover-store-card.js:24-25): one city only when every pass names the same city.
+        let cities = selling.map(\.city).filter { !$0.isEmpty }
         let title: String
-        if cities.count == 1, let city = cities.first {
+        if cities.count == selling.count, let city = cities.first, cities.allSatisfy({ $0 == city }) {
             title = String(localized: LocalizedStringResource("mp.pass.store.oneCity \(city)", locale: locale))
         } else {
             title = String(localized: LocalizedStringResource("mp.pass.store.many", locale: locale))
@@ -108,10 +109,8 @@ extension MPParityBindings {
         } else {
             meta = String(localized: LocalizedStringResource("mp.pass.store.kinds \(selling.count)", locale: locale))
         }
-        var covers: [String] = []
-        for name in selling.flatMap(\.topics) where !name.isEmpty && !covers.contains(name) && covers.count < 3 {
-            covers.append(name)
-        }
+        // MP discover-store-card.js:31: the cover chips are the cheapest pass's own topics (first three), not a union.
+        let covers = Array(cheapest.topics.filter { !$0.isEmpty }.prefix(3))
         return PassStoreCard(title: title, meta: meta, priceText: priceText, covers: covers)
     }
 

@@ -9,8 +9,10 @@ struct ClubTabTagLine: View {
     @Environment(\.locale) private var locale
     var body: some View {
         let tags = ClubTabPresentation.tags(club, in: section)
-        let level = ClubTabPresentation.levelKey(club.level)
-        if !tags.labels.isEmpty || tags.freeToJoin || topicCount != nil || level.key != nil || level.fallback != nil {
+        // G8-pages club (MP components/cy/club-card/index.js:24-28): the player card's tags are the club types and
+        // keywords, 免费加入, then 成员优先报名. The card shows no organiser level, so `levelKey` is not drawn here.
+        let level: (key: String?, fallback: String?) = (nil, nil)
+        if !tags.labels.isEmpty || tags.freeToJoin || club.prioritySignupEnabled == true || topicCount != nil {
             chipLayout(tags: tags, level: level)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("clubTab.tags.\(club.id)")
@@ -21,7 +23,7 @@ struct ClubTabTagLine: View {
     // came apart (star, person icon and Apply each on their own line). The tag line is now ONE Text with inline SF
     // Symbols, so it wraps like the MP tag line (whole words onto the next line) and never splits the row.
     private func chipLayout(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?)) -> some View {
-        let all = Self.pieces(tags: tags, level: level, topicCount: topicCount, locale: locale)
+        let all = Self.pieces(tags: tags, level: level, priority: club.prioritySignupEnabled == true, topicCount: topicCount, locale: locale)
         let first = all.filter { $0.symbol == nil || $0.symbol == "star" }
         let second = all.filter { $0.symbol != nil && $0.symbol != "star" }
         // Sweep 8b103a0d8 en-d4-directory: one wrapping Text broke after a separator ("L2 Steady · Fixture type ·" /
@@ -57,7 +59,7 @@ struct ClubTabTagLine: View {
     }
 
     private static func pieces(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?),
-                               topicCount: ClubTabPageModel.Count?, locale: Locale) -> [Piece] {
+                               priority: Bool = false, topicCount: ClubTabPageModel.Count?, locale: Locale) -> [Piece] {
         var result: [Piece] = []
         if let key = level.key {
             let value = String(localized: LocalizedStringResource(String.LocalizationValue(key), locale: locale))
@@ -65,12 +67,16 @@ struct ClubTabTagLine: View {
         } else if let fallback = level.fallback {
             result.append(Piece(symbol: "star", text: Text(verbatim: unbroken(fallback))))
         }
-        for label in tags.labels.prefix(3) {
+        for label in tags.labels {
             result.append(Piece(symbol: nil, text: Text(verbatim: unbroken(label))))
         }
         if tags.freeToJoin {
             let value = String(localized: LocalizedStringResource("club.tab.freeToJoin", locale: locale))
             result.append(Piece(symbol: "person.badge.plus", text: Text(verbatim: unbroken(value))))
+        }
+        if priority {
+            let value = String(localized: LocalizedStringResource("club.tab.prioritySignup", locale: locale))
+            result.append(Piece(symbol: "clock.badge.checkmark", text: Text(verbatim: unbroken(value))))
         }
         if let topicCount {
             let key: LocalizedStringKey = "club.tab.topicCount \(topicCount.text)"

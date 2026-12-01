@@ -303,14 +303,16 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 ClubName(value: club.name)
                     .font(.headline)
                     .multilineTextAlignment(.leading)
-                if section == .nearby, let place = clubPlace(club) {
-                    Text(verbatim: place).font(.subheadline).foregroundStyle(.secondary)
+                // G8-pages club (MP components/cy/club-card wxml:9-13): the city with its pin on every card, then one data
+                // line 「N 位成员 · N 个近期团」, then the tags.
+                if let place = clubPlace(club) {
+                    Label { Text(verbatim: place) } icon: { Image(systemName: "mappin") }
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
-                if let count = club.sourceMemberCount {
-                    Text(verbatim: ClubMemberCountLocalization.text(count, locale: locale))
-                        .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                if let data = clubDataLine(club, topicCount: topicCount) {
+                    data.font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                 }
-                ClubTabTagLine(club: club, section: section, topicCount: topicCount)
+                ClubTabTagLine(club: club, section: section)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading)
@@ -321,8 +323,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     /// Join / Apply for nearby clubs runs the inline join; a "your clubs" row's pill opens the detail, as the card did.
     @ViewBuilder private func clubRowTrailing(_ club: ClubRecord, action: CYClubCardAction, morph: CYMorphState,
                                               section: ClubTabPresentation.Section, identifier: String) -> some View {
+        // G8-pages club (MP talent/list wxml:76-84, cy-club-card): the card itself is the only action — it opens the
+        // club page, which owns 加入 / 申请加入 — and the only status on it is the 已加入 tag. No inline join pill and no
+        // pending label on the list (`showsInlineJoin` stays off).
         switch action {
-        case .join, .apply:
+        case .join where showsInlineJoin, .apply where showsInlineJoin:
             if morph == .working {
                 // One labelled spinner in the pill's place (it used to show a bare one here plus a second, labelled
                 // one under the row while the same join ran).
@@ -339,16 +344,17 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 .accessibilityLabel(Text(verbatim: joinSpokenLabel(club, action: action)))
                 .accessibilityIdentifier(section == .nearby ? identifier + ".join" : "club.card." + (action == .join ? "join" : "apply"))
             }
-        case .pending:
+        case .pending where showsInlineJoin:
             Label("club.membership.pending", systemImage: "clock")
                 .labelStyle(.titleAndIcon).font(.subheadline).foregroundStyle(CYColor.warningText)
         case .joined:
             Label("club.membership.joined", systemImage: "checkmark")
                 .labelStyle(.titleAndIcon).font(.subheadline).foregroundStyle(.secondary)
-        case .owner, .none:
+        default:
             EmptyView()
         }
     }
+    private var showsInlineJoin: Bool { false }
     /// VoiceOver: the pill names its club ("Join, <club>"), so a list of Join buttons is not ambiguous.
     private func joinSpokenLabel(_ club: ClubRecord, action: CYClubCardAction) -> String {
         let verb: String = action == .join ? appLocalized("club.action.join", locale: locale) : appLocalized("club.action.apply", locale: locale)
@@ -389,11 +395,19 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             }
         }
     }
-    /// Style · city, blank parts dropped; the member count lives in the footer strip.
+    /// G8-pages club (MP cy-club-card `cc__city`): the city only.
     private func clubPlace(_ club: ClubRecord) -> String? {
-        let place = [club.style, club.city].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }.joined(separator: " · ")
+        let place = club.city?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return place.isEmpty ? nil : place
+    }
+    /// MP cy-club-card `_data`: 「N 位成员」 and 「N 个近期团」 joined by ` · `, each only when the server sent it.
+    private func clubDataLine(_ club: ClubRecord, topicCount: ClubTabPageModel.Count?) -> Text? {
+        var parts: [Text] = []
+        if let count = club.sourceMemberCount { parts.append(Text("club.card.memberCount \(count)")) }
+        if let topics = topicCount?.literal { parts.append(Text("club.tab.topicCount \(String(topics))")) }
+        guard var line = parts.first else { return nil }
+        for part in parts.dropFirst() { line = line + Text(verbatim: " · ") + part }
+        return line
     }
     private func eventRow(_ event: ClubHomeEvent, page: ClubTabPageModel?) -> some View {
         let title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
