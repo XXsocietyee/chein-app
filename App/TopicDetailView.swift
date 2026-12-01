@@ -197,10 +197,11 @@ struct TopicDetailView: View {
                             }
                             Spacer()
                             if selectedTransferClub?.id == club.id {
-                                Image(systemName: "checkmark").foregroundStyle(.tint)
+                                Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
                             }
                         }
                     }
+                    .accessibilityAddTraits(selectedTransferClub?.id == club.id ? .isSelected : [])
                 }
                 .navigationTitle(Text(verbatim: PlayCloseCopy.text("选择承接俱乐部", "Choose host club", locale)))
                 .navigationBarTitleDisplayMode(.inline)
@@ -329,6 +330,7 @@ struct TopicDetailView: View {
                         Text(value.productType == 2 ? "topicXcx.type.explore" : "topicXcx.type.orienteering")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                         Text(verbatim: value.name).font(.title2.bold()).foregroundStyle(.primary)
+                            .accessibilityAddTraits(.isHeader)
                         if let subtitle = TopicXcxFacts.heroIntro(value.subtitle) { Text(verbatim: subtitle).font(.body).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
                         else { Text("topicXcx.coverHint").font(.body).foregroundStyle(.secondary) }
                     }

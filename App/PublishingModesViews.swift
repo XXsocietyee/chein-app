@@ -1253,11 +1253,9 @@ struct ActivityPublishingTimeRangeDraft {
                                 Text(place.address).font(.footnote).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            if selected?.id == place.id { Image(systemName: "checkmark").foregroundStyle(CYColor.brand).accessibilityHidden(true) }
+                            if selected?.id == place.id { Image(systemName: "checkmark").foregroundStyle(CYColor.brand) }
                         }
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(selected?.id == place.id ? .isSelected : [])
                 }
                 if rows.isEmpty && !busy && !failed && provider != nil { ContentUnavailableView("publishModes.searchPlace", systemImage: "mappin.and.ellipse").listRowBackground(Color.clear) }
             }.searchable(text: $keyword).onSubmit(of: .search) { Task { await search() } }
@@ -1439,14 +1437,13 @@ struct ActivityPublishingTimeRangeDraft {
     let avatar: URL?
     let isOwner: Bool
     let onRemove: (() -> Void)?
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: CYSpacing.sm) {
             CYAvatarView(url: avatar, name: name ?? "", size: .sm)
                 .accessibilityHidden(true)
             if let name, !name.isEmpty {
-                Text(verbatim: name).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                Text(verbatim: name).lineLimit(1)
             } else {
                 Text("publishModes.collaborator.unnamed").foregroundStyle(.secondary)
             }

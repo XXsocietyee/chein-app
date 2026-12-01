@@ -299,6 +299,7 @@ enum MerchantContentEnumCopy {
                             .accessibilityIdentifier("merchant.insightNavigation.located." + String(focusedTopicID))
                     }
                     Text(verbatim: row["merchantName"].text ?? row["name"].text ?? row["title"].text ?? row["topicName"].text ?? row["activityName"].text ?? row["poiName"].text ?? "—").cyText(.cardTitle)
+                        .accessibilityAddTraits(.isHeader)
                     MerchantContentFields(value: row, names: fields)
                     actions(row)
                 }
@@ -559,6 +560,7 @@ enum MerchantContentEnumCopy {
         if let total = recruit["nodeTotal"].integer, total > 0 {
             LabeledContent("merchant.content.recruitFilled") {
                 Text(verbatim: String(filled) + "/" + String(total)).monospacedDigit()
+                    .accessibilityLabel(Text("a11y.value.ofTotal \(filled) \(total)"))
             }
             .accessibilityIdentifier("merchant.content.readField.nodeFilled")
             ProgressView(value: Double(min(max(filled, 0), total)), total: Double(total))
