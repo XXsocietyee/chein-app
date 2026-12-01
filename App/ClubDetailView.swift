@@ -783,6 +783,7 @@ private struct ClubDetailHeader: View {
     /// Design pass P6: members the viewer may see (MP 成员 strip), shown as faces beside the meta line.
     var people: [CYFacePile.Person] = []
     var peopleTotal: Int = 0
+    @State private var liftedPersonID: String?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title) private var bannerHeight: CGFloat = 160  // CLB-detail-37: MP cover-wrap 160
@@ -875,8 +876,25 @@ private struct ClubDetailHeader: View {
 
     @ViewBuilder private var peopleRow: some View {
         let sentence = peopleSentence
+        let shown = Array(people.prefix(4))
+        let extra = max(peopleCount - shown.count, 0)
         HStack(alignment: .center, spacing: CYSpacing.sm) {
-            CYFacePile(people: people, total: sentence == nil ? peopleCount : nil)
+            CYAvatarGroup(items: shown, lifted: liftedPersonID, size: CYAvatarSize.xs.rawValue, overlap: 8) { person in
+                Button {
+                    CYHaptic.select()
+                    liftedPersonID = liftedPersonID == person.id ? nil : person.id
+                } label: {
+                    CYAvatarView(url: person.url, name: person.name, size: .xs)
+                        .overlay(Circle().strokeBorder(CYColor.bgPage, lineWidth: 2))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: person.name))
+            }
+            if sentence == nil, extra > 0 {
+                Text(verbatim: "+\(extra)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
             if let sentence {
                 sentence
                     .font(.footnote)

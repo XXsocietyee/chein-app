@@ -708,6 +708,15 @@ struct RegistrationSheetView: View {
         }
     }
     @State private var blockedTaps = 0
+    private var submitPhase: CYSubmitPhase {
+        if flow.isSubmitting || flow.isRecordingConsent { return .working }
+        switch flow.creationState {
+        case .submitting: return .working
+        case .responseReceived: return .done
+        case .outcomeUnknown: return .failed
+        case .idle: return flow.createConflictMessage != nil ? .failed : .idle
+        }
+    }
     /// P32 (sweep 13:15 P1): 费用明细 → 支付方式 → consent → button, with the method row kept in view in the bar.
     private var payMethodBarRow: some View {
         RegistrationPayMethodSection(selection: $payMethod, price: RegistrationCheckoutPayUX.payWithRowPrice(
@@ -769,7 +778,8 @@ struct RegistrationSheetView: View {
                 CurA11yActions {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         let blocked = flow.confirmationBlock != nil
-                        Button {
+                        let titleKey: LocalizedStringKey = submitLabelText(copy, blocked: blocked).map { LocalizedStringKey($0) } ?? "registration.form.review"
+                        CYSubmitButton(titleKey, phase: submitPhase, kind: .primary, fullWidth: true) {
                             focusedField = nil
                             if blocked { blockedTaps += 1; return }
                             if flow.prepareConfirmation() {
@@ -781,14 +791,7 @@ struct RegistrationSheetView: View {
                                     showingConfirmation = true
                                 }
                             }
-                        } label: {
-                            if let mpLabel = submitLabelText(copy, blocked: blocked) {
-                                Text(verbatim: mpLabel).frame(maxWidth: .infinity, minHeight: 44)
-                            } else {
-                                Text("registration.form.review").frame(maxWidth: .infinity, minHeight: 44)
-                            }
                         }
-                        .buttonStyle(.cy(.primary))
                         // MP baoming.wxml:329 `disabled="{{!canPay}}"`: blocked draws the system disabled state; the reason sits above.
                         .disabled(blocked)
                         .cyHaptic(.warning, trigger: blockedTaps)

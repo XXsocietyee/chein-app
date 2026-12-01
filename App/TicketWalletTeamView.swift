@@ -169,6 +169,7 @@ struct TicketWalletTeamContext: Hashable {
     private let target: TicketWalletTeamEntryState.Target
     @State private var model: TicketWalletTeamModel
     @State private var visible = false
+    @State private var liftedMemberID: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
@@ -257,6 +258,7 @@ struct TicketWalletTeamContext: Hashable {
                     }
                     Section("team.members.title") {
                         if detail.members.isEmpty { ContentUnavailableView("team.members.empty", systemImage: "person.2") }
+                        else { memberAvatarStack(detail.members) }
                         ForEach(detail.members) { member in TeamMemberRow(member: member, remove: nil) }
                     }
                 }
@@ -278,6 +280,36 @@ struct TicketWalletTeamContext: Hashable {
             await model.refreshList(current)
         }
         .accessibilityIdentifier("ticketTeam.view")
+    }
+    private func memberAvatarStack(_ members: [TeamMember]) -> some View {
+        let shown = Array(members.prefix(8))
+        return HStack(spacing: CYDS.Space.x3) {
+            CYAvatarGroup(items: shown, lifted: liftedMemberID, size: CYAvatarSize.sm.rawValue, overlap: 10) { member in
+                Button {
+                    CYHaptic.select()
+                    liftedMemberID = liftedMemberID == member.id ? nil : member.id
+                } label: {
+                    CYAvatarView(url: Self.memberAvatarURL(member), name: member.name, size: .sm, showAccentRing: member.isCaptain)
+                        .overlay(Circle().strokeBorder(CYDS.Tone.surface, lineWidth: 2))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: member.name))
+            }
+            Spacer(minLength: 0)
+            if let lifted = shown.first(where: { $0.id == liftedMemberID }), !lifted.name.isEmpty {
+                Text(verbatim: lifted.name)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.vertical, CYDS.Space.x1)
+        .accessibilityIdentifier("ticketTeam.members.avatarGroup")
+    }
+    private static func memberAvatarURL(_ member: TeamMember) -> URL? {
+        guard let raw = member.memberAvatar?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty, let url = URL(string: raw), url.scheme == "https" else { return nil }
+        return url
     }
     private func issueKey(_ issue: TicketWalletTeamModel.Issue) -> String {
         switch issue {

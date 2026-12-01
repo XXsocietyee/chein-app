@@ -119,6 +119,7 @@ private struct TeamHomeRow: View {
     @Environment(\.teamCommandWriter) private var commandWriter
     @Environment(\.dismiss) private var dismiss
     @State private var reformSheet: TeamReformSheet?
+    @State private var liftedMemberID: Int?
     init(lookup: TeamLookup, coordinator: TeamCoordinator, makeCoordinator: @escaping () -> TeamCoordinator, requiresMembership: Bool = false, readOnly: Bool = false, onLogin: (() -> Void)? = nil, legacyTeamID: Bool = false, returnsToTeamDetail: Bool = false) {
         self.lookup = lookup; self.makeCoordinator = makeCoordinator; self.requiresMembership = requiresMembership; self.readOnly = readOnly
         self.onLogin = onLogin; self.legacyTeamID = legacyTeamID; self.returnsToTeamDetail = returnsToTeamDetail
@@ -240,6 +241,8 @@ private struct TeamHomeRow: View {
                 Section {
                     if detail.members.isEmpty {
                         ContentUnavailableView("team.page.membersEmpty", systemImage: "person.2")
+                    } else {
+                        teamMemberAvatarStack(detail.members)
                     }
                     ForEach(detail.members, id: \.id) { member in
                         let action = TeamAction.remove(teamID: detail.team.id, memberID: member.id)
@@ -308,6 +311,36 @@ private struct TeamHomeRow: View {
                                              retired: model.coordinator.retiredMembershipTeamID != nil,
                                              onConfirmed: followUpConfirmedWrite))
         .themeDomain(.player)
+    }
+    private func teamMemberAvatarStack(_ members: [TeamMember]) -> some View {
+        let shown = Array(members.prefix(8))
+        return HStack(spacing: CYDS.Space.x3) {
+            CYAvatarGroup(items: shown, lifted: liftedMemberID, size: CYAvatarSize.sm.rawValue, overlap: 10) { member in
+                Button {
+                    CYHaptic.select()
+                    liftedMemberID = liftedMemberID == member.id ? nil : member.id
+                } label: {
+                    CYAvatarView(url: Self.memberAvatarURL(member), name: member.name, size: .sm, showAccentRing: member.isCaptain)
+                        .overlay(Circle().strokeBorder(CYDS.Tone.surface, lineWidth: 2))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: member.name))
+            }
+            Spacer(minLength: 0)
+            if let lifted = shown.first(where: { $0.id == liftedMemberID }), !lifted.name.isEmpty {
+                Text(verbatim: lifted.name)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.vertical, CYDS.Space.x1)
+        .accessibilityIdentifier("team.members.avatarGroup")
+    }
+    private static func memberAvatarURL(_ member: TeamMember) -> URL? {
+        guard let raw = member.memberAvatar?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty, let url = URL(string: raw), url.scheme == "https" else { return nil }
+        return url
     }
     /// P0-8 (MP team/detail `terminal`): a confirmed quit / disband shows its result, then returns to 我的队伍, which
     /// reads `/api/team/my` again on appear. Any other confirmed command on a team page re-reads `/api/team/info`.
