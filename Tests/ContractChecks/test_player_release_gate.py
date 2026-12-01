@@ -56,7 +56,6 @@ CLASSIFIED = {
     "App/IMCoopInviteStripFactory.swift": "gated",         # 消息 coop invite strip
     "App/ClubDetailR8Mounts.swift": "gated",               # club coop pool (可对接的活动 / 我的合作)
     "App/ClubGovernanceViews.swift": "gated",              # 切换到商家端 / 查看商家入驻 / merchantinfo review
-    "App/CouponManagementView.swift": "gated",             # 申请成为商家 from the coupon deny state
     "App/PlayerJourneyViews.swift": "gated",               # 去修改 merchant apply editor
     "App/ClubTopicDirectorMount.swift": "gated",           # 准备总览 联系商家 (coop list)
     "App/MPGap/AccountPublish/AccountPublishR9Mounts.swift": "gated",  # 发起合作 bar on a merchant's public profile
@@ -150,7 +149,6 @@ class PlayerReleaseGateContracts(unittest.TestCase):
             "App/QuestifyApp.swift": [r"\.merchantGateActions, PlayerLaunch.merchantCenterEnabled ? MerchantGateActions("],
             "App/ProjectOwnedContentViews.swift": [r"\.myProjectReceivedApplies, PlayerLaunch.merchantCenterEnabled ? {"],
             "App/IMCoopInviteStripFactory.swift": ["guard PlayerLaunch.merchantCenterEnabled, let reader else { return nil }"],
-            "App/CouponManagementView.swift": ["if isMerchantMember || !PlayerLaunch.merchantCenterEnabled {"],
             "App/PlayerJourneyViews.swift": ["if PlayerLaunch.merchantCenterEnabled { // Lane G: merchant apply editor"],
             "App/ClubTopicDirectorMount.swift": ["if PlayerLaunch.merchantCenterEnabled, merchantHoldBlocked, let topicID {"],
             "App/MPGap/AccountPublish/AccountPublishR9Mounts.swift": [
@@ -182,6 +180,12 @@ class PlayerReleaseGateContracts(unittest.TestCase):
                 found[rel] = sorted(views) + sorted(pages)
         unclassified = {k: v for k, v in found.items() if k not in CLASSIFIED}
         self.assertEqual(unclassified, {}, "new merchant/coop entry point: guard it with PlayerLaunch and classify it")
+
+    def test_coupon_deny_state_has_no_merchant_entry(self):
+        # MP wave2 e0b7900d: the coupon deny state offers 返回 (merchant) or 查看我的优惠券 (anyone else); no 申请成为商家.
+        src = read("App/CouponManagementView.swift")
+        self.assertNotIn("pages/merchant/apply", src)
+        self.assertIn('MPReviewedPageScreen(page: "subpackageMember/coupon-wallet/index"', src)
 
     def test_gated_files_keep_their_guard(self):
         for rel, kind in CLASSIFIED.items():

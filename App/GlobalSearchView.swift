@@ -577,7 +577,8 @@ import SwiftUI
     }
     private func applyFilter(_ next: GlobalSearchQuery) {
         // Invalidate synchronously, including category-only searches cleared to an empty query.
-        filter = next; invalidate(); filtersConsumed = next.isNarrowed; Task { await search() }
+        filtersConsumed = next.isNarrowed
+        filter = next; invalidate(); Task { await search() }
     }
     private func setKeyword(_ value: String) {
         if !searchModel.keyword.utf8.elementsEqual(value.utf8) { searchModel.keyword = value }

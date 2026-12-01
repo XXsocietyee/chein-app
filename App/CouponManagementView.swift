@@ -31,7 +31,6 @@ import SwiftUI
     let loadSummary: (@MainActor () async -> MerchantCouponSummary?)?
     @State private var creating = false
     @State private var summary: MerchantCouponSummary?
-    @State private var applyingMerchant = false
     @State private var openingWallet = false
     @State private var detailItem: CouponManagementDetailItem?
     @Environment(\.dismiss) private var dismiss
@@ -60,7 +59,7 @@ import SwiftUI
                 } }
             }
             // MKT-10-5: a refused read is the MP no-permission state with one way out (coupon.wxml:10): 返回 for a
-            // merchant member, 申请入驻 (`/pages/merchant/apply/index`) for anyone else.
+            // merchant member; MP wave2 e0b7900d: 查看我的优惠券 (member coupon wallet) for anyone else.
             else if model.core.issue == .forbidden, model.core.rows.isEmpty, !model.core.loading, !model.working {
                 ContentUnavailableView {
                     Label("couponManagement.denied", systemImage: "exclamationmark.triangle")
@@ -168,9 +167,6 @@ import SwiftUI
                 await model.core.load(); model.revision += 1
                 await refreshSummary()
             }
-        }
-        .navigationDestination(isPresented: $applyingMerchant) {
-            MPReviewedPageScreen(page: "pages/merchant/apply/index", query: [:])
         }
         .navigationDestination(isPresented: $openingWallet) {
             MPReviewedPageScreen(page: "subpackageMember/coupon-wallet/index", query: [:])

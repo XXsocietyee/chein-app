@@ -256,7 +256,7 @@ public struct CooperationApplication: Decodable, Equatable {
     /// Backend ec3abaa7 (`ApiCoopPoolController`): pending and the row's club is one of the caller's active clubs.
     /// Older servers omit it; then pending status alone decides, as before.
     public let canWithdraw: Bool?
-    public var withdrawAllowed: Bool { status == 0 && (clubId ?? 0) > 0 && (canWithdraw ?? true) }
+    public var withdrawAllowed: Bool { status == 0 && clubId.map { $0 > 0 } == true && canWithdraw != false }
     public var statusKey: String {
         guard let status, (0...3).contains(status) else { return "cooperation.status.unknown" }
         return "cooperation.application.status.\(status)"

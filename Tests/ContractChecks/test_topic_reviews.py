@@ -41,6 +41,14 @@ class TopicReviewChecks(unittest.TestCase):
                       'URLSession', 'token', 'phone', 'chaptersList', 'isSignUp', 'isOwner']:
             self.assertNotIn(token, model)
 
+    def test_spoiler_veil_is_local_display_only(self):
+        # MP wave2 rev-spoiler: one local reveal; no request, route, write or remote image.
+        veil = self.read('App/TopicReviewSpoilerVeil.swift')
+        self.assertIn('Button { revealed = true }', veil)
+        self.assertIn('topic.reviews.spoiler.cta', veil)
+        for token in ['NavigationLink', 'URLSession', '.task(', 'AsyncImage', 'https://', 'openURL']:
+            self.assertNotIn(token, veil)
+
     def test_unknown_empty_and_plain_text_are_accessible_and_bilingual(self):
         view = self.read('App/TopicReviewsContent.swift')
         for token in ['if !reviews.hasConfirmedNoReviews', 'if let average = reviews.averageRating',

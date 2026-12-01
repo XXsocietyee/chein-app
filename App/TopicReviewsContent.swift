@@ -75,8 +75,6 @@ private struct TopicReviewCard: View {
     @ScaledMetric(relativeTo: .footnote) private var starSize: CGFloat = 12
     let review: TopicReview
     let index: Int
-    /// MP wave2 `revealCommentSpoiler`: a spoiler review stays veiled until tapped.
-    @State private var spoilerRevealed = false
 
     private var reviewReportTarget: UGCSafetyReportTarget {
         .topic(id: max(1, safetySubjectID ?? 1))
@@ -127,18 +125,8 @@ private struct TopicReviewCard: View {
             }
             // MP item-desc is the decorated text (markers removed); a spoiler is veiled behind 含剧透 · 点击展开.
             if let contents = review.displayText {
-                if review.isSpoiler && !spoilerRevealed {
-                    Button { spoilerRevealed = true } label: {
-                        ZStack {
-                            Text(verbatim: contents).lineLimit(2).blur(radius: 6).accessibilityHidden(true)
-                            Text("topic.reviews.spoiler.cta").font(.subheadline.weight(.semibold))
-                        }
-                        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("topic.reviews.spoiler.a11y"))
-                    .accessibilityIdentifier("topic.reviews.spoiler.\(index)")
+                if review.isSpoiler {
+                    TopicReviewSpoilerVeil(text: contents, index: index)
                 } else {
                     Text(verbatim: contents)
                         .textSelection(.enabled)

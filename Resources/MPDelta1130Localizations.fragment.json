@@ -65,38 +65,6 @@
         }
       }
     },
-    "cooperation.settlement.line.original": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original amount due"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原始应结"
-          }
-        }
-      }
-    },
-    "cooperation.settlement.line.adjustment": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adjustments applied"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已执行调整"
-          }
-        }
-      }
-    },
     "square.compose.draftReadFailed": {
       "localizations": {
         "en": {
