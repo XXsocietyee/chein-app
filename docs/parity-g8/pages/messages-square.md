@@ -3,7 +3,7 @@
 MP = `chengyinhub-xcx` @ `origin/feature/wave2-integrated-1130` (source of truth). App = this worktree (`parity/g8-pages`).
 Prior flow/API parity: `docs/parity-g2/pages-player.md` (im/list, im/chat, square/detail, talent/list rows) — verified, not redone.
 Strings: `tools/g8_pages_strings/messages-square.json` → `Resources/Localizable.xcstrings` (Localizable table only).
-Contract check: `Tests/ContractChecks/test_g8_pages_messages-square.py`.
+Contract check: `Tests/ContractChecks/test_g8_pages_messages_square.py`.
 
 Verdicts: SAME · NATIVE-EQUIVALENT (iOS-native rendering of the same thing) · FIX fixed (changed in this lane) · FIX blocked (reason).
 
