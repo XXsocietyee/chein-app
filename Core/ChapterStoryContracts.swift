@@ -157,13 +157,23 @@ public enum PlatformBGMPreference {
     public private(set) var isOn: Bool
     public private(set) var current: ChapterStoryVoice?
     private var queue: [ChapterStoryVoice] = []
+    /// MP wave2 (8234bf29) `pausedItem` / `pausedQueue`: kept by `pause()` so `resume()` continues the same line.
+    public private(set) var pausedItem: ChapterStoryVoice?
+    private var pausedQueue: [ChapterStoryVoice] = []
     private var seen = Set<String>()
     private var ducked = false
     private let start: (ChapterStoryVoice) -> Void
     private let halt: () -> Void
     private let duck: (Bool) -> Void
-    public init(on: Bool, start: @escaping (ChapterStoryVoice) -> Void, halt: @escaping () -> Void, duck: @escaping (Bool) -> Void) {
+    private let pausePlayer: () -> Void
+    private let resumePlayer: (ChapterStoryVoice) -> Bool
+    /// `pausePlayer` / `resumePlayer` keep the player's position (MP `ctx.pause()` / `ctx.play()`); by default they
+    /// fall back to `halt` / `start` (the line restarts).
+    public init(on: Bool, start: @escaping (ChapterStoryVoice) -> Void, halt: @escaping () -> Void, duck: @escaping (Bool) -> Void,
+                pausePlayer: (() -> Void)? = nil, resumePlayer: ((ChapterStoryVoice) -> Bool)? = nil) {
         isOn = on; self.start = start; self.halt = halt; self.duck = duck
+        self.pausePlayer = pausePlayer ?? halt
+        self.resumePlayer = resumePlayer ?? { start($0); return true }
     }
     private func setDuck(_ value: Bool) {
         guard ducked != value else { return }
@@ -179,6 +189,7 @@ public enum PlatformBGMPreference {
             seen.insert(item.key); fresh.append(item)
         }
         guard isOn, let first = fresh.first else { return false }
+        pausedItem = nil; pausedQueue = []
         queue = Array(fresh.dropFirst())
         if current != nil { halt() }
         play(first)
@@ -196,11 +207,42 @@ public enum PlatformBGMPreference {
         isOn = value
         if !value { stop() }
     }
-    /// Background, leaving the flow or switching off: stop, drop the queue, lift the music. No resume.
+    /// MP wave2 `playClip`: a single clip (e.g. a line tapped to replay) outside the read-once queue.
+    @discardableResult public func playClip(_ item: ChapterStoryVoice) -> Bool {
+        guard isOn, item.url.lowercased().hasPrefix("https://") else { return false }
+        pausedItem = nil; pausedQueue = []; queue = []
+        if current != nil { halt() }
+        play(item)
+        return true
+    }
+    /// Leaving the flow or switching off: stop, drop the queue and any paused line, lift the music.
     public func stop() {
+        pausedItem = nil; pausedQueue = []
         queue = []
         if current != nil { halt() }
         current = nil
+        setDuck(false)
+    }
+    /// MP wave2 `pause()` = `halt('pause', true)`: going to the background keeps the current line and the queue.
+    public func pause() {
+        if let current { pausedItem = current; pausedQueue = queue } else { pausedItem = nil; pausedQueue = [] }
+        queue = []
+        if current != nil { pausePlayer() }
+        current = nil
+        setDuck(false)
+    }
+    /// MP wave2 `resume()`: back in the foreground, continue the paused line, then its queue. Returns true when it did.
+    @discardableResult public func resume() -> Bool {
+        guard isOn, current == nil, let item = pausedItem else { return false }
+        queue = pausedQueue
+        pausedItem = nil; pausedQueue = []
+        current = item; setDuck(true)
+        if !resumePlayer(item) { current = nil; finishedAfterFailure() ; return false }
+        return true
+    }
+    private func finishedAfterFailure() {
+        if isOn, !queue.isEmpty { play(queue.removeFirst()); return }
+        queue = []
         setDuck(false)
     }
 }
@@ -368,8 +410,10 @@ public enum ChapterStoryProjection {
                 else if let member = cast?.config.member(speakerID) { speaker = .cast(member.id) }
                 else { speaker = nil }
                 let audio = ParticipationRecord.text(block["audioUrl"])
+                // MP wave2 (8234bf29, index.js:4365): a 台词 block may carry its own `voice` narration too.
                 append(.line(.init(speaker: speaker, text: fill(String(content.prefix(300))), audioURL: audio,
-                                   blockKey: ParticipationRecord.text(block["key"]))), id: id)
+                                   blockKey: ParticipationRecord.text(block["key"]))), id: id,
+                       voice: ChapterStoryVoice(block: block, chapterID: chapter.chapterID))
             case "branch":
                 // Without cast the story branch stays hidden and the text flows on.
                 guard let cast, let choice = ChapterStoryChoice(raw: block, chapterID: chapter.chapterID, fill: fill) else { break }

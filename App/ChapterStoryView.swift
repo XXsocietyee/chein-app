@@ -195,8 +195,10 @@ import UIKit
             .onDisappear { narrator?.dispose(); narrator = nil }
             .onChange(of: sound.voiceOn) { _, on in narrator?.setOn(on) }
             .onChange(of: scenePhase) { _, phase in
-                // MP story-narration.js pause(): going to the background stops narration; it does not resume.
-                if phase != .active { narrator?.stop() }
+                // MP wave2 story-narration.js: the background pauses narration and keeps its queue; coming back within
+                // 60 s with the flow uncovered resumes the same line (index.js:889-893).
+                if phase == .background { narrator?.pause() }
+                else if phase == .active { narrator?.resume(covered: showGate || zoomedImage != nil) }
                 // P-083: native r2 narration continues in the background (the mini player owns that rule); r1 stops it.
                 if NativeR2Flags.storyFlow { if phase != .active { zoomedImage = nil }; return }
                 audioPresentationID = UUID(); if phase != .active { audioURL = nil; zoomedImage = nil }

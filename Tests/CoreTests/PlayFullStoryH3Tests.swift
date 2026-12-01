@@ -98,6 +98,22 @@ final class PlayFullStoryH3Tests: XCTestCase {
         queue.finished()                                      // late end after stop: nothing
         XCTAssertEqual(started.count, 3)
     }
+    /// MP wave2 (8234bf29): background pause keeps the line and queue; resume continues them; a new reveal clears it.
+    func testPauseKeepsQueueAndResumeContinues() {
+        var started: [String] = [], paused = 0, resumed: [String] = [], ducks: [Bool] = []
+        let queue = PlayStoryNarrationQueue(on: true, start: { started.append($0.key) }, halt: {}, duck: { ducks.append($0) },
+                                            pausePlayer: { paused += 1 }, resumePlayer: { resumed.append($0.key); return true })
+        queue.reveal([voice("a"), voice("b")])
+        queue.pause()
+        XCTAssertEqual(paused, 1); XCTAssertNil(queue.current); XCTAssertEqual(queue.pausedItem?.key, "a"); XCTAssertEqual(ducks, [true, false])
+        XCTAssertTrue(queue.resume())
+        XCTAssertEqual(resumed, ["a"]); XCTAssertEqual(queue.current?.key, "a")
+        queue.finished()
+        XCTAssertEqual(started, ["a", "b"])
+        queue.pause(); queue.reveal([voice("c")])
+        XCTAssertNil(queue.pausedItem); XCTAssertFalse(queue.resume())
+        queue.setOn(false); XCTAssertFalse(queue.resume())
+    }
     func testOffStillMarksReadSoOnStartsFromTheNextLine() {
         var started: [String] = []
         let queue = PlayStoryNarrationQueue(on: false, start: { started.append($0.key) }, halt: {}, duck: { _ in })
