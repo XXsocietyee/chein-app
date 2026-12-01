@@ -861,6 +861,8 @@ extension JourneySettleBinding {
     @Environment(\.dismiss) private var dismiss
     /// JSETTLE-r7-1: MP `openOffer` navigateTo(offer.url) — membership for the month pass, pass detail for a product.
     @State private var offerRoute: MPParityRoute?
+    /// G11 §6.10: triggers the screen-edge glow once when settlement appears.
+    @State private var settleGlowTrigger = 0
     var body: some View {
         JourneySettleView(phase: binding.phase, rank: binding.rank, rate: binding.rate, shareURL: binding.shareURL,
                           topicName: binding.topicName ?? scope.topicName,
@@ -882,7 +884,8 @@ extension JourneySettleBinding {
             // G11: settlement, ranking, rating and share are plain player black, never the route look.
             .cyPlainPlayer()
             // G11 §6.10: the screen edge glow marks the settlement moment (refs-1201/edgeglow.jpg).
-            .motionR2EdgeGlowOnAppear()
+            .cyEdgeGlow(trigger: settleGlowTrigger, color: CYDS.Tone.success)
+            .onAppear { if settleGlowTrigger == 0 { settleGlowTrigger = 1 } }
     }
 }
 

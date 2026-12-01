@@ -50,6 +50,8 @@ struct RoamFinishReport: Equatable {
     @State private var selectedMedal: RoamMedalShareSelection?
     /// Design pass roam (P2/P7): the hero number rolls up from 0 once when the report appears.
     @State private var revealed = false
+    /// G11 §6.10: triggers the screen-edge glow once when the finish report appears.
+    @State private var finishGlowTrigger = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.analyticsEventClient) private var analytics
@@ -94,7 +96,7 @@ struct RoamFinishReport: Equatable {
         // G11: the finish report and its share sheets are plain player black.
         .cyPlainPlayer()
         // G11 §6.10: the screen edge glow marks the finish moment (refs-1201/edgeglow.jpg).
-        .motionR2EdgeGlowOnAppear()
+        .cyEdgeGlow(trigger: finishGlowTrigger, color: CYDS.Tone.success)
         .cySheet(isPresented: $showShare) {
             Group { if let record = report.record { NavigationStack { RoamHistoryShareView(record: record, reader: history) } } }
                 .cySheet(detents: [.large])
@@ -109,6 +111,7 @@ struct RoamFinishReport: Equatable {
             if reduceMotion { revealed = true } else { withAnimation(CYMotion.reveal) { revealed = true } }
         }
         .onAppear {
+            if finishGlowTrigger == 0 { finishGlowTrigger = 1 }
             guard !trackedRouteStory, report.story?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return }
             trackedRouteStory = true
             MiniProgramAnalytics.track(analytics, "roam_route_story_shown", bizType: "roam", pagePath: "/pages/roam/index")

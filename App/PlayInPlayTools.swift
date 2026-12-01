@@ -636,9 +636,18 @@ struct PlayFaceDownRitualTarget: Identifiable {
     let backpack: PlayThemeBackpackCoordinator?
     let openBackpack: (() -> Void)?
     @Environment(\.locale) private var locale
+    /// G11 §6.12: clue detail bodies sit under spoiler dust until tapped to blow away.
+    @State private var revealedClues: Set<PlayThemeBackpack.Clue.ID> = []
 
     private var clues: [PlayThemeBackpack.Clue] { backpack?.displayedBackpack?.clues ?? [] }
     private var evidence: [PlayEvidenceCard] { model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [] }
+
+    private func clueRevealed(_ id: PlayThemeBackpack.Clue.ID) -> Binding<Bool> {
+        Binding(
+            get: { revealedClues.contains(id) },
+            set: { if $0 { revealedClues.insert(id) } else { revealedClues.remove(id) } }
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -654,9 +663,14 @@ struct PlayFaceDownRitualTarget: Identifiable {
                             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                                 if let name = clue.name { Text(verbatim: name).cyText(.cardTitle) }
                                 else { Text("playx.backpack.clue").cyText(.cardTitle) }
-                                if let content = clue.content { Text(verbatim: content).textSelection(.enabled) }
-                                ForEach(Array(clue.blocks.enumerated()), id: \.offset) { _, block in
-                                    if let text = block.text { Text(verbatim: text).textSelection(.enabled) }
+                                if clue.content != nil || clue.blocks.contains(where: { $0.text != nil }) {
+                                    VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                                        if let content = clue.content { Text(verbatim: content).textSelection(.enabled) }
+                                        ForEach(Array(clue.blocks.enumerated()), id: \.offset) { _, block in
+                                            if let text = block.text { Text(verbatim: text).textSelection(.enabled) }
+                                        }
+                                    }
+                                    .cySpoiler(revealed: clueRevealed(clue.id), hint: "playHelp.view")
                                 }
                             }
                             .accessibilityIdentifier("play.clues.clue")

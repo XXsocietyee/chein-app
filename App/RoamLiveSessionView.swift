@@ -348,20 +348,46 @@ import QuestifyCore
     private func liveShopName(_ shop: RoamRouteNode) -> String {
         shop.addressName.isEmpty ? appLocalized("nativeR2.mapHome.kind.merchant", locale: locale) : shop.addressName
     }
+    private func placePinBinding(_ place: RoamPlace) -> Binding<RoamPlace?> {
+        Binding(
+            get: { mapPick == .place(place.id) ? place : nil },
+            set: { mapPick = $0.map { .place($0.id) } }
+        )
+    }
+    private func shopPinBinding(_ shop: RoamRouteNode) -> Binding<RoamRouteNode?> {
+        Binding(
+            get: { mapPick == .shop(shop.id) ? shop : nil },
+            set: { mapPick = $0.map { .shop($0.id) } }
+        )
+    }
     private func livePlacePin(_ place: RoamPlace) -> some View {
         let picked = mapPick == .place(place.id)
         let symbol = RoamLivePlaceLevel.symbol(place.nodeLevel)
-        return CYPhotoPinCallout(title: livePinName(place), url: RoamLivePhotoPin.url(for: place),
-                                 systemImage: symbol, selected: picked) {
-            Text(verbatim: place.address ?? "")
-        }
+        return CYPhotoPin(title: livePinName(place), url: RoamLivePhotoPin.url(for: place),
+                          systemImage: symbol, selected: picked)
+            .cyPinPopOut(item: placePinBinding(place), anchor: .bottom, alignment: .bottom) { selectedPlace in
+                CYPinPlaceCard(title: livePinName(selectedPlace), url: RoamLivePhotoPin.url(for: selectedPlace)) {
+                    Text(verbatim: selectedPlace.address ?? "")
+                }
+                .fixedSize()
+                .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
+                .allowsHitTesting(false)
+            }
+            .zIndex(picked ? 1 : 0)
     }
     private func liveShopPin(_ shop: RoamRouteNode) -> some View {
         let picked = mapPick == .shop(shop.id)
-        return CYPhotoPinCallout(title: liveShopName(shop), url: RoamLivePhotoPin.url(for: shop),
-                                 systemImage: "storefront.fill", selected: picked) {
-            Text("nativeR2.mapHome.kind.merchant")
-        }
+        return CYPhotoPin(title: liveShopName(shop), url: RoamLivePhotoPin.url(for: shop),
+                          systemImage: "storefront.fill", selected: picked)
+            .cyPinPopOut(item: shopPinBinding(shop), anchor: .bottom, alignment: .bottom) { selectedShop in
+                CYPinPlaceCard(title: liveShopName(selectedShop), url: RoamLivePhotoPin.url(for: selectedShop)) {
+                    Text("nativeR2.mapHome.kind.merchant")
+                }
+                .fixedSize()
+                .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
+                .allowsHitTesting(false)
+            }
+            .zIndex(picked ? 1 : 0)
     }
     @ViewBuilder private var liveMarkerMap: some View {
             // ROAM-r11-3: the session's nearby places as markers tinted by node level (普通 / 精选 / 官方合作 / 主题路线),

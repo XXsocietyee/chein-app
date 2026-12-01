@@ -707,6 +707,9 @@ extension RoamGoalState {
         guard let progress else { return amountText(metric, target) }
         return Text("a11y.value.ofTotal \(progress) \(target)") + Text(verbatim: " ") + Text(metric.titleKey)
     }
+    private var achievedGoalCount: Int {
+        model.rows.filter { $0.state == .achieved }.count
+    }
     var body: some View {
         List {
             if page.isPresented {
@@ -755,7 +758,8 @@ extension RoamGoalState {
                             (typeSize.isAccessibilitySize
                                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
                                 : AnyLayout(HStackLayout())) {
-                                goalCount(row).cyText(.cardTitle).monospacedDigit()
+                                CYChecklistTitle(title: goalCount(row), done: row.state == .achieved)
+                                    .cyText(.cardTitle).monospacedDigit()
                                     .accessibilityLabel(goalCountSpoken(row.metric, progress: row.progress, target: row.target))
                                 if !typeSize.isAccessibilitySize { Spacer() }
                                 CYStatusChip(row.state.titleKey, tone: row.state == .achieved ? .success : .neutral)
@@ -779,7 +783,14 @@ extension RoamGoalState {
                         .accessibilityLabel(Text("roam.goals.more.a11y")).accessibilityIdentifier("roam.goals.more")
                 }
             } header: {
-                HStack { Text("roam.goals.mine"); Spacer(); if !model.rows.isEmpty { Text("roam.goals.count \(model.rows.count)") } }
+                HStack(spacing: CYSpacing.sm) {
+                    if !model.rows.isEmpty {
+                        CYChecklistRing(done: achievedGoalCount, total: model.rows.count, diameter: 24, lineWidth: 3)
+                    }
+                    Text("roam.goals.mine")
+                    Spacer()
+                    if !model.rows.isEmpty { Text("roam.goals.count \(model.rows.count)") }
+                }
             }
             } else if scenePhase == .active && (tools.identity == nil || !tools.isConfigured) {
                 Section { RoamPrivateIssueView(issue: tools.identity == nil ? .signInRequired : .notConfigured) }

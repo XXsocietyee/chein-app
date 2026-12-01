@@ -113,6 +113,9 @@ struct PlayThemeMusicKey: Equatable {
     @State private var cityEndDialog = false
     /// Native r2 route page: the chapter whose reader is pushed (Continue or a chapter row).
     @State private var nr2ReaderChapter: Int?
+    /// G11 §6.10: fires the edge glow in the route's look colour when a station is completed.
+    @State private var arrivalGlowTrigger = 0
+    @State private var lastArrivalDoneCount: Int?
     @Environment(\.playThemePresentationReader) private var themeReader
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.mpParity) private var mpParity
@@ -147,7 +150,16 @@ struct PlayThemeMusicKey: Equatable {
                 }
             } else if model.gameplayMode == .cityOrientation {
                 // G11: the play map, HUD, station half-sheet and in-play pop-ups are theme play: the route look only.
-                if NativeR2Flags.cityOrientation { cityOrientationNative.cyThemePlay(themeFacts?.look) } else { orientationContent.cyThemePlay(themeFacts?.look) }
+                Group {
+                    if NativeR2Flags.cityOrientation { cityOrientationNative } else { orientationContent }
+                }
+                .cyThemePlay(themeFacts?.look)
+                .cyEdgeGlow(trigger: arrivalGlowTrigger, look: themeFacts?.look)
+                .onChange(of: cityDoneCount, initial: true) { _, next in
+                    guard let previous = lastArrivalDoneCount else { lastArrivalDoneCount = next; return }
+                    lastArrivalDoneCount = next
+                    if next > previous { arrivalGlowTrigger += 1 }
+                }
             } else if model.snapshot == nil {
                 if model.phase == .loading {
                     // design-r2-play P10: the first frame says what is happening. One loading indicator (P42): the
@@ -470,8 +482,11 @@ struct PlayThemeMusicKey: Equatable {
     /// Every stop the read makes visible (`PlayStationListPresentation`): done ones as completed,
     /// locked ones as locked, the rest openable. Nothing here filters to the current stop only.
     @ViewBuilder private func stationsSection(_ snapshot: PlaySnapshot) -> some View {
+        let rows = PlayStationListPresentation.rows(snapshot, chapterID: chapterFilter)
+        let doneCount = rows.filter { row in
+            snapshot.visibleNodes.first(where: { $0.id == row.id }).map { snapshot.isDone($0) } == true
+        }.count
         Section {
-            let rows = PlayStationListPresentation.rows(snapshot, chapterID: chapterFilter)
             ForEach(rows) { row in
                 if let node = snapshot.visibleNodes.first(where: { $0.id == row.id }) {
                     Button { selectedNode = node.id } label: {
@@ -496,7 +511,10 @@ struct PlayThemeMusicKey: Equatable {
                 }
             }
         } header: {
-            HStack {
+            HStack(spacing: CYSpacing.sm) {
+                if !rows.isEmpty {
+                    CYChecklistRing(done: doneCount, total: rows.count, diameter: 24, lineWidth: 3)
+                }
                 Text("playx.nodes")
                 if let chapterFilter, let chapter = snapshot.result.chapters.first(where: { $0.id == chapterFilter }) {
                     let title = chapterTitle(chapter.name)
@@ -1025,8 +1043,6 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         .modifier(PlayNavBubbleOverlay(model: ambientModel, nodeID: hudStop?.node.id, meters: cityNextStopMeters))
-        // G11 §6.10: screen edge glow when a station is completed (the finish cover glows on its own appear).
-        .modifier(PlayArrivalEdgeGlow(doneCount: cityDoneCount))
         // MP `_onWalkingLocation` (index.js:4103): corridor beats fire on location fixes; progress = doneCount / total.
         .modifier(PlayCorridorCueOverlay(beats: model.hasCurrentMediaSnapshot ? model.corridorBeats : [],
                                          latitude: cityLocation.fix?.latitude, longitude: cityLocation.fix?.longitude,

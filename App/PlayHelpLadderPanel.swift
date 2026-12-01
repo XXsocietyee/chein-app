@@ -39,6 +39,8 @@ import CoreMotion
     @State private var confirmSkip = false
     /// MP wave2: a free hint charges first (shake or tap the orb), then is used.
     @State private var charge: PlayHintCharge?
+    /// G11 §6.12: unlocked hint text sits under spoiler dust until tapped to blow away.
+    @State private var revealedLevels: Set<Int> = []
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.analyticsEventClient) private var analytics
 
@@ -157,39 +159,50 @@ import CoreMotion
         }
     }
 
+    private func revealedBinding(for level: Int) -> Binding<Bool> {
+        Binding(
+            get: { revealedLevels.contains(level) },
+            set: { if $0 { revealedLevels.insert(level) } else { revealedLevels.remove(level) } }
+        )
+    }
+
     private func layerRow(_ row: PlayHelpRow) -> some View {
-        Button { tap(row) } label: {
-            HStack(alignment: .top, spacing: CYSpacing.md) {
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    // MP play-help.wxss:86: a gated or unavailable row dims its name (`.is-off .tb-name`).
-                    Text(LocalizedStringKey(row.typeLabelKey)).cyText(.body)
-                        .foregroundStyle(row.state == .gated || row.state == .unavailable ? CYColor.textSecondary : CYColor.textPrimary)
-                    if let content = row.content { contentView(content, type: row.contentType ?? row.type, level: row.level) }
-                    if let charged = row.chargedPoints, charged > 0 {
-                        Group {
-                            if let balance = row.balanceAfter { Text("playHelp.charged \(charged) \(balance)") }
-                            else { Text("playHelp.chargedOnly \(charged)") }
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Button { tap(row) } label: {
+                HStack(alignment: .top, spacing: CYSpacing.md) {
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        // MP play-help.wxss:86: a gated or unavailable row dims its name (`.is-off .tb-name`).
+                        Text(LocalizedStringKey(row.typeLabelKey)).cyText(.body)
+                            .foregroundStyle(row.state == .gated || row.state == .unavailable ? CYColor.textSecondary : CYColor.textPrimary)
+                        if let charged = row.chargedPoints, charged > 0 {
+                            Group {
+                                if let balance = row.balanceAfter { Text("playHelp.charged \(charged) \(balance)") }
+                                else { Text("playHelp.chargedOnly \(charged)") }
+                            }
+                            .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            .accessibilityIdentifier("playHelp.charged.\(row.level)")
                         }
-                        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                        .accessibilityIdentifier("playHelp.charged.\(row.level)")
+                        if let problem = row.problem { problemText(problem).accessibilityIdentifier("playHelp.problem.\(row.level)") }
                     }
-                    if let problem = row.problem { problemText(problem).accessibilityIdentifier("playHelp.problem.\(row.level)") }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if model.busyLevel == row.level { ProgressView().accessibilityLabel(Text("playHelp.sending")) }
+                    // MP play-help.wxss:90 + play-topbar.wxss:29: only free / review (and keep-checking) use the text colour;
+                    // 「N 积分」 and the off states are muted.
+                    else {
+                        actionText(row).cyText(.label)
+                            .foregroundStyle(row.state == .free || row.state == .review || row.pending ? CYColor.textPrimary : CYColor.textSecondary)
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if model.busyLevel == row.level { ProgressView().accessibilityLabel(Text("playHelp.sending")) }
-                // MP play-help.wxss:90 + play-topbar.wxss:29: only free / review (and keep-checking) use the text colour;
-                // 「N 积分」 and the off states are muted.
-                else {
-                    actionText(row).cyText(.label)
-                        .foregroundStyle(row.state == .free || row.state == .review || row.pending ? CYColor.textPrimary : CYColor.textSecondary)
-                }
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .disabled(!row.tappable || model.busy)
+            .accessibilityIdentifier("playHelp.row.\(row.level)")
+            if let content = row.content {
+                contentView(content, type: row.contentType ?? row.type, level: row.level)
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(!row.tappable || model.busy)
-        .accessibilityIdentifier("playHelp.row.\(row.level)")
+        .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
     }
 
     @ViewBuilder private func contentView(_ content: String, type: String, level: Int) -> some View {
@@ -204,6 +217,7 @@ import CoreMotion
                 .font(CYTypography.body)
                 .foregroundStyle(CYColor.textPrimary).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
+                .cySpoiler(revealed: revealedBinding(for: level), hint: "playHelp.view")
                 .accessibilityIdentifier("playHelp.content.\(level)")
         }
     }
