@@ -58,13 +58,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue playing"
+            "value": "Continue"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "继续游玩"
+            "value": "继续"
           }
         }
       }
@@ -303,6 +303,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看收藏"
+          }
+        }
+      }
+    },
+    "playBadge.unlocked %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Badge unlocked: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁徽章：%@"
           }
         }
       }

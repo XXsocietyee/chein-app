@@ -171503,13 +171503,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue playing"
+            "value": "Continue"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "继续游玩"
+            "value": "继续"
           }
         }
       }
@@ -325579,13 +325579,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The start checks your location within 300 m. Later points do not need location."
+            "value": "First stop not reached: only the start checks your location within 300 m, or scan to arrive."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开局需在起点 300 米内核验定位，后续各站无需定位"
+            "value": "首站尚未到达：仅开局需在起点 300 米内核验定位，或扫码到达。"
           }
         }
       }
@@ -325596,13 +325596,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open task"
+            "value": "Start task"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "去完成任务"
+            "value": "开始任务"
           }
         }
       }
@@ -349287,7 +349287,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 处旧址已点亮"
+            "value": "%lld处旧址已点亮"
           }
         }
       }
@@ -392757,6 +392757,329 @@
           "stringUnit": {
             "state": "translated",
             "value": "不再跟随%@"
+          }
+        }
+      }
+    },
+    "nativeR2.city.punch.tag.extension": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extension"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "延伸"
+          }
+        }
+      }
+    },
+    "nativeR2.city.punch.photos %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos · Tap to view"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 图 · 点击查看"
+          }
+        }
+      }
+    },
+    "nativeR2.city.punch.here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Here"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此处"
+          }
+        }
+      }
+    },
+    "nativeR2.city.punch.walk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "min walk"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分钟步行"
+          }
+        }
+      }
+    },
+    "nativeR2.city.punch.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开放"
+          }
+        }
+      }
+    },
+    "nativeR2.city.arrival.points %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld pts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld 分"
+          }
+        }
+      }
+    },
+    "nativeR2.city.punch.footprint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View your city footprint card"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看城市足迹卡"
+          }
+        }
+      }
+    },
+    "playArrival.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始"
+          }
+        }
+      }
+    },
+    "nativeR2.city.punch.lockedAfter %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish “%@” to unlock this"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先完成「%@」才会解锁"
+          }
+        }
+      }
+    },
+    "nativeR2.city.punch.lockedUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The way ahead is unknown · finish the earlier stage first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前路未知 · 先完成前置关卡"
+          }
+        }
+      }
+    },
+    "playBadge.unlocked %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Badge unlocked: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁徽章：%@"
+          }
+        }
+      }
+    },
+    "playx.task.clues": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clue book"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "线索册"
+          }
+        }
+      }
+    },
+    "playx.answer.placeholder.find": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the characters you found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把你找到的字填在这里"
+          }
+        }
+      }
+    },
+    "playx.answer.wrongDefault": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The answer doesn't fit yet. Look around again…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "答案还没咬合，再看看四周……"
+          }
+        }
+      }
+    },
+    "playx.hints.requestCount %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See hint (%lld/%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看提示（%lld/%lld）"
+          }
+        }
+      }
+    },
+    "playx.hints.requestCost %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See hint (%lld points)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看提示（%lld积分）"
+          }
+        }
+      }
+    },
+    "playx.hints.revealGiveUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't solve it? Reveal the answer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实在解不出，揭示答案"
+          }
+        }
+      }
+    },
+    "playx.device.retake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retake"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新拍摄"
+          }
+        }
+      }
+    },
+    "playx.medal.soldOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This stop's rank medals are all claimed. Your completion is saved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个节点的名次奖牌已经发完，完成记录已保存"
           }
         }
       }
