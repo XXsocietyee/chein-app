@@ -23,10 +23,16 @@ extension EnvironmentValues {
     private enum RankingPhase: Equatable { case hidden, loading, failed, ready }
     @State private var loading = false
     @State private var loadError = false
+    /// MP `_boardFailure`: disabled / not orienteering / not a member hide the whole section; login asks to sign in.
+    @State private var notApplicable = false
+    @State private var loginRequired = false
+    /// MP `_loadBoard`: no valid owner id/type → 队伍关联信息不完整，请重新加载, and the board is not read.
+    @State private var ownerIncomplete = false
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if detail.joined == true {
+        if detail.joined == true, !notApplicable {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
                 if let access, access.enabled {
                     progressCard
@@ -76,6 +82,21 @@ extension EnvironmentValues {
                 // MP team/detail wxml:116 cy-skeleton loading-label 正在加载队伍进度 (k60-states #205, P42).
                 CYSkeleton(variant: .row, label: "team.orient.progressLoading")
                     .accessibilityIdentifier("team.orient.loading")
+            } else if ownerIncomplete && board == nil {
+                CYSectionFailure {
+                    G1TJ.text("g1tj.team.ownerIncomplete")
+                } actions: {
+                    Button { Task { await load() } } label: { Text("action.retry") }
+                }
+                .accessibilityIdentifier("team.orient.ownerIncomplete")
+            } else if loginRequired && board == nil {
+                // MP boardState 'login': 请重新登录后查看定向进度 with 登录.
+                CYSectionFailure {
+                    G1TJ.text("g1tj.team.boardLogin")
+                } actions: {
+                    if rootSignIn.isAvailable { Button { rootSignIn() } label: { Text("mp.common.signIn") } }
+                }
+                .accessibilityIdentifier("team.orient.login")
             } else if loadError && board == nil {
                 failureRow("team.orient.progressFailed")
                     .accessibilityIdentifier("team.orient.error")
@@ -228,7 +249,10 @@ extension EnvironmentValues {
         guard let access, access.enabled, detail.joined == true else { return }
         loading = true
         loadError = false
+        loginRequired = false
+        ownerIncomplete = false
         defer { loading = false }
+        guard detail.team.ownerKey != nil else { ownerIncomplete = true; return }
         do {
             board = try await access.loadBoard(teamID: detail.team.id)
             if let key = detail.team.ownerKey {
@@ -247,6 +271,14 @@ extension EnvironmentValues {
                 rankingPhase = .hidden
             }
         } catch is CancellationError {
+        } catch let refusal as TeamOrientBoardRefusal {
+            switch refusal.kind {
+            case .notApplicable: notApplicable = true
+            case .login: loginRequired = true
+            case .error: loadError = true
+            }
+        } catch APIError.unauthorized {
+            loginRequired = true
         } catch {
             loadError = true
         }

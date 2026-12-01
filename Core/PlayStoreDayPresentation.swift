@@ -45,6 +45,13 @@ public struct PlayStoreDayNode: Equatable, Identifiable {
         return value.object != nil
     }
 
+    /// MP `isPerkOnlyShop` (FIXA 2026-11-25): a merchant store with no game and no advanced play. It leads with
+    /// 本店权益 and the 核销码 card, has no photo step, and opens the code right after 我已到店.
+    public var perkOnly: Bool { (merchantID ?? 0) > 0 && !hasGame && !hasAdvanced }
+
+    /// MP 更多 (`mp-cta__ghost`): only before arrival, or while a non perk-only store still lacks its photo proof.
+    public var offersMore: Bool { !done && (!arrived || (!perkOnly && !selfReported)) }
+
     public init?(row: PlayWireValue) {
         guard let object = row.object else { return nil }
         self.init(raw: object)
@@ -181,7 +188,8 @@ public enum PlayStoreDayPrimaryAction: String, Equatable {
             case nil: return .arrive
             }
         }
-        if !node.selfReported { return .photo }
+        // MP merchant wxml `mp-cta__main`: after arrival the primary is 出示核销码 until 已核销; the photo proof is
+        // offered by the task card and 更多 (拍摄到店凭证), never as the main button.
         return node.done ? .redeemed : .verify
     }
 }

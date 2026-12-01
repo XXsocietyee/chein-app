@@ -165,11 +165,11 @@ struct TeamMemberRow: View {
             .frame(width: 32, height: 32).clipShape(Circle()).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Group {
-                    if member.name.isEmpty { Text("team.member.unnamed") } else { Text(verbatim: member.name).fixedSize(horizontal: false, vertical: true) }
+                    if member.name.isEmpty { G1TJ.text("g1tj.team.unnamedPlayer") } else { Text(verbatim: member.name).fixedSize(horizontal: false, vertical: true) }
                 }
                 Text(member.isCaptain ? "team.member.captain" : member.role == 0 ? "team.member.player" : "team.member.unknownRole").font(.subheadline).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if let remove { Button("team.remove", role: .destructive, action: remove).accessibilityValue(member.name.isEmpty ? Text("team.member.unnamed") : Text(verbatim: member.name)).accessibilityIdentifier("team.remove.\(member.id)") }
+            if let remove { Button("team.remove", role: .destructive, action: remove).accessibilityLabel(member.name.isEmpty ? G1TJ.text("g1tj.team.removeUnnamed") : G1TJ.text("g1tj.team.removeMember \(member.name)")).accessibilityIdentifier("team.remove.\(member.id)") }
         }
     }
 }
@@ -225,7 +225,8 @@ struct TeamMemberRow: View {
                 }
                 if case .remove(_, let memberID) = review.action, let member = review.detail?.members.first(where: { $0.id == memberID }) {
                     Section {
-                        Text(verbatim: member.name)
+                        // MP team/detail kick: `name || '这名队员'`.
+                        (member.name.isEmpty ? G1TJ.text("g1tj.team.thisMember") : Text(verbatim: member.name))
                             .font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -338,9 +339,12 @@ struct TeamMemberRow: View {
         NavigationStack {
             List {
                 Section {
-                    Text(verbatim: team.title)
+                    // MP openInvite card: `title || '来和我一起组队出发'`, meta 邀请 · 来和我一起组队出发.
+                    let title = team.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    (title.isEmpty ? G1TJ.text("g1tj.team.inviteTitle") : Text(verbatim: title))
                         .font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
+                    G1TJ.text("g1tj.team.inviteMeta").font(.subheadline).foregroundStyle(.secondary)
                     if let code = team.inviteCode, TeamLookup.validInvite(code) {
                         Text(verbatim: code)
                             .font(.title2.weight(.semibold))
