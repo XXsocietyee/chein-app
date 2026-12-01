@@ -101,7 +101,7 @@ struct PlayKitConfirmSheet: ViewModifier {
     }
 
     private var sheet: some View {
-        CYSheet(title, onClose: { isPresented = false }) {
+        CYSheet(title) {
             messageText
         } footer: {
             VStack(spacing: CYDS.Space.x2) {

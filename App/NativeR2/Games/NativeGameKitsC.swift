@@ -619,7 +619,7 @@ extension PlayKitScreen {
     }
 
     private func confirmSheet(_ target: PlayKitAccusationProjection.Suspect) -> some View {
-        CYSheet(verbatim: confirmTitle, onClose: { confirmOpen = false }) {
+        CYSheet(verbatim: confirmTitle) {
             Text(verbatim: confirmMessage(target))
                 .cyText(.body)
                 .fixedSize(horizontal: false, vertical: true)
@@ -782,7 +782,7 @@ extension PlayKitScreen {
     private func clueSheet(_ clue: PlayKitAccusationProjection.Clue) -> some View {
         // MP clue popup: 线索 heading, then image, name, text, 收起. G11: the one `CYSheet`, 收起 pinned at the bottom.
         let title = clue.name.isEmpty ? appLocalized("playkit.accusation.clue", locale: locale) : clue.name
-        return CYSheet(verbatim: title, detents: [.half, .full], onClose: { openClue = nil }) {
+        return CYSheet(verbatim: title, detents: [.half, .full]) {
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 CYSectionHeader("playkit.accusation.clue")
                 if let image = clue.image {

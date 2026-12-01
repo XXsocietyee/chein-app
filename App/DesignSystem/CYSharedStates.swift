@@ -415,7 +415,7 @@ public struct CYToastPill: View {
                 Button(action: onUndo) {
                     Text(undoTitle)
                 }
-                .buttonStyle(CYDSButtonStyle(kind: .text, size: .s, fullWidth: false))
+                .buttonStyle(CYDSButtonStyle(kind: .text, fullWidth: false))
             }
         }
         .padding(.horizontal, CYSpacing.lg)

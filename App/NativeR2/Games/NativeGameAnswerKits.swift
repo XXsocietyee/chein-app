@@ -524,7 +524,7 @@ extension PlayKitScreen {
                             Label(mark.key, systemImage: mark.right ? "checkmark.circle.fill" : "xmark.circle.fill")
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(.regularMaterial, in: .capsule)
+                                .cyGlass(in: Capsule())
                                 .foregroundStyle(mark.right ? CYColor.successText : CYColor.dangerText)
                                 .padding(6)
                                 .accessibilityIdentifier(mark.right && result?.lastPickID != option.id

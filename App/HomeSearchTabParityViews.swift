@@ -1422,6 +1422,7 @@ struct SessionMerchantRootContainerView: View {
                     }
                 }
             }
+            .cyCapsuleTabRoot()
             .tabItem { merchantTabLabel(.workbench).accessibilityIdentifier("rootTabBar.tab.merchant.0") }
             .tag(MerchantRootBusinessTab.workbench)
 
@@ -1467,6 +1468,7 @@ struct SessionMerchantRootContainerView: View {
                     }
                 }
             }
+            .cyCapsuleTabRoot()
             .tabItem { merchantTabLabel(.marketing).accessibilityIdentifier("rootTabBar.tab.merchant.1") }
             .tag(MerchantRootBusinessTab.marketing)
 
@@ -1489,6 +1491,7 @@ struct SessionMerchantRootContainerView: View {
                     }
                 }
             }
+            .cyCapsuleTabRoot()
             .tabItem { merchantTabLabel(.templates).accessibilityIdentifier("rootTabBar.tab.merchant.2") }
             .tag(MerchantRootBusinessTab.templates)
 
@@ -1522,6 +1525,7 @@ struct SessionMerchantRootContainerView: View {
                     }
                 }
             }
+            .cyCapsuleTabRoot()
             .tabItem { merchantTabLabel(.cooperation).accessibilityIdentifier("rootTabBar.tab.merchant.3") }
             .tag(MerchantRootBusinessTab.cooperation)
 
@@ -1539,10 +1543,13 @@ struct SessionMerchantRootContainerView: View {
                     WelcomeView()
                 }
             }
+            .cyCapsuleTabRoot()
             .tabItem { merchantTabLabel(.mine).accessibilityIdentifier("rootTabBar.tab.merchant.4") }
             .tag(MerchantRootBusinessTab.mine)
         }
         .id(coordinator.merchantContainerGeneration)
+        // G11 v2 (§6.9): the merchant's five tabs in one light glass capsule over the system TabView.
+        .cyCapsuleTabBar { merchantCapsuleBar }
         .cyScreenStyle()
         .cyTabBarAccessibilityIdentifiers(["rootTabBar.tab.merchant.0", "rootTabBar.tab.merchant.1", "rootTabBar.tab.merchant.2", "rootTabBar.tab.merchant.3", "rootTabBar.tab.merchant.4"])
         .cyTabSelectionFeedback(coordinator.selectedMerchantTab)
@@ -1571,6 +1578,23 @@ struct SessionMerchantRootContainerView: View {
             Label("rootMode.consumer", systemImage: "arrow.uturn.backward.circle")
         }
         .accessibilityIdentifier("merchant.rootMode.switchToConsumer")
+    }
+
+    private var merchantCapsuleBar: some View {
+        let items = MerchantRootBusinessTab.allCases.map { tab in
+            CYCapsuleTabItem(
+                id: tab,
+                titleKey: CYDomainTabIcons.titleKey(for: tab.rootTab, domain: .merchant),
+                systemImage: tab.rootTab.nativeSystemImage,
+                art: CYDomainTabIcons.icon(for: tab.rootTab, domain: .merchant),
+                identifier: "rootTabBar.tab.merchant.\(tab.rawValue)"
+            )
+        }
+        return CYCapsuleTabRow(items: items, selection: coordinator.selectedMerchantTab) { tab in
+            coordinator.selectedMerchantTab = tab
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.bottom, CYDS.Space.x1)
     }
 
     private func merchantTabLabel(_ tab: MerchantRootBusinessTab) -> some View {

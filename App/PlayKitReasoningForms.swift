@@ -62,7 +62,7 @@ extension PlayKitScreen {
                 Text(verbatim: items.first { $0.id == id }?.label ?? id).frame(maxWidth: .infinity, alignment: .leading)
                 CYGlassIconButton(systemImage: "arrow.up", label: "playkit.sort.up") { move(index, -1) }.disabled(!enabled || index == 0)
                 CYGlassIconButton(systemImage: "arrow.down", label: "playkit.sort.down") { move(index, 1) }.disabled(!enabled || index == order.count - 1)
-            }.padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card))
+            }.padding().cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.card))
                 .accessibilityElement(children: .contain)
                 .accessibilityAction(named: Text("playkit.sort.up")) { move(index, -1) }
                 .accessibilityAction(named: Text("playkit.sort.down")) { move(index, 1) }

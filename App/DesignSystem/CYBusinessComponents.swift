@@ -928,6 +928,7 @@ public struct CYRegistrationSummaryCard: View {
                         ForEach(slots) { slot in
                             CYFilterChip(
                                 verbatim: "\(slot.label) (\(slot.seatsLeftText))",
+                                systemImage: "clock",
                                 isSelected: slot.id == selectedSlotID
                             ) {
                                 if slot.isAvailable { selectedSlotID = slot.id }

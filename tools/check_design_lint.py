@@ -9,9 +9,18 @@ and Theme keep the literal tokens the views are supposed to call.
 
 Part 2 (G11, docs/design-ref/DESIGN-SYSTEM.md §5; usage guide docs/design-system.md). One design system:
   system button style   `.buttonStyle(.borderedProminent / .bordered / .borderless)`, `.buttonBorderShape(`,
-                        `.controlSize(` on a button outside App/DesignSystem -> `CYButton` (3 sizes, 4 kinds)
-                        or `.buttonStyle(.cy(kind, size))`
+                        `.controlSize(` on a button outside App/DesignSystem -> `CYButton` (ONE size, 52 pt;
+                        4 kinds) or `.buttonStyle(.cy(kind))`
   custom button style   `struct …: ButtonStyle` / `PrimitiveButtonStyle` outside App/DesignSystem
+  button size           a removed button size (owner verdict §6.1: one size): `size: .m / .s / .md / .sm / .xs`
+                        on a CY button or button style, or `.cy(kind, .m)`. Drop the argument.
+  raw material          `.ultraThinMaterial` / `.thinMaterial` / `.regularMaterial` / `.thickMaterial` /
+                        `.ultraThickMaterial` / `.bar` drawn by a screen (§6.2: glass is Apple's native glass)
+                        -> `.cyGlass(in:)`, `CYGlassIconButton`, `CYPhotoCard`
+  option sheet          `CYOptionSheet(` outside App/DesignSystem (§7 native first: an action list is the native
+                        `confirmationDialog` / `Menu`) -> `.cyOptionDialog(...)` or `CYOptionMenu`
+  footer bar            `CYFooterBar(` outside App/DesignSystem (§6.3: the page primary floats with no bar or
+                        background behind it) -> `.cyFloatingPrimary { CYButton(…) }`
   light background      a white / light surface or a forced light scheme in a player view (the player app is
                         always dark): `.background(Color.white…)`, `Color.white.ignoresSafeArea`,
                         `.presentationBackground(Color.white…)`, `.listRowBackground(Color.white…)`,
@@ -363,7 +372,11 @@ G11_BASELINE = ROOT / 'tools' / 'design_lint_baseline.json'
 SYSTEM_BUTTON = 'system button style'
 CUSTOM_BUTTON = 'custom button style'
 LIGHT_BACKGROUND = 'light background'
-G11_KINDS = (SYSTEM_BUTTON, CUSTOM_BUTTON, LIGHT_BACKGROUND)
+BUTTON_SIZE = 'button size'
+RAW_MATERIAL = 'raw material'
+FOOTER_BAR = 'footer bar'
+OPTION_SHEET = 'option sheet'
+G11_KINDS = (SYSTEM_BUTTON, CUSTOM_BUTTON, LIGHT_BACKGROUND, BUTTON_SIZE, RAW_MATERIAL, FOOTER_BAR, OPTION_SHEET)
 NOT_PLAYER_PREFIXES = ('App/DesignFixtures/', 'App/NativeGallery/')
 
 SYSTEM_BUTTON_PATTERNS = (
@@ -373,6 +386,14 @@ SYSTEM_BUTTON_PATTERNS = (
 )
 # `.controlSize(` sizes a system button. A spinner's size (`ProgressView().controlSize(.small)`) is not a button.
 CONTROL_SIZE_PATTERN = re.compile(r'\.controlSize\s*\(')
+# v2 (owner verdicts, DESIGN-SYSTEM.md §6).
+BUTTON_SIZE_PATTERNS = (
+    re.compile(r'(?:CYButton|ButtonStyle)\b[^\n]*\bsize:\s*\.(?:m|s|md|sm|xs)\b'),
+    re.compile(r'\.cy\(\s*\.\w+\s*,\s*\.(?:m|s|md|sm|xs)\b'),
+)
+RAW_MATERIAL_PATTERN = re.compile(r'\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b')
+FOOTER_BAR_PATTERN = re.compile(r'\bCYFooterBar\s*[({]')
+OPTION_SHEET_PATTERN = re.compile(r'\bCYOptionSheet\s*\(')
 CUSTOM_BUTTON_PATTERN = re.compile(r'\bstruct\s+\w+\s*(?:<[^>]*>)?\s*:\s*[^{]*\b(?:Primitive)?ButtonStyle\b')
 WHITE = r'(?:Color\.white|\.white|Color\(\s*\.white\s*\)|Color\(\s*uiColor:\s*\.white\s*\)|Color\(\s*white:\s*(?:1(?:\.0+)?|0?\.9\d*)\s*\))'
 LIGHT_BACKGROUND_PATTERNS = (
@@ -405,6 +426,15 @@ def g11_findings_in(relative, text):
         previous = code
         if CUSTOM_BUTTON_PATTERN.search(code):
             found.append(Finding(number, CUSTOM_BUTTON, line[:180]))
+        for pattern in BUTTON_SIZE_PATTERNS:
+            for _ in pattern.finditer(code):
+                found.append(Finding(number, BUTTON_SIZE, line[:180]))
+        for _ in RAW_MATERIAL_PATTERN.finditer(code):
+            found.append(Finding(number, RAW_MATERIAL, line[:180]))
+        for _ in FOOTER_BAR_PATTERN.finditer(code):
+            found.append(Finding(number, FOOTER_BAR, line[:180]))
+        for _ in OPTION_SHEET_PATTERN.finditer(code):
+            found.append(Finding(number, OPTION_SHEET, line[:180]))
         if is_player_view(relative):
             for pattern in LIGHT_BACKGROUND_PATTERNS:
                 for _ in pattern.finditer(code):
@@ -496,9 +526,19 @@ def g11_check_rules():
         'ProgressView()\n    .controlSize(.small)': [],
         '.buttonBorderShape(.capsule)': [SYSTEM_BUTTON],
         '.buttonStyle(.plain)': [],
-        '.buttonStyle(.cy(.secondary, .m))': [],
+        '.buttonStyle(.cy(.secondary))': [],
+        '.buttonStyle(.cy(.secondary, .m))': [BUTTON_SIZE],
         '.buttonStyle(CYDSButtonStyle(kind: .primary, size: .l))': [],
         'CYButton("Go", variant: .primary, size: .l) {}': [],
+        'CYButton("Go", variant: .secondary, size: .m) {}': [BUTTON_SIZE],
+        '.buttonStyle(CYPrimaryButtonStyle(isFullWidth: true, size: .sm))': [BUTTON_SIZE],
+        'CYAvatarView(url: nil, name: "A", size: .sm)': [],
+        '.background(.ultraThinMaterial, in: Capsule())': [RAW_MATERIAL],
+        '.cyGlass(in: Capsule())': [],
+        'CYFooterBar { CYButton("Go") {} }': [FOOTER_BAR],
+        '.cyFloatingPrimary { CYButton("Go") {} }': [],
+        'CYOptionSheet(title: "More", items: items, onSelect: pick, onClose: close)': [OPTION_SHEET],
+        '.cyOptionDialog("More", isPresented: $open, items: items, onSelect: pick)': [],
         'struct MyStyle: ButtonStyle {': [CUSTOM_BUTTON],
         'private struct Press<T>: PrimitiveButtonStyle {': [CUSTOM_BUTTON],
         'extension ButtonStyle where Self == CYDSButtonStyle {': [],
@@ -575,7 +615,7 @@ def g11_main(arguments):
                 if item.kind == kind:
                     print(f'{relative}:{item.line}: {kind}: {item.text}')
             print(f'{relative}: {kind} {got} > baseline {allowed}')
-        print(f'FAIL G11 design lint: {len(issues)} new violation group(s). Use CYButton / .buttonStyle(.cy(kind, size)) and the '
+        print(f'FAIL G11 design lint: {len(issues)} new violation group(s). Use CYButton / .buttonStyle(.cy(kind)), cyGlass and the '
               'dark player tokens (docs/design-system.md); tools/design_lint_baseline.json may only go down.')
         return 1
     remaining = {kind: 0 for kind in G11_KINDS}

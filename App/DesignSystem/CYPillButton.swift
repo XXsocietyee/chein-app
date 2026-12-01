@@ -6,7 +6,7 @@ enum CYPillStyle { case primary, secondary, tertiary }
 enum CYPillSize { case regular, moment }
 
 /// G11: a title (+ optional symbol) on the one design-system button. primary → `.primary`, secondary →
-/// `.secondary`, tertiary → `.text`; L (52 pt) by default, M (44 pt) when `compact`. One primary per page.
+/// `.secondary`, tertiary → `.text` (blue link); always the one 52 pt size (`compact` is ignored). One primary per page.
 /// New code uses `CYButton`; this type stays for its call sites.
 struct CYPillButton: View {
     private let title: LocalizedStringKey
@@ -111,7 +111,7 @@ struct CYNativeButtonChrome: ViewModifier {
     var compact: Bool = false
 
     func body(content: Content) -> some View {
-        content.buttonStyle(CYDSButtonStyle(kind: style.kind, size: compact ? .m : .l, fullWidth: false))
+        content.buttonStyle(CYDSButtonStyle(kind: style.kind, fullWidth: false))
     }
 }
 
@@ -132,7 +132,7 @@ struct CYPillButtonStyle: ButtonStyle {
         CYDSButtonBody(
             configuration: configuration,
             kind: style.kind,
-            size: compact ? .m : .l,
+            size: .l,
             fullWidth: fullWidth,
             isLoading: false
         )

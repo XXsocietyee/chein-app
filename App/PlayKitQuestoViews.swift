@@ -777,7 +777,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
     @ViewBuilder let content: () -> Content
     @ViewBuilder let footer: () -> Footer
     var body: some View {
-        CYSheet(detents: [.half, .full], onClose: dismiss) {
+        CYSheet(detents: [.half, .full]) {
             VStack(spacing: CYSpacing.md, content: content)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, CYSpacing.lg)

@@ -126,7 +126,7 @@ import simd
                         }
                         Text(prepared.request.mode == .marker ? "playkitSpatial.findMarker" : phase == .surfaceFound ? "playkitSpatial.tapPlane" : "playkitSpatial.findPlane")
                     } else if !prepared.request.reply.isEmpty { Text(verbatim: prepared.request.reply) }
-                }.padding().frame(maxWidth: .infinity).background(.ultraThinMaterial).allowsHitTesting(false)
+                }.padding().frame(maxWidth: .infinity).cyGlass(in: Rectangle()).allowsHitTesting(false)
             }
             // MP `sc__pill-t`: the scan title (default 扫描这一站的二维码), not a separate AR name.
             .navigationTitle(prepared.title.isEmpty ? Text("playkit.scan.title") : Text(verbatim: prepared.title))

@@ -39,7 +39,7 @@ extension PlayKitScreen {
         HStack {
             ForEach(Array(values.enumerated()), id: \.offset) { _, value in
                 if !d20 && (1...6).contains(value) { Image(systemName: "die.face.\(value).fill").resizable().scaledToFit().frame(width: 72, height: 72).accessibilityLabel(Text(verbatim: String(value))) }
-                else { Text(verbatim: String(value)).cyText(.dataXL).padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card)) }
+                else { Text(verbatim: String(value)).cyText(.dataXL).padding().cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.card)) }
             }
         }.frame(maxWidth: .infinity)
         if values.isEmpty {
@@ -87,7 +87,7 @@ extension PlayKitScreen {
                 else { Text(verbatim: "\(index + 1)").cyText(.meta) }
                 if let label = card["label"].text { Text(verbatim: label).cyText(.sheetTitle) }
                 if let content = card["content"].text { Text(verbatim: content) }
-            }.padding().frame(maxWidth: .infinity, alignment: .leading).background(.thinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.hero))
+            }.padding().frame(maxWidth: .infinity, alignment: .leading).cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.hero))
         }
         if count == 0, drawn.isEmpty {
             ContentUnavailableView("playkit.unavailable", systemImage: "rectangle.stack")

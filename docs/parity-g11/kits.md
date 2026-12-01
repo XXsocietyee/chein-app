@@ -1,6 +1,6 @@
 # G11-kits: mini-game (playkit) screens on the design system
 
-Branch `parity/g11-kits`, from `origin/parity/g11-ds` (`74c868fba`, which has `feat(ds): G11 设计系统 API v1`).
+Branch `parity/g11-kits`, from `origin/parity/g11-ds` (`74c868fba`, API v1), with DS v2 (`aeb4d6fcc`) merged in.
 Spec `docs/design-ref/DESIGN-SYSTEM.md`, usage guide `docs/design-system.md`. Content, copy, identifiers and flows are unchanged; only the system under them moved.
 
 ## 1. Screens
@@ -38,21 +38,24 @@ Total in the lane's files: 94 → 0 (system button style 88 → 0, light backgro
 | `nativeGamePaper(_:in:)`, `nativeGamePaperInk()` | Game artwork on its own paper (receipt slip, QR card, scan reply bubble). Replaces the three forced-light scopes in kit files. |
 | Removed `NativeGamePrimaryButtonStyle` | The 56 pt capsule was a fourth button size. |
 
-## 2b. Owner verdicts (DESIGN-SYSTEM.md §6, 2026-12-01), applied before DS v2
+## 2b. Owner verdicts (DESIGN-SYSTEM.md §6, 2026-12-01) and DS v2
 
-These override the sizes named in the table above (M / S there are now all 52 pt).
+DS v2 (`feat(ds): G11 设计系统 v2（业主审阅）· 原生优先`, `aeb4d6fcc`) is merged into this branch. §6 overrides the sizes named in the table above (M / S there are now all 52 pt).
 
 | §6 rule | In the kits | State |
 |---|---|---|
-| 1. One button size (52 pt), full width or equal pair | Every kit button uses the default size: no `.m` / `.s` and no `size:` argument is left in the lane's files (82 `.cy(…)` call sites). Stand-alone buttons are full width; only inline text links, preset chips and the hangman mode link stay hug-width. Letter-pool keys are key tiles (`NativeGameChoiceCardStyle`), card pager and sort arrows are 44 pt `CYGlassIconButton`s. | Done |
-| 1. Text link blue, no underline | Call sites use the `.text` kind; the colour is the DS button's. | Needs DS v2 |
+| 1. One button size (52 pt), full width or equal pair | Every kit button uses the one size: no `.m` / `.s` and no `size:` argument is left in the lane's files (82 `.cy(…)` call sites). Stand-alone buttons are full width; only inline text links, preset chips and the hangman mode link stay hug-width. Letter-pool keys are key tiles (`NativeGameChoiceCardStyle`); card pager, sort arrows and the camera overlay close are 44 pt `CYGlassIconButton`s. | Done |
+| 1. Text link blue, no underline | 17 call sites use the `.text` kind, which v2 draws as the blue link. The daily-sign 撕不下来？点这里 link keeps the underline the mini-program gives it. | Done (one underline kept, see §4) |
+| 2. Native glass | The 11 raw materials in kit files (dice value, coin card, jigsaw badge, sort row, camera overlay labels, count-in backdrop, price tag) are `.cyGlass(in:)`. | Done |
 | 3. Floating bottom primary | The shell's bottom action has no bar or background behind it. | Done |
-| 4. Floating inset sheets, no ✕ | All kit pop-ups go through `CYSheet` (verdict, submit confirm, discard, accusation, clue, bingo help, upload / skip-photo / reload confirm via `PlayKitConfirmSheet`). Each has a pinned Cancel / Done, so dropping the ✕ needs no call-site change. | Needs DS v2 |
-| 7. No stroke on theme cards and pop-ups | Stroke removed from the answer card style and the cooldown notice. Pop-up rims are DS (`CYPopSurface`). | Kit side done; rim needs DS v2 |
-| 8. PAPER aged, SURVIVAL minimal metal, CYBER refined | DS pop-up surfaces only; kits draw none of their own. | Needs DS v2 |
-| 10. Glowing pill toast for completed / sent | A pass still announces through the island status. | Needs DS v2 |
+| 4. Floating sheets, no ✕ | All kit pop-ups are the v2 native `CYSheet`: verdict, submit confirm, discard, accusation, clue, bingo help, and upload / skip-photo / reload confirm (`PlayKitConfirmSheet`). The ignored `onClose:` arguments are removed. Every sheet has a pinned Cancel / Done except the verdict when 继续 is offered (继续 and swipe close it). | Done |
+| 7. No stroke on theme cards and pop-ups | Stroke removed from the answer card style and the cooldown notice; pop-up surfaces are v2's. Kit artwork (bingo pieces, dashed photo frame, selected-picture ring) keeps its drawing. | Done |
+| 8. PAPER aged, SURVIVAL minimal metal, CYBER refined | Come from the v2 pop-up surface; kits draw none of their own. | Done by merge |
+| 10. Glowing pill toast for completed / sent | Not applied: DS v2 has no glowing toast (its `CYToast` has a plain success tone). A pass still announces through the island status. | Open, needs a DS component |
 
-Further screens moved since the first pass: journey check reopen, daily-sign save retry, profile previous, strike-through restore, barter undo, image-guess reveal, compare reload, accusation next suspect, sensor skip / stop, stopwatch pause / abort, camera overlay open / settings / close, spatial settings, silent-order start, legacy image retry.
+Further screens moved after the first pass: journey check reopen, daily-sign save retry, profile previous, strike-through restore, barter undo, image-guess reveal, compare reload, accusation next suspect, sensor skip / stop, stopwatch pause / abort, camera overlay open / settings / close, spatial settings, silent-order start, legacy image retry.
+
+Lint in the lane's files, all kinds including v2's: 105 → 0 (system button style 88, light background 6, raw material 11). Tree after the merge: system button style 1,953, light background 13, raw material 65, button size 6, footer bar 10, option sheet 11.
 
 ## 3. Checks run here
 
@@ -75,8 +78,10 @@ Further screens moved since the first pass: journey check reopen, daily-sign sav
 | Light kit skins (qa light, estimate, bingo, draw, glass, album) | Kept. They are the mini-program's own stage skins and only apply when the route has no look. On a light skin the DS primary is the black pill (light tokens), not the MP white capsule. Owner call if stages without a look should be dark only. |
 | Hint sheet (`NativeGameHintSheet`) | Belongs to lane G11-play (hint sheet is in its scope). Untouched. |
 | Verdict overlay (`CYPlayVerdictOverlay`) | Presented by `PlayExperienceView` (lane G11-play). Untouched. |
-| Camera / microphone purpose prompts, photo skip alert, compare reload | Still system `confirmationDialog` / `alert`: they sit directly before an OS permission prompt or a system picker. |
+| Camera, scan and spatial purpose prompts | Still system `confirmationDialog`s: their action opens the camera or a picker, and a second presentation cannot start while a sheet is closing. Photo skip, upload and compare reload are now sheets. |
+| 撕不下来？点这里 underline | §6.1 says text links have no underline; the mini-program underlines this one. Kept as content; one line to drop if the owner wants it gone. |
+| Row-style choices | Option rows, suggestion rows, clue rows and rule rows are tappable list rows, not buttons, so the button size does not apply to them. |
 | Result sheet body | The kit's own result rows (`outcome`) are list sections reused in the sheet's scroll body, so they read as plain rows there, not as a grouped card. |
 | Share on the result | Moved from the toolbar into the sheet body as a text button (the DS sheet has no toolbar). |
 
-STATUS: DONE, NOT COMPILED - every mini-game screen in the lane uses the DS button sizes and kinds, the verdict, submit confirm, discard, accusation and bingo pop-ups are `CYSheet`s with pinned buttons, the stage is look-scoped with `cyThemePlay`, and the lane's files are at 0 design-lint hits (94 before). Python gates and the CI ledger pass. Unverified: Swift compile, tests and screenshots (no macOS here, no CI on this branch).
+STATUS: DONE, NOT COMPILED - every mini-game screen in the lane is on the design system v2: one 52 pt button size, blue text links, native glass, a floating bottom primary, and native floating sheets without ✕ for the verdict, submit confirm, discard, accusation, clue, bingo help and the upload / skip-photo / reload confirms. The stage is look-scoped with `cyThemePlay`, theme cards carry no stroke, and the lane's files are at 0 design-lint hits (105 before, v2 kinds included). DS v2 is merged; Python gates and the CI ledger pass. Open: the glowing pill toast (no DS component yet), camera and scan purpose prompts (still system dialogs), light kit skins on routes without a look (owner call). Unverified: Swift compile, tests and screenshots (no macOS here, no CI on this branch).

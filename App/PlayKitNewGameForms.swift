@@ -189,7 +189,7 @@ extension PlayKitScreen {
                                 .cyText(.caption).monospacedDigit()
                                 .padding(.horizontal, CYSpacing.xs)
                                 .padding(.vertical, 2)
-                                .background(.regularMaterial, in: Capsule())
+                                .cyGlass(in: Capsule())
                                 .foregroundStyle(CYColor.textPrimary)
                                 .padding(CYSpacing.xs)
                         }

@@ -292,7 +292,7 @@ extension EnvironmentValues {
     /// G11: the verdict sheet is the one `CYSheet` (grab bar, title + ✕, look surface in theme play) with the
     /// result actions pinned at the bottom: 再试一次 (secondary M) and 继续 (primary M), or 完成 when neither is offered.
     private var resultSheet: some View {
-        CYSheet("nativeGames.result.title", detents: [.half, .full], onClose: { resultPresented = false }) {
+        CYSheet("nativeGames.result.title", detents: [.half, .full]) {
             resultBody
         } footer: {
             resultFooter

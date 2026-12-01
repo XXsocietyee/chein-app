@@ -119,7 +119,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         Binding(get: { presentation == .sheet && !usesNativeGame ? nil : review }, set: { review = $0 })
     }
     private var discardSheet: some View {
-        CYSheet("playkit.discardQuestion", onClose: { leaveReview = false }) {
+        CYSheet("playkit.discardQuestion") {
             Text("playkit.discardBoundary")
                 .cyText(.body)
                 .fixedSize(horizontal: false, vertical: true)
@@ -149,7 +149,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         reviewedCompletion = nil
     }
     private func reviewSheet(_ item: PlayKitActionReview) -> some View {
-        CYSheet("playkit.submitQuestion", detents: [.half, .full], onClose: { cancelReview() }) {
+        CYSheet("playkit.submitQuestion", detents: [.half, .full]) {
             VStack(alignment: .leading, spacing: CYDS.Space.x3) { reviewReadback(item) }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, CYDS.Space.x4)

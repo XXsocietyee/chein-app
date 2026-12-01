@@ -446,7 +446,7 @@ extension PlayKitScreen {
         .accessibilityIdentifier("playkit.bingo.cell.\(index)")
         // G11: the cell explains itself in the one `CYSheet`, 知道了 pinned at the bottom.
         .cySheet(isPresented: Binding(get: { nativeIndex == index }, set: { if !$0 { nativeIndex = nil } })) {
-            CYSheet(verbatim: board.title(at: index), onClose: { nativeIndex = nil }) {
+            CYSheet(verbatim: board.title(at: index)) {
                 Group {
                     if scan { Text("playkit.bingo.panel.scan") }
                     else if let how { Text("playkit.bingo.panel.play \(how)") }

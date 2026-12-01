@@ -51,7 +51,7 @@ import SwiftUI
     var body: some View {
         ZStack {
             if let value {
-                Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                Color.clear.cyGlass(in: Rectangle()).ignoresSafeArea()
                 Text(verbatim: "\(value)")
                     .cyText(.dataXL)
                     .monospacedDigit()
