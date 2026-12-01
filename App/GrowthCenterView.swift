@@ -125,7 +125,8 @@ extension RootTabSwitch {
                         GrowthCenterInteger(value: board.me.score).cyText(.data2XL)
                             .foregroundStyle(palette.textPrimary)
                             .cyWrapText()
-                        Group { if board.metric == .exp { Text("u10.growth.unit.exp") } else { Text("growth.unit.point") } }
+                        // G8-C: MP growthcenter index.js:391 unit is 'EXP' / '积分'.
+                        Group { if board.metric == .exp { Text("growth.unit.exp") } else { Text("growth.unit.point") } }
                             .cyText(.bodyCompact).foregroundStyle(palette.textSecondary)
                     }
                     .accessibilityElement(children: .ignore)
@@ -134,15 +135,32 @@ extension RootTabSwitch {
                     .accessibilityIdentifier("growth.points")
                 )
                 .padding(.vertical, CYSpacing.xs)
+                // G8-C: MP gc-score-rank shows no rank percentage line (growthcenter wxml:28-33).
                 leaderboardRow(rank: board.me.rank)
-                if let percentage = GrowthCenterFormatting.nonempty(board.me.rankPercentage) { Text(verbatim: percentage).cyText(.meta) }
             } else if let issue = overview.rank.issue {
-                // GROWTH-5: the person row does not depend on the rank read.
-                if sessionProfile != nil { person(fallbackName: nil).padding(.vertical, CYSpacing.xs) }
-                // Own-center points are not leaderboard score/rank and do not fall back
-                // to the legacy identity-bearing leaderboard while that producer is HOLD.
-                GrowthCenterMetricRow("profile.selfGrowth.points") { GrowthCenterInteger(value: overview.center.value?.points) }
-                    .accessibilityIdentifier("growth.normal.points")
+                if issue == .notConfigured {
+                    // GROWTH-5: the person row does not depend on the rank read.
+                    if sessionProfile != nil { person(fallbackName: nil).padding(.vertical, CYSpacing.xs) }
+                    // Own-center points are not leaderboard score/rank and do not fall back
+                    // to the legacy identity-bearing leaderboard while that producer is HOLD.
+                    GrowthCenterMetricRow("profile.selfGrowth.points") { GrowthCenterInteger(value: overview.center.value?.points) }
+                        .accessibilityIdentifier("growth.normal.points")
+                } else {
+                    // G8-C: MP growthcenter wxml:23-25 / index.js:161 — a failed rank read keeps the score card with
+                    // the person and the score line at — 积分 (scoreText '—'), not another points row.
+                    CurA11yPair(
+                        leading: person(fallbackName: nil),
+                        trailing: HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
+                            GrowthCenterInteger(value: nil).cyText(.data2XL).foregroundStyle(palette.textPrimary)
+                            Text("growth.unit.point").cyText(.bodyCompact).foregroundStyle(palette.textSecondary)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("growth.currentPoints"))
+                        .accessibilityValue(pointsValue(nil))
+                        .accessibilityIdentifier("growth.points")
+                    )
+                    .padding(.vertical, CYSpacing.xs)
+                }
                 if issue == .notConfigured { GrowthNormalLeaderboardHoldView() }
                 // MP growthcenter index.js:337-354: the score card's failure reads 排行榜加载失败.
                 else { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.boardFailed") }
@@ -262,7 +280,7 @@ extension RootTabSwitch {
     @ViewBuilder private func badgeRows(_ overview: GrowthCenterOverview) -> some View {
         Group {
             // MP wxml:69-70 (L09-050): 成长数据没有加载出来 + 重试.
-            if let issue = overview.center.issue { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.badgesFailed") }
+            if let issue = overview.center.issue { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.badgesFailed", retryTitle: "action.retry") }
             else if let center = overview.center.value {
                 if center.badges.isEmpty {
                     CYEmptyState(systemImage: "star", "mp.growth.badges.empty", messageIdentifier: "growth.badges.empty")  // MP wxml: 还没有点亮任何徽章

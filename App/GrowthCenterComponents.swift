@@ -22,6 +22,8 @@ struct GrowthCenterIssueView: View {
     /// MP copy per slot: the failure / denied title the MP shows where this issue sits (nil keeps the shared key).
     var failedTitle: LocalizedStringKey? = nil
     var deniedTitle: LocalizedStringKey? = nil
+    /// G8-C: the MP button copy where it differs from 重新加载 (growthcenter wxml:71 徽章 failure reads 重试).
+    var retryTitle: LocalizedStringKey? = nil
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
     var body: some View {
@@ -51,7 +53,7 @@ struct GrowthCenterIssueView: View {
                              detailVerbatim: serverDetail,
                              messageIdentifier: "growth.issue",
                              // G1-collect: MP growthcenter wxml:12 — the page-level 当前身份不能查看成长记录 CTA reads 刷新.
-                             actionTitle: retry == nil ? nil : (issue == .denied && deniedTitle == nil ? "growth.refresh" : "growth.retry"),
+                             actionTitle: retry == nil ? nil : (issue == .denied && deniedTitle == nil ? "growth.refresh" : (retryTitle ?? "growth.retry")),
                              actionIdentifier: "growth.retry",
                              kind: .failure,
                              action: retry)

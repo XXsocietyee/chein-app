@@ -89,12 +89,12 @@ import SwiftUI
                         ForEach(Array(board.list.enumerated()), id: \.offset) { index, row in
                             if index >= 3 {
                                 GrowthLeaderboardRow(entry: row, fallback: "growth.explorer", metric: board.metric,
-                                                     isMe: meID != nil && row.memberID == meID)
+                                                     isMe: meID != nil && row.memberID == meID, listIndex: index)
                                     .accessibilityIdentifier("growth.board.row.\(index)")
                             }
                         }
                         if !listed, let rank = board.me.rank {
-                            GrowthLeaderboardRow(entry: board.me, fallback: "growth.me", metric: board.metric, isMe: true)
+                            GrowthLeaderboardRow(entry: board.me, fallback: "growth.me", metric: board.metric, isMe: true, listIndex: -1)
                                 .accessibilityIdentifier("growth.board.me.\(rank)")
                         }
                     }
@@ -162,6 +162,8 @@ private struct GrowthLeaderboardRow: View {
     let metric: GrowthBoardMetric
     var place: Int? = nil
     var isMe = false
+    /// G8-C: MP toRow index (pinned 我 row is -1), picks the Memoji placeholder.
+    var listIndex: Int = 0
     var body: some View {
         // Mini-program order: rank, name, trailing score + unit. One tappable-height row;
         // at accessibility sizes the score drops under the name instead of squeezing it.
@@ -175,7 +177,7 @@ private struct GrowthLeaderboardRow: View {
             // LEADER-5: MP `.gc-row-rank` subtitle size, semibold, secondary.
             .cyText(.cardTitle, monospacedDigit: true).foregroundStyle(palette.textSecondary)
             .frame(minWidth: 28, alignment: .leading)
-            GrowthRankedAvatar(entry: entry)
+            GrowthRankedAvatar(entry: entry, listIndex: listIndex)
             VStack(alignment: .leading, spacing: 4) {
                 let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
                 layout {
@@ -183,9 +185,7 @@ private struct GrowthLeaderboardRow: View {
                         .foregroundStyle(palette.textPrimary).lineLimit(stacked ? nil : 2)
                     if isMe { CYStatusChip("growth.board.meTag") }
                 }
-                if let percentage = GrowthCenterFormatting.nonempty(entry.rankPercentage) {
-                    Text(verbatim: percentage).cyText(.meta).foregroundStyle(palette.textSecondary)
-                }
+                // G8-C: MP leaderboard wxml:130-158 rows carry no rank-percentage line.
                 if stacked { score(alignment: .leading) }
             }
             if !stacked {
@@ -203,12 +203,14 @@ private struct GrowthLeaderboardRow: View {
     }
 }
 
-/// LEADER-6: a ranked person's own photo goes through `CYAvatarView`. A missing or non-HTTPS
-/// avatar uses the existing leaderboard initial (`GrowthLeaderboardAvatarBadge`, 「匿」 when blank).
+/// LEADER-6: a ranked person's own photo goes through `CYAvatarView`. G8-C: a missing or non-HTTPS avatar
+/// shows the MP Memoji placeholder (leaderboard index.js:14-17, 207-208: `MEMOJI[max(index, 0) % 3]`);
+/// the leaderboard initial (`GrowthLeaderboardAvatarBadge`) stays only as the no-index fallback.
 private struct GrowthRankedAvatar: View {
     @Environment(\.cyPalette) private var palette
     let entry: GrowthLeaderboardEntry
     var size: CYAvatarSize = .md
+    var listIndex: Int? = nil
     @ScaledMetric(relativeTo: .body) private var scaleFactor: CGFloat = 1
 
     private var remoteAvatar: URL? {
@@ -235,6 +237,12 @@ private struct GrowthRankedAvatar: View {
             if let remoteAvatar {
                 let name = GrowthCenterFormatting.nonempty(entry.nickname)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? monogram
                 CYAvatarView(url: remoteAvatar, name: name, size: size)
+            } else if let listIndex {
+                GrowthLeaderboardMemoji.image(listIndex: listIndex)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: dimension, height: dimension)
+                    .clipShape(Circle())
             } else {
                 Text(verbatim: monogram)
                     .cyText(monogramStyle, weight: .semibold)
@@ -313,7 +321,7 @@ private struct GrowthLeaderboardPodiumView: View {
                 Image(systemName: "star.fill").foregroundStyle(ring).accessibilityHidden(true)
             }
             ZStack(alignment: .bottom) {
-                GrowthRankedAvatar(entry: entry, size: place == 1 ? .xl : .lg)
+                GrowthRankedAvatar(entry: entry, size: place == 1 ? .xl : .lg, listIndex: place - 1)
                     .overlay(Circle().strokeBorder(ring, lineWidth: 3))
                 Text(place, format: .number).cyText(.label, weight: .bold).foregroundStyle(palette.textInverse)
                     .frame(width: placeBadge, height: placeBadge).background(palette.textPrimary, in: Circle())
@@ -344,5 +352,17 @@ private struct GrowthLeaderboardPodiumView: View {
         let points: Text = PageTemplateVoiceOver.spoken(optional: GrowthCenterFormatting.nonnegative(score).map(String.init))
         let unit: Text = Text(LocalizedStringKey("growth.unit." + metric.rawValue))
         return who + Text(verbatim: ", ") + points + Text(verbatim: " ") + unit
+    }
+}
+
+/// G8-C: MP leaderboard Memoji placeholders (index.js:14-17), rotated by list index; the pinned 我 row (-1) uses the first.
+enum GrowthLeaderboardMemoji {
+    static func slot(listIndex: Int) -> Int { max(listIndex, 0) % 3 }
+    static func image(listIndex: Int) -> Image {
+        switch slot(listIndex: listIndex) {
+        case 1: return MPAsset.AvatarDefault.memoji2
+        case 2: return MPAsset.AvatarDefault.memoji3
+        default: return MPAsset.AvatarDefault.memoji1
+        }
     }
 }
