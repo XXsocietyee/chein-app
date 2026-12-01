@@ -290,7 +290,7 @@ struct CastRememberedLines: View {
             Divider()
             // MP cast-play.wxml:16: 「下一步」 when an identity step follows, else 「出发」.
             Button(action: advance) { Text(LocalizedStringKey(config.asksIdentity ? "cast.start.next" : "cast.start.go")).frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary, .l))
                 .accessibilityIdentifier("cast.start.go")
         }
     }
@@ -314,7 +314,7 @@ struct CastRememberedLines: View {
             }
             Button { finish(name, identityKey) } label: { Text("cast.start.go").frame(maxWidth: .infinity) }
                 // MP cast-play.js:399-404: the identity is optional; 出发 works with nothing picked.
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary, .l))
                 .accessibilityIdentifier("cast.start.confirmIdentity")
         }
     }
@@ -343,7 +343,7 @@ struct CastRememberedLines: View {
                     playerRow
                 }.padding(.top, 8)
                 Button(action: start) { Text(LocalizedStringKey(reopened ? "cast.playbill.close" : "cast.playbill.start")).frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 12)
+                    .buttonStyle(.cy(.primary, .l)).padding(.top, 12)
                     .accessibilityIdentifier("cast.playbill.start")
             }
             .padding(28).frame(maxWidth: 560).frame(maxWidth: .infinity)
@@ -511,10 +511,10 @@ public struct CastEndingSection: View {
     }
 }
 
-/// Borderless inline, bordered on the card (a ternary cannot mix two ButtonStyle types).
+/// Text S inline, secondary S on the card (G11 design-system sizes).
 private struct CastVoiceButtonStyle: ViewModifier {
     let compact: Bool
     func body(content: Content) -> some View {
-        if compact { content.buttonStyle(.borderless) } else { content.buttonStyle(.bordered) }
+        if compact { content.buttonStyle(.cy(.text, .s, fullWidth: false)) } else { content.buttonStyle(.cy(.secondary, .s, fullWidth: false)) }
     }
 }

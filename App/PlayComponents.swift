@@ -40,6 +40,50 @@ struct G01JourneyActionStyle: ViewModifier {
     }
 }
 
+/// G11 (DESIGN-SYSTEM §2 "actions live in pop-ups"): an in-play confirm as a bottom sheet with its two buttons pinned
+/// at the bottom, in place of a system action sheet. Inside theme play the sheet takes the look's pop-up surface.
+/// Same title, message and button copy as the dialog it replaces. A swipe down closes it without confirming.
+struct PlayConfirmSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
+    let confirmTitle: LocalizedStringKey
+    let cancelTitle: LocalizedStringKey
+    var isDestructive = true
+    var identifier: String? = nil
+    let onConfirm: () -> Void
+    var onCancel: () -> Void = {}
+
+    func body(content: Content) -> some View {
+        content.cySheet(isPresented: $isPresented) { sheet }
+    }
+
+    private var sheet: some View {
+        CYSheet(title) {
+            Text(message)
+                .cyText(.body)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYButton(confirmTitle, variant: isDestructive ? .destructive : .primary, size: .m, action: confirm)
+                    .accessibilityIdentifier((identifier ?? "play.confirm") + ".confirm")
+                CYButton(cancelTitle, variant: .secondary, size: .m, action: cancel)
+                    .accessibilityIdentifier((identifier ?? "play.confirm") + ".cancel")
+            }
+        }
+    }
+
+    private func confirm() {
+        isPresented = false
+        onConfirm()
+    }
+
+    private func cancel() {
+        isPresented = false
+        onCancel()
+    }
+}
+
 struct PlayLoadIssue {
     let titleKey: String
     let detailKey: String

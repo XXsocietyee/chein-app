@@ -52,7 +52,7 @@ struct ChapterVideoItem: Identifiable, Equatable {
         }
         .overlay(alignment: .topTrailing) {
             Button("chapterVideo.skip", action: close)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                 .padding()
                 .accessibilityIdentifier("chapterVideo.skip")
         }
@@ -63,8 +63,7 @@ struct ChapterVideoItem: Identifiable, Equatable {
                 player?.isMuted = muted
                 PlayBackgroundMusic.shared.duck("chapterVideo", !muted)
             }
-            .buttonStyle(.bordered)
-            .tint(.white)
+            .buttonStyle(.cyGlassIcon)
             .padding()
             .accessibilityIdentifier("chapterVideo.sound")
         }

@@ -270,7 +270,7 @@ enum NR2StoryAudioTime {
             Image(systemName: "gobackward.15").font(.title)
                 .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .disabled(transport == nil)
         .accessibilityLabel(Text("play.nr2.reader.player.back15"))
         .accessibilityIdentifier("play.nr2.reader.player.back15")
@@ -280,7 +280,7 @@ enum NR2StoryAudioTime {
                 .imageScale(.large)
                 .contentTransition(.symbolEffect(.replace))
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .disabled(state == .loading || state == .disposed)
         .accessibilityLabel(Text(state == .playing ? "platform.audio.pause" : "platform.audio.play"))
         .accessibilityIdentifier("play.nr2.reader.player.toggle")
@@ -288,7 +288,7 @@ enum NR2StoryAudioTime {
             Image(systemName: "goforward.15").font(.title)
                 .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .disabled(transport == nil)
         .accessibilityLabel(Text("play.nr2.reader.player.forward15"))
         .accessibilityIdentifier("play.nr2.reader.player.forward15")
@@ -296,7 +296,7 @@ enum NR2StoryAudioTime {
             Image(systemName: "forward.end.fill").font(.title2)
                 .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .disabled(!canSkip)
         .accessibilityLabel(Text("play.nr2.reader.audio.skip"))
         .accessibilityIdentifier("play.nr2.reader.player.next")
@@ -319,7 +319,7 @@ enum NR2StoryAudioTime {
             }
             .contentTransition(.numericText())
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
         .disabled(transport == nil)
         .accessibilityIdentifier("play.nr2.reader.player.speed")
     }

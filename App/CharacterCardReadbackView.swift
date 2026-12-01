@@ -95,7 +95,7 @@ import SwiftUI
                             .accessibilityIdentifier("characterCard.refresh.failure")
                     }
                     Button("characterCard.refresh") { Task { await model.load() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .frame(minHeight: CYSpacing.minTouchTarget)
                         .accessibilityIdentifier("characterCard.refresh.ready")
                 }

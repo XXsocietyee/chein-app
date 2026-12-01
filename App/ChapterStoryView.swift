@@ -190,7 +190,7 @@ import UIKit
         // P-082: native r2 reads in the route's domain (no dark route → light reader jump); r1 keeps the player domain.
         chapterStoryWatched
             .modifier(CYStoryLookBar(look: themeLook))
-            .cyThemeLook(themeLook)
+            .cyThemePlay(themeLook)
             .cyDomainScreen(NativeR2Flags.storyFlow ? hostDomain : .player)
     }
     private var themeLook: CYThemeLook? {
@@ -326,10 +326,11 @@ import UIKit
             }
             .privacySensitive().accessibilityIdentifier("chapterStory.body")
             .interactiveDismissDisabled(!dirtyNodes.isEmpty)
-            .confirmationDialog("chapterStory.discardQuestion", isPresented: $confirmLeave, titleVisibility: .visible) {
-                Button("chapterStory.discard", role: .destructive) { dirtyNodes = []; dismiss() }
-                Button("chapterStory.keepEditing", role: .cancel) {}
-            } message: { Text("chapterStory.discardBody") }
+            // G11: the discard confirm is a sheet with pinned buttons (was a system action sheet); same copy.
+            .modifier(PlayConfirmSheet(isPresented: $confirmLeave, title: "chapterStory.discardQuestion",
+                                       message: "chapterStory.discardBody", confirmTitle: "chapterStory.discard",
+                                       cancelTitle: "chapterStory.keepEditing", identifier: "chapterStory.discard",
+                                       onConfirm: { dirtyNodes = []; dismiss() }))
             .task(id: thoughtReadTaskKey) {
                 guard !Task.isCancelled, scenePhase == .active, visible else { return }
                 await model.claimVisibleThoughts(chapterID: chapterID)
@@ -373,8 +374,7 @@ import UIKit
             Button { showStartState = false } label: {
                 Text("chapterStory.startState.go").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l))
             .frame(maxWidth: 480)
             .accessibilityIdentifier("chapterStory.startState.go")
         }
@@ -383,7 +383,7 @@ import UIKit
         .background { chapterStoryBackground }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chapterStory.startState")
-        .cyThemeLook(themeLook)
+        .cyThemePlay(themeLook)
     }
 
     /// MP index.wxml:200 top bar 「{topicName} · {chapter.name}」 (the topic only when it differs from the chapter name);
@@ -594,8 +594,7 @@ import UIKit
                 .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
                 .accessibilityHidden(true)
             Button { leave() } label: { Text("chapterHold.backToMap").frame(maxWidth: .infinity) }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(.cy(.secondary, .l))
                 .accessibilityIdentifier("chapterHold.back")
         }
         .frame(maxWidth: .infinity)
@@ -750,8 +749,7 @@ import UIKit
             VStack(alignment: .leading, spacing: 28) {
                 Text("chapterStory.end").font(.footnote).foregroundStyle(.secondary)
                 Button { leave() } label: { Text("chapterStory.return").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .l))
             }
         } else if let progress = chapterProgress, progress.done == progress.total {
             VStack(alignment: .leading, spacing: 28) {
@@ -786,7 +784,7 @@ import UIKit
                 Text("chapterStory.unavailable.detail")
             } actions: { CYStateActions {
                 Button("homeFeed.retry") { Task { await model.load() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
             } }
             .accessibilityIdentifier("chapterStory.error")
         } else if model.phase == .loading && model.snapshot == nil {
@@ -950,7 +948,7 @@ import UIKit
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m))
                     .accessibilityIdentifier("chapterStory.choice.\(index)")
                 }
             }
@@ -1064,13 +1062,11 @@ import UIKit
         }
         .task { await advanced.start(); publish() }
         .onChange(of: advanced.state) { _, _ in publish() }
-        .confirmationDialog("chapterStory.switchQuestion", isPresented: $confirmSwitch, titleVisibility: .visible) {
-            Button("chapterStory.switchDiscard", role: .destructive) {
-                if let requestedKind { switchKind(requestedKind) }
-                requestedKind = nil
-            }
-            Button("chapterStory.keepEditing", role: .cancel) { requestedKind = nil }
-        } message: { Text("chapterStory.switchBody") }
+        // G11: the switch confirm is a sheet with pinned buttons (was a system action sheet); same copy.
+        .modifier(PlayConfirmSheet(isPresented: $confirmSwitch, title: "chapterStory.switchQuestion",
+                                   message: "chapterStory.switchBody", confirmTitle: "chapterStory.switchDiscard",
+                                   cancelTitle: "chapterStory.keepEditing", identifier: "chapterStory.switch",
+                                   onConfirm: confirmKindSwitch, onCancel: { requestedKind = nil }))
         // PLAY-r11-1: inline station 背景音乐 (MP pages/play/index.js:7948 `_syncStationBgm(view.playKit.backgroundMusic)`).
         .task(id: PlayThemeMusicKey(url: advanced.state?.playKit["backgroundMusic"]["audioUrl"].text,
                                     enabled: PlatformBGMPreference.isEnabled(in: .standard))) {
@@ -1104,6 +1100,10 @@ import UIKit
         guard kind != selection.selected, advanced.isCurrent, advanced.pending == nil, advanced.phase == "ready" else { return }
         if hasDraft { requestedKind = kind; confirmSwitch = true }
         else { switchKind(kind) }
+    }
+    private func confirmKindSwitch() {
+        if let requestedKind { switchKind(requestedKind) }
+        requestedKind = nil
     }
     private func switchKind(_ kind: PlayKitScreenKind) {
         guard advanced.isCurrent, advanced.pending == nil, advanced.phase == "ready", let state = advanced.state,

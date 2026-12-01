@@ -146,7 +146,8 @@ struct PlayThemeMusicKey: Equatable {
                                                   contact: playContact, entryCodeRegistrationID: entryCode?.registrationID)
                 }
             } else if model.gameplayMode == .cityOrientation {
-                if NativeR2Flags.cityOrientation { cityOrientationNative } else { orientationContent.cyThemeLook(themeFacts?.look) }
+                // G11: the play map, HUD, station half-sheet and in-play pop-ups are theme play: the route look only.
+                if NativeR2Flags.cityOrientation { cityOrientationNative.cyThemePlay(themeFacts?.look) } else { orientationContent.cyThemePlay(themeFacts?.look) }
             } else if model.snapshot == nil {
                 if model.phase == .loading {
                     // design-r2-play P10: the first frame says what is happening. One loading indicator (P42): the
@@ -256,12 +257,13 @@ struct PlayThemeMusicKey: Equatable {
             PlayEmergencyHelpSheet()
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])
+                .cyThemePlay(themeFacts?.look)
         }
-        .sheet(isPresented: $showPlayTools) { playToolsSheet.cyPlayerSheetGlass() }
+        .sheet(isPresented: $showPlayTools) { playToolsSheet.cyPlayerSheetGlass().cyLookSheetSurface().cyThemePlay(themeFacts?.look) }
         .modifier(PlayToolsLeadConfirm(model: model, intent: $toolsLeadIntent))
         // G8 tools_popups #19: the reader's 线索册 reads the run's personal backpack clues.
         .environment(\.playClueBackpack, backpackModel)
-        .modifier(PlayRoleCardHost(player: playerModel, openConfirm: { showPlayerSession = true }))
+        .modifier(PlayRoleCardHost(player: playerModel, look: themeFacts?.look, openConfirm: { showPlayerSession = true }))
         .navigationDestination(isPresented: $showPlayerSession) {
             if let playerModel { PlayPlayerSessionView(model: playerModel, deviceModel: deviceModel).cyPushedChrome(domain: screenDomain) }
         }
@@ -285,6 +287,7 @@ struct PlayThemeMusicKey: Equatable {
                 }
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])
+                .cyThemePlay(themeFacts?.look)
             }
         }
         .overlay { titleCardOverlay }
@@ -454,7 +457,7 @@ struct PlayThemeMusicKey: Equatable {
                 PlayThemeTitleCardMemory.markSeen(topicID)
                 withAnimation(CYMotion.standard) { titleCardTopic = nil }
             }
-            .cyThemeLook(themeFacts?.look)
+            .cyThemePlay(themeFacts?.look)
             .transition(.opacity)
             .zIndex(10)
         }
@@ -1094,19 +1097,33 @@ struct PlayThemeMusicKey: Equatable {
                 model: model, nodeID: target.id, makeTeamPool: teamPoolModel, approvedArtworkHosts: approvedArtworkHosts,
                 onOpenStop: { id in cityHintNode = nil; hintNode = id; selectedNode = id })
         }
-        .confirmationDialog(Text("playx.run.end"), isPresented: $cityEndDialog, titleVisibility: .visible) {
-            Button("playx.run.end", role: .destructive) {
-                Task { await endRunAndOpenFinish() }
-            }
-            Button("playx.cancel", role: .cancel) {}
-        } message: {
-            // MP index.wxml:458: the end hold reads 「还有 N 站未完成」 while stops are left.
-            if cityEndRemaining > 0 {
-                Text("playx.run.end.remaining \(cityEndRemaining)") + Text(verbatim: "\n") + Text("playx.run.end.detail")
-            } else {
-                Text("playx.run.end.detail")
+        // G11: the end-run confirm is a sheet with its buttons pinned at the bottom (was a system action sheet).
+        // Same title, copy and actions.
+        .cySheet(isPresented: $cityEndDialog) {
+            CYSheet("playx.run.end") {
+                cityEndMessage
+                    .cyText(.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("playx.run.end.message")
+            } footer: {
+                VStack(spacing: CYDS.Space.x2) {
+                    CYButton("playx.run.end", variant: .destructive, size: .m) {
+                        cityEndDialog = false
+                        Task { await endRunAndOpenFinish() }
+                    }
+                    .accessibilityIdentifier("playx.run.end.confirm")
+                    CYButton("playx.cancel", variant: .secondary, size: .m) { cityEndDialog = false }
+                        .accessibilityIdentifier("playx.run.end.cancel")
+                }
             }
         }
+    }
+    /// MP index.wxml:458: the end hold reads 「还有 N 站未完成」 while stops are left.
+    private var cityEndMessage: Text {
+        if cityEndRemaining > 0 {
+            return Text("playx.run.end.remaining \(cityEndRemaining)") + Text(verbatim: "\n") + Text("playx.run.end.detail")
+        }
+        return Text("playx.run.end.detail")
     }
     /// MP `runHoldLeft`: the stops not yet done (index.js:1577).
     private var cityEndRemaining: Int {

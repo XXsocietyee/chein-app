@@ -90,6 +90,8 @@ import SwiftUI
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        // G11: the station half-sheet takes the look's pop-up surface inside theme play (STARDUST jelly glass).
+        .cyLookSheetSurface()
         .onAppear {
             if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) }
         }
@@ -520,13 +522,13 @@ import SwiftUI
                     Button(action: onFinish) {
                         Label("nativeR2.city.punch.footprint", systemImage: "rosette").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m))
                     .accessibilityIdentifier("nativeR2.city.punch.footprint")
                 } else if let next = nextNodeID {
                     Button { onNext(next) } label: {
                         Label("nativeR2.city.punch.goNext", systemImage: "arrow.right").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m))
                     .accessibilityIdentifier("nativeR2.city.punch.next")
                 }
             } else {
@@ -539,7 +541,7 @@ import SwiftUI
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m))
                     .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
                     .accessibilityIdentifier("playArrival.action")
                 }
@@ -548,12 +550,11 @@ import SwiftUI
                 Button { if scanArrives { startScan() } else { onOpenTask(nodeID) } } label: {
                     Label("nativeR2.city.punch.scan", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m))
                 .disabled(scanArrives && model.phase == .submitting)
                 .accessibilityIdentifier("nativeR2.city.punch.scan")
             }
         }
-        .controlSize(.large)
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(.bar)

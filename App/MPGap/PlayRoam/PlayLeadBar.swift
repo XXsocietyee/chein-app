@@ -44,7 +44,7 @@ struct PlayLeadBar: View {
                     .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .padding(.horizontal, 16)
             .padding(.vertical, 2)
             .background(.regularMaterial)

@@ -97,6 +97,7 @@ enum PlayEmergencyHelp {
             }
         }
         .cySheet(detents: [.medium])
+        .cyLookSheetSurface()
         .sensoryFeedback(.success, trigger: notice == "mpd.sos.copied", condition: CYHapticTransition.turnedOn)
         .accessibilityIdentifier("play.sos.sheet")
     }
@@ -179,6 +180,7 @@ struct PlayChapterPickRow: Identifiable, Equatable {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { dismiss() } } }
         }
         .cySheet()
+        .cyLookSheetSurface()
     }
 
     private func subtitle(_ item: PlayChapterPickRow) -> Text {
@@ -528,6 +530,9 @@ extension EnvironmentValues {
             .task(id: ritualKey) { openRitualIfNeeded() }
     }
 
+    @Environment(\.cyThemeLook) private var look
+    private var dockSurface: CYDSSurface { CYDSSurface(look: look) }
+
     private var dock: some View {
         HStack(spacing: CYSpacing.xs) {
             dockButton("play.dock.map", symbol: "map", id: "play.dock.map", action: onMap)
@@ -539,9 +544,9 @@ extension EnvironmentValues {
         }
         .padding(.horizontal, CYSpacing.sm)
         .padding(.vertical, CYSpacing.xxs)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        // G11: the dock is one raised pill of the surface (the look's control colour and ink inside theme play).
+        .background(dockSurface.raised, in: Capsule())
+        .overlay(Capsule().strokeBorder(dockSurface.hairline, lineWidth: CYDS.Size.hairline))
         .padding(.bottom, CYSpacing.sm)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
@@ -554,7 +559,8 @@ extension EnvironmentValues {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .labelStyle(.titleAndIcon)
-                .font(.subheadline.weight(.semibold))
+                .cyText(.label, weight: .semibold)
+                .foregroundStyle(dockSurface.text)
                 .padding(.horizontal, CYSpacing.sm)
                 .frame(minHeight: CYSpacing.minTouchTarget)
                 .contentShape(Capsule())
@@ -657,6 +663,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .cyPlayerSheetGlass()
+        .cyLookSheetSurface()
         .accessibilityIdentifier("play.clues.sheet")
     }
 }
@@ -798,6 +805,8 @@ struct PlayFaceDownRitualTarget: Identifiable {
 /// 本局线索 page's reviewed path, which 确认身份 opens.
 @MainActor struct PlayRoleCardHost: ViewModifier {
     let player: PlayPlayerGameCoordinator?
+    /// G11: the route look of the run; the card is an in-play pop-up (STARDUST jelly glass). Nil keeps player black.
+    var look: CYThemeLook? = nil
     /// Opens the 本局线索 page (its reviewed 确认身份).
     let openConfirm: () -> Void
     @State private var shown = false
@@ -828,6 +837,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
             .sheet(item: $card) { _ in
                 if let player {
                     PlayRoleCard(player: player, openConfirm: { card = nil; openConfirm() }, close: { card = nil })
+                        .cyThemePlay(look)
                 }
             }
     }
@@ -855,17 +865,27 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
         }
     }
 
+    /// G11: the role card is a `CYSheet`: grab bar, 你的身份 as the title with ✕, the role in the body and the
+    /// actions pinned at the bottom (M buttons). Same copy, order and identifiers as before.
     var body: some View {
-        VStack(spacing: CYSpacing.md) {
-            Text("play.roleCard.tag")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(CYColor.textSecondary)
-                .accessibilityAddTraits(.isHeader)
+        CYSheet("play.roleCard.tag", onClose: close) {
+            roleBody
+        } footer: {
+            actions
+        }
+        .accessibilityIdentifier("play.roleCard")
+    }
+
+    @Environment(\.cyThemeLook) private var look
+
+    private var roleBody: some View {
+        let surface = CYDSSurface(look: look)
+        return VStack(spacing: CYSpacing.md) {
             Image(systemName: Self.symbol(role["code"].text))
-                .font(.largeTitle.weight(.semibold))
-                .foregroundStyle(CYColor.brand)
+                .cyText(.display, weight: .semibold)
+                .foregroundStyle(surface.text)
                 .frame(width: 88, height: 88)
-                .background(Circle().fill(.fill.tertiary))
+                .background(Circle().fill(surface.raised))
                 .accessibilityHidden(true)
             if let name = role["name"].text ?? role["roleName"].text, !name.isEmpty {
                 Text(verbatim: name).cyText(.cardTitle)
@@ -876,19 +896,14 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
             }
             .cyText(.body)
             .multilineTextAlignment(.center)
-            .foregroundStyle(CYColor.textSecondary)
+            .foregroundStyle(surface.text2)
             if let skill = role["skill"].text, !skill.isEmpty {
                 Label { Text(verbatim: skill) } icon: { Image(systemName: "star.fill") }
                     .cyText(.meta)
             }
-            actions
         }
-        .padding(CYSpacing.lg)
         .frame(maxWidth: .infinity)
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
-        .cyPlayerSheetGlass()
-        .accessibilityIdentifier("play.roleCard")
+        .padding(.vertical, CYDS.Space.x2)
     }
 
     @ViewBuilder private var actions: some View {
@@ -913,7 +928,7 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
                     .buttonStyle(.cy(.primary, .m))
                     .accessibilityIdentifier("play.roleCard.confirm")
             } else {
-                Text("play.roleCard.notReady").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                Text("play.roleCard.notReady").cyText(.meta).foregroundStyle(CYDSSurface(look: look).text2)
                 Button { Task { await player.load() } } label: { Text("action.reload").frame(maxWidth: .infinity) }
                     .buttonStyle(.cy(.secondary, .m))
                     .accessibilityIdentifier("play.roleCard.reload")

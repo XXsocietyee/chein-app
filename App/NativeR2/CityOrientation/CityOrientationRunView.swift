@@ -102,7 +102,8 @@ extension EnvironmentValues {
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .presentationDragIndicator(.visible)
                     // mp-journey-b r3 (sweep 23:40 `d2-play`): a standard material so the paused-run stats are not tinted by the lake under the sheet.
-                    .presentationBackground(.regularMaterial)
+                    // G11: inside theme play the station half-sheet takes the look's pop-up surface (STARDUST jelly glass).
+                    .cyLookSheetSurface(material: true)
                     .interactiveDismissDisabled()
             }
             // P-050: the session is owned by the play screen; leaving this view (a pushed page) or the
@@ -409,34 +410,21 @@ extension EnvironmentValues {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 } label: { Label("nativeR2.city.enableLocation", systemImage: "location.slash") }
                     .accessibilityIdentifier("nativeR2.city.enableLocation")
-                    .modifier(CityMapControlMaterial())
             }
             channel()
             if let onOpenRoute {
                 Button(action: onOpenRoute) { Label("playRoute.open", systemImage: "map") }
                     .accessibilityIdentifier("playRoute.open")
-                    .modifier(CityMapControlMaterial())
             }
             if let onEnd, model.clock.phase != .ended {
                 Button(action: onEnd) { Label("playx.run.end", systemImage: "flag.checkered") }
                     .disabled(!model.canManageRun)
                     .accessibilityIdentifier("playx.run.end")
-                    .modifier(CityMapControlMaterial())
             }
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
-        .tint(.primary)
-    }
-}
-
-/// ADA 1128 (d2-play): the map buttons were pale accent circles on the light map. Each one now sits on the system
-/// material with a primary glyph, the same look in light and dark.
-private struct CityMapControlMaterial: ViewModifier {
-    func body(content: Content) -> some View {
-        content.background(.regularMaterial, in: Circle())
+        // G11: round glass icon buttons over the map (44 pt, material; the look's ink inside theme play).
+        .buttonStyle(.cyGlassIcon)
     }
 }
 
@@ -580,7 +568,7 @@ private struct CityMapControlMaterial: ViewModifier {
             Button(role: .destructive, action: onEnd) {
                 Label("playx.run.end", systemImage: "flag.checkered")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
             .disabled(!canEnd)
             .accessibilityIdentifier("playx.run.end.panel")
         }

@@ -40,13 +40,15 @@ import SwiftUI
                     Text("nativeR2.city.hint.onStop")
                 } actions: { CYStateActions {
                     Button("nativeR2.city.hint.openStop") { onOpenStop(nodeID) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .accessibilityIdentifier("nativeR2.city.hint.openStop")
                 } }
             }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        // G11: the hint sheet is an in-play pop-up; inside theme play it takes the look's surface.
+        .cyLookSheetSurface()
         // Native r2 M4: a revealed hint shows as a hint island; the ladder is already open here.
         .islandHints(ladder) {}
         .task(id: nodeID) { await load() }

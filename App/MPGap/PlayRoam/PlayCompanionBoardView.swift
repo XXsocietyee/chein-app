@@ -48,8 +48,7 @@ struct PlayCompanionBoardView: View {
                         EmptyView()
                     } actions: {
                         Button { Task { await load() } } label: { Text("action.retry") }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("playx.board.retry")
                     }
                 } else {

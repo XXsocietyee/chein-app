@@ -207,8 +207,7 @@ import SwiftUI
                 Text(nextTitle == nil ? "play.nr2.reader.finish" : "play.nr2.reader.next")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l))
             .accessibilityIdentifier("chapterFlip.end.continue")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -313,7 +312,7 @@ import SwiftUI
                             .contentTransition(.symbolEffect(.replace))
                             .frame(width: 44, height: 44)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .disabled(makeAudio == nil || urls.isEmpty || state == .disposed)
                     .accessibilityLabel(Text(state == .playing ? "platform.audio.pause" : "platform.audio.play"))
                     .accessibilityIdentifier("platform.audio.toggle")
@@ -323,7 +322,7 @@ import SwiftUI
                         .font(.title3)
                         .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .disabled(!canSkip)
                 .accessibilityLabel(Text("play.nr2.reader.audio.skip"))
                 .accessibilityIdentifier("play.nr2.reader.audio.skip")
