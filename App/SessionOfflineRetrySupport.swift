@@ -391,6 +391,14 @@ struct CYScreenOfflineWriteBanner: View {
     @State private var syncModel = SessionOfflineSyncModel.shared
     private var reachability = SharedNetworkReachabilityState.shared
 
+    // Explicit internal init: the private stored properties above make the memberwise init private (Xcode 26.6 rejects call sites).
+    init(routes: [String], session: AppSession? = nil, accessibilityID: String = "cy.offlineWrite.status", onSynced: (() -> Void)? = nil) {
+        self.routes = routes
+        self.session = session
+        self.accessibilityID = accessibilityID
+        self.onSynced = onSynced
+    }
+
     private var activeSession: AppSession? {
         syncModel.resolveSession(session, environment: envSession.session)
     }
