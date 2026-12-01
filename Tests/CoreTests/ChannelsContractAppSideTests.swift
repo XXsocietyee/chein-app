@@ -187,9 +187,11 @@ final class ChannelsContractAppSideTests: XCTestCase {
                      "/api/im/voice/upload", "/api/friend/remove", "/api/friend/directory", "/api/friend/channel-invite/command",
                      "/api/join-request/submit", "/api/onboarding/submit", "/api/welcome-screen/get", "/api/team/pool/hint",
                      "/api/team/pool/requests/0123456789abcdef0123456789abcdef", "/api/channels/1001/permissions/2/77",
-                     "/api/im/notification-requests/00000000-0000-4000-8000-000000000001", "/api/rank/list"] {
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+                     "/api/im/notification-requests/00000000-0000-4000-8000-000000000001"] {
+            // G7-routes: the channels/friends social grant has no backend controller (chengyin master, wave2-1130).
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
+        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/rank/list"))
         for money in ["/api/registration/pay", "/api/registration/pay/app", "/api/pay/create", "/api/withdrawal/create",
                       "/api/club/settlement/withdraw", "/api/wallet/withdraw", "/api/asset/withdraw", "/api/login"] {
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(money), money)

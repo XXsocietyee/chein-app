@@ -123,7 +123,7 @@ import XCTest
         ReleaseMoneyWriteSwitch.testDerivation = nil
         let open = [
             "/api/coop/handle", "/api/coop/invite", "/api/coop/pool/decline", "/api/coop/pool/withdraw",
-            "/api/coop/candidates/confirm", "/api/coop/candidates/reject", "/api/coop/contact",
+            "/api/coop/candidates/confirm", "/api/coop/contact",
             "/api/coop/perks/attach", "/api/coop/review/save",
             "/api/coop/perk-template/save", "/api/coop/perk-template/delete", "/api/coop/deposit/status"
         ]
@@ -131,6 +131,8 @@ import XCTest
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
             XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: path), path)
         }
+        // G7-routes: the MP only confirms (`pages/coop/list/index.js:842`); no controller serves candidates/reject.
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/coop/candidates/reject"))
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/coop/deposit/create"))
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/coop/deposit/create/app"))
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/coop/deposit/refund/retry"))
