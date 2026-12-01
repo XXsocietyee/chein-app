@@ -431,9 +431,13 @@ public struct PlayEndingDocument: Decodable, Equatable {
 public struct PlayCompanionLeaderboard: Equatable {
     public struct Row: Equatable, Identifiable {
         public let id: Int; public let rank: Int?; public let name: String?; public let score: Int; public let rankPercentage: String?
+        /// G8 tools_popups #23 (MP index.wxml:2016-2017): the member's avatar, https only; nil shows the grey placeholder.
+        public let avatar: String?
         init(_ raw: PlayWireValue) throws {
             guard let id = raw["memberId"].integer, id > 0, let score = raw["score"].integer, score >= 0 else { throw PlayExperienceError.malformed }
             self.id = id; self.score = score; rank = raw["rank"].integer; name = raw["nickname"].text; rankPercentage = raw["rankPercentage"].text
+            avatar = raw["avatar"].text.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .flatMap { $0.lowercased().hasPrefix("https://") ? $0 : nil }
             guard raw["rank"] == .null || (rank ?? 0) > 0 else { throw PlayExperienceError.malformed }
         }
     }

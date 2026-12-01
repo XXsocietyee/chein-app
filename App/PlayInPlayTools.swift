@@ -122,15 +122,27 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     let title: String?
     let nodeCount: Int
     let state: State
+    /// G8 tools_popups #30 (MP index.wxml:640-648 `imgArr[0]`, `totalMileage`): the chapter cover and its distance.
+    var cover: String? = nil
+    var mileage: Double? = nil
+    /// G8 tools_popups #31 (MP `chapterPick.states[i] === 'visit'`): a free-exploration story chapter that opens on a visit.
+    var awaitsVisit = false
 
     static func rows(_ snapshot: PlaySnapshot) -> [PlayChapterPickRow] {
-        snapshot.result.chapters.map { chapter in
+        let storyGate = snapshot.result.mode == 2 && !FreeExplorationStoryFacts(snapshot: snapshot).isPerkOnly
+        return snapshot.result.chapters.map { chapter in
             let nodes = snapshot.visibleNodes.filter { $0.chapterID == chapter.id }
             let state: State = !nodes.isEmpty && nodes.allSatisfy(snapshot.isLocked) ? .locked
                 : (!nodes.isEmpty && nodes.allSatisfy(snapshot.isDone) ? .completed : .open)
-            return .init(id: chapter.id, title: chapter.name, nodeCount: nodes.count, state: state)
+            let mileage = chapter.totalMileage.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+            return .init(id: chapter.id, title: chapter.name, nodeCount: nodes.count, state: state,
+                         cover: chapter.images.first, mileage: mileage,
+                         awaitsVisit: storyGate && chapter.chapterLocked == true && state != .completed)
         }
     }
+
+    /// MP `item.meta`: 第 N 章, empty when the title itself is that placeholder (no chapter name).
+    var hasMeta: Bool { !(title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
 }
 
 /// Mini-program `.chpick`: a list of chapters, the current one checked, completed ones marked
@@ -153,7 +165,8 @@ struct PlayChapterPickRow: Identifiable, Equatable {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                         Button { onPick(item.id); dismiss() } label: {
                             row(title: item.title.map { Text(verbatim: $0) } ?? Text("mpd.chapters.number \(index + 1)"),
-                                subtitle: subtitle(item), selected: current == item.id, locked: item.state == .locked)
+                                subtitle: subtitle(item), selected: current == item.id, locked: item.state == .locked || item.awaitsVisit,
+                                meta: item.hasMeta ? Text("mpd.chapters.number \(index + 1)") : nil, cover: item.cover)
                         }
                         .disabled(item.state == .locked)
                         .accessibilityValue(Text(LocalizedStringKey("mpd.chapters.state." + item.state.rawValue)))
@@ -169,19 +182,23 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     }
 
     private func subtitle(_ item: PlayChapterPickRow) -> Text {
+        // MP index.wxml:647-649: 已完成 · N 处地点 · {km}km; a visit chapter reads 到访后解锁.
+        if item.awaitsVisit { return Text("playFree.story.locked") }
+        let base: Text
         switch item.state {
-        case .completed: return Text("mpd.chapters.completedSub \(item.nodeCount)")
-        case .locked: return Text("mpd.chapters.lockedSub \(item.nodeCount)")
-        case .open: return Text("mpd.chapters.openSub \(item.nodeCount)")
+        case .completed: base = Text("mpd.chapters.completedSub \(item.nodeCount)")
+        case .locked: base = Text("mpd.chapters.lockedSub \(item.nodeCount)")
+        case .open: base = Text("mpd.chapters.openSub \(item.nodeCount)")
         }
+        guard let km = item.mileage else { return base }
+        return base + Text(verbatim: " · " + km.formatted(.number.precision(.fractionLength(0...1))) + "km")
     }
 
-    private func row(title: Text, subtitle: Text, selected: Bool, locked: Bool = false) -> some View {
+    private func row(title: Text, subtitle: Text, selected: Bool, locked: Bool = false, meta: Text? = nil, cover: String? = nil) -> some View {
         HStack(spacing: CYSpacing.md) {
-            Image(systemName: locked ? "lock.fill" : "book.pages")
-                .foregroundStyle(locked ? CYColor.textTertiary : CYColor.textSecondary).frame(width: 24)
-                .accessibilityHidden(true)
+            chapterThumb(cover: cover, locked: locked)
             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                if let meta { meta.cyText(.meta).foregroundStyle(CYColor.textTertiary) }
                 title.cyText(.bodyMedium).foregroundStyle(locked ? CYColor.textTertiary : CYColor.textPrimary)
                 subtitle.cyText(.meta).foregroundStyle(CYColor.textTertiary).monospacedDigit()
             }
@@ -191,6 +208,27 @@ struct PlayChapterPickRow: Identifiable, Equatable {
         .frame(minHeight: CYSpacing.minTouchTarget)
         .contentShape(Rectangle())
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// MP `.chpick__cover`: the chapter's first image, else the flag icon; locked rows show the lock.
+    @ViewBuilder private func chapterThumb(cover: String?, locked: Bool) -> some View {
+        let url = cover.flatMap { QuestifyCardArtwork.safeURL(PlayStationImageResolver.secured($0)) }
+        ZStack {
+            RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(.fill.tertiary)
+            if let url, !locked {
+                CYAsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Image(systemName: "flag").foregroundStyle(CYColor.textSecondary)
+                }
+            } else {
+                Image(systemName: locked ? "lock.fill" : "flag")
+                    .foregroundStyle(locked ? CYColor.textTertiary : CYColor.textSecondary)
+            }
+        }
+        .frame(width: 44, height: 44)
+        .clipShape(.rect(cornerRadius: CYRadius.md, style: .continuous))
+        .accessibilityHidden(true)
     }
 }
 
@@ -751,5 +789,137 @@ struct PlayFaceDownRitualTarget: Identifiable {
         manager?.stopAccelerometerUpdates()
         manager = nil
         faceDown = false
+    }
+}
+
+// MARK: - Role card (今晚的身份, G8 tools_popups #28)
+
+/// MP `_maybeShowRoleCard` (pages/play/index.js:2925-2960, index.wxml:1809-1841): once per activity on first entry, and
+/// again while the role is not confirmed. The card only shows the server projection; the confirm write stays on the
+/// 本局线索 page's reviewed path, which 确认身份 opens.
+@MainActor struct PlayRoleCardHost: ViewModifier {
+    let player: PlayPlayerGameCoordinator?
+    /// Opens the 本局线索 page (its reviewed 确认身份).
+    let openConfirm: () -> Void
+    @State private var shown = false
+    @State private var card: PlayRoleCardTarget?
+
+    private var roleCode: String? {
+        guard let player, player.hasCurrentProjection,
+              let code = player.projection?.role["code"].text, !code.isEmpty else { return nil }
+        return code
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: player.map { ObjectIdentifier($0) }) {
+                // MP loads the game module on entry; the card waits for that read.
+                guard let player, player.projection == nil, player.phase == "idle" else { return }
+                await player.load()
+            }
+            .onChange(of: roleCode, initial: true) { _, code in
+                guard !shown, let code, let player, let projection = player.projection else { return }
+                let key = "play.roleCard.seen.\(player.activityID)"
+                let seen = UserDefaults.standard.bool(forKey: key)
+                if seen && projection.roleConfirmed { return }
+                shown = true
+                if projection.roleConfirmed { UserDefaults.standard.set(true, forKey: key) }
+                card = PlayRoleCardTarget(id: code)
+            }
+            .sheet(item: $card) { _ in
+                if let player {
+                    PlayRoleCard(player: player, openConfirm: { card = nil; openConfirm() }, close: { card = nil })
+                }
+            }
+    }
+}
+
+struct PlayRoleCardTarget: Identifiable { let id: String }
+
+@MainActor struct PlayRoleCard: View {
+    @Bindable var player: PlayPlayerGameCoordinator
+    let openConfirm: () -> Void
+    let close: () -> Void
+
+    private var role: PlayWireValue { player.projection?.role ?? .null }
+    private var confirmed: Bool { player.projection?.roleConfirmed == true }
+
+    /// MP role meta: a display icon per role code only (no secret text on the client).
+    static func symbol(_ code: String?) -> String {
+        switch code {
+        case "NAVIGATOR": return "location.north"
+        case "OBSERVER": return "magnifyingglass"
+        case "RECORDER": return "camera"
+        case "NEGOTIATOR": return "bubble.left.and.bubble.right"
+        case "DECODER": return "qrcode.viewfinder"
+        default: return "star"
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: CYSpacing.md) {
+            Text("play.roleCard.tag")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(CYColor.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            Image(systemName: Self.symbol(role["code"].text))
+                .font(.system(size: 44, weight: .semibold))
+                .foregroundStyle(CYColor.brand)
+                .frame(width: 88, height: 88)
+                .background(Circle().fill(.fill.tertiary))
+                .accessibilityHidden(true)
+            if let name = role["name"].text ?? role["roleName"].text, !name.isEmpty {
+                Text(verbatim: name).cyText(.cardTitle)
+            }
+            Group {
+                if let summary = role["summary"].text ?? role["publicBrief"].text, !summary.isEmpty { Text(verbatim: summary) }
+                else { Text("play.roleCard.fallback") }
+            }
+            .cyText(.body)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(CYColor.textSecondary)
+            if let skill = role["skill"].text, !skill.isEmpty {
+                Label { Text(verbatim: skill) } icon: { Image(systemName: "star.fill") }
+                    .cyText(.meta)
+            }
+            actions
+        }
+        .padding(CYSpacing.lg)
+        .frame(maxWidth: .infinity)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .cyPlayerSheetGlass()
+        .accessibilityIdentifier("play.roleCard")
+    }
+
+    @ViewBuilder private var actions: some View {
+        VStack(spacing: CYSpacing.sm) {
+            if confirmed {
+                Button(action: close) { Text("play.roleCard.accept").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("play.roleCard.accept")
+            } else if player.phase == "unknown" {
+                Button { Task { await player.recover() } } label: { Text("play.roleCard.checkResult").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("play.roleCard.checkResult")
+                Button { Task { await player.retryExact() } } label: { Text("play.roleCard.retryExact").frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("play.roleCard.retryExact")
+            } else if player.phase == "submitting" {
+                Button {} label: { Text("play.roleCard.confirming").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(true)
+            } else if role["code"].text?.isEmpty == false {
+                Button(action: openConfirm) { Text("play.roleCard.confirm").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("play.roleCard.confirm")
+            } else {
+                Text("play.roleCard.notReady").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                Button { Task { await player.load() } } label: { Text("action.reload").frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("play.roleCard.reload")
+            }
+        }
+        .controlSize(.large)
     }
 }

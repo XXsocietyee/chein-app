@@ -65,6 +65,20 @@ S = {
     'play.ritual.fallback': ('Gaze in silence for 30 seconds', '静默凝视 30 秒'),
     'play.ritual.continue': ('Continue', '继续'),
     'play.ritual.skip': ('Put it away for now', '先收起'),
+    # pages/play/index.wxml:1809-1841, index.js:2939 role card
+    'play.roleCard.tag': ("Tonight's role", '今晚的身份'),
+    'play.roleCard.fallback': ('This is your role tonight. Watch for role clues and move the run forward with your team.', '这是你今晚的身份。留意角色线索，和队友一起推进本局。'),
+    'play.roleCard.accept': ('Take the role and go', '接下身份，出发'),
+    'play.roleCard.confirm': ('Confirm role', '确认身份'),
+    'play.roleCard.confirming': ('Confirming…', '正在确认…'),
+    'play.roleCard.checkResult': ('Check the result', '确认结果'),
+    'play.roleCard.retryExact': ('Retry the same action', '重试原操作'),
+    'play.roleCard.notReady': ('Your role for this run is still being prepared. Try again later.', '本局身份还在准备中，稍后再试'),
+    # pages/play/theme-backpack.wxml:64-65 item detail
+    'playx.backpack.item.claimOnly': ('This run has ended. Items can no longer be used or discarded on their own; when claiming you can choose held items to discard.', '本局已结束，物品不能再使用或单独丢弃；补领时可选择丢弃持有物品'),
+    'playx.backpack.item.slots': ('Slots', '占格'),
+    'playx.backpack.item.slotsValue %lld': ('%lld slots / item', '%lld 格 / 件'),
+    'playx.backpack.item.effect': ('Effect', '效果'),
 }
 
 

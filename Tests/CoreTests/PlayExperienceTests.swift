@@ -152,6 +152,13 @@ import FoundationNetworking
         XCTAssertThrowsError(try PlayCompanionLeaderboard(PlayExperienceSyntheticFixtures.wire(#"{"list":[],"me":{"memberId":1,"rank":1,"score":0}}"#)))
         XCTAssertThrowsError(try PlayCompanionLeaderboard(PlayExperienceSyntheticFixtures.wire(#"{"list":[],"me":{"memberId":1}}"#)))
     }
+    /// G8 tools_popups #23: the board row keeps an https avatar only.
+    func testLeaderboardRowKeepsHttpsAvatarOnly() throws {
+        let board = try PlayCompanionLeaderboard(PlayExperienceSyntheticFixtures.wire(#"{"list":[{"memberId":1,"rank":1,"score":3,"avatar":"https://img.test/a.png"},{"memberId":2,"rank":2,"score":2,"avatar":"http://img.test/b.png"}],"me":{"memberId":1,"rank":1,"score":3}}"#))
+        XCTAssertEqual(board.entries.first?.avatar, "https://img.test/a.png")
+        XCTAssertNil(board.entries.last?.avatar)
+        XCTAssertNil(board.me.avatar)
+    }
     func testLeaderIdentityAndAllArrivedAreRequired() throws {
         let progress = try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(PlayExperienceSyntheticFixtures.lead))
         XCTAssertTrue(progress.allArrived); XCTAssertTrue(progress.allows(.unlockChapter, accountID: 9001))

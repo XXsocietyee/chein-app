@@ -82,6 +82,8 @@ struct PlayThemeMusicKey: Equatable {
     @State private var showPlayTools = false
     /// G8 tools_popups #2: a captain row tapped in 游玩工具 (the sheet closes first, then the review asks).
     @State private var toolsLeadIntent: PlayToolsLeadIntent?
+    /// G8 tools_popups #28: 确认身份 on the role card opens the 本局线索 page.
+    @State private var showPlayerSession = false
     /// MP `playContact` (联系主办 / 联系商家) for the 游玩工具 row; nil hides it.
     @State private var playContact: PlayContact?
     /// mp-journey r3: MP 游玩工具 `sessStats` (本局用时 · 当前得分 · 同行者榜 第 N 名), read when the sheet opens.
@@ -259,6 +261,10 @@ struct PlayThemeMusicKey: Equatable {
         .modifier(PlayToolsLeadConfirm(model: model, intent: $toolsLeadIntent))
         // G8 tools_popups #19: the reader's 线索册 reads the run's personal backpack clues.
         .environment(\.playClueBackpack, backpackModel)
+        .modifier(PlayRoleCardHost(player: playerModel, openConfirm: { showPlayerSession = true }))
+        .navigationDestination(isPresented: $showPlayerSession) {
+            if let playerModel { PlayPlayerSessionView(model: playerModel, deviceModel: deviceModel).cyPushedChrome(domain: screenDomain) }
+        }
         .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
         .modifier(PlayGuideJournalFeed(journal: guideJournal, stop: guideStop?.name, greeting: guideStop?.npc?.greeting))
         .modifier(PlayContactReader(
@@ -271,6 +277,11 @@ struct PlayThemeMusicKey: Equatable {
             if let snapshot = model.snapshot {
                 PlayChapterPickerSheet(rows: PlayChapterPickRow.rows(snapshot), current: chapterFilter) { picked in
                     withAnimation(CYMotion.standard) { chapterFilter = picked }
+                    // G8 tools_popups #32 (MP index.js:2856-2877 `onPickChapter`): picking a chapter also opens its story,
+                    // unless the captain still holds it.
+                    if let picked, nr2ReadableChapters(snapshot).contains(picked), !model.leadHolds(chapterID: picked) {
+                        nr2ReaderChapter = picked
+                    }
                 }
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])

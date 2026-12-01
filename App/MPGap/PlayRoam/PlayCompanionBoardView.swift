@@ -63,7 +63,7 @@ struct PlayCompanionBoardView: View {
                     CYEmptyState(systemImage: "flag.checkered", "playx.board.empty", messageIdentifier: "playx.board.empty")
                 }
                 ForEach(Array(board.entries.enumerated()), id: \.element.id) { index, row in
-                    boardRow(rank: row.rank, name: row.name, score: row.score, first: index == 0)
+                    boardRow(rank: row.rank, name: row.name, score: row.score, first: index == 0, avatar: row.avatar)
                 }
             }
             Section {
@@ -81,7 +81,7 @@ struct PlayCompanionBoardView: View {
         }
     }
 
-    private func boardRow(rank: Int?, name: String?, score: Int, first: Bool) -> some View {
+    private func boardRow(rank: Int?, name: String?, score: Int, first: Bool, avatar: String? = nil) -> some View {
         LabeledContent {
             HStack(spacing: 6) {
                 Text("playx.board.score \(score)").monospacedDigit()
@@ -90,10 +90,28 @@ struct PlayCompanionBoardView: View {
         } label: {
             HStack(spacing: 12) {
                 Text(verbatim: rank.map(String.init) ?? "—").font(.headline).monospacedDigit()
+                boardAvatar(avatar)
                 if let name, !name.isEmpty { Text(verbatim: name) } else { Text("playx.board.anonymous") }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// MP `board__ava`: the avatar image, else a grey circle.
+    private func boardAvatar(_ avatar: String?) -> some View {
+        ZStack {
+            Circle().fill(.fill.tertiary)
+            if let avatar, let url = URL(string: avatar) {
+                CYAsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            }
+        }
+        .frame(width: 28, height: 28)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder private func orientContent(_ rows: (list: [PlayOrientBoardRow], me: PlayOrientBoardRow?)) -> some View {

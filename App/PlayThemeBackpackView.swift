@@ -94,9 +94,15 @@ import SwiftUI
                 onClose: { inspectedItem = nil }
             ) {
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    effect(item.effect)
-                        .cyText(.body)
-                        .foregroundStyle(CYColor.textSecondary)
+                    // G8 tools_popups #35 (MP theme-backpack.wxml:64-65): claim-only line, then 占格 / 效果 / 持有数量.
+                    if model.displayedBackpack?.claimOnly == true {
+                        Text("playx.backpack.item.claimOnly").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    }
+                    LabeledContent("playx.backpack.item.slots") {
+                        if let cost = item.slotCost { Text("playx.backpack.item.slotsValue \(cost)").monospacedDigit() }
+                        else { Text(verbatim: "—") }
+                    }
+                    LabeledContent("playx.backpack.item.effect") { effect(item.effect) }
                     if let q = item.quantity {
                         Text(verbatim: copy("持有数量：\(q)", "Owned: \(q)"))
                             .cyText(.meta)
