@@ -15,6 +15,8 @@ struct NativeGameSubmit {
     var busy = false
     var identifier: String
     var action: () -> Void
+    /// G5-kits: spoken label when it differs from the title (MP cooldown aria `冷却中 {N} 秒`).
+    var accessibilityLabel: Text? = nil
 }
 
 /// "第 n/N 题" for kits that ask more than one question.
@@ -232,7 +234,7 @@ extension EnvironmentValues {
         .controlSize(.large)
         .disabled(!submit.enabled || submit.busy)
         // G-006: the spinner sits before the title (CYBusyLabel); VoiceOver keeps the title and hears "sending" as the value.
-        .accessibilityLabel(submit.title)
+        .accessibilityLabel(submit.accessibilityLabel ?? submit.title)
         .accessibilityValue(submit.busy ? Text("playkit.sending") : Text(verbatim: ""))
         .accessibilityIdentifier(submit.identifier)
     }

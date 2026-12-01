@@ -21,7 +21,10 @@ typealias PlayKitAccusationWrite = (String) -> Void
     /// Raw kit segment, for the reference picture. The projection is still the source of the board.
     var segment: PlayWireValue = .null
     var nodeID: Int? = nil
+    /// G5: the `playKit` root, for the `mistakeCooldownSec` fallback (MP `cooldownOf(seg, view)`).
+    var playKit: PlayWireValue = .null
     @State private var text = ""
+    @State private var cooldown = PlayKitCooldownTicker()
     @State private var pool: LetterPoolState?
     @State private var typed: [Int: String] = [:]
     @State private var popped: Int?
@@ -91,7 +94,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     .cyText(.body)
                     .padding(.horizontal, CYSpacing.lg).frame(minHeight: 48)
                     .background(Capsule().fill(CYColor.bgElevated))
-                    .overlay(Capsule().strokeBorder(wrong ? CYColor.dangerText : CYColor.borderSubtle))
+                    .overlay(Capsule().strokeBorder(wrong || overLimit ? CYColor.dangerText : CYColor.borderSubtle))
                     .frame(maxWidth: 280)
                     .disabled(!enabled)
                     .accessibilityLabel(Text("playkit.hangman.field"))
@@ -112,6 +115,10 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 Text("playkit.questo.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     .multilineTextAlignment(.center).accessibilityIdentifier("playkit.hangman.unavailable")
             }
+            if !projection.solved, cooldown.active {
+                // MP `pk-cd`: 线索核对冷却中，{N} 秒后可再次提交 + the emptying bar.
+                PlayKitCooldownNotice(clock: cooldown.clock).frame(maxWidth: 320)
+            }
             if projection.inputMode != .pool || projection.solved { cta }
         }
         .frame(maxWidth: .infinity)
@@ -124,11 +131,13 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 if let fresh = LetterPoolState(hangman: next) {
                     pool = pool.map { fresh.rebased(keeping: $0) } ?? fresh
                 }
+                if next.solved { cooldown.clear() }
                 guard sent else { return }
                 sent = false
-                if !next.solved { wrong = true }
+                if !next.solved { wrong = true; startCooldown(next) }
                 return
             }
+            if next.solved { cooldown.clear() }
             // Server came back unsolved after this screen sent: the whole guess was wrong, start over.
             guard sent else { return }
             sent = false
@@ -136,12 +145,25 @@ typealias PlayKitAccusationWrite = (String) -> Void
             if !next.solved {
                 // MP F02: a wrong answer keeps the filled cells; only the red line shows.
                 wrong = true
+                startCooldown(next)
                 HapticsService.shared.play(.wrongAnswer)
             } else {
                 HapticsService.shared.play(.rewardOrMedal)
             }
         }
+        .onDisappear { cooldown.clear() }
         .cyDomainScreen(.game)
+    }
+
+    /// MP: a judged wrong answer starts the cooldown (seg → playKit seconds); a solve clears it.
+    private func startCooldown(_ next: PlayKitHangmanProjection) {
+        guard !next.solved else { cooldown.clear(); return }
+        cooldown.start(PlayKitMistakeCooldownSource.seconds(segment: segment, playKit: playKit))
+    }
+
+    /// MP `overLimit`: more characters typed than there are cells (cell mode only; the whole-word field is separate).
+    private var overLimit: Bool {
+        projection.inputMode != .pool && !wholeWord && !projection.solved && projection.overLimit(text)
     }
 
     private var shownTitle: String { projection.stationTitle(question: stationQuestion, placeName: stationName) }
@@ -151,12 +173,15 @@ typealias PlayKitAccusationWrite = (String) -> Void
     private var wrongReply: String? {
         guard !projection.solved, let reply = segment["lastFeedback"].text?.trimmingCharacters(in: .whitespacesAndNewlines),
               !reply.isEmpty else { return nil }
-        return reply
+        let shown = PlayKitHandMark.strip(reply)
+        return shown.isEmpty ? nil : shown
     }
 
     private var wrongLine: some View {
         Group {
-            if wrong, let reply = wrongReply { Text(verbatim: reply).accessibilityIdentifier("playkit.hangman.wrong") }
+            if overLimit {
+                Text("playkit.hangman.overLimit \(projection.blankCount)").accessibilityIdentifier("playkit.hangman.overLimit")
+            } else if wrong, let reply = wrongReply { Text(verbatim: reply).accessibilityIdentifier("playkit.hangman.wrong") }
             else if wrong { Text("playkit.hangman.wrong").accessibilityIdentifier("playkit.hangman.wrong") }
             else { Text(verbatim: " ").accessibilityHidden(true) }
         }
@@ -225,9 +250,17 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 CYPillButton("playkit.hangman.continue", action: close).accessibilityIdentifier("playkit.hangman.continue")
             }
         } else {
-            CYPillButton("playkit.hangman.submit", action: send)
-                .disabled(!enabled || currentPayload == nil)
-                .accessibilityIdentifier("playkit.submit.hangman")
+            if cooldown.active {
+                // MP: `{N}s 后可重试`, aria `{N} 秒后可提交`.
+                CYPillButton("playkit.cooldown.retryShort \(cooldown.left)", action: {})
+                    .disabled(true)
+                    .accessibilityLabel(Text("playkit.cooldown.a11ySubmit \(cooldown.left)"))
+                    .accessibilityIdentifier("playkit.submit.hangman")
+            } else {
+                CYPillButton("playkit.hangman.submit", action: send)
+                    .disabled(!enabled || currentPayload == nil || overLimit)
+                    .accessibilityIdentifier("playkit.submit.hangman")
+            }
         }
     }
 
@@ -239,7 +272,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
         // MP `hm__err`: one line, wrongFeedback || 还不对，再看看题面, only after a wrong submit (怎么填 is already above).
         wrongLine
         PlayKitLetterPoolActions(enabled: enabled, canClear: pool?.hasPlacedCandidates == true,
-            canSubmit: pool?.isComplete == true && pool?.hasPlacedCandidates == true,
+            canSubmit: pool?.isComplete == true && pool?.hasPlacedCandidates == true && !cooldown.active,
             identifierPrefix: "playkit.hangman", submitIdentifier: "playkit.submit.hangman",
             clear: { pool?.clearAll(); wrong = false },
             submit: send)
@@ -254,7 +287,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
 
     private func input(_ value: String) {
-        let limited = String(PlayKitHangmanProjection.codePoints(value).prefix(max(1, projection.blankCount)).joined())
+        // G5: MP has no maxlength — extra characters stay in the field and 最多填 {N} 个字 shows (generous safety cap only).
+        let limited = String(PlayKitHangmanProjection.codePoints(value).prefix(max(1, projection.blankCount) + 64).joined())
         let next = projection.distribute(limited)
         // Only a newly filled cell pops; deleting does not.
         let changed = next.keys.filter { next[$0] != typed[$0] }.max()
@@ -278,7 +312,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
 
     private func send() {
-        guard enabled, !projection.solved, let payload = currentPayload else { return }
+        guard enabled, !projection.solved, !overLimit, !cooldown.active, let payload = currentPayload else { return }
         guard let submit else { unavailable = true; return }
         sent = true
         submit(payload)

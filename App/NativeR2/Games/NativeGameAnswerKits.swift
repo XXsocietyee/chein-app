@@ -11,13 +11,22 @@ extension PlayKitScreen {
     /// (field / letter pool / options / shot lead) → feedback (result section) → revealed answer.
     @ViewBuilder var nativeQA: some View {
         let mode = (raw["mode"].text ?? "TYPE").uppercased()
-        let reference = PlayKitReferenceImage.source(in: raw)
-        if raw["imageUrl"].text?.isEmpty == false || raw["audioUrl"].text?.isEmpty == false || reference != nil {
+        // G5: MP `referenceUrlOf` — seg.referenceImage → seg.remoteFallbackImage → playKit.remoteFallbackImage.
+        let reference = PlayKitReferenceImage.source(in: raw, playKit: model.state?.playKit ?? .null)
+        let questionImage = raw["imageUrl"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !questionImage.isEmpty || raw["audioUrl"].text?.isEmpty == false || reference != nil {
             Section {
-                if raw["imageUrl"].text?.isEmpty == false { artwork(raw["imageUrl"].text) }
+                if !questionImage.isEmpty { artwork(questionImage) }
                 if let reference {
                     PlayKitReferenceButton(source: reference, alt: PlayKitReferenceImage.alt(in: raw),
-                        approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue)
+                        approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue,
+                        title: "playkit.reference.openUnclear")
+                } else if !questionImage.isEmpty {
+                    // MP `qa__ref` wx:elif imageUrl: 现场被围挡/找不到？查看实景参考图继续 opens the question picture full screen.
+                    PlayKitReferenceButton(source: questionImage, alt: raw["imageAlt"].text,
+                        approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue,
+                        title: "playkit.reference.remoteFallback")
+                        .accessibilityLabel(Text("playkit.reference.remoteFallbackA11y"))
                 }
                 PlatformAudioHost(rawURL: raw["audioUrl"].text, scope: mediaScope, makeModel: makeAudio)
             }
@@ -133,6 +142,8 @@ extension PlayKitScreen {
 
     /// MP `is-wrong` while open: after a judged wrong pick, `lastOptionId` (single) / `lastOptionIds` (multi) stay red.
     func nativeQAWrong(_ id: String) -> Bool {
+        // G5: 重新选择 (or a fresh tick) clears the red marks of a wrong multi pick.
+        if qaMultiPick, !qaMultiAwaitingReselect { return false }
         guard !projection.complete, raw["judge"].bool != false, raw["passed"].bool != true,
               (raw["attempts"].integer ?? 0) > 0, !id.isEmpty else { return false }
         let last = (raw["lastOptionIds"].array ?? []).compactMap(\.text) + [raw["lastOptionId"].text ?? ""]
@@ -145,6 +156,12 @@ extension PlayKitScreen {
         if mode == "SHOT" || (mode != "PICK" && raw["letterPool"] != .null) { return nil }
         if mode == "PICK" {
             let multi = raw["multi"].bool == true
+            if qaMultiAwaitingReselect {
+                // MP: a wrong multi pick that is not exhausted offers 重新选择; it clears the wrong state, no resubmit.
+                return NativeGameSubmit(title: cooldownTitle ?? Text("playkit.qa.reselect"), enabled: enabled && !cooldownBlocksSubmit,
+                                        identifier: "playkit.qa.reselect", action: { qaMultiDismiss() },
+                                        accessibilityLabel: cooldownAccessibilityLabel)
+            }
             let payload: [String: PlayWireValue] = multi
                 ? ["optionIds": .array(selected.sorted().map(PlayWireValue.string))]
                 : ["optionId": .string(selected.first ?? "")]
@@ -784,6 +801,8 @@ extension PlayKitScreen {
     let onDirty: () -> Void
     @State private var struck: Set<String> = []
     @State private var openRule: Int?
+    /// MP `_ruleClosed`: the flagged rule opens by itself until the player folds it.
+    @State private var closedHotRule: Int?
 
     private static var memory: [String: Set<String>] = [:]
     private static var order: [String] = []
@@ -796,11 +815,15 @@ extension PlayKitScreen {
                 Section {
                     ForEach(ruleRows) { rule in
                         let isHot = hot == rule.id + 1
-                        Button { openRule = openRule == rule.id ? nil : rule.id } label: {
+                        let isOpen = openRule == rule.id || (isHot && closedHotRule != rule.id)
+                        Button {
+                            if isOpen { openRule = nil; if isHot { closedHotRule = rule.id } }
+                            else { openRule = rule.id; if isHot { closedHotRule = nil } }
+                        } label: {
                             HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
                                 Text(verbatim: rule.k).font(.subheadline.weight(.bold)).monospaced()
-                                Text(verbatim: rule.t).lineLimit(openRule == rule.id ? nil : 1)
-                                    .fixedSize(horizontal: false, vertical: openRule == rule.id)
+                                Text(verbatim: rule.t).lineLimit(isOpen ? nil : 1)
+                                    .fixedSize(horizontal: false, vertical: isOpen)
                                 Spacer(minLength: 0)
                                 if isHot { Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true) }
                             }
@@ -808,6 +831,7 @@ extension PlayKitScreen {
                             .contentShape(Rectangle())
                         }
                         .accessibilityLabel(isHot ? Text("playkit.qa.rule.hot \(rule.k) \(rule.t)") : Text("playkit.qa.rule \(rule.k) \(rule.t)"))
+                        .accessibilityValue(isOpen ? Text("playkit.qa.rule.expanded") : Text("playkit.qa.rule.collapsed"))
                     }
                 } header: { Text("playkit.qa.rules") }
             }
@@ -818,7 +842,8 @@ extension PlayKitScreen {
                             ForEach(Array(spec.columns.enumerated()), id: \.offset) { _, column in
                                 Text(verbatim: column).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             }
-                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                            // MP `qa__pick-h`: the pick column is headed 选.
+                            Text("playkit.qa.pickHeader").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         }
                         .accessibilityHidden(true)
                         ForEach(spec.rows) { row in
@@ -829,15 +854,25 @@ extension PlayKitScreen {
                     .padding(.vertical, CYSpacing.xs)
                 }
                 .accessibilityIdentifier("playkit.qa.table")
-                if !finished, !struck.isEmpty {
-                    Button("playkit.qa.restoreAll") { struck = []; save(); onDirty() }
-                        .accessibilityIdentifier("playkit.qa.restoreAll")
+                if !finished {
+                    // MP `qa__tb-bar`: the cue 点行划掉 · 点右侧圆圈选中 (hidden from VoiceOver, like the MP), then 全部恢复.
+                    HStack {
+                        Text("playkit.qa.tableCue").font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                            .accessibilityIdentifier("playkit.qa.tableCue")
+                        Spacer(minLength: CYSpacing.sm)
+                        if !struck.isEmpty {
+                            Button("playkit.qa.restoreAll") { struck = []; save(); onDirty() }
+                                .accessibilityIdentifier("playkit.qa.restoreAll")
+                        }
+                    }
                 }
             }
         }
         .sensoryFeedback(.selection, trigger: struck)
         .onAppear { struck = Self.memory[strikeKey] ?? [] }
-        .onChange(of: strikeKey) { _, next in struck = Self.memory[next] ?? [] }
+        .onChange(of: strikeKey) { _, next in struck = Self.memory[next] ?? []; closedHotRule = nil }
+        .onChange(of: lastRule) { _, _ in closedHotRule = nil }
     }
 
     @ViewBuilder private func tableRow(_ row: Row) -> some View {
@@ -856,7 +891,9 @@ extension PlayKitScreen {
             }
             .onTapGesture { toggleStrike(row.id) }
             Button {
-                guard enabled, !finished, !isStruck else { return }
+                guard enabled, !finished else { return }
+                // MP #974: tapping the dot of a struck row restores the row and picks it.
+                if isStruck { struck.remove(row.id); save() }
                 selection = [row.id]; onDirty()
             } label: {
                 Image(systemName: on ? "largecircle.fill.circle" : wrong ? "xmark.circle.fill" : "circle")
@@ -864,7 +901,7 @@ extension PlayKitScreen {
                     .imageScale(.large)
             }
             .buttonStyle(.borderless)
-            .disabled(!enabled || finished || isStruck)
+            .disabled(!enabled || finished)
             .accessibilityLabel(Text("playkit.qa.pickRow \(row.label)"))
             .accessibilityAddTraits(on ? [.isSelected] : [])
         }

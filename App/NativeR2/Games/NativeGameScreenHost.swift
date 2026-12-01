@@ -55,7 +55,10 @@ extension PlayKitScreen {
             controls: {
                 nativeHeaderSections
                 nativeStatusSections
-                if model.isCurrent && raw.object != nil { nativeControls }
+                if model.isCurrent && raw.object != nil {
+                    nativeControls
+                    if cooldownBlocksSubmit { Section { cooldownNotice } }
+                }
             },
             outcome: { nativeOutcome })
         // Success haptic, verdict bounce and the island now live in the shell (G-007).
@@ -90,6 +93,8 @@ extension PlayKitScreen {
     var nativeWrongReply: String? {
         guard NativeGameKits.wrongReplyKinds.contains(kind), model.isCurrent, accusationProjection == nil else { return nil }
         if kind == .qa, raw["letterPool"] != .null { return nil }
+        // G5: after 重新选择 (or a fresh tick) the wrong line under a multi pick is cleared (MP `_multiDismiss`).
+        if qaMultiPick, (raw["attempts"].integer ?? 0) > 0, !projection.complete, !qaMultiAwaitingReselect { return nil }
         if let reply = PlayKitWrongReply.text(segment: raw) { return reply }
         // MP playkit-qa: a judged wrong answer always says so — typed: 还不对，再看看题面 (`RETRY_TEXT`);
         // multi pick: 还不对，可以再选一次。 Never while judging is off or once finished / passed.
@@ -140,6 +145,8 @@ extension PlayKitScreen {
 
     /// Same write path as `prepare`; also marks that the next server verdict opens the result sheet.
     func nativePrepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
+        // G5: MP blocks the submit while the wrong-answer cooldown runs.
+        guard !cooldownBlocksSubmit else { return }
         nativeExpectResult = true
         if NativeGameKits.directWriteKinds.contains(kind) { nativeWriteDirect(action, payload, completion); return }
         prepare(action, payload, completion)
@@ -186,9 +193,10 @@ extension PlayKitScreen {
 
     func nativeSubmit(_ action: String, _ payload: [String: PlayWireValue], valid: Bool,
                       title: Text = Text("playkit.review"), identifier: String? = nil) -> NativeGameSubmit {
-        NativeGameSubmit(title: title, enabled: enabled && valid, busy: model.phase == "submitting",
+        NativeGameSubmit(title: cooldownTitle ?? title, enabled: enabled && valid && !cooldownBlocksSubmit, busy: model.phase == "submitting",
                          identifier: identifier ?? "playkit.submit." + kind.rawValue,
-                         action: { nativePrepare(action, payload) })
+                         action: { nativePrepare(action, payload) },
+                         accessibilityLabel: cooldownAccessibilityLabel)
     }
 
     func nativeValid(_ action: String, _ payload: [String: PlayWireValue]) -> Bool {
@@ -196,6 +204,8 @@ extension PlayKitScreen {
     }
 
     func nativeToggle(_ id: String, multi: Bool) {
+        // MP: ticking an option after a wrong multi pick first clears the wrong marks and the line (`_multiDismiss`).
+        if multi, qaMultiAwaitingReselect { qaMultiDismiss() }
         if multi { if selected.contains(id) { selected.remove(id) } else { selected.insert(id) } }
         else { selected = [id] }
         dirty = true
@@ -219,7 +229,7 @@ extension PlayKitScreen {
                     .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
             }
             if !projection.title.isEmpty, !nativeQAHidesHeaderTitle {
-                Text(verbatim: projection.title).font(.title2.bold())
+                nativeTitleText.font(.title2.bold())
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             } else if kind == .scan {
@@ -262,6 +272,13 @@ extension PlayKitScreen {
     }
 
     var nativeKitOwnsHeading: Bool { kind == .slowTask || kind == .timeWindow }
+
+    /// G5: MP `qa__multi-tag` — a multi-select pick question carries the small tag 多选 after its title.
+    var nativeTitleText: Text {
+        let title = Text(verbatim: projection.title)
+        guard kind == .qa, accusationProjection == nil, (raw["mode"].text ?? "").uppercased() == "PICK", raw["multi"].bool == true else { return title }
+        return title + Text(verbatim: "  ") + Text("playkit.qa.multiTag").font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
+    }
 
     /// MP default eyebrow (`properties.eyebrow.value`) for kits whose eyebrow leads the page when the server sends none.
     var nativeDefaultEyebrow: LocalizedStringKey? {
@@ -493,7 +510,7 @@ extension PlayKitScreen {
             }
         }
         if kind == .qa, projection.complete,
-           let answerText = raw["answerText"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !answerText.isEmpty {
+           let answerText = PlayKitHandMark.strip(raw["answerText"].text)?.trimmingCharacters(in: .whitespacesAndNewlines), !answerText.isEmpty {
             // MP `qa__fb` {{answerText}} whenever the question is finished, as its own line.
             Text(verbatim: answerText)
                 .fixedSize(horizontal: false, vertical: true)
