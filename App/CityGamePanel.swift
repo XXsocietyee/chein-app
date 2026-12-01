@@ -85,6 +85,9 @@ struct CityGamePanel: View {
             statTile("cityGame.rules.holdings", value: snapshot.rules.holdingLimit.map { "\(snapshot.heldCount) / \($0)" })
             statTile("cityGame.points.balance", value: snapshot.memberPoints.map { String($0) }).accessibilityIdentifier("cityGame.points")
         }
+        // KG-11: say which points the tile spends (member points; no city coin or team wallet).
+        Text("cityGame.points.existing", tableName: "CityGame").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+            .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityGame.points.existing")
         if snapshot.memberPoints == 0, snapshot.neutralTasksAvailable {
             Text("cityGame.points.zero", tableName: "CityGame").cyText(.bodyCompact).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityGame.zeroPoints")
         }

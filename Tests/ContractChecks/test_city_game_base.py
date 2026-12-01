@@ -119,8 +119,9 @@ class CityGameBaseContracts(unittest.TestCase):
         # HUD, dice and verdict copy moved onto the city board kit; the panel still hosts the rest.
         for name in APP + ['App/CityGamePanel.swift', 'App/DesignSystem/CYCityBoard.swift']:
             used |= {key for key in re.findall(r'"([A-Za-z0-9]+\.[A-Za-z0-9.]+)"', text(name)) if key in catalog}
-        # Three strings predate the kit restyle and are no longer rendered. The value dash is the dice face's unknown mark.
-        orphans = {'cityGame.notEnabled', 'cityGame.points.existing', 'cityGame.rules.version'}
+        # Two strings predate the kit restyle and are no longer rendered: notEnabled (without a coordinator the
+        # section is hidden, never shown as unavailable) and rules.version. G4 KG-11 renders points.existing again.
+        orphans = {'cityGame.notEnabled', 'cityGame.rules.version'}
         self.assertEqual(used | orphans, set(catalog))
         self.assertFalse(used & orphans)
         for key, row in catalog.items():
