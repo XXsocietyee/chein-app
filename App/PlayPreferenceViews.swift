@@ -55,16 +55,12 @@ import SwiftUI
                         if tag.status == 1 { CYStatusChip("playx.preference.confirmed", tone: .success, systemImage: "checkmark.seal") }
                         else { Button("playx.preference.confirmTag") { correctedValue = ""; tagConfirm = true }.disabled(model.phase != "completed" || !submission.canDiscloseTag) }
                         if submission.availableTagValues.count >= 2 {
-                            Picker("playx.preference.correctValue", selection: $correctedValue) {
-                                Text("playx.choose").tag("")
-                                ForEach(submission.availableTagValues, id: \.self) { value in Text(verbatim: value).tag(value) }
-                            }
-                            Button("playx.preference.correctTag") { tagConfirm = true }
-                                .disabled(correctedValue.isEmpty || correctedValue == tag.value || model.phase != "completed" || !submission.canDiscloseTag)
+                            // G8 tools_popups #24 (MP index.wxml:1328): one entry 结果不准？改一下标签档位 opens 改成哪个结果;
+                            // the option sheet is the only path (no second inline picker).
                             Button {
                                 tagSheetShow = true
                             } label: {
-                                Text(verbatim: PlayCloseCopy.text("改成哪个结果", "Choose another outcome", locale))
+                                Text(verbatim: PlayCloseCopy.text("结果不准？改一下标签档位", "Result off? Change the tag", locale))
                             }
                             .disabled(model.phase != "completed" || !submission.canDiscloseTag)
                             .accessibilityIdentifier("playx.preference.tagSheetButton")
@@ -173,8 +169,10 @@ import SwiftUI
                     selectedID: correctedValue.isEmpty ? nil : correctedValue,
                     closeIdentifier: "playx.preference.tagSheet.close",
                     onSelect: { value in
-                        correctedValue = value
                         tagSheetShow = false
+                        // The current value is no correction: nothing to review.
+                        guard value != model.pendingTag?.value else { return }
+                        correctedValue = value
                         tagConfirm = true
                     },
                     onClose: { tagSheetShow = false }

@@ -375,6 +375,9 @@ import SwiftUI
             Section {
                 if let preview = flow.preview {
                     let copy = CYKitCopy(locale: locale)
+                    // G8 tools_popups #37 (MP theme-backpack.wxml:80): 奖励预览 + its one-line purpose.
+                    Text("playx.backpack.preview.title").cyText(.cardTitle)
+                    Text("playx.backpack.preview.purpose").cyText(.meta).foregroundStyle(.secondary)
                     ForEach(preview.pack.owners.filter(\.own)) { owner in
                         ForEach(owner.rewards) { reward in
                             LabeledContent(reward.name) { Text(verbatim: "×\(reward.quantity)").monospacedDigit() }
@@ -391,7 +394,8 @@ import SwiftUI
                             .accessibilityValue(Text("a11y.value.ofTotal \(reward.discard) \(reward.quantity)"))
                             .accessibilityIdentifier("play.gameplay.discard.\(reward.itemId)")
                         }
-                        LabeledContent(copy("Backpack", "背包")) { Text(verbatim: "\(owner.finalUsed) / \(owner.capacity)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(owner.finalUsed) \(owner.capacity)")) }
+                        // MP :83 领取后的装载 N / M 格.
+                        LabeledContent("playx.backpack.preview.load") { Text("playx.backpack.slots \(owner.finalUsed) \(owner.capacity)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(owner.finalUsed) \(owner.capacity)")) }
                     }
                     if preview.pack.overflow {
                         Text(verbatim: copy("Not enough room. Give up part of this reward to continue.", "容量不足，需调整本次奖励"))
@@ -402,9 +406,12 @@ import SwiftUI
                             Text(verbatim: copy("Read again", "重新读取"))
                         }.disabled(flow.busy).accessibilityIdentifier("play.gameplay.reread")
                     }
-                    CYPillButton(verbatim: copy("Confirm", "确认")) {
+                    // MP :85 确认装载, a11y 确认奖励装载并完成动作.
+                    CYPillButton("playx.backpack.preview.confirm") {
                         Task { await flow.confirmPreview(view: view, client: client(), applied: applied) }
-                    }.disabled(preview.pack.overflow || flow.previewStale || flow.busy).accessibilityIdentifier("play.gameplay.confirm")
+                    }.disabled(preview.pack.overflow || flow.previewStale || flow.busy)
+                    .accessibilityLabel(Text("playx.backpack.preview.confirm.a11y"))
+                    .accessibilityIdentifier("play.gameplay.confirm")
                     Button { flow.cancelPreview() } label: { Text(verbatim: CYKitCopy(locale: locale)("Cancel", "取消")) }
                 }
                 if flow.busy { ProgressView { Text(verbatim: CYKitCopy(locale: locale)("Checking the result…", "正在确认结果…")) } }

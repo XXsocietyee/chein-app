@@ -16,7 +16,7 @@ struct PlayCompanionBoardView: View {
     var orientRead: ((Int) async throws -> OrientSessionLeaderboard)? = nil
     @State private var board: PlayCompanionLeaderboard?
     @State private var orientBoard: OrientSessionLeaderboard?
-    @State private var failed = false
+    @State private var failure: PlayCompanionBoardFailure?
     @State private var loading = true
 
     var body: some View {
@@ -37,11 +37,23 @@ struct PlayCompanionBoardView: View {
                     .listRowBackground(Color.clear)
             }
             .accessibilityIdentifier("playx.board.loading")
-        } else if failed {
-            // MP :2031 board.error 榜单加载失败 + 重试: one state, retry inside.
+        } else if let failure {
+            // MP :2031 board.error + 重试 (index.js:3816-3823): the server's own line, else 网络不太好，榜单没拉到 /
+            // 榜单结果不完整，请重新读取本局榜单 / 榜单加载失败. One state, retry inside.
             Section {
-                CYEmptyState(systemImage: "exclamationmark.triangle", "playx.board.failed",
-                             actionTitle: "action.retry", actionIdentifier: "playx.board.retry", kind: .failure) { Task { await load() } }
+                if case .server(let message) = failure {
+                    ContentUnavailableView {
+                        Label { Text(verbatim: message) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: {
+                        Button { Task { await load() } } label: { Text("action.retry") }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("playx.board.retry")
+                    }
+                } else {
+                    CYEmptyState(systemImage: "exclamationmark.triangle", failure.titleKey,
+                                 actionTitle: "action.retry", actionIdentifier: "playx.board.retry", kind: .failure) { Task { await load() } }
+                }
             }
         } else if let orientBoard {
             orientContent(PlayOrientBoardRow.rows(orientBoard))
@@ -126,12 +138,12 @@ struct PlayCompanionBoardView: View {
         if let orientSessionID, orientSessionID > 0, let orientRead {
             do {
                 orientBoard = try await orientRead(orientSessionID)
-                failed = false
+                failure = nil
                 loading = false
                 return
             } catch {
                 if !PlayToolsSessionStats.hidesRows(for: error) {
-                    failed = true
+                    failure = PlayCompanionBoardFailure(error)
                     loading = false
                     return
                 }
@@ -140,10 +152,43 @@ struct PlayCompanionBoardView: View {
         }
         do {
             board = try await model.readLeaderboard()
-            failed = false
+            failure = nil
         } catch {
-            failed = true
+            failure = PlayCompanionBoardFailure(error)
         }
         loading = false
+    }
+}
+
+/// G8 tools_popups #22 (MP index.js:3816-3823 `openBoard` catch): which line the 同行者榜 error shows.
+enum PlayCompanionBoardFailure: Equatable {
+    /// The server's own message (`r.msg`), shown as is.
+    case server(String)
+    /// No answer from the network: 网络不太好，榜单没拉到.
+    case network
+    /// The answer did not decode: 榜单结果不完整，请重新读取本局榜单.
+    case incomplete
+    /// Anything else: 榜单加载失败.
+    case generic
+
+    init(_ error: Error) {
+        switch error {
+        case PlayExperienceError.rejected(_, let message?) where !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
+            self = .server(message)
+        case PlayExperienceError.malformed, APIError.malformedResponse, is DecodingError:
+            self = .incomplete
+        case is URLError:
+            self = .network
+        default:
+            self = .generic
+        }
+    }
+
+    var titleKey: LocalizedStringKey {
+        switch self {
+        case .network: return "playx.board.network"
+        case .incomplete: return "playx.board.incomplete"
+        case .server, .generic: return "playx.board.failed"
+        }
     }
 }

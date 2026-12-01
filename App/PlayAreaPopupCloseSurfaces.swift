@@ -252,9 +252,9 @@ struct PlayUnsavedEditModal: View {
     var body: some View {
         CYModal(
             title: PlayCloseCopy.text("放弃未保存修改？", "Discard unsaved changes?", locale),
-            message: PlayCloseCopy.text("关闭后当前填写的内容不会被保存。", "Changes will not be saved if you close now.", locale),
+            message: PlayCloseCopy.text("关闭后，本次修改不会保留。", "Changes will not be kept if you close now.", locale),
             cancelTitle: PlayCloseCopy.text("继续编辑", "Keep editing", locale),
-            confirmTitle: PlayCloseCopy.text("放弃", "Discard", locale),
+            confirmTitle: PlayCloseCopy.text("放弃修改", "Discard changes", locale),
             isDestructive: true,
             confirmIdentifier: "play.unsaved.discard",
             cancelIdentifier: cyAccessibilityID(id: "play.unsaved.keep"),
