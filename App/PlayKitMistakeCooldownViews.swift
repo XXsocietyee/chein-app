@@ -39,9 +39,9 @@ import SwiftUI
     /// G8-kits: MP play-surface.wxss `.pk-cd` — pale red on dark skins, deep red #7B1212 on light skins (>= 7:1).
     @Environment(\.nativeGameSkin) private var skin
     private var light: Bool { skin?.colorScheme == .light }
-    private var tone: Color { skin == nil ? CYColor.dangerText : light ? CYRGB(hex: 0x7B1212).swiftUIColor : CYRGB(hex: 0xFFD2D2).swiftUIColor }
-    private var fill: Color { skin == nil ? CYColor.dangerText : light ? CYRGB(hex: 0x7B1212).swiftUIColor : CYRGB(hex: 0xFF7676).swiftUIColor }
-    private var base: Color { skin == nil ? CYColor.dangerText : light ? CYRGB(hex: 0x7B1212).swiftUIColor : CYRGB(hex: 0xFF5C5C).swiftUIColor }
+    private var tone: Color { skin == nil ? CYColor.dangerText : CYGameCooldownPalette.text(light: light) }
+    private var fill: Color { skin == nil ? CYColor.dangerText : CYGameCooldownPalette.fill(light: light) }
+    private var base: Color { skin == nil ? CYColor.dangerText : CYGameCooldownPalette.base(light: light) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
