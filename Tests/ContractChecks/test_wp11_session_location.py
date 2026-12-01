@@ -71,7 +71,11 @@ class WP11SessionLocationContracts(unittest.TestCase):
 
     def test_own_d07d_account_change_releases_every_hold(self):
         session = self.read('App/AppSession.swift')
-        self.assertIn('platformConsumers.invalidate(); SessionBackgroundLocationTracker.shared.ledger.releaseAll()', session)
+        # G5-integrator 12-01: the release sits in its own account-id clause so the older
+        # test_community_media_integration pin (`if account?.id != newValue?.id { platformConsumers.invalidate() }`) still holds.
+        # Same trigger (account id change), same willSet, right after the platform consumers are invalidated.
+        self.assertIn('if account?.id != newValue?.id { platformConsumers.invalidate() }; '
+                      'if account?.id != newValue?.id { SessionBackgroundLocationTracker.shared.ledger.releaseAll() }', session)
 
     def test_own_d07e_privacy_pages_show_holds_with_stop(self):
         for page in ('App/PrivacyProtectionView.swift', 'App/SettingsPrivacyLocationView.swift'):

@@ -30,6 +30,12 @@ sides changing the same language value in this batch.
 
 | g2-pages-ops | 6f0f301ef | **MerchantOnboardingView.swift**: both new states kept (WP-03 claim sheet + pages-ops owned-club handover). **MerchantGapRound4.swift** `acceptOperatorInvite`: kept `{token, requestId}` — MP `pages/merchant/team/index.js:810-818` sends `requestId`. **test_coop_fixture_lifecycle_diagnostic**: pin recomputed over both changes (pages-ops 帖文 / loadFailed + G6-a11y rows) → 547068d9, both reasons kept. xcstrings: JSON merge. |
 
+| g2-launch (PARTIAL: rest owner/backend; merged on lead instruction) | 9d64aa7b0 | pbxproj / app-unit shard test plans: regenerated with `generate_project.py`. |
+| g4-wp11 (PARTIAL: rest device/owner; lead instruction) | 8634f56ba | none in git. Post-merge: its `AppSession.account` willSet line broke the older `test_community_media_integration` string pin; the hold release now sits in its own `if account?.id != newValue?.id { … }` clause right after `platformConsumers.invalidate()` (same trigger and order), and `test_wp11_session_location` was re-pinned to that form with the reason. |
+| g4-known-gaps (PARTIAL: rest blocked; lead instruction) | e71a8574f | none. |
+| g3-content-render (audit + Core fixes; lead instruction) | 2376e4e64 | none (its Core commit was already on the branch through g5-kits' cherry-pick 707bc7d48). |
+| (post-merge fix) | — | `Core/MerchantDeskTodayArrivals.swift` (from g2-pages-ops): `topicIndex!` force unwraps replaced with a non-optional index; fixes `test_k50_r04_release_crashes` (release-reachable crash sites). |
+
 ## G6-a11y owner fixes applied by the integrator (lead instruction 12-01)
 
 | item | file | fix | pin / test |
@@ -47,7 +53,10 @@ sides changing the same language value in this batch.
 
 Contract checks: full `Tests/ContractChecks` run before and after these fixes — identical result (42 modules fail on both, all pre-existing; e.g. `test_accessibility_hardening_wave` PlayerGapViews pasteboard). Swift not compiled here.
 
-Not merged (STATUS not DONE at last fetch): g1-play-shell, g2-launch, g3-content-render,
-g4-known-gaps, g4-wp11 (all PARTIAL); g6-craft (in progress).
+Not merged at last fetch: g1-play-shell (PARTIAL, play-page lane still running), g6-craft (doc ends `STATUS: PARTIAL`; the lead's rule is to merge it only once it says DONE).
 
-CI ledger: 6 retirement reviews added (tests removed by c88f0d399, e27cf126a, 376403dcb, 8c03910b4). `check` → PASS.
+Contract checks on the final head: the full `Tests/ContractChecks` run fails the same 42 modules as before the integrator's fixes (all pre-existing on the base); no new failure.
+
+CI ledger: refreshed after every batch with `refresh --base 24bc3b297046dda6a6d0d34c3226ac9a69203ebc`; 7 retirement reviews added (tests removed by c88f0d399, e27cf126a, 376403dcb, 8c03910b4, 21cabd60c). `current_ci.py check` → PASS, `check_scaffold.py` → PASS on the final head. Swift is not compiled here; native-ios CI on `parity/g1-integration` is the compile check.
+
+STATUS: PARTIAL - every lane whose doc says DONE, plus the lead-approved PARTIAL lanes (g2-launch, g4-wp11, g4-known-gaps, g3-content-render, g6-a11y), is merged with conflicts resolved from the MP source, and the 13 G6-a11y owner fixes are applied with their pins regenerated. Not merged yet: g1-play-shell and g6-craft, whose docs are not DONE. Ledger and scaffold pass. Swift compile is left to native-ios CI.

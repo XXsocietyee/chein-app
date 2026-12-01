@@ -50,16 +50,18 @@ public struct MerchantDeskTodayArrivals: Equatable {
             let topicKey = text(row["topicId"]) ?? "unknown"
             let sessionKey = text(row["activityId"]) ?? "none"
             let item = Item(id: id, name: text(row["chapterName"]), time: chinaClock(row["redeemedAt"]))
-            var topicIndex = topics.firstIndex { $0.id == topicKey }
-            if topicIndex == nil {
+            let topicIndex: Int
+            if let existing = topics.firstIndex(where: { $0.id == topicKey }) {
+                topicIndex = existing
+            } else {
                 topics.append(Topic(id: topicKey, title: text(row["topicName"]), sessions: []))
                 topicIndex = topics.count - 1
             }
             let sessionID = topicKey + ":" + sessionKey
-            if let sessionIndex = topics[topicIndex!].sessions.firstIndex(where: { $0.id == sessionID }) {
-                topics[topicIndex!].sessions[sessionIndex].items.append(item)
+            if let sessionIndex = topics[topicIndex].sessions.firstIndex(where: { $0.id == sessionID }) {
+                topics[topicIndex].sessions[sessionIndex].items.append(item)
             } else {
-                topics[topicIndex!].sessions.append(Session(id: sessionID, title: text(row["activityName"]), items: [item]))
+                topics[topicIndex].sessions.append(Session(id: sessionID, title: text(row["activityName"]), items: [item]))
             }
         }
         return MerchantDeskTodayArrivals(total: total, topics: topics)
