@@ -161,7 +161,9 @@ import CoreMotion
         Button { tap(row) } label: {
             HStack(alignment: .top, spacing: CYSpacing.md) {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(LocalizedStringKey(row.typeLabelKey)).cyText(.body).foregroundStyle(CYColor.textPrimary)
+                    // MP play-help.wxss:86: a gated or unavailable row dims its name (`.is-off .tb-name`).
+                    Text(LocalizedStringKey(row.typeLabelKey)).cyText(.body)
+                        .foregroundStyle(row.state == .gated || row.state == .unavailable ? CYColor.textSecondary : CYColor.textPrimary)
                     if let content = row.content { contentView(content, type: row.contentType ?? row.type, level: row.level) }
                     if let charged = row.chargedPoints, charged > 0 {
                         Group {
@@ -175,7 +177,12 @@ import CoreMotion
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if model.busyLevel == row.level { ProgressView().accessibilityLabel(Text("playHelp.sending")) }
-                else { actionText(row).cyText(.label).foregroundStyle(row.tappable ? CYColor.textPrimary : CYColor.textTertiary) }
+                // MP play-help.wxss:90 + play-topbar.wxss:29: only free / review (and keep-checking) use the text colour;
+                // 「N 积分」 and the off states are muted.
+                else {
+                    actionText(row).cyText(.label)
+                        .foregroundStyle(row.state == .free || row.state == .review || row.pending ? CYColor.textPrimary : CYColor.textSecondary)
+                }
             }
             .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
             .contentShape(Rectangle())
@@ -193,7 +200,8 @@ import CoreMotion
                 .accessibilityIdentifier("playHelp.content.\(level)")
         } else {
             Text(verbatim: content)
-                .font(type == "LETTER" || type == "DIGIT" ? CYTypography.pageTitle : CYTypography.body)
+                // MP play-help.wxml:15 / .wxss:87: every text layer at body size.
+                .font(CYTypography.body)
                 .foregroundStyle(CYColor.textPrimary).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("playHelp.content.\(level)")
@@ -255,6 +263,7 @@ import CoreMotion
         Group {
             switch notice {
             case .storageUnavailable: Text("playHelp.storageUnavailable")
+            case .saveFailed: Text("playHelp.saveFailed")
             case .pending: Text("playHelp.pending")
             case .pendingNote(let message): Text(verbatim: message)
             case .refused(let message):
@@ -307,6 +316,8 @@ import CoreMotion
 
     private func tap(_ row: PlayHelpRow) {
         guard row.tappable, !model.busy else { return }
+        // MP play-help-panel.js:268 (L02-078): 「重看」 on a row that already shows its content sends nothing.
+        if row.state == .review, row.content != nil, !row.pending { return }
         // MP wave2 play-help-panel.js:274-281: every free first unlock charges first; a paid one confirms its cost.
         if row.state == .free, !row.pending { charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge); return }
         if row.needsConfirmation { confirmLevel = row.level }
@@ -388,20 +399,30 @@ import CoreMotion
     @State private var shake = PlayHintShakeMonitor()
     @State private var tick = 0
     @State private var fullTick = 0
+    /// MP play-help.wxss:113 `rgba(229,194,122,…)`.
+    private static let gold = CYThemeLookColors.hintOrb.swiftUIColor
     var body: some View {
         if let current = charge {
             VStack(spacing: CYSpacing.md) {
                 Text(verbatim: appLocalized("playHelp.charge.title \(appLocalized(String.LocalizationValue(current.typeLabelKey), locale: locale))", locale: locale))
                     .cyText(.label).foregroundStyle(CYColor.textPrimary)
                 Button { add() } label: {
+                    // MP play-help.wxss:113-114: a 156rpx (78pt) gold orb, .12 fill with a .55 hairline ring and a
+                    // radial gold core (.72 → .18) inset 5pt, scaled 0.35 + 0.65p.
                     ZStack {
-                        Circle().fill(CYColor.brand.opacity(0.15)).frame(width: 120, height: 120)
-                        Circle().fill(CYColor.brand.opacity(0.55))
-                            .frame(width: 120, height: 120)
+                        Circle().fill(Self.gold.opacity(0.12))
+                            .overlay(Circle().stroke(Self.gold.opacity(0.55), lineWidth: 1))
+                            .frame(width: 78, height: 78)
+                        Circle()
+                            .fill(RadialGradient(colors: [Self.gold.opacity(0.72), Self.gold.opacity(0.18)],
+                                                 center: .center, startRadius: 0, endRadius: 34))
+                            .frame(width: 68, height: 68)
                             .scaleEffect(0.35 + 0.65 * Double(current.progress) / 100)
                             .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6), value: current.progress)
-                        Text(verbatim: "\(current.progress)%").cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+                        Text(verbatim: "\(current.progress)%").cyText(.label).monospacedDigit().foregroundStyle(CYColor.textPrimary)
                     }
+                    .frame(minWidth: 88, minHeight: 88)
+                    .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: appLocalized("playHelp.charge.orb \(current.progress)", locale: locale)))

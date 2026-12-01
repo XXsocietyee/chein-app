@@ -13,6 +13,9 @@ struct CYThemeLook: Equatable, Hashable {
 
     var style: Style
     var palette: Palette = .black
+    /// False when the look names no palette: each chapter then keeps its own atmosphere palette
+    /// (MP play-look.js `_themePalette`, look-tokens.wxss `.look--X .atmosphere--P`).
+    var paletteSet = true
     var neon: Neon = .yellowCyan
     /// SURVIVAL `params.climate` / `params.volatility` (fix/1128c-ai-weather): the story weather timeline
     /// (`StoryClimate`) drawn by `PlaySceneWeather`. Nil for the other styles.
@@ -31,9 +34,19 @@ struct CYThemeLook: Equatable, Hashable {
         self.style = style
         if let transition { self.transition = transition }
         if let storyFont { self.storyFont = storyFont }
-        self.palette = palette.flatMap { Palette(rawValue: $0.uppercased()) } ?? .black
+        let given = palette.flatMap { Palette(rawValue: $0.uppercased()) }
+        self.palette = given ?? .black
+        self.paletteSet = given != nil
         self.neon = neon.flatMap { Neon(rawValue: $0.uppercased()) } ?? .yellowCyan
         if style == .survival { self.climate = climate; self.volatility = volatility }
+    }
+
+    /// The look a chapter paints with: the theme palette when the look sets one, else the chapter's atmosphere.
+    func resolved(chapterPalette raw: String?) -> CYThemeLook {
+        guard !paletteSet else { return self }
+        var next = self
+        next.palette = raw.flatMap { Palette(rawValue: $0) } ?? .black
+        return next
     }
 
     /// The author's story weather, or nil when this look has none.
@@ -74,7 +87,16 @@ struct CYThemeLook: Equatable, Hashable {
         switch style { case .stardust: return .semibold; case .paper: return .black; case .survival: return .bold; case .cyber: return .heavy }
     }
     var titleTracking: CGFloat {
-        switch style { case .stardust: return 0.5; case .paper: return 0.3; case .survival: return 2; case .cyber: return 1.3 }
+        // MP look-tokens.wxss:92: survival titles track .14em.
+        switch style { case .stardust: return 0.5; case .paper: return 0.3; case .survival: return 2.4; case .cyber: return 1.3 }
+    }
+    /// `.lk-btn` letter-spacing at label size: base .04em, survival `--lk-fm` .14em, cyber primary .18em (LT:57-65).
+    func buttonTracking(primary: Bool) -> CGFloat {
+        switch style {
+        case .survival: return 2.1
+        case .cyber: return primary ? 2.7 : 0.6
+        case .stardust, .paper: return 0.6
+        }
     }
     /// Survival and cyber set their buttons in the mono family (`--lk-fm`).
     var buttonDesign: Font.Design {
@@ -120,6 +142,8 @@ struct CYThemeLookColors: Equatable {
         self.b = CYRGB(hex: b); self.card = CYRGB(hex: card); self.pop = CYRGB(hex: pop); self.ctl = CYRGB(hex: ctl); self.dim = CYRGB(hex: dim)
     }
     static let ok = CYRGB(hex: 0x22C55E)
+    /// MP play-help.wxss:113-114: the hint charge orb gold `rgba(229,194,122,…)`.
+    static let hintOrb = CYRGB(hex: 0xE5C27A)
 }
 
 private struct CYThemeLookKey: EnvironmentKey { static let defaultValue: CYThemeLook? = nil }
@@ -167,12 +191,14 @@ private struct CYLookCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         if let look {
             let colors = look.colors
-            let shape = RoundedRectangle(cornerRadius: look.cardRadius, style: .continuous)
+            let shape = CYLookShape(style: look.style, radius: look.cardRadius)
             content
                 .padding(padding)
                 .foregroundStyle(colors.ink.swiftUIColor)
                 // Native r2: no glass, gradient or shadow; the look's own card colour (creator theme content).
                 .background((pop ? colors.pop : colors.card).swiftUIColor, in: shape)
+                // MP look-tokens.wxss:49-50: `.lk-card` / `.lk-pop` 1rpx ink border at 20 %.
+                .overlay(shape.strokeBorder(colors.ink.swiftUIColor.opacity(0.2), lineWidth: 0.5))
         } else {
             content.cyCardSurface(padding: padding)
         }
@@ -189,6 +215,9 @@ private struct CYLookTitleModifier: ViewModifier {
                 .tracking(look.titleTracking)
                 .foregroundStyle((look.style == .cyber ? look.colors.a : look.colors.ink).swiftUIColor)
                 .shadow(color: look.style == .cyber ? look.colors.a.swiftUIColor.opacity(0.4) : .clear, radius: 9)
+                // MP look-tokens.wxss:92: survival titles carry a hard rust offset shadow.
+                .shadow(color: look.style == .survival ? Color(red: 138 / 255, green: 74 / 255, blue: 34 / 255).opacity(0.7) : .clear,
+                        radius: 0, x: 1, y: 0)
         } else {
             content
         }
@@ -206,7 +235,7 @@ struct CYLookButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let colors = look?.colors ?? CYThemeLook.legacyColors
         let radius = look?.buttonRadius ?? CYRadius.pill
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let shape = CYLookShape(style: look?.style, radius: radius)
         let primaryFill = look?.style == .cyber ? colors.a : colors.ink
         let fill: Color = switch kind {
         case .primary: primaryFill.swiftUIColor
@@ -221,8 +250,9 @@ struct CYLookButtonStyle: ButtonStyle {
         }
         configuration.label
             .cyText(.label)
-            .fontDesign(look?.buttonDesign ?? .default)
-            .tracking(look?.style == .survival || look?.style == .cyber ? 1.6 : 0)
+            // MP look-tokens.wxss:65: cyber sets only the primary button in mono; survival keeps mono for all kinds.
+            .fontDesign(look?.style == .cyber && kind != .primary ? .default : (look?.buttonDesign ?? .default))
+            .tracking(look?.buttonTracking(primary: kind == .primary) ?? 0)
             .foregroundStyle(text)
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, CYSpacing.xl)
@@ -232,5 +262,38 @@ struct CYLookButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .animation(CYMotion.resolve(configuration.isPressed ? CYMotion.press : CYMotion.release, reduceMotion: reduceMotion), value: configuration.isPressed)
             .contentShape(shape)
+    }
+}
+
+/// `--lk-r` corners, or the MP clip-path cuts (look-tokens.wxss:30, :36): survival chips off irregular corners,
+/// cyber cuts two diagonal 12pt corners. Insettable so the hairline border follows the cut.
+struct CYLookShape: InsettableShape {
+    var style: CYThemeLook.Style?
+    var radius: CGFloat
+    var inset: CGFloat = 0
+
+    func path(in full: CGRect) -> Path {
+        let rect = full.insetBy(dx: inset, dy: inset)
+        guard rect.width > 0, rect.height > 0 else { return Path() }
+        let w = rect.width, h = rect.height
+        let corners: [(CGFloat, CGFloat)]
+        switch style {
+        case .survival?:
+            corners = [(0, 3), (7, 0), (w - 16, 0), (w, 6), (w, h - 9), (w - 6, h), (11, h), (0, h - 4)]
+        case .cyber?:
+            corners = [(0, 0), (w - 12, 0), (w, 12), (w, h), (12, h), (0, h - 12)]
+        default:
+            return RoundedRectangle(cornerRadius: max(0, radius - inset), style: .continuous).path(in: rect)
+        }
+        var path = Path()
+        path.addLines(corners.map { CGPoint(x: rect.minX + $0.0, y: rect.minY + $0.1) })
+        path.closeSubpath()
+        return path
+    }
+
+    func inset(by amount: CGFloat) -> CYLookShape {
+        var next = self
+        next.inset += amount
+        return next
     }
 }

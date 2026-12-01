@@ -188,6 +188,7 @@ import SwiftUI
     @ViewBuilder private func noticeText(_ notice: PlayHelpLadderModel.Notice) -> some View {
         switch notice {
         case .storageUnavailable: Text("playHelp.storageUnavailable")
+        case .saveFailed: Text("playHelp.saveFailed")
         case .pending: Text("playHelp.pending")
         case .pendingNote(let message): Text(verbatim: message)
         case .refused(let message):
