@@ -29,6 +29,8 @@ extension EnvironmentValues {
     @State private var locked = false
     @State private var message: String?
     @State private var generation = 0
+    /// Bumped only by a confirmed submit (not by a receipt read back on load): one success haptic per report sent.
+    @State private var submittedCount = 0
     @State private var actionTask: Task<Void, Never>?
     @FocusState private var descriptionFocused: Bool
     private var selectedReason: SquareReportReason? { snapshot?.policy.reasons.first { $0.id == reasonCode } }
@@ -109,6 +111,7 @@ extension EnvironmentValues {
             }
         }
         .cyPageTitle("squareReport.title")
+        .cyHaptic(.success, trigger: submittedCount)
         .scrollDismissesKeyboard(.interactively).privacySensitive()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -297,7 +300,7 @@ extension EnvironmentValues {
         do {
             let value = try await context.coordinator.confirm(item, access: context.access)
             guard ticket == generation, context.access.identity == item.snapshot.identity else { return }
-            receipt = value; locked = true; review = nil; message = nil
+            receipt = value; locked = true; review = nil; message = nil; submittedCount += 1
         } catch {
             guard ticket == generation, context.access.identity == item.snapshot.identity else { return }
             review = nil; locked = context.coordinator.isLocked(target: target, identity: item.snapshot.identity)

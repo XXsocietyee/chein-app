@@ -65,13 +65,15 @@ struct SquareIssueView: View {
 }
 struct SquareImage: View {
     let source: String
+    /// Inline feed thumbnails keep the 240 pt cap; a full-screen pager passes `nil` so the image fills the stage.
+    var maxHeight: CGFloat? = 240
     var body: some View {
         if let url = URL(string: source), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil {
             AsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else if phase.error != nil { Label("square.imageUnavailable", systemImage: "photo.badge.exclamationmark") }
                 else { ProgressView("square.imageLoading") }
-            }.frame(maxWidth: .infinity, maxHeight: 240)
+            }.frame(maxWidth: .infinity, maxHeight: maxHeight)
                 .accessibilityLabel(Text("square.postImage"))
         } else {
             // Source media can contain object keys. No storage host or signed URL is invented.

@@ -664,7 +664,7 @@ struct IMUploadSubmission: Equatable {
                         LabeledContent("d7.imSummary.size") { IMByteCountText(bytes: selection.bytes.count) }
                         Button("d7.imCompose.upload") { submit(.upload) }.imScreenPrimary()
                         Button("action.cancel", role: .cancel) { model.invalidateQueued(); model.owner.clear() }
-                    case .selecting: ProgressView()
+                    case .selecting: ProgressView().accessibilityLabel(Text("social.loading"))
                     case .uploading: ProgressView("d7.imCompose.uploading")
                     case .uploaded(let url):
                         Label("d7.imPhoto.ready", systemImage: "checkmark.circle")

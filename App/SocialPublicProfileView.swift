@@ -801,8 +801,10 @@ struct SocialProfileImagePreview: Identifiable {
         NavigationStack {
             TabView(selection: $selection) {
                 ForEach(Array(preview.sources.enumerated()), id: \.offset) { index, source in
-                    SquareImage(source: source)
+                    SquareImage(source: source, maxHeight: nil)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // The stage is always black: loading / unavailable labels must not be dark-on-black in light mode.
+                        .environment(\.colorScheme, .dark)
                         // a11y-dt r3: the "2/5" title reads "slash"; each page is "Image 2 of 5" instead.
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(verbatim: positionText(index)))

@@ -310,6 +310,7 @@ import SwiftUI
             // A confirmed comment deletion refreshes the thread; a deleted post leaves no stale body on screen.
             if case .done(let target)? = phase { if case .post = target { post = nil; comments = SquareCommentPagination() } else { Task { await reload() } } }
         }
+        .cyHaptic(.success, trigger: deletionDone, where: CYHapticTransition.turnedOn)
         .onChange(of: key) { _, _ in deletion?.retire(); legacyDeleteConfirm = false; legacyCommentTarget = nil; legacyCommentDeleteFailed = false }
         .confirmationDialog(Text("square.xcx.delete.commentTitle"), isPresented: Binding(get: { legacyCommentTarget != nil }, set: { if !$0 { legacyCommentTarget = nil } }), titleVisibility: .visible, presenting: legacyCommentTarget) { comment in
             Button("square.xcx.delete.commentConfirm", role: .destructive) {
@@ -682,6 +683,11 @@ import SwiftUI
     @ViewBuilder private func commentAuthor(_ comment: SquareComment) -> some View {
         if let nickname = comment.nickname, !nickname.isEmpty { Text(verbatim: nickname).font(.subheadline.weight(.semibold)) }
         else { Text("square.unknownAuthor").font(.subheadline.weight(.semibold)) }
+    }
+    /// Haptic trigger: true once the server confirmed the post / comment deletion.
+    private var deletionDone: Bool {
+        if case .done? = deletion?.phase { return true }
+        return false
     }
     private struct DeletionRoute: Identifiable { let target: SquareDeletionTarget; var id: SquareDeletionTarget { target } }
     private var deletionBinding: Binding<DeletionRoute?> {
