@@ -338,7 +338,12 @@ struct RoamPrivatePageScope: Hashable {
                         .accessibilityLabel(Text("roam.capsule.openedMeta \(spokenDate(opened.unlockDateText)) \(spokenDate(opened.createdDateText))"))
                     Text(verbatim: capsuleText(opened.body)).cyText(.body).textSelection(.enabled).accessibilityIdentifier("roam.capsule.body")
                     if let photo = opened.photoURL, let url = URL(string: photo), url.scheme == "https" {
-                        AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { CYSkeleton() }
+                        // A failed photo read says so instead of shimmering forever (same line as the stamp image).
+                        AsyncImage(url: url) { phase in
+                            if let image = phase.image { image.resizable().scaledToFit() }
+                            else if phase.error != nil { Label("roam.experience.imageUnavailable", systemImage: "photo.badge.exclamationmark").foregroundStyle(.secondary) }
+                            else { CYSkeleton() }
+                        }
                             .frame(maxWidth: .infinity, minHeight: 100)
                             .accessibilityLabel(Text("roam.capsule.photo"))
                     }
@@ -395,7 +400,10 @@ struct RoamPrivatePageScope: Hashable {
                     ) {
                         await model.confirmCreate()
                     }
-                }, refresh: { await model.load() }) { saved in if saved { composing = false; text = "" } }
+                }, refresh: { await model.load() }) { (saved: Bool) in
+                    // One success tap when the capsule is sealed, as the goals form does on create.
+                    if saved { composing = false; text = ""; HapticsService.shared.play(.success) }
+                }
             }
                 .accessibilityIdentifier("roam.capsule.confirmSeal")
             Button("roam.private.notNow", role: .cancel) { model.cancelReview() }
@@ -553,7 +561,10 @@ struct RoamPrivatePageScope: Hashable {
                             Text("roam.capsule.daysLeft \(item.daysLeft(now: tools.now))").cyText(.sheetTitle).monospacedDigit()
                             Text("roam.capsule.unlocksOn \(item.unlockDateText ?? "—")").cyText(.meta).foregroundStyle(.secondary)
                                 .accessibilityLabel(Text("roam.capsule.unlocksOn \(spokenDate(item.unlockDateText))"))
-                        }.accessibilityElement(children: .combine)
+                        }
+                        // Plain buttons only hit-test their drawn label: make the whole row width tappable.
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
                     }.buttonStyle(.plain).accessibilityIdentifier("roam.capsule.row.locked")
                 }
             }
@@ -713,7 +724,10 @@ extension RoamGoalState {
                                 ProgressView(value: Double(percent), total: 100)
                             }
                             (Text(verbatim: "\(row.startDate) – \(row.endDateExclusive) · ") + Text(row.metric.titleKey)).cyText(.caption).foregroundStyle(CYColor.textSecondary)
-                        }.accessibilityElement(children: .combine)
+                        }
+                        // Plain buttons only hit-test their drawn label: the gap beside the count is tappable too.
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
                     }.buttonStyle(.plain).accessibilityIdentifier("roam.goals.row")
                 }
                 if !model.isBusy && model.rows.isEmpty && model.phase == .ready {

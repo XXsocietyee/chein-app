@@ -1039,6 +1039,9 @@ import QuestifyCore
                         }
                     }
                 }
+                    // Same as the shop rows above: a place row can hold two actions (确认到点 + 打卡) plus the card
+                    // links, and default-style buttons in one List row all fire on a single row tap.
+                    .buttonStyle(.borderless)
                     .disabled(owner.busy || owner.gapMeters(place, shop: shop) != 0)
                 if let gap = owner.gapMeters(place, shop: shop), gap > 0 {
                     // MP nearby card `zc-far`: 还差 N 米才能打卡 (shops); places keep the walk-closer line (MP 靠近后可确认地点).

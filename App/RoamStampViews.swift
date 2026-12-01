@@ -309,7 +309,10 @@ private struct RoamStampCollageTile: View {
             .overlay {
                 if !offline, allowsRemoteImages, let url = QuestifyCardArtwork.safeURL(stamp.picUrl) {
                     AsyncImage(url: url) { phase in
-                        if let image = phase.image { image.resizable().scaledToFill() } else { palette.bgRaised }
+                        if let image = phase.image { image.resizable().scaledToFill() }
+                        // A failed photo falls back to the same generated tile as a stamp without a usable URL (not a blank cell).
+                        else if phase.error != nil { CYCoverArt(seed: String(stamp.id), symbol: "building.2.crop.circle.fill", cornerRadius: 0) }
+                        else { palette.bgRaised }
                     }
                 } else {
                     CYCoverArt(seed: String(stamp.id), symbol: "building.2.crop.circle.fill", cornerRadius: 0)

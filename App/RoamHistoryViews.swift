@@ -438,6 +438,8 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                                 Image(systemName: "square.and.arrow.up").foregroundStyle(CYColor.textTertiary)
                             }
                             .frame(minHeight: 44, alignment: .leading)
+                            // Plain buttons only hit-test their drawn label: the gap before the share glyph is tappable too.
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text("roam.medalShare.open") + Text(verbatim: ": " + medal.card.name))
