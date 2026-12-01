@@ -157,7 +157,7 @@ extension PlayKitScreen {
                             Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
                         } actions: { CYStateActions {
                             Button("playkit.imageRetry") { childReset = UUID() }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         } }
                     } else {
                         CYSkeleton(variant: .card, label: "playkit.hidden.scenePending").listRowBackground(Color.clear)
@@ -285,10 +285,9 @@ extension PlayKitScreen {
                 Button {
                     stage = 1
                 } label: {
-                    Text("playkit.blind.got").frame(maxWidth: .infinity)
+                    Text("playkit.blind.got")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l))
                 .disabled(!context.enabled)
                 .sensoryFeedback(.impact(weight: .light), trigger: stage)
                 .accessibilityIdentifier("playkit.blindTaste.got")

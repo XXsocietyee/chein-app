@@ -485,8 +485,8 @@ extension PlayKitScreen {
                 }
             }
             .frame(width: 150, height: 150)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-            .environment(\.colorScheme, .light)
+            // G11: the QR sits on its own white paper so it scans (design-system `nativeGamePaper`).
+            .nativeGamePaper(in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
             .frame(maxWidth: .infinity)
             .listRowBackground(Color.clear)
         } footer: {
@@ -662,12 +662,9 @@ extension PlayKitScreen {
                             Text("playkitLegacy.silent.giveUp")
                             Image(systemName: "arrow.right")
                         }
-                        .font(.subheadline)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                        .foregroundStyle(CYDomainPalette(.game).playkitSilent)
                     }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(CYDomainPalette(.game).playkitSilent)
+                    .buttonStyle(.cy(.text, .s, fullWidth: false))
                     .disabled(!active)
                     .accessibilityLabel(Text("playkit.silent.giveUpA11y"))
                     .accessibilityIdentifier("playkit.silentOrder.giveUp")

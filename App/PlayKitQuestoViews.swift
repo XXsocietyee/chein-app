@@ -366,8 +366,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         Text(verbatim: character).font(.title2.weight(.semibold))
                             .frame(minWidth: cell, minHeight: cell)
                     }
-                    // N-KIT-QUESTO (r10): system bordered keys (MP playkit-qa letter pool).
-                    .buttonStyle(.bordered).controlSize(.small)
+                    // N-KIT-QUESTO (r10) / G11: letter keys are design-system S secondary buttons (MP playkit-qa letter pool).
+                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                     .opacity(used ? 0.35 : 1)
                     .disabled(!enabled || used || state.isComplete)
                     .accessibilityLabel(Text("playkit.letterPool.candidate \(character)"))
@@ -397,12 +397,12 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
     private var clearButton: some View {
         Button("playkit.letterPool.clear", systemImage: "delete.left", action: clear)
-            .buttonStyle(.bordered).disabled(!enabled || !canClear)
+            .buttonStyle(.cy(.secondary, .l, fullWidth: false)).disabled(!enabled || !canClear)
             .accessibilityIdentifier(identifierPrefix + ".clear")
     }
     private var submitButton: some View {
         Button("playkit.letterPool.submit", action: submit)
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(.cy(.primary, .l))
             .disabled(!enabled || !canSubmit)
             .accessibilityIdentifier(submitIdentifier)
     }

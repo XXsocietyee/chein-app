@@ -67,29 +67,61 @@ struct NativeGameSkin: Equatable {
     }
 }
 
-/// MP `.g-btn`: 56 pt capsule, white fill (`--cy-comp-btn-primary-bg` #F8F8F8 / fg #0A0A0A) with a hairline and soft
-/// shadow on every skin; in a route look the accent fill with look-bg text. Disabled: transparent outline in `--sub`.
-struct NativeGamePrimaryButtonStyle: ButtonStyle {
-    let palette: NativeGameSkin
-    let themed: Bool
-    let active: Bool
+// G11: the kit's one prominent action is the design-system L primary button (`.buttonStyle(.cy(.primary, .l))`);
+// the MP `.g-btn` 56 pt capsule style that lived here is gone. In a route look the button takes the look's
+// radius, cut and colours; on a kit skin it takes the scheme tokens of the skin's light / dark.
 
-    private var fill: Color { themed ? palette.accent.swiftUIColor : CYRGB(hex: 0xF8F8F8).swiftUIColor }
-    private var label: Color { themed ? palette.bg.swiftUIColor : CYRGB(hex: 0x0A0A0A).swiftUIColor }
+/// Game artwork printed on its own paper (dailysign receipt slip, bingo card, scan reply bubble): MP content
+/// colours, like a photo. The paper is always light, so system styles on it resolve as ink on paper. Only for
+/// artwork inside a game stage, never for a page or a pop-up surface.
+enum NativeGamePaper {
+    /// MP `#fff` paper (bingo card, scan reply bubble).
+    static let white = CYRGB(hex: 0xFFFFFF).swiftUIColor
+}
+
+extension View {
+    /// Ink-on-paper scope for game artwork that brings its own paper fill.
+    func nativeGamePaperInk() -> some View {
+        environment(\.colorScheme, .light)
+    }
+
+    /// Paints the artwork's paper in `shape` and scopes the ink to it.
+    func nativeGamePaper<S: InsettableShape>(_ fill: Color = NativeGamePaper.white, in shape: S) -> some View {
+        background(fill, in: shape).nativeGamePaperInk()
+    }
+}
+
+/// A selectable answer card (qa picture option, price-pair card): the look's card shape (12 pt outside a look),
+/// raised fill, and the accent fill with on-accent ink when selected. Cards are not buttons: the three button
+/// sizes do not apply to them.
+struct NativeGameChoiceCardStyle: ButtonStyle {
+    var selected: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline.weight(.heavy))
-            .foregroundStyle(active ? label : palette.sub.swiftUIColor)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .padding(.horizontal, 20)
-            .background { Capsule().fill(active ? fill : Color.clear) }
-            .overlay {
-                Capsule().strokeBorder(active ? Color.black.opacity(0.10) : palette.sub.swiftUIColor, lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(active ? 0.14 : 0), radius: 10, y: 4)
-            .contentShape(Capsule())
-            .opacity(configuration.isPressed ? 0.88 : 1)
+        NativeGameChoiceCardBody(configuration: configuration, selected: selected)
+    }
+}
+
+private struct NativeGameChoiceCardBody: View {
+    let configuration: ButtonStyleConfiguration
+    let selected: Bool
+
+    @Environment(\.cyThemeLook) private var look
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        let surface = CYDSSurface(look: look)
+        let shape = CYLookShape(style: look?.style, radius: look?.cardRadius ?? CYDS.Radius.inner)
+        let fill = selected ? surface.accent : surface.raised
+        let ink = selected ? surface.onAccent : surface.text
+        return configuration.label
+            .foregroundStyle(ink)
+            .padding(CYDS.Space.x3)
+            .background(fill, in: shape)
+            .overlay(shape.strokeBorder(surface.hairline, lineWidth: CYDS.Size.hairline))
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : 0.6)
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 

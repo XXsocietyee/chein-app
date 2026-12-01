@@ -156,7 +156,8 @@ import UIKit
                 slip(scratchable: true)
             }
             .foregroundStyle(CYChanceKitPalette.slipInk)
-            .environment(\.colorScheme, .light)
+            // G11: the receipt slip is game artwork on its own paper (design-system `nativeGamePaperInk`).
+            .nativeGamePaperInk()
             .offset(y: torn ? 0 : pull.height * Self.dragDamp)
             .rotationEffect(.degrees(torn ? 0 : Double(max(-9, min(9, pull.width / 40 + pull.height * 0.03)))), anchor: .top)
             .gesture(tearGesture, including: torn || printing ? .subviews : .all)
@@ -172,8 +173,7 @@ import UIKit
                     Text(printing ? LocalizedStringKey("playkit.daily.printing") : LocalizedStringKey("roamSub.w208.stamp.tearHint"))
                     if !printing {
                         Button { tear() } label: { Text("playkit.daily.tearAlt").underline() }
-                            .buttonStyle(.borderless)
-                            .frame(minHeight: 44)
+                            .buttonStyle(.cy(.text, .s, fullWidth: false))
                             .accessibilityLabel(Text("playkit.daily.tearAlt.a11y"))
                             .accessibilityIdentifier("playkit.dailySign.tearTap")
                     }
@@ -354,7 +354,8 @@ import UIKit
                         Text(verbatim: address).font(.body.bold()).multilineTextAlignment(.leading)
                             .foregroundStyle(CYChanceKitPalette.slipInk)
                     }
-                    .buttonStyle(.borderless)
+                    // An inline address link in the slip's ink, not a button shape.
+                    .buttonStyle(.plain)
                     .accessibilityLabel(Text("myProject.address.open \(address)"))
                     .accessibilityIdentifier("playkit.dailySign.address")
                 } else {
@@ -390,7 +391,7 @@ import UIKit
             .padding()
             .frame(width: 360)
             .background(CYChanceKitPalette.slipPaper)
-            .environment(\.colorScheme, .light)
+            .nativeGamePaperInk()
             .environment(\.locale, locale)
         let renderer = ImageRenderer(content: snapshot)
         renderer.scale = displayScale

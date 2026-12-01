@@ -50,18 +50,17 @@ extension PlayKitScreen {
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(Text("playkit.profile.sealLabel"))
                 .accessibilityIdentifier("playkit.profile.seal")
-            Button("playkit.profile.registered") {}.buttonStyle(.bordered).disabled(true)
-                .frame(maxWidth: .infinity)
+            Button("playkit.profile.registered") {}.buttonStyle(.cy(.secondary, .l)).disabled(true)
                 .accessibilityIdentifier("playkit.submit.profile")
         } else if final {
             Text("playkit.profile.lockNotice").cyText(.meta).foregroundStyle(CYColor.textTertiary)
             let payload: [String: PlayWireValue] = ["answers": .object(answers.mapValues(PlayWireValue.string)), "avatarUrl": .string(avatarURL)]
             Button("playkit.profile.finish") { prepare("SUBMIT_PROFILE", payload) }
-                .buttonStyle(.borderedProminent).controlSize(.large).frame(maxWidth: .infinity).disabled(!enabled || !valid("SUBMIT_PROFILE", payload))
+                .buttonStyle(.cy(.primary, .l)).disabled(!enabled || !valid("SUBMIT_PROFILE", payload))
                 .accessibilityIdentifier("playkit.submit.profile")
         } else {
             Button("playkit.profile.next") { profileStep = step + 1 }
-                .buttonStyle(.borderedProminent).controlSize(.large).frame(maxWidth: .infinity)
+                .buttonStyle(.cy(.primary, .l))
                 .disabled(!enabled || !questions.indices.contains(step) || !profileAnswered(questions[step]))
                 .accessibilityIdentifier("playkit.profile.next")
         }
@@ -112,7 +111,7 @@ extension PlayKitScreen {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m))
                     .disabled(!enabled)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
@@ -166,7 +165,7 @@ extension PlayKitScreen {
                 HStack(spacing: CYSpacing.sm) {
                     ForEach(Array(presets.enumerated()), id: \.offset) { _, preset in
                         Button { text = PlayKitInputContract.limitText(preset, toUTF16: limit); dirty = true } label: { Text(verbatim: preset) }
-                            .buttonStyle(.bordered).controlSize(.small)
+                            .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                             .disabled(!enabled)
                             .accessibilityAddTraits(text == preset ? .isSelected : [])
                     }
@@ -267,8 +266,8 @@ extension PlayKitScreen {
                     if !mounted || identity != expected { model.cancel() }
                     else if let output = model.output, case .photo = output { onDirty() }
                 }
-            } label: { Label("playkitCamera.choosePhoto", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity) }
-            .buttonStyle(.bordered)
+            } label: { Label("playkitCamera.choosePhoto", systemImage: "photo.on.rectangle") }
+            .buttonStyle(.cy(.secondary, .m))
             .disabled(!enabled || model.busy || !model.supportsLibraryPhotos)
             if !model.supports(.photo) { Text("playkit.camera.gated").cyText(.bodyCompact) }
             if model.busy { ProgressView("playkit.photo.working") }
@@ -303,7 +302,7 @@ extension PlayKitScreen {
                 PlayExperienceIssueView(issue: issue)
                 if issue == .disabled, let settingsURL = Self.settingsURL {
                     Button { openURL(settingsURL) } label: { Label("playkit.media.openSettings", systemImage: "gear") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m))
                         .accessibilityIdentifier("playkit.photo.openSettings")
                 }
             }
@@ -369,7 +368,7 @@ extension PlayKitScreen {
                 PlayExperienceIssueView(issue: issue)
                 if issue == .disabled, let settingsURL = Self.settingsURL {
                     Button { openURL(settingsURL) } label: { Label("playkit.media.openSettings", systemImage: "gear") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m))
                         .accessibilityIdentifier("playkit.scan.openSettings")
                 }
             }
@@ -399,10 +398,10 @@ extension PlayKitScreen {
     }
 }
 
-/// N-KIT-FORMS: `.borderedProminent` for the current step's button, `.bordered` otherwise.
+/// N-KIT-FORMS / G11: the design-system L primary for the current step's button, L secondary otherwise.
 struct PlayKitStepButtonStyle: ViewModifier {
     let prominent: Bool
-    @ViewBuilder func body(content: Content) -> some View {
-        if prominent { content.buttonStyle(.borderedProminent).controlSize(.large) } else { content.buttonStyle(.bordered).controlSize(.large) }
+    func body(content: Content) -> some View {
+        content.buttonStyle(.cy(prominent ? .primary : .secondary, .l))
     }
 }

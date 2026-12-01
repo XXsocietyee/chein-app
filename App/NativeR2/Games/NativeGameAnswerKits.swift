@@ -244,7 +244,8 @@ extension PlayKitScreen {
         .accessibilityValue(wrong && tags.isEmpty ? Text("playkit.qa.tag.chosen") : nativeTagsSpoken(tags))
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("playkit.qa.picture." + option.id)
-        if on { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+        // G11: a selectable answer card (design-system `NativeGameChoiceCardStyle`), not a system button.
+        button.buttonStyle(NativeGameChoiceCardStyle(selected: on))
     }
 
     /// MP `qa__pic-tag` under a finished picture card: 你的选择 / 正确答案 as small footnote words.
@@ -539,7 +540,7 @@ extension PlayKitScreen {
         .accessibilityLabel(nativePriceName(option))
         .accessibilityValue(mark.map { Text($0.key) } ?? Text(on ? "playkit.pricePair.currentChoice" : "playkit.select"))
         .accessibilityAddTraits(on ? .isSelected : [])
-        if on { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+        button.buttonStyle(NativeGameChoiceCardStyle(selected: on))
     }
 
     // MARK: diyname
@@ -934,7 +935,8 @@ extension PlayKitScreen {
                     .foregroundStyle(wrong ? CYColor.dangerText : on ? (skin?.ink.swiftUIColor ?? Color.primary) : Color.secondary)
                     .imageScale(.large)
             }
-            .buttonStyle(.borderless)
+            // The row's radio dot: a plain control in the stage ink, not a button shape.
+            .buttonStyle(.plain)
             .disabled(!enabled || finished)
             .accessibilityLabel(Text("playkit.qa.pickRow \(row.label)"))
             .accessibilityAddTraits(on ? [.isSelected] : [])
