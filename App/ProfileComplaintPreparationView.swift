@@ -198,6 +198,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
             }
         }
         .cyToast(message: $submittedToast, tone: .success)
+        .cyHaptic(.success, trigger: sending.state == .succeeded, where: CYHapticTransition.turnedOn)
         .cySheet(isPresented: $confirmingSend) {
             MemberComplaintSubmitConfirmSheet {
                 confirmingSend = false

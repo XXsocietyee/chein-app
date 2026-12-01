@@ -64,6 +64,8 @@ struct OfficialSignupCommandSection: View {
     /// Counts server-settled outcomes so the haptic follows the confirmed result, never the tap.
     @State private var appliedCount = 0
     @State private var rejectedCount = 0
+    /// The request-id copy confirms itself (MP setClipboardData toasts); it was a silent tap.
+    @State private var requestCopiedToast: LocalizedStringKey?
 
     var body: some View {
         Group {
@@ -155,11 +157,14 @@ struct OfficialSignupCommandSection: View {
                 Button {
                     UIPasteboard.general.setItems([["public.utf8-plain-text": id]],
                                                   options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+                    requestCopiedToast = "localCopy.copied"
                 } label: {
                     Text("playerGap.signup.copyRequest")
                 }
                 .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
                 .accessibilityIdentifier("gap.signup.copyRequest")
+                .cyToast(message: $requestCopiedToast, tone: .success)
+                .cyHaptic(.success, trigger: requestCopiedToast != nil, where: CYHapticTransition.turnedOn)
             }
         }
     }
@@ -317,7 +322,7 @@ struct TeamInviteQRSection: View {
     /// MP team/detail `tm-qr__code`: 加入码 · code · 复制; a tap copies it and toasts 加入码已复制.
     private func codeLine(_ code: String) -> some View {
         Button {
-            UIPasteboard.general.string = code
+            LocalPasteboard.copy(code)
             copiedToast = G1TJ.string("g1tj.team.codeCopied")
         } label: {
             LabeledContent {
@@ -334,6 +339,7 @@ struct TeamInviteQRSection: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("gap.teamQR.copyCode")
         .cyToast(verbatimMessage: $copiedToast)
+        .cyHaptic(.success, trigger: copiedToast != nil, where: CYHapticTransition.turnedOn)
     }
 }
 
@@ -703,6 +709,7 @@ struct CityFavoriteNodesSection: View {
                 }
             }
             .task { await load() }
+            .cyHaptic(.warning, trigger: removalFailed, where: CYHapticTransition.isSet)
             .confirmationDialog(Text("playerGap.cityFavorites.removeTitle"), isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                                 titleVisibility: .visible, presenting: pendingRemoval) { node in
                 Button("playerGap.cityFavorites.remove", role: .destructive) { Task { await remove(node) } }

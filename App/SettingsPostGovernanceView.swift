@@ -148,6 +148,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
             if let next { toastMessage = next }
         }
         .cyToast(message: $toastMessage, tone: notice == "mpd.postGov.submitted" ? .success : .warning)
+        .cyHaptic(.success, trigger: notice == "mpd.postGov.submitted", where: CYHapticTransition.turnedOn)
         .accessibilityIdentifier("settings.postGov.sheet")
     }
 

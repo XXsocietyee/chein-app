@@ -133,6 +133,8 @@ import SwiftUI
         .navigationTitle(Text("member.privacy.title", tableName: "MemberProfile")).navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
         .cyToast(message: $toastMessage, tone: toastTone)
+        .cyHaptic(.success, trigger: toastMessage != nil && toastTone == .success, where: CYHapticTransition.turnedOn)
+        .cyHaptic(.warning, trigger: toastMessage != nil && toastTone == .warning, where: CYHapticTransition.turnedOn)
         .onAppear {
             if let compliance { lastRoamCleanup = compliance.state.roamCleanup }
         }

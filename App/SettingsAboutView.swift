@@ -12,6 +12,8 @@ import UIKit
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
     @State private var copyStatus: CopyStatus?
+    @State private var copiedTick = 0
+    @State private var copyFailedTick = 0
     @State private var showsPlayerCodePending = false
     @State private var toastMessage: LocalizedStringKey?
     private enum CopyStatus { case copied, failed }
@@ -104,6 +106,8 @@ import UIKit
         .cyPageTitle("settingsNative.about.title")
         .onDisappear { copyStatus = nil; showsPlayerCodePending = false; toastMessage = nil }
         .cyToast(message: $toastMessage, tone: copyStatus == .failed ? .warning : .info)
+        .cyHaptic(.success, trigger: copiedTick)
+        .cyHaptic(.warning, trigger: copyFailedTick)
     }
 
     /// `SettingsAboutPageModel.playerCode`. Production is `.error` (the player-code POST stays uninstalled), so the
@@ -206,8 +210,10 @@ import UIKit
         do {
             try copyText(phone)
             copyStatus = .copied
+            copiedTick += 1
         } catch {
             copyStatus = .failed
+            copyFailedTick += 1
         }
         let key: String.LocalizationValue = copyStatus == .copied ? "localCopy.copied" : "localCopy.failed"
         toastMessage = copyStatus == .copied ? "localCopy.copied" : "localCopy.failed"

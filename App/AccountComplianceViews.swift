@@ -382,6 +382,8 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         }
         .onChange(of: cancelReview) { _, visible in if !visible { cancelIntent = nil } }
         .cyToast(message: $toastMessage, tone: toastTone)
+        .cyHaptic(.success, trigger: toastMessage != nil && toastTone == .success, where: CYHapticTransition.turnedOn)
+        .cyHaptic(.warning, trigger: toastMessage != nil && toastTone == .warning, where: CYHapticTransition.turnedOn)
     }
     private var designModeAllowsToggles: Bool {
 #if DEBUG
