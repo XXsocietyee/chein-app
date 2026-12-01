@@ -18,8 +18,10 @@ public struct TopicReview: Decodable, Equatable {
     /// e.g. 「氛围 5」; the backend `dimensions` map wins over the inline marker.
     public let dimensions: [String]
     public let tags: [String]
+    /// MP wave2 review-view.js parsePhotos: `imgList`, else `imgArr` split on 「;」. Shown once the review is revealed.
+    public let photos: [String]
     private enum Keys: String, CodingKey {
-        case memberNickname, createTime, rating, contents, displayContent, spoiler, verifiedPlayer, verified, verifiedCompletion, isCompleted, completed, ownerType, dimensions, tags, id
+        case memberNickname, createTime, rating, contents, displayContent, spoiler, verifiedPlayer, verified, verifiedCompletion, isCompleted, completed, ownerType, dimensions, tags, id, imgList, imgArr
     }
 
     public init(from decoder: Decoder) throws {
@@ -55,6 +57,9 @@ public struct TopicReview: Decodable, Equatable {
             backendTags = TopicReviewText.splitTags(raw)
         } else { backendTags = [] }
         tags = backendTags.isEmpty ? decorated.tags : backendTags
+        let listed = ((try? values.decode([String].self, forKey: .imgList)) ?? []).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let joined = ((try? values.decode(String.self, forKey: .imgArr)) ?? "").split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        photos = listed.isEmpty ? joined : listed
     }
 
     private static func nonempty(_ value: String?) -> String? {

@@ -5,6 +5,8 @@ import SwiftUI
 struct TopicReviewSpoilerVeil: View {
     let text: String
     let index: Int
+    /// MP wave2: a spoiler review's photos show only once it is revealed.
+    var photos: [String] = []
     @State private var revealed = false
 
     var body: some View {
@@ -12,6 +14,10 @@ struct TopicReviewSpoilerVeil: View {
             Text(verbatim: text)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("topic.reviews.text.\(index)")
+            if !photos.isEmpty {
+                NativeMediaGalleryEntry(sources: photos, compact: true)
+                    .accessibilityIdentifier("topic.reviews.photos.\(index)")
+            }
         } else {
             Button { revealed = true } label: {
                 ZStack {

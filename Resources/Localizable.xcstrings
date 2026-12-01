@@ -384230,22 +384230,6 @@
         }
       }
     },
-    "homeFeed.localSearch.clear": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear search"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清空搜索"
-          }
-        }
-      }
-    },
     "square.comments.refreshFailed": {
       "localizations": {
         "en": {
@@ -384258,6 +384242,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "评论没有刷新"
+          }
+        }
+      }
+    },
+    "topic.reviews.showAll %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See all %lld reviews"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看全部 %lld 条评价"
+          }
+        }
+      }
+    },
+    "topic.reviews.collapse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show fewer reviews"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起部分评价"
+          }
+        }
+      }
+    },
+    "topic.reviews.loadingAll": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载中…"
+          }
+        }
+      }
+    },
+    "topic.reviews.showAll.a11y": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See all reviews"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看全部评价"
+          }
+        }
+      }
+    },
+    "topic.reviews.collapse.a11y": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse reviews"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起评价"
           }
         }
       }

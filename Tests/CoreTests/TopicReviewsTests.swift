@@ -97,7 +97,7 @@ final class TopicReviewsTests: XCTestCase {
         XCTAssertFalse(detail.isOwner)
         XCTAssertEqual(detail.reviews.preview[0].contents, "Public review")
         XCTAssertEqual(Set(Mirror(reflecting: detail.reviews.preview[0]).children.compactMap(\.label)),
-                       Set(["id", "authorName", "createTime", "rating", "contents", "displayText", "isSpoiler", "verified", "dimensions", "tags"]))
+                       Set(["id", "authorName", "createTime", "rating", "contents", "displayText", "isSpoiler", "verified", "dimensions", "tags", "photos"]))
     }
 
     /// MP wave2 pages/topic/utils/review-view.js decorateComment.

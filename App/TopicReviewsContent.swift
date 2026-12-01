@@ -83,13 +83,14 @@ struct TopicReviewsContent: View {
     }
 }
 
-private struct TopicReviewCard: View {
+struct TopicReviewCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.ugcSafetySubjectID) private var safetySubjectID
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .footnote) private var starSize: CGFloat = 12
     let review: TopicReview
     let index: Int
+    init(review: TopicReview, index: Int) { self.review = review; self.index = index }
 
     /// MP wave2 (content-report.js): 举报评价 reports the comment itself (`api/comment/report {id}`); rows without an id
     /// keep the topic report.
@@ -144,11 +145,16 @@ private struct TopicReviewCard: View {
             // MP item-desc is the decorated text (markers removed); a spoiler is veiled behind 含剧透 · 点击展开.
             if let contents = review.displayText {
                 if review.isSpoiler {
-                    TopicReviewSpoilerVeil(text: contents, index: index)
+                    TopicReviewSpoilerVeil(text: contents, index: index, photos: review.photos)
                 } else {
                     Text(verbatim: contents)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("topic.reviews.text.\(index)")
+                    // MP wave2 rev-photos: the review's photos, opening the full-screen gallery.
+                    if !review.photos.isEmpty {
+                        NativeMediaGalleryEntry(sources: review.photos, compact: true)
+                            .accessibilityIdentifier("topic.reviews.photos.\(index)")
+                    }
                 }
             }
             UGCReviewSafetyFooter(
