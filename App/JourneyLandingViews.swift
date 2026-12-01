@@ -319,6 +319,7 @@ enum JourneyLandingPhase: Equatable {
             // JLAND-r7-1: account switch re-reads stay here (landing onShow after the sign-in sheet closes).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
             .mpParityRouteDestination(Binding(get: { binding.route }, set: { binding.route = $0 }))
+            .cyPlainPlayer()
     }
 }
 
@@ -469,7 +470,7 @@ struct JourneyDuoView: View {
                 }
             }
             .background { if seatNo != nil { Circle().fill(CYNight.lantern).frame(width: 72, height: 72) } }
-            .cyAnimation(.spring(response: 0.4, dampingFraction: 0.55), value: seatNo)
+            .cyAnimation(CYMotion.seal, value: seatNo)
         }
         .padding(.horizontal, CYSpacing.xl)
         .accessibilityHidden(true)
@@ -619,6 +620,7 @@ extension JourneySeatsBinding {
             // JSEAT-6: re-read once the shared sign-in sheet closes (MP onShow re-reads after login).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
             .mpParityRouteDestination(Binding(get: { binding.route }, set: { binding.route = $0 }))
+            .cyPlainPlayer()
     }
 }
 
@@ -782,7 +784,7 @@ struct JourneySeatsView: View {
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.vertical, CYSpacing.lg)
         }
-        .refreshable { onRetry() }
+        .cyRefreshable { onRetry() }
         .safeAreaInset(edge: .bottom) {
             if content.canGoToStart {
                 // Design hand-off r1 PL-03 / PL-42: the lobby starts with a 0.8 s hold on the one primary.
@@ -1087,6 +1089,7 @@ enum JourneyPromoPhase: Equatable {
         JourneyPromoView(phase: binding.phase, onRetry: { binding.load() }, onSignIn: { binding.signIn() }).task { binding.load() }
             // Reload once the shared sign-in sheet closes (MP onShow re-reads after login).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
+            .cyPlainPlayer()
     }
 }
 
@@ -1114,7 +1117,7 @@ struct JourneyPromoView: View {
                 // N-JOURNEY-1 (r10): an inset-grouped List; each MP card is a Section (MP subpackageJourney/pages/promo).
                 List { ready(content) }
                     .listStyle(.insetGrouped)
-                    .refreshable { onRetry() }
+                    .cyRefreshable { onRetry() }
             }
         }
         .cyPageTitle("mp.promo.title")

@@ -11,6 +11,7 @@ import SwiftUI
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @StateObject private var presentation: RoamAlbumReadPresentation
+    @Namespace private var hero
     /// MP `cy-tabs` 我的 / 收到的 (scene-roam-stamp-album): an inline segmented tab, not a push.
     @State private var tab: AlbumTab = .mine
     /// P49: the column minimum scales with the tile (88 pt + gutter), so at accessibility sizes the grid drops
@@ -63,6 +64,7 @@ import SwiftUI
         }
         // ADA 11-28 e2-stamp-album: grouped grey ground like the other pushed collection pages, not plain white.
         .cyGroupedBackground()
+        .cyPlainPlayer()
         .cyAlbumChildTitle("roam.experience.album")
         .toolbar {
             if album.allowsCapture, album.canShowAlbum {
@@ -116,7 +118,7 @@ import SwiftUI
             }
             .padding()
         }
-        .refreshable { await refresh() }
+        .cyRefreshable { await refresh() }
     }
 
     // MARK: Header (MP scene-roam-stamp-album order: 我的 / 收到的 head, then 共 N 枚)
@@ -231,8 +233,10 @@ import SwiftUI
                 NavigationLink {
                     RoamStampDetailView(stamp: stamp, offline: offline, readOnlyScope: album.readOnlyScope,
                                         allowsRemoteImages: album.allowsRemoteImages)
+                        .cyHeroDestination(stamp.id, in: hero)
                 } label: {
                     NativeStampAlbumTile(stamp: stamp, offline: offline, allowsRemoteImages: album.allowsRemoteImages)
+                        .cyHeroSource(stamp.id, in: hero)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("roam.experience.album.stamp")

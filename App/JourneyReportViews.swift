@@ -275,10 +275,11 @@ struct JourneyRankBoardView: View {
                 }
                 .navigationTitle(Text("mp.rank.moreTitle"))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button { moreShown = false } label: { Label("action.close", systemImage: "xmark") }.labelStyle(.iconOnly) } }
             }
             .cySheet(detents: [.medium])
         }
+        .cyHaptic(.selection, trigger: state.scope)
+        .cyHaptic(.selection, trigger: state.period)
         .cyDomainScreen(.player)
     }
 
@@ -318,7 +319,7 @@ struct JourneyRankBoardView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, CYSpacing.md)
         .onAppear {
-            withAnimation(CYMotion.resolve(.spring(response: 0.5, dampingFraction: 0.6).delay(0.12), reduceMotion: reduceMotion)) { heroOn = true }
+            withAnimation(CYMotion.resolve(CYMotion.seal.delay(0.12), reduceMotion: reduceMotion)) { heroOn = true }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: heroOn) { _, on in on && !reduceMotion }
     }
@@ -515,7 +516,6 @@ struct JourneyReportView: View {
                     .background(CYNight.ink0)
                     .navigationTitle(Text("mp.rank.title"))
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button { rankShown = false } label: { Label("action.close", systemImage: "xmark") }.labelStyle(.iconOnly) } }
             }
             .cySheet()
             .onAppear(perform: onLoadRank)
@@ -526,7 +526,6 @@ struct JourneyReportView: View {
                     .background(CYNight.ink0)
                     .navigationTitle(Text("mp.report.memory"))
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button { memoryShown = false } label: { Label("action.close", systemImage: "xmark") }.labelStyle(.iconOnly) } }
             }
             .cySheet()
             .onAppear(perform: onLoadMemory)
@@ -612,7 +611,7 @@ struct JourneyReportView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .refreshable { onRetry() }
+        .cyRefreshable { onRetry() }
         .safeAreaInset(edge: .bottom) {
             if report.finished {
                 MPBottomBar {
@@ -1327,6 +1326,7 @@ struct JourneySettleView: View {
                 Text("mp.settle.share.story").tag(ShareKind.story)
             } label: { Text("mp.settle.share.kind") }
             .cyAdaptiveSegmented()
+            .cyHaptic(.selection, trigger: shareKind)
             .accessibilityIdentifier("journeySettle.shareKind")
             JourneyShareCard(report: report, topicName: topicName, story: shareKind == .story, medalImage: medalImage)
                 .frame(maxWidth: shareKind == .story ? 260 : .infinity)

@@ -151,13 +151,15 @@ struct MemberReportProgressTimeView: View {
         .onDisappear { visible = false; if selection == nil { retire() } }
         .onChange(of: scene) { _, phase in retire(); if phase == .active { start() } }
         .onChange(of: session.memberReportProgressIdentity) { _, _ in selection = nil; retire(); start() }
-        .refreshable { guard let (original, intent) = rendered else { return }; await original.loadHistory(intent: intent) }
+        .cyRefreshable { guard let (original, intent) = rendered else { return }; await original.loadHistory(intent: intent) }
+        .cyHaptic(.selection, trigger: flow?.filter)
         // R7-MEM-28-1: MP report-mine keeps the rows on a failed refresh and only toasts.
         .onChange(of: flow?.failure.map { String(describing: $0) }) { _, failure in
             if failure != nil, flow?.records.isEmpty == false { refreshToast = "profile.refreshFailed" }
         }
         .cyToast(message: $refreshToast, tone: .warning)
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
     }
     private func start() {
         guard visible, scene == .active else { return }; retire()

@@ -139,14 +139,14 @@ extension EnvironmentValues {
         }.cyGroupedSurface()
         .cyAlbumChildTitle("objects.title")
         .toolbar { categoryToolbar }
-        .themeDomain(.player).privacySensitive()
+        .themeDomain(.player).cyPlainPlayer().privacySensitive()
         .task(id: scope) {
             if model.loadedScope != scope { model.invalidate() }
             if model.collection == nil && reader.isAuthenticated && reader.isConfigured {
                 await model.load(category: model.category, reader: reader)
             }
         }
-        .refreshable { await model.load(category: model.category, reader: reader) }
+        .cyRefreshable { await model.load(category: model.category, reader: reader) }
         .navigationDestination(item: $pileSelection) { selected in
             if selected.scope == reader.scope, model.loadedScope == selected.scope,
                let cards = model.collection?.cards, cards.indices.contains(selected.offset) {
@@ -225,9 +225,11 @@ extension EnvironmentValues {
                 }
             }
         }.cyGroupedSurface()
+            .cyPlainPlayer()
             // MP cy-sheet title="{{active.title || '藏品'}}": the card's own name heads the detail.
             .cyPageTitle(verbatim: shownTitle.isEmpty ? appLocalized("objects.item", locale: locale) : shownTitle)
             .privacySensitive()
+            .cyHaptic(.selection, trigger: frame)
             .cyToast(message: $renameToast)
             .accessibilityIdentifier("objects.detail")
     }

@@ -112,6 +112,7 @@ import QuestifyCore
         // N-ORIENT (r10): MP subpackageMember/orient-score is a normal member page, not a game stage;
         // the score list follows system Light/Dark under the player domain (same rule as N-PLAY-DARK).
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
         .cyPushedChrome(domain: .player)
         .cyPageTitle("orientScore.title")
         .toolbar {
@@ -131,7 +132,7 @@ import QuestifyCore
             settlement.reload = { [weak reader] in await reader?.load() }
             await model.load()
         }
-        .refreshable { await model.load() }
+        .cyRefreshable { await model.load() }
         .onChange(of: model.loadedScore) { _, score in
             settlement.attach(session: orientScoreSession, score: score)
         }

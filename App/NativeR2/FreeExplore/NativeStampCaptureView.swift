@@ -88,6 +88,7 @@ import UIKit
         .onDisappear { if !showingCamera { stop() } }
         .onChange(of: scenePhase) { _, phase in if phase == .background { invalidateCapture() } }
         .onChange(of: cameraEnabled) { _, enabled in if !enabled { invalidateCapture() } }
+        .cyPlainPlayer()
         .accessibilityIdentifier("nativeR2.stamp.capture")
     }
 

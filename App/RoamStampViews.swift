@@ -575,6 +575,7 @@ private struct RoamStampImage: View {
         .listStyle(.insetGrouped)
         .cyPageTitle("roam.experience.cityStamp").cyHideTabBar()
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
     }
 }
 struct RoamCityStampDraftView: View {

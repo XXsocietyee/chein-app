@@ -92,8 +92,9 @@ extension RootTabSwitch {
             }
         }
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).cyDomainPageBackground()
+        .cyPlainPlayer()
         // MP onPullDownRefresh: pull to read again, like the toolbar refresh.
-        .refreshable { await load() }
+        .refreshable { CYHaptics.impactLight.play(); await load() }
         .appNavigationTitle("growth.title")
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
@@ -123,6 +124,7 @@ extension RootTabSwitch {
                     leading: person(fallbackName: board.me.nickname),
                     trailing: HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
                         GrowthCenterInteger(value: board.me.score).cyText(.data2XL)
+                            .cyNumericRoll(Double(board.me.score ?? 0))
                             .foregroundStyle(palette.textPrimary)
                             .cyWrapText()
                         // G8-C: MP growthcenter index.js:391 unit is 'EXP' / '积分'.

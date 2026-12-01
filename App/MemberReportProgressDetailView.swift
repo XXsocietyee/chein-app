@@ -149,7 +149,7 @@ import SwiftUI
         .listStyle(.insetGrouped)
         .cyPushedChrome(domain: .player)
         .navigationTitle(memberReportProgressText("report.detail.title")).navigationBarTitleDisplayMode(.inline)
-        .refreshable { if let (original, intent) = readIntent(), original.accepts(intent) { await original.loadDetail(intent: intent) } }
+        .cyRefreshable { if let (original, intent) = readIntent(), original.accepts(intent) { await original.loadDetail(intent: intent) } }
         .privacySensitive()
         .accessibilityIdentifier("report.progress.detail")
         .onAppear { visible = true; start() }
@@ -158,6 +158,7 @@ import SwiftUI
         .onChange(of: session.memberReportProgressIdentity) { _, _ in retire() }
         .onChange(of: selection.reader.isCurrent) { _, valid in if !valid { retire() } }
         .cyDomainScreen(.player)
+        .cyPlainPlayer()
     }
     private static let knownStages: Set<String> = ["SUBMITTED", "TRIAGED", "INVESTIGATING", "RESOLVED", "CLOSED", "APPEALED"]
     private func stageHintKey(_ stage: String) -> String {

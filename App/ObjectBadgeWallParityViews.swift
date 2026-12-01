@@ -392,6 +392,7 @@ enum ObjectBadgeShowroomMode: Equatable {
         }
         // G1-collect: no 静态预览 / 3D 展台 toggle — the MP page falls back to the static preview on its own.
         // B3D-3: inline title 徽章 (MP header); the badge name stays under the stage.
+        .cyPlainPlayer()
         .cyPageTitle("badge3d.title")
         .task(id: "\(expectedScope.uuidString):\(parameters.image):\(parameters.name)") {
             await loadShowroom()
