@@ -83,7 +83,7 @@ The merged tree compiled first time for the app (`BUILD SUCCEEDED`). Building ne
 
 ## 6. P0 verification on TEST (per receipt "local verification" column)
 
-TEST = `--e2e-test-host https://8120-…instabox.tech`, accounts 9009 (player), 9003 (club owner), 9002 (merchant),
+TEST = `--e2e-test-host https://<TEST_HOST>`, accounts 9009 (player), 9003 (club owner), 9002 (merchant),
 SMS codes read from TEST Redis. Screenshots and per-P0 notes: `/Users/fanning/chengyin-refs/combined-r5-verify/<area>/index.md`.
 
 | area | P0s | verified | broken → fixed | broken / open | partial | can't-test | not checked |

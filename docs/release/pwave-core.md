@@ -4,7 +4,7 @@ Source: `origin/wip/be-brief` `docs/release/zip-v35` (先读我-给App端AI.md, 
 
 A feature stays hidden unless a server fact and a capability are both present. The bindable phases are `loading`, `empty`, `error`, `unknown`, and `ready`. `loading` is bindable only after the client capability is present, and it stays hidden because the server fact has not arrived. `UNKNOWN`, null, a missing number, a numeric string, and an object whose fields the zip does not name are `.unknown`. They are never stored as 0. A literal JSON 0 stays 0.
 
-No App view, DesignSystem file, Theme file, or `RegionalLaunchConfiguration.composition` is changed. `composition` remains `makeComposition(reviewed: nil)`. The reader takes an injected transport, refuses `endpointClass == .production`, and refuses the live hosts this repo already names (`chengyinhub.com`, `chengyinhub.cn`, and `47.103.124.64`). It does not open a live session. Fixtures live only under `Tests/CoreTests`. There is no skip control and no gem wallet.
+No App view, DesignSystem file, Theme file, or `RegionalLaunchConfiguration.composition` is changed. `composition` remains `makeComposition(reviewed: nil)`. The reader takes an injected transport, refuses `endpointClass == .production`, and refuses the live hosts this repo already names (`chengyinhub.com`, `chengyinhub.cn`, and `<LEGACY_PROD_IP>`). It does not open a live session. Fixtures live only under `Tests/CoreTests`. There is no skip control and no gem wallet.
 
 ## Gaps (the zip text does not define these; they were not invented)
 

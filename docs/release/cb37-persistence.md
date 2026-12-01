@@ -63,6 +63,6 @@ This machine has no `swift`, `swiftc`, `xcodebuild`, or `xcrun`. Not run:
 - `xcrun`
 - an iOS simulator or device
 - Flutter `analyze` / `test`
-- any deploy, and no request to `47.103.124.64`
+- any deploy, and no request to `<LEGACY_PROD_IP>`
 
 `AccountScopedPersistenceTests` was added and not executed. No test was deleted, renamed, or weakened.

@@ -1,6 +1,6 @@
 # CB51 local diagnostics plan
 
-Base: `origin/rc/20261108`. This is a local measurement plan. It adds no third-party SDK, no package dependency, no network client, and no background location mode. Version stays `0.1.0` (`1`) in `Config/Base.xcconfig`. Password login, bank-card withdrawal, and virtual goods stay off. `47.103.124.64` stays disallowed. Nothing here was deployed, and this workspace did not run `xcodebuild`.
+Base: `origin/rc/20261108`. This is a local measurement plan. It adds no third-party SDK, no package dependency, no network client, and no background location mode. Version stays `0.1.0` (`1`) in `Config/Base.xcconfig`. Password login, bank-card withdrawal, and virtual goods stay off. `<LEGACY_PROD_IP>` stays disallowed. Nothing here was deployed, and this workspace did not run `xcodebuild`.
 
 `tools/current_ci_manifest.json` was not refreshed.
 

@@ -2,7 +2,7 @@
 
 The shipped composition is `RegionalLaunchConfiguration.composition`, which calls `shippedComposition`. That function selects `reviewedComposition` only when the build market is China, the base URL is `ReviewedMarketLaunch.chinaProductionBaseURL` (`https://www.chengyinhub.com/prod-api/`), and the bundle and realm can form a storage scope. `Config/China.Production.xcconfig` supplies that URL and `QUESTIFY_SESSION_REALM = cn-prod`. The default target still uses `Config/Base.xcconfig`, whose URL and realm are empty, so that build calls `makeComposition(reviewed: nil, build: .current)`, stays `DeploymentState.unconfigured`, and calls no backend.
 
-The US market has no reviewed host. `admitsShippedChina` returns false for it. `Config/UnitedStates.Production.xcconfig` leaves the URL and realm empty. Nothing is deployed and no production host is contacted. `47.103.124.64` stays disallowed. Password login, bank-card withdrawal, and virtual goods stay off. Payment and payout writes stay behind their own switch.
+The US market has no reviewed host. `admitsShippedChina` returns false for it. `Config/UnitedStates.Production.xcconfig` leaves the URL and realm empty. Nothing is deployed and no production host is contacted. `<LEGACY_PROD_IP>` stays disallowed. Password login, bank-card withdrawal, and virtual goods stay off. Payment and payout writes stay behind their own switch.
 
 `ReviewedAppDeployment.ReadGrant` has exactly six cases (`App/AppCompositionRoot.swift`). Together they are the in-scope read groups. Push notifications and webhooks are not among them. No new `ReadGrant` case is added.
 

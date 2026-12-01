@@ -1,6 +1,6 @@
 # ui/h-offline (Package 63 — OFFLINE + RETRY)
 
-Base: `origin/ui/main` (`6feee423a`). Backend reference: `hengyin` `integration/backend-app-r2` at `067da9748`, TEST host `https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech`. Mini-program source reference: `/private/tmp/claude-501/hg/chengyinhub-xcx` (`utils/transport/request-client.js`, `utils/transport/failure-envelope.js`, `utils/network-status.js`, `utils/roam-sync-status.js`).
+Base: `origin/ui/main` (`6feee423a`). Backend reference: `hengyin` `integration/backend-app-r2` at `067da9748`, TEST host `https://<TEST_HOST>`. Mini-program source reference: `/private/tmp/claude-501/hg/chengyinhub-xcx` (`utils/transport/request-client.js`, `utils/transport/failure-envelope.js`, `utils/network-status.js`, `utils/roam-sync-status.js`).
 
 Constraints respected:
 - No `xcodebuild` was run on this machine; build + XCTest execution remain deferred to the integrator.
@@ -19,7 +19,7 @@ Constraints respected:
 
 ## Backend Idempotency & Live TEST Shape Verification (`hengyin@067da9748`)
 
-- Live TEST probe (`GET https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech/api/common/banner`) echoed valid `X-Request-Id` (`[A-Za-z0-9_-]{8,64}` from `RequestIdFilter.java`) in response headers and returned RuoYi HTTP 200 envelope `{ "code": 200, ... }` / `{ "code": 500, ... }` / HTTP 401 `{ "code": 401, ... }`.
+- Live TEST probe (`GET https://<TEST_HOST>/api/common/banner`) echoed valid `X-Request-Id` (`[A-Za-z0-9_-]{8,64}` from `RequestIdFilter.java`) in response headers and returned RuoYi HTTP 200 envelope `{ "code": 200, ... }` / `{ "code": 500, ... }` / HTTP 401 `{ "code": 401, ... }`.
 - Backend controller audit at `hengyin@067da9748` confirmed:
   - `@RepeatSubmit` (`SameUrlDataInterceptor.java`) + `X-Request-Id` header correlation (`RequestIdFilter.java`).
   - JSON `requestId`: `/api/roam/presence-visibility`, `/api/roam/location-consent`, `/api/roam/reveal`, `/api/roam/passport/entry-preference`, `/api/play/action`, `/api/play/help/use`, `/api/play/help/skip`, `/api/official/command`, `/api/official/signup-command`, `/api/team/command`, `/api/team/create`, `/api/team/join`, `/api/team/leave`, `/api/club` (`POST`), `/api/club/event-ops/**`, `/api/merchant/crm/**`, `/api/merchant/verify/checkin`, `/api/ai/script-draft/**`, etc.

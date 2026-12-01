@@ -1,10 +1,10 @@
 # Sweep-2 Verification Receipt (`64b`)
 
 - Branch: `ui/h-sweep-2` (based on `ui/h-sweep` `a17d8f27d`)
-- Backend / mini-program reference: `hengyin integration/backend-app-r2` (`5c2017eef`), live TEST probe `https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech`
+- Backend / mini-program reference: `hengyin integration/backend-app-r2` (`5c2017eef`), live TEST probe `https://<TEST_HOST>`
 
 ## Live TEST `8120` Probe
-- `curl -s -X POST https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech/api/registration/payment-readiness`
+- `curl -s -X POST https://<TEST_HOST>/api/registration/payment-readiness`
   -> `{"msg":"登录状态已失效，请重新登录","code":401}` (route live and auth-enforcing).
 
 ## Row-by-Row Receipt (`row -> file:line -> test -> DONE/blocked reason`)

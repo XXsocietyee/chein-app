@@ -9,7 +9,7 @@ transitions on TEST. `ui/main` was not touched. No deploys. Local Mac, Xcode 27.
 
 Shots (local only): `/Users/fanning/chengyin-refs/integ-r3-shots/` (bursts: one folder per transition, `sheet.jpg`
 per burst, file names carry the capture time) and `/Users/fanning/chengyin-refs/combined-r4-shots/` (main screens),
-each with `index.md`. TEST = the app with `--e2e-test-host https://8120-…instabox.tech`, signed in by SMS as fixture
+each with `index.md`. TEST = the app with `--e2e-test-host https://<TEST_HOST>`, signed in by SMS as fixture
 player 9009 (沪上寻踪搭子).
 
 ## 1 · ui/h-integ-r3 (reference, pushed at daa0c8f46)

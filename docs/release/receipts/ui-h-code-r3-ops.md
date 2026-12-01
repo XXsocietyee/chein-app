@@ -17,7 +17,7 @@ Mac only: Xcode 27, Questify-iPhone17-Lane2 (2337B386), iOS 27, one DerivedData 
 the end), every build and simulator session under `lockf /private/tmp/design-build.lock`, `df -h /` before each build.
 
 Screenshots (local, not committed): `/Users/fanning/chengyin-refs/code-final-shots/ops-r3/` with `index.md`.
-**TEST** = the shipped app with `--e2e-test-host https://8120-…instabox.tech` (be-int), signed in through the real SMS
+**TEST** = the shipped app with `--e2e-test-host https://<TEST_HOST>` (be-int), signed in through the real SMS
 login as fixture member 9003 (club owner) or 9002 (merchant, 南京东路猫咖驿站). **FIXTURE-<id>** = the shipped view fed
 by an in-app synthetic host (`--design-fixture <id>`, `--uitesting-*`). Files prefixed `_pass1-` are first-pass shots kept
 for comparison.

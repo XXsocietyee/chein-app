@@ -25,7 +25,7 @@ Version stays `0.1.0` (`1`) (`Config/Base.xcconfig`: `MARKETING_VERSION = 0.1.0`
 ## Not done
 
 - No SSH.
-- No request to `47.103.124.64` or `chengyinhub.com`.
+- No request to `<LEGACY_PROD_IP>` or `chengyinhub.com`.
 - No deploy.
 - No migration.
 - `tools/current_ci_manifest.json` was not refreshed.

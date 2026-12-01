@@ -27,6 +27,6 @@ Settings → About shows the installed pair: Version / 版本 and Build / 构建
 
 ## Out of scope
 
-- Do not roll the app back by deploying or restarting the backend. `docs/release/backend-deploy-plan.md` is a different plan. It does not run as part of this one. Do not contact `47.103.124.64`. Do not copy a route table or `application.yml` into this repo.
+- Do not roll the app back by deploying or restarting the backend. `docs/release/backend-deploy-plan.md` is a different plan. It does not run as part of this one. Do not contact `<LEGACY_PROD_IP>`. Do not copy a route table or `application.yml` into this repo.
 - Do not delete accounts, TestFlight groups, or tester data from this repo. The account-cancellation row stays the blocked explanation. `python3 -B tools/check_account_deletion_path.py` does not apply a deletion.
 - Do not ship the unsigned archive as the rollback binary. `CODE_SIGNING_ALLOWED=NO` produces an archive the store will not take. The owner signs.

@@ -40,7 +40,7 @@ App (`Questify`) and `QuestifyAppUnitTests` required `ARCHS=arm64 ONLY_ACTIVE_AR
 
 ## 5. P0 verification on TEST
 
-TEST = `https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech` on Lane2 (`2337B386-AC5F-4417-B8B8-012A8DB888BD`), signed in as account `9009` (player). Screenshots and per-area notes: `/Users/fanning/chengyin-refs/combined-r6-verify/<area>/index.md` (local only, not committed).
+TEST = `https://<TEST_HOST>` on Lane2 (`2337B386-AC5F-4417-B8B8-012A8DB888BD`), signed in as account `9009` (player). Screenshots and per-area notes: `/Users/fanning/chengyin-refs/combined-r6-verify/<area>/index.md` (local only, not committed).
 
 | area | r2 P0s marked fixed | verified | broken / open | can't-test | notes |
 |---|---|---|---|---|---|

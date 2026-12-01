@@ -210,4 +210,4 @@ These five are unset. They are not ordered as launch work this register can fini
 
 ## Not done
 
-No Swift edit. No xcconfig edit. No workflow edit. `tools/current_ci_manifest.json` was not refreshed. No merge of `cursor/cb12`, `cursor/cb13`, `cursor/cb14`, `cursor/cb19`, or any `codex/*` tip. No push of `main`, `master`, or `rc/20261108`. No SSH. No contact with `47.103.124.64`. No production database change. No secret. Version stays 0.1.0 (1).
+No Swift edit. No xcconfig edit. No workflow edit. `tools/current_ci_manifest.json` was not refreshed. No merge of `cursor/cb12`, `cursor/cb13`, `cursor/cb14`, `cursor/cb19`, or any `codex/*` tip. No push of `main`, `master`, or `rc/20261108`. No SSH. No contact with `<LEGACY_PROD_IP>`. No production database change. No secret. Version stays 0.1.0 (1).

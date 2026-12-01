@@ -37,7 +37,7 @@ Status words: **done** (screenshot next to it), **partial** (what is left is nam
   and the box is checked. Core test: valid fields without consent send none of the three; with consent the body
   contains the JSON boolean `"identityConsent":true`.
 - **TEST check (8120, loopback on the VPS, `/tmp/codeB-identity-verify.py`), synthetic checksum-valid ID
-  `999999199001010040` (area 999999 does not exist), fresh TEST phone 13900000973 (member 990016):** the previous app
+  `999999199001010040` (area 999999 does not exist), fresh TEST phone <TEST_PHONE> (member 990016):** the previous app
   body (no `identityConsent`) is refused with 请先勾选同意提供真实姓名与身份证号 and writes no identity row; the new app body
   (`identityConsent: true`, exactly the field set `jsonData()` sends, licence as a synthetic https URL) returns code 200
   更新成功 with no plaintext in the response; `identity/status` reads `registered: true`, `999***********0040`. 6/6.

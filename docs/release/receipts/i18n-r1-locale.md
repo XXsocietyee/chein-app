@@ -23,7 +23,7 @@ order (`currencyCode`, default `CNY` because no wire contract carries a currency
 | Lists | `Alice, Bob, and Cara` | `LocaleDisplay.list` |
 | Names / addresses | given-first in en, family-first in zh; address small→large with commas in en | `personName`, `address` |
 | Numbers / percent | `12,480`, `12.5%` | `number`, `percent` |
-| Phone | `+1 (415) 555-0132` → wire `+14155550132`; `+86` wire unchanged (`13800138000`) | `PhoneCountryCode` |
+| Phone | `+1 (415) 555-0132` → wire `+14155550132`; `+86` wire unchanged (`<TEST_PHONE>`) | `PhoneCountryCode` |
 | Plurals | `1 stop` / `2 stops` | xcstrings `variations.plural` (en) |
 
 ## What changed (file:line)

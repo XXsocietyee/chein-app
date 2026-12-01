@@ -1,7 +1,7 @@
 # Package 64 Final Sweep Receipt (`h-sweep`)
 
 Branch: `ui/h-sweep` (branched from `origin/ui/main` `6feee423a`)
-Reference backend: `hengyin integration/backend-app-r2` (`https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech`)
+Reference backend: `hengyin integration/backend-app-r2` (`https://<TEST_HOST>`)
 Reference mini-program: `chengyinhub-xcx` (`HEAD:chengyinhub-xcx`)
 
 ---

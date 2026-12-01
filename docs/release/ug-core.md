@@ -6,7 +6,7 @@ A feature stays hidden unless the caller grant is present. `game.hangman`, `game
 
 `UNKNOWN`, null, a missing number, and a numeric string are `.unknown`. They are never stored as 0. A literal JSON 0 stays 0. `NOT_SCORED` does not render a score, including a literal 0.
 
-No App view, DesignSystem file, Theme file, or `RegionalLaunchConfiguration.composition` is changed. `composition` remains `makeComposition(reviewed: nil)`. The reader takes an injected transport, refuses `endpointClass == .production`, and refuses the live hosts this repo already names (`chengyinhub.com`, `chengyinhub.cn`, and `47.103.124.64`). It does not open a live session. Fixtures live only under `Tests/CoreTests`. Help use, skip, hangman submit, and accusation submit throw `writesNotAvailable`. There is no skip control and no gem or coin wallet. Points are the existing redeemable ledger. A paid workshop install does not complete; the reason is `PAID_INSTALL_AUTHORITY_UNAVAILABLE`.
+No App view, DesignSystem file, Theme file, or `RegionalLaunchConfiguration.composition` is changed. `composition` remains `makeComposition(reviewed: nil)`. The reader takes an injected transport, refuses `endpointClass == .production`, and refuses the live hosts this repo already names (`chengyinhub.com`, `chengyinhub.cn`, and `<LEGACY_PROD_IP>`). It does not open a live session. Fixtures live only under `Tests/CoreTests`. Help use, skip, hangman submit, and accusation submit throw `writesNotAvailable`. There is no skip control and no gem or coin wallet. Points are the existing redeemable ledger. A paid workshop install does not complete; the reason is `PAID_INSTALL_AUTHORITY_UNAVAILABLE`.
 
 ## Gaps (the zip text does not define these; they were not invented)
 

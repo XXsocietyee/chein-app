@@ -1,7 +1,7 @@
 # Receipt: Final E2E Maestro Preparation (`ui/h-e2e-flows`)
 
 - **Branch:** `ui/h-e2e-flows` (based on `origin/ui/main` @ `3ac970ec2`)
-- **Target Build / Host:** `DEBUG` (`invalid.example.questify.ios`) launched with `--e2e-test-host https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech`
+- **Target Build / Host:** `DEBUG` (`invalid.example.questify.ios`) launched with `--e2e-test-host https://<TEST_HOST>`
 - **Sources Reviewed:**
   - `docs/release/workflows.md` (read from `origin/docs/completeness-2` @ `e1969026e`)
   - `docs/release/e2e/E2E-20261113b.md`, `E2E-20261113.md`, `E2E-20261112.md`
@@ -11,7 +11,7 @@
 ## Deliverables Added
 
 1. **18 Journey Maestro Flows (`e2e/maestro/<journey>.yaml`):**
-   - `login.yaml` (player `13900000004` via TEST Redis OTP bridge)
+   - `login.yaml` (player `<TEST_PHONE>` via TEST Redis OTP bridge)
    - `discover-activity-signup.yaml` (Global Search -> activity `992031` detail -> registration form)
    - `play-session.yaml` (Team Backpack, station node, hint ladder trigger, station answer review/confirm)
    - `roam.yaml` (simulated GPX coordinates / `chein://roam/go` -> live session + background/foreground transition)
@@ -23,7 +23,7 @@
    - `external-game.yaml` (Home Mini Games banner -> catalog, import, submissions, report sheet)
    - `rewards-store.yaml` (Passport -> Rewards Store -> browse / present)
    - `workshop-purchased-install.yaml` (Passport landing + documented Settings gear gap)
-   - `merchant-ops-payout.yaml` (merchant `13900000002`, TEST switch ON via `--e2e-test-host`, merchant operations + payout account)
+   - `merchant-ops-payout.yaml` (merchant `<TEST_PHONE>`, TEST switch ON via `--e2e-test-host`, merchant operations + payout account)
    - `wallet.yaml` (Passport -> Wallet -> earnings overview, balance/points ledgers, bank withdrawal entry)
    - `search-filters.yaml` (tag, today preset, min/max price, keyword search, result kind filter, reset)
    - `permissions.yaml` (launched with `--uitesting-usage-consent-pending` + signed-out Settings notification/privacy/consent)

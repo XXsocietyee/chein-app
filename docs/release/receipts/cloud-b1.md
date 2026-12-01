@@ -6,7 +6,7 @@ Source: `liboyang42-cpu/hengyin` `chengyinhub-xcx/subpackageJourney/utils/journe
 
 ## JourneyLoopSource
 
-`Core/JourneyLoopSource.swift` sends the read exports and the three seat writes through an injected transport. A production endpoint class, and the hosts this repo already treats as production (`chengyinhub.com`, `chengyinhub.cn`, `47.103.124.64`), are refused before a request exists.
+`Core/JourneyLoopSource.swift` sends the read exports and the three seat writes through an injected transport. A production endpoint class, and the hosts this repo already treats as production (`chengyinhub.com`, `chengyinhub.cn`, `<LEGACY_PROD_IP>`), are refused before a request exists.
 
 `JourneyLoopSource.journey` is one case per export. The table stays on the reader: `App/MPParityKit.swift` already defines `struct MPParityBindings` for the view factories, and this branch does not add `Core/MPParityBindings.swift`. `issueReferral` and `giftClaim` are marked money. `JourneyLoopSource.moneyWritesEnabled` is false, and those two methods throw `JourneyRefusal.moneyOff` without writing a request id or calling the transport. `ReleaseMoneyWriteSwitch` is unchanged and still off. Affiliate is the existing summary read (`limit=20`); it does not pay out.
 

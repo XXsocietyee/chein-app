@@ -75,7 +75,7 @@ This VM has no `swift`, `swiftc`, `xcodebuild`, or `xcrun`. Not run:
 
 - `swift test`, `swift build`, `xcodebuild`, `xcrun`
 - `flutter test`, `flutter analyze`
-- deploy, TestFlight, or any request to `47.103.124.64`
+- deploy, TestFlight, or any request to `<LEGACY_PROD_IP>`
 - refresh of `tools/current_ci_manifest.json`
 
 A green Python source check is not a Swift compile or a Swift test pass.

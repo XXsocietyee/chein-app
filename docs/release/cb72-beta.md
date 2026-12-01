@@ -46,7 +46,7 @@ A manual start of that draft, if the owner ever starts it in a later change, sti
 | Shipped composition | `makeComposition(reviewed: nil, build: .current)` |
 | What to Test copy | templates on the CB45 branch: `docs/release/notes/en.md` and `docs/release/notes/zh-Hans.md`. The owner fills them. They are not submitted copy |
 
-`com.chengyinhub.chengyinApp` and team `9VHY8N755R` are not in the tree (`docs/release/ship-prep.md`). No committed xcconfig sets `DEVELOPMENT_TEAM`. Export compliance stays an owner decision (`ITSAppUsesNonExemptEncryption` is unset). Account deletion stays the blocked settings row on the unconfigured composition. This plan adds no legal copy, no US API URL, and no request to the legacy server `47.103.124.64` named in `docs/release/ship-prep.md`.
+`com.chengyinhub.chengyinApp` and team `9VHY8N755R` are not in the tree (`docs/release/ship-prep.md`). No committed xcconfig sets `DEVELOPMENT_TEAM`. Export compliance stays an owner decision (`ITSAppUsesNonExemptEncryption` is unset). Account deletion stays the blocked settings row on the unconfigured composition. This plan adds no legal copy, no US API URL, and no request to the legacy server `<LEGACY_PROD_IP>` named in `docs/release/ship-prep.md`.
 
 `App/AppSession.swift` compiles `canUsePassword` to `false` in every non-DEBUG build. The TestFlight configuration is Release, so the password control stays out of the shipped binary. Testers do not type a password. `.maestro/sign-in.yaml` already refuses that control (`docs/release/smoke-flows.md`). Those Maestro flows were not executed for this plan.
 
@@ -116,7 +116,7 @@ Severity:
 
 | Level | Condition | Owner next step |
 |---|---|---|
-| Blocker | Crash on a required journey; hang over the 250ms main-thread budget on a required journey; data loss; password login, bank-card withdrawal, or virtual goods is reachable; the build contacts `47.103.124.64` or a US API URL | Stop new invites. No-go for the group that saw it and for every later group. |
+| Blocker | Crash on a required journey; hang over the 250ms main-thread budget on a required journey; data loss; password login, bank-card withdrawal, or virtual goods is reachable; the build contacts `<LEGACY_PROD_IP>` or a US API URL | Stop new invites. No-go for the group that saw it and for every later group. |
 | Major | A canonical journey cannot be finished, or a blank screen blocks it | Hold external. Keep the internal group on this build only when the owner writes that down. |
 | Minor | Copy, layout, or a control that does not block a journey | Record. A minor does not clear and does not block go by itself. |
 | Question | A request to sign, submit, add legal copy, delete an account, or turn an off gate on | Record. Those stay owner decisions. This beta branch does not implement them. |
@@ -165,7 +165,7 @@ Every box starts open. The owner checks one only in a later note that cites evid
 - [ ] The CB45 workflow is still disabled, manual-only, unsigned, and has an empty post-action list.
 - [ ] No archive was produced, no build was uploaded, and nothing was submitted to App Store Connect or TestFlight.
 - [ ] Password login, bank-card withdrawal, and virtual goods stay off.
-- [ ] No US API URL, no legal copy, and no request to `47.103.124.64`.
+- [ ] No US API URL, no legal copy, and no request to `<LEGACY_PROD_IP>`.
 
 ### Owner decisions still open
 
@@ -188,7 +188,7 @@ All of the following, with device evidence, before any external invite:
 - [ ] The installed build is Release, and password login is absent.
 - [ ] Bank-card withdrawal cannot be submitted.
 - [ ] Virtual goods cannot be purchased.
-- [ ] The build does not contact `47.103.124.64` and does not use a US API URL.
+- [ ] The build does not contact `<LEGACY_PROD_IP>` and does not use a US API URL.
 - [ ] All six journey ids have a device note, or the owner has waived a named id in writing.
 - [ ] No open blocker in the crash list for this build.
 - [ ] Feedback notes in the tracker contain no token, phone number, bank number, or precise location.
@@ -211,7 +211,7 @@ Any one of these stops the group that hit it and every later group:
 - A signing identity, provisioning profile, team id, or API secret is committed.
 - `MARKETING_VERSION` or `CURRENT_PROJECT_VERSION` changes without an owner decision. This plan does not change them.
 - Password login, bank-card withdrawal, or virtual goods is reachable on the installed build.
-- The build contacts `47.103.124.64` or a US API URL.
+- The build contacts `<LEGACY_PROD_IP>` or a US API URL.
 - A required journey crashes, hangs past the 250ms budget, or loses the session or the walk journal, and the owner has not waived that signature in writing.
 - Someone submits this branch to App Store Connect or TestFlight.
 

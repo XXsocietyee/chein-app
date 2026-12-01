@@ -2,7 +2,7 @@
 
 This is a plan. It is not an approval. Deploy happens only after the owner writes "deploy now".
 
-This document does not deploy, does not change code, and does not change `application.yml`. It does not SSH. It does not contact `47.103.124.64`. It does not run a rehearsal against production. It does not record secrets. Facts recorded here are the only facts this plan relies on. Anything not stated below is unknown.
+This document does not deploy, does not change code, and does not change `application.yml`. It does not SSH. It does not contact `<LEGACY_PROD_IP>`. It does not run a rehearsal against production. It does not record secrets. Facts recorded here are the only facts this plan relies on. Anything not stated below is unknown.
 
 ## Commits
 
@@ -30,7 +30,7 @@ Staging rehearsal uses a throwaway database with a copy of the production schema
 
 The script is `docs/release/staging-schema-rehearsal.py`. It reads a local SQL file and writes table and index DDL to a new local directory outside this repo. A schema-only dump prologue (`SET` session assignments, and `LOCK TABLES` / `UNLOCK TABLES`) is dropped from the written copy. A row statement, `SELECT`, grant, user, routine, view, or any other unreviewed statement rejects the whole file and writes nothing.
 
-The script also rejects a symlink, an ambient database variable (`DATABASE_URL`, `MYSQL_PWD`, `MYSQL_HOST`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_DATASOURCE_USERNAME`), secret-like material, a remote shell, and any input that names `47.103.124.64`, `chengyinhub.com`, or `chengyinhub.cn`. It does not open a socket, start a database client, SSH, or deploy.
+The script also rejects a symlink, an ambient database variable (`DATABASE_URL`, `MYSQL_PWD`, `MYSQL_HOST`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_DATASOURCE_USERNAME`), secret-like material, a remote shell, and any input that names `<LEGACY_PROD_IP>`, `chengyinhub.com`, or `chengyinhub.cn`. It does not open a socket, start a database client, SSH, or deploy.
 
 ```bash
 python3 docs/release/staging-schema-rehearsal.py --schema-copy-only --schema-file <schema.sql> --out <local-dir>
@@ -48,7 +48,7 @@ That jar is the build of backend commit `014fc0d8` on private repo `liboyang42-c
 
 This procedure does not run as part of this change. Deploy happens only after the owner writes "deploy now".
 
-1. Keep the jar on the operator's own machine. Do not fetch it from `47.103.124.64`. Do not open SSH. Do not copy a route table or `application.yml` into this repo.
+1. Keep the jar on the operator's own machine. Do not fetch it from `<LEGACY_PROD_IP>`. Do not open SSH. Do not copy a route table or `application.yml` into this repo.
 2. Verify the local file with `python3 docs/release/staging-schema-rehearsal.py --verify-rollback-jar <local-jar>`. The path must be a regular local file, not a symlink. Continue only when the script prints `rollback-jar-prefix-match`. That line means the digest starts with `655a377a`. The script does not print the rest of the digest, and the rest must not be added to this plan. `rollback-jar-prefix-mismatch` means stop. The script does not copy the file, start it, or send it anywhere.
 3. Treat a prefix match as the production jar of commit `014fc0d8` only when the operator can show that identity outside this repo. This script cannot resolve the full commit object id. If that identity is not shown, stop.
 4. Do not start the jar from this script. Do not assume `--spring.main.allow-circular-references=true` for this older jar. The flag was observed only on candidate `623d18ca`.
@@ -74,7 +74,7 @@ This plan does not include a route table.
 - Deploy happens only after the owner writes "deploy now". This document is not that phrase.
 - No deploy is performed now.
 - No SSH is opened.
-- `47.103.124.64` is not contacted.
+- `<LEGACY_PROD_IP>` is not contacted.
 - The rehearsal is not run against production.
 - No secret is recorded.
 - No host, command, or route table is supplied for a future deploy.

@@ -19,7 +19,7 @@ QUESTIFY_API_BASE_URL = https://api.<your-approved-domain>
 QUESTIFY_SESSION_REALM = cn-prod
 ```
 
-> **Note:** Never point `QUESTIFY_API_BASE_URL` at the legacy mini-program server `47.103.124.64` unless explicitly approved and isolated.
+> **Note:** Never point `QUESTIFY_API_BASE_URL` at the legacy mini-program server `<LEGACY_PROD_IP>` unless explicitly approved and isolated.
 
 ## 2. Backend Prerequisites Before Enabling Session Admission (`IOS-I00-1`)
 

@@ -8,9 +8,9 @@ All code, Maestro flows, accessibility IDs, Release preflight assertions, and si
 
 1. **Prerequisites**
    - Signing/build Mac with Xcode 16+, iOS 17+ Simulator booted, and Maestro CLI installed (`maestro --version`).
-   - Backend TEST stack reachable at `https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech` with seeded accounts:
-     - Player `9004`: `13900000004`
-     - Merchant `9002`: `13900000002`
+   - Backend TEST stack reachable at `https://<TEST_HOST>` with seeded accounts:
+     - Player `9004`: `<TEST_PHONE>`
+     - Merchant `9002`: `<TEST_PHONE>`
      - SMS OTP bridge: `e2e/maestro/scripts/sms_code_server.py` / `read_test_sms_code.sh`.
 2. **Build DEBUG Test-Host App**
    - Build scheme `Questify` (`DEBUG` config, `TEST` flag active) for iOS Simulator and install bundle `invalid.example.questify.ios`.

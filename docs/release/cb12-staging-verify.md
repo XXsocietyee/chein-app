@@ -94,7 +94,7 @@ The loop below was not started. No HTTP status was recorded. `CB12_BASE` is the 
 
 ```bash
 case "$CB12_BASE" in
-  *47.103.124.64*|*chengyinhub.com*|*chengyinhub.cn*)
+  *<LEGACY_PROD_IP>*|*chengyinhub.com*|*chengyinhub.cn*)
     echo 'refusing production host'
     exit 2
     ;;
@@ -904,4 +904,4 @@ rt-01 also says the `/api/city-game/` prefixes and the catalogue template `/api/
 
 ## Not done
 
-No SSH. No contact with `47.103.124.64`. No deploy. No change to a production database. No CI ledger refresh. No visual change. No secret is written here.
+No SSH. No contact with `<LEGACY_PROD_IP>`. No deploy. No change to a production database. No CI ledger refresh. No visual change. No secret is written here.

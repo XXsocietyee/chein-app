@@ -1,6 +1,6 @@
 # CB55 privacy manifest and nutrition-label draft
 
-Checked against `origin/rc/20261108` at `88e981b3308558939e405606cd731b4b29fc9499`. Marketing version stays `0.1.0` and build stays `1` (`Config/Base.xcconfig`). This note does not sign, upload, deploy, or contact `47.103.124.64`. It does not add an ICP filing number, a privacy-policy URL, or legal copy.
+Checked against `origin/rc/20261108` at `88e981b3308558939e405606cd731b4b29fc9499`. Marketing version stays `0.1.0` and build stays `1` (`Config/Base.xcconfig`). This note does not sign, upload, deploy, or contact `<LEGACY_PROD_IP>`. It does not add an ICP filing number, a privacy-policy URL, or legal copy.
 
 `NSPrivacyTracking` stays false. `NSPrivacyTrackingDomains` stays empty. Always-location and background location stay off. Password login, bank-card withdrawal, and virtual goods stay off.
 
@@ -88,4 +88,4 @@ These names appear in `Resources/PrivacyInfo.xcprivacy` or in nearby code. They 
 
 ## What this branch did not do
 
-No `xcodebuild`, no archive privacy report, no App Store Connect submission, no deploy, and no request to `47.103.124.64`. `tools/current_ci_manifest.json` was not refreshed. The final nutrition label and the archive privacy report stay with the owner (FP-O4 and FP-O8 in `docs/parity/fix-plan.md`).
+No `xcodebuild`, no archive privacy report, no App Store Connect submission, no deploy, and no request to `<LEGACY_PROD_IP>`. `tools/current_ci_manifest.json` was not refreshed. The final nutrition label and the archive privacy report stay with the owner (FP-O4 and FP-O8 in `docs/parity/fix-plan.md`).

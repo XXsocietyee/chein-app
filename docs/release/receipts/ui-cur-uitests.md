@@ -8,7 +8,7 @@ XCUITest was not executed. This workspace has no `swiftc`. `python3 tools/check_
 
 | Journey | Test method | Fixture |
 |---|---|---|
-| Sign up / login | `testSignUpLoginShowsThePhoneFormAndDoesNotSend` | `--design-fixture e4-auth-phone` in English and zh-Hans. The phone form is prefilled (`13812345678`, three code digits, cooldown). Send and sign-in stay disabled. The password control `auth.signIn` is absent. |
+| Sign up / login | `testSignUpLoginShowsThePhoneFormAndDoesNotSend` | `--design-fixture e4-auth-phone` in English and zh-Hans. The phone form is prefilled (`<TEST_PHONE>`, three code digits, cooldown). Send and sign-in stay disabled. The password control `auth.signIn` is absent. |
 | Discover → activity sign-up | `testDiscoverOpensAnActivityThenRegistrationReviewsOffline` | `--uitesting-module home-feed` (`content`) opens `homeFeed.nearby.activity.7`. That host stops at the synthetic activity destination and does not mount `SessionRegistrationSheet`. The sign-up half is the existing `--uitesting-registration-fixture standard` sheet: consent, review, `Create demo registration`, then `registration.form.readStatus`. No Pay control. |
 | Play session, including team | `testPlaySessionOpensATaskAndTheTeamBackpack` | `--uitesting-module playExperience` scenario `classic` opens `playx.node.701` (`Journey task`) and does not confirm. `--uitesting-module playTeamBackpack` shows `play.teamBackpack.item.tea`. |
 | Roam | `testRoamHomeThenHistorySession` | `--uitesting-roam-home` scenario `content` shows `roam.home.tabs`. `--uitesting-roam-experience` scenario `content` opens history and `roam.experience.session` (`Saved local journey`). |

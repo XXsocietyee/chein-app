@@ -197,7 +197,7 @@ It also adds 4 new Core test files that no Mac run has covered yet: K60 ClubOpsC
   - the series, cancel, attendance and notify writes, plus their receipt checks and the negative commands that should throw
   - the narrative query keys and scope bodies
   - the preference submit and tag confirm/correct bodies
-  - the seat request ids and phone normalisation (`13912348888`)
+  - the seat request ids and phone normalisation (`<TEST_PHONE>`)
   - the report's elapsed time of 5400 s and its rank of 3
   - the seats gate returning `.ready`
 
