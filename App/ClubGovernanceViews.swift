@@ -2581,6 +2581,11 @@ struct ClubGovernanceEventView: View {
     @State private var hostAnswerTarget: ClubStoryHostAnswerTarget?
     @State private var storyToastMessage: String?
     @State private var mediaScope = UUID()
+    /// parity/g1-template: signed-out viewers read the public topic projection (MP topic-story index.js:174).
+    @State private var guestPresentation: ClubStoryPresentation?
+    @State private var guestAIGC = false
+    @State private var guestFailed = false
+    private var signedOut: Bool { identity?.isSignedIn != true || identity != access.identity }
 
     private var sourceIsCurrent: Bool {
         identity?.isSignedIn == true && identity == access.identity && access.isConfigured &&
@@ -2588,7 +2593,24 @@ struct ClubGovernanceEventView: View {
         context.authorizationGeneration == access.authorizationGeneration &&
         context.accessIdentity == ObjectIdentifier(access) && context.readerIdentity == templates.readerIdentity
     }
+    /// MP topic-story `load()`: one public read; failure keeps the retry (剧情与玩法加载失败，请重试 / 网络异常，请重试).
+    private func loadGuest() async {
+        guard signedOut, let read = templates.guestTopicBody, let topicID = context.scope.topicID, topicID > 0 else { return }
+        guestFailed = false
+        do {
+            let body = try await read(topicID)
+            guard !Task.isCancelled, signedOut else { return }
+            guestPresentation = try ClubStoryPresentation(guestTopicBody: body, topicID: topicID)
+            let mode = (try? JSONDecoder().decode(ClubGovernanceValue.self, from: body))?["data"]["publishMode"].string
+            guestAIGC = mode?.trimmingCharacters(in: .whitespaces).lowercased() == "ai_simple"
+        } catch is CancellationError {
+        } catch {
+            guard !Task.isCancelled else { return }
+            guestFailed = true
+        }
+    }
     private var presentation: ClubStoryPresentation? {
+        if signedOut { return guestPresentation }
         guard sourceIsCurrent, let snapshot else { return nil }
         // A club snapshot ignores the host scope; a clubless (merchant) snapshot needs it (CLB-topic-story-05).
         return try? ClubStoryPresentation(snapshot: snapshot, hostScope: snapshot.scope.clubID == nil ? hostAnswer.scope : nil)
@@ -2607,12 +2629,28 @@ struct ClubGovernanceEventView: View {
     var body: some View {
         List {
             // CLB-topic-story-07 (parity r2): inline bar title (MP nav-bar title), no hero in the content.
-            if identity?.isSignedIn != true || identity != access.identity {
+            if signedOut && templates.guestTopicBody == nil {
                 Text("club.gov.signedOut").accessibilityIdentifier("club.story.signedOut")
-            } else if loading {
+            } else if signedOut && guestPresentation == nil {
+                if guestFailed {
+                    ContentUnavailableView {
+                        Label { Text("club.story.failed").accessibilityIdentifier("club.story.failure") } icon: {
+                            Image(systemName: "exclamationmark.triangle")
+                        }
+                    } actions: { CYStateActions {
+                        Button("action.retry") { Task { await loadGuest() } }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("club.story.guestRetry")
+                    } }
+                    .listRowBackground(Color.clear)
+                } else {
+                    CYSkeleton(variant: .detail, label: "club.story.loading")
+                        .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
+                }
+            } else if !signedOut && loading {
                 CYSkeleton(variant: .detail, label: "club.story.loading")
                     .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
-            } else if let failure {
+            } else if !signedOut, let failure {
                 // CLB-topic-story-07: one failure state with its own 重试; pull-to-refresh covers the rest.
                 ContentUnavailableView {
                     Label { Text("club.story.failed").accessibilityIdentifier("club.story.failure") } icon: {
@@ -2632,7 +2670,7 @@ struct ClubGovernanceEventView: View {
                     Text("club.story.play").tag(ClubStoryTab.play).accessibilityIdentifier("club.story.tab.play")
                 }.cyAdaptiveSegmented().labelsHidden().accessibilityIdentifier("club.story.tabs")
                 // Mini topic-story `story-aigc` (P0-14): explicit generative-AI label when publishMode is ai_simple.
-                if snapshot?.value["publishMode"].string?.trimmingCharacters(in: .whitespaces).lowercased() == "ai_simple" {
+                if (signedOut ? guestAIGC : snapshot?.value["publishMode"].string?.trimmingCharacters(in: .whitespaces).lowercased() == "ai_simple") {
                     Label { Text("story.aigc", tableName: "SocialParity") } icon: { Image(systemName: "sparkles") }
                         .font(.subheadline).foregroundStyle(.secondary)
                         .accessibilityIdentifier("club.story.aigc")
@@ -2665,6 +2703,7 @@ struct ClubGovernanceEventView: View {
         }
         .cyPageTitle("club.gov.story")
         .accessibilityIdentifier("club.gov.story")
+        .task(id: signedOut) { if signedOut { await loadGuest() } else { guestPresentation = nil } }
         .navigationDestination(item: $selectedTemplate) { selection in
             Group {
                 if current(selection), let destination = templates.destination {

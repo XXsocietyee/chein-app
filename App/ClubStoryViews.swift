@@ -7,6 +7,9 @@ struct ClubStoryTemplateContext {
     var reader: (any MemberTemplateReading)? = nil
     var destination: ((MemberPlayTemplateID) -> AnyView)? = nil
     var imageReader: (any RetainedPublicImageReading)? = nil
+    /// parity/g1-template (MP topic-story index.js:174): the public `POST /api/topic/info-to-user` reply read with no
+    /// token, for a signed-out viewer. Nil keeps the signed-out notice (fixtures, unconfigured hosts).
+    var guestTopicBody: ((Int) async throws -> Data)? = nil
     @MainActor var readerIdentity: ObjectIdentifier? { reader.map { ObjectIdentifier($0) } }
     @MainActor var readerScope: UUID? { reader?.scope }
     @MainActor var isAvailable: Bool {
@@ -27,6 +30,9 @@ extension EnvironmentValues {
         .init(viewerRevision: viewerRevision, reader: playerJourneyReader, destination: { [weak self] id in
             guard let self else { return AnyView(Text("club.story.templateUnavailable")) }
             return AnyView(SessionMemberTemplateDetailView(id: id).environmentObject(self))
+        }, guestTopicBody: { [weak self] id in
+            guard let self else { throw APIError.notConfigured }
+            return try await self.topicReader.topicDetailDocument(id: id).body
         })
     }
 }

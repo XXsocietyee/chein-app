@@ -40,7 +40,8 @@ import SwiftUI
                 NativeMediaGalleryEntry(sources: presentation.gallerySources, scope: scope,
                                         titleKey: "discovery.template.contents", reader: imageReader)
                 if let caption = contentsCaption?.trimmingCharacters(in: .whitespacesAndNewlines), !caption.isEmpty {
-                    Text(verbatim: caption).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    Text(verbatim: caption).font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.template.contentsCaption")
                 }
             } else {

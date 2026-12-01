@@ -126,7 +126,7 @@ import Combine
                         }
                         .frame(width:circleSide,height:circleSide)
                         .clipShape(.circle)
-                        .overlay { Circle().strokeBorder(Color(uiColor: .separator), lineWidth: 1) }
+                        .overlay { Circle().strokeBorder(CYColor.borderSubtle, lineWidth: 1) }
                         // MP canvas aria-label 精选玩法封面; VoiceOver still reads the play's name.
                         .accessibilityElement(children:.ignore)
                         .accessibilityLabel(item.title.isEmpty ? Text("creatorIntro.unnamed",tableName:"CreatorIntroExamples") : Text(verbatim:item.title))
