@@ -23,7 +23,9 @@ import FoundationNetworking
     }
     private let governanceBase = URL(string: "https://clubgov.example.test/")!
     private let governanceToken = "k60-club-governance-test-token"
-    private let ownerAccess = #"{"code":200,"msg":"ok","data":{"active":true,"club":{"id":81,"name":"Riverside Runners"},"roleCodes":["CLUB_OWNER"],"permissions":["club:member:manage","club:content:manage","club:notify:send"],"canManageRoles":true,"eventAccesses":[]}}"#
+    // An owner holds every permission (ClubPermissionPolicy.java:16); recruit/overview needs ACTIVITY_READ
+    // (chengyin ClubChapterRecruitServiceImpl.java:65), so the owner reply carries club:activity:read.
+    private let ownerAccess = #"{"code":200,"msg":"ok","data":{"active":true,"club":{"id":81,"name":"Riverside Runners"},"roleCodes":["CLUB_OWNER"],"permissions":["club:member:manage","club:content:manage","club:notify:send","club:activity:read"],"canManageRoles":true,"eventAccesses":[]}}"#
 
     private func envelope(_ data: String) -> String { "{\"code\":200,\"msg\":\"ok\",\"data\":" + data + "}" }
     private func readService(_ t: GovernanceRecorder) throws -> ClubGovernanceService {
