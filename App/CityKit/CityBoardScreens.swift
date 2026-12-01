@@ -203,6 +203,7 @@ struct CityMyPropertiesView: View {
         .background(palette.bgPage.ignoresSafeArea())
         .navigationTitle(Text(verbatim: copy("我的地盘", "My places")))
         .navigationBarTitleDisplayMode(.inline)
+        .refreshable { if let center = store.center { await store.load(center: center) } }
         .accessibilityIdentifier("city.mine")
     }
 
@@ -216,6 +217,8 @@ struct CityMyPropertiesView: View {
 struct CityRentLedgerView: View {
     @ObservedObject var store: CityBoardStore
     @State private var notificationsOff = false
+    /// The first ledger read has returned (a row skeleton shows until then, never the empty sentence).
+    @State private var revenueLoaded = false
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
@@ -247,7 +250,13 @@ struct CityRentLedgerView: View {
             }
             Section {
                 let events = store.revenue?.events ?? []
-                if events.isEmpty {
+                if store.revenue == nil, !revenueLoaded {
+                    CYSkeleton(variant: .row).listRowBackground(palette.bgElevated)
+                } else if store.revenue == nil, let code = store.issueCode {
+                    CityEmptyLine(symbol: "wifi.exclamationmark", text: CityReasonCopy.text(code, chinese: copy.chinese),
+                                  actionTitle: copy("重试", "Retry"), action: { Task { await store.loadRevenue() } })
+                        .listRowBackground(palette.bgElevated)
+                } else if events.isEmpty {
                     Text(verbatim: copy("今天还没有人来你的地盘打卡。", "Nobody has checked in at your places today."))
                         .cyText(.body).foregroundStyle(palette.textSecondary).listRowBackground(palette.bgElevated)
                 }
@@ -282,6 +291,7 @@ struct CityRentLedgerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await store.loadRevenue()
+            revenueLoaded = true
             notificationsOff = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
         }
         .refreshable { await store.loadRevenue() }
@@ -291,6 +301,7 @@ struct CityRentLedgerView: View {
     private func total(_ value: Int64?, _ label: String) -> some View {
         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .center, spacing: 2) {
             Text(verbatim: value.map { "\($0)" } ?? PageTemplateVoiceOver.dash).cyText(.dataXL).foregroundStyle(palette.textPrimary)
+                .lineLimit(1).minimumScaleFactor(0.6)
                 .contentTransition(.numericText(value: Double(value ?? 0)))
                 .accessibilityLabel(value.map { Text(verbatim: "\($0)") } ?? Text("growth.unknownValue"))
             Text(verbatim: label).cyText(.caption).foregroundStyle(palette.textSecondary)

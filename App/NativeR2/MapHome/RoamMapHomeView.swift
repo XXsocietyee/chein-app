@@ -54,6 +54,7 @@ struct RoamMapHomeDependencies {
     @ObservedObject private var cityLinks = CityDeepLinks.shared
     /// P-035: the peek grows with Dynamic Type so the search field is never clipped.
     @ScaledMetric(relativeTo: .body) private var peekHeight: CGFloat = RoamMapHomeModel.peekHeight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var area: RoamSearchArea? { dependencies.entryReader?.searchArea ?? dependencies.roamReader.searchArea }
 
@@ -166,7 +167,7 @@ struct RoamMapHomeDependencies {
             minLng = min(minLng, c.longitude); maxLng = max(maxLng, c.longitude)
         }
         let span = MKCoordinateSpan(latitudeDelta: max(0.005, (maxLat - minLat) * 1.6), longitudeDelta: max(0.005, (maxLng - minLng) * 1.6))
-        withAnimation {
+        withAnimation(reduceMotion ? nil : .default) {
             position = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2), span: span))
         }
     }

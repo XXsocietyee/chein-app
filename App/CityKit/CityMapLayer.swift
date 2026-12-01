@@ -101,6 +101,7 @@ struct CityMapLayer: View {
     @State private var mapWidth: Double = 393
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
     private var increased: Bool { contrast == .increased || differentiate }
@@ -170,7 +171,7 @@ struct CityMapLayer: View {
     private func zoom(into group: CityPinGroup) {
         let lats = group.members.map(\.coordinate.latitude), lngs = group.members.map(\.coordinate.longitude)
         let span = max(0.004, (lngs.max()! - lngs.min()!) * 2.2, (lats.max()! - lats.min()!) * 2.2)
-        withAnimation(CYMotion.standard) {
+        withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) {
             position = .region(MKCoordinateRegion(center: group.center, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)))
         }
     }

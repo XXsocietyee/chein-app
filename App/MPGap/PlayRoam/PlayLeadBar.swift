@@ -6,6 +6,7 @@ import SwiftUI
 struct PlayLeadBar: View {
     @Bindable var model: PlayExperienceCoordinator
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// MP lead-chapter-hold.js `releaseCue` → `diegetic(cue)`: one short line for a member when a chapter is released.
     @State private var releaseCue: String?
 
@@ -24,12 +25,12 @@ struct PlayLeadBar: View {
         }
         .onChange(of: model.leadReleaseCueCount) { _, _ in
             guard let cue = model.leadReleaseCue else { return }
-            withAnimation(CYMotion.standard) { releaseCue = cue }
+            withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { releaseCue = cue }
             AccessibilityNotification.Announcement(cue).post()
             let shown = model.leadReleaseCueCount
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
-                if model.leadReleaseCueCount == shown { withAnimation(CYMotion.standard) { releaseCue = nil } }
+                if model.leadReleaseCueCount == shown { withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { releaseCue = nil } }
             }
         }
     }

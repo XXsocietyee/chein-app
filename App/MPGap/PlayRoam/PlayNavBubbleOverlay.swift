@@ -33,6 +33,7 @@ private struct PlayNavBubbleHost: ViewModifier {
                     Label {
                         Text(verbatim: PlayNavBubbleText.short(line))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     } icon: {
                         Image(systemName: "sparkle")
                     }
@@ -40,6 +41,7 @@ private struct PlayNavBubbleHost: ViewModifier {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .background(.regularMaterial, in: .capsule)
+                    .padding(.horizontal, CYSpacing.lg)
                     .padding(.top, 56)
                     .transition(.opacity)
                     .allowsHitTesting(false)

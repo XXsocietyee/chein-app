@@ -136,6 +136,7 @@ struct CityClaimSheet: View {
     @State private var tick = 0
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var copy: CityCopy { CityCopy(locale: locale) }
     private var quote: CityTerritoryQuote? { store.pendingQuote?.kind == .claim ? store.pendingQuote?.quote : nil }
@@ -257,7 +258,7 @@ struct CityClaimSheet: View {
                 .identifier("city.claim.confirm")
                 .disabled(phase == .idle && blockingReason != nil)
             }
-            .animation(CYMotion.standard, value: blockingReason)
+            .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion), value: blockingReason)
         }
     }
 
@@ -330,7 +331,7 @@ struct CityClaimSheet: View {
         let result = await store.confirm(fixes: fixes, photoAssetId: photoRef)
         guard let result, result.kind == .applied || result.kind == .pendingReview else {
             // Failure: back to the label on the release spring; the sheet shows the server's reason above.
-            withAnimation(CYMotion.release) { phase = .idle }
+            withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { phase = .idle }
             return
         }
         // The store reloaded the layer after the command, so the claimed place carries its server state.
