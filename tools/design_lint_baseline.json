@@ -1,6 +1,6 @@
 {
   "note": "G11 design-system lint baseline: violations per file on this tree. Only lower it (python3 tools/check_design_lint.py --update). Target: empty.",
-  "totals": {"system button style": 247, "custom button style": 4, "light background": 1, "button size": 6, "raw material": 27, "footer bar": 8, "option sheet": 11},
+  "totals": {"system button style": 247, "custom button style": 3, "light background": 1, "button size": 6, "raw material": 26, "footer bar": 8, "option sheet": 11},
   "files": {
     "App/AIGuide/AIGuideSheet.swift": {"system button style": 1},
     "App/ActiveSessionMiniBar.swift": {"raw material": 1, "system button style": 8},
@@ -76,7 +76,6 @@
     "App/PlayAreaPopupSurfaces.swift": {"option sheet": 1},
     "App/PlayDirectorIncidentForm.swift": {"system button style": 2},
     "App/PlayDirectorView.swift": {"system button style": 6},
-    "App/PlayHUD.swift": {"custom button style": 1, "raw material": 1},
     "App/PlayPreferenceViews.swift": {"option sheet": 1},
     "App/PlayStoreDayMerchantFixtureHost.swift": {"raw material": 1},
     "App/ProjectAlbumImageAuthorField.swift": {"system button style": 1},
