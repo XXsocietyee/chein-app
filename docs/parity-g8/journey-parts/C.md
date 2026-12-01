@@ -59,3 +59,47 @@ App: `App/GrowthLeaderboardView.swift`.
 | Pinned 我 row only when I am not listed (memberId match), name fallback 我 (view-model.js:19-22, index.js:189-194) | `listed` by `memberID`, `growth.me` fallback (GrowthLeaderboardView.swift:87-99) | SAME |
 | Units 积分 / EXP (index.js:176) | `growth.unit.point` / `growth.unit.exp` (GrowthLeaderboardView.swift:201, 338) | SAME |
 | Pull-down refresh; board re-enters on switch (wxml:64 animKey) | `.refreshable` + toolbar 刷新; list reload (GrowthLeaderboardView.swift:106-115) | NATIVE-EQUIVALENT (system refresh control; no blocking animation) |
+
+## 收集册 · 勋章 / 徽章墙 (subpackageP3/pages/badge-wall/index/index), incl. enamel pins
+
+App: `App/ObjectBadgeViews.swift` (`ObjectBadgeWallView`, `ObjectBadgeWallBadgeLabel`, `ObjectBadgeDetailView`),
+`App/ObjectBadgeWallParityViews.swift` (`ObjectBadgeWallParityHeader`, `ObjectBadgeThreeDEntry`, `ObjectBadgePinGlyph`),
+`App/ObjectBadgeTileArtwork.swift`, `App/CollectionAlbumViews.swift` + `App/SessionCollectionAlbumView.swift` (album head),
+`App/RoamBadgeWallDestination.swift` (roam entry), `Core/ProfileOrderSourcePresentation.swift` (`ProfileReadIssueCopy.badgeWall`).
+
+| MP | App | verdict |
+|---|---|---|
+| `album-head`: title 收集册 + chips 勋章 / 邮票 / 藏品, switched in place (components/album-head/index.wxml:4-9) | `CollectionAlbumView` inline title `u10.album.title` 收集册 + `CollectionAlbumHead` segmented 勋章 / 邮票 / 藏品, in-place swap (CollectionAlbumViews.swift:42-61, 92-115) | NATIVE-EQUIVALENT (system inline title + segmented Picker, selection haptic; slide / cross-fade under Reduce Motion) |
+| `album-intro` opening (stamps pin, ring stack of 3 cards) only when opened from 我的 with `from=profile` (components/album-intro) | Not drawn | FIX-BLOCKED (new full-screen motion surface launched from the Account tab, which is outside this lane; owner decision) |
+| `album-aura` flowing backdrop (wxml:6) | `cyDomainPageBackground` | NATIVE-EQUIVALENT (system page ground; decorative only) |
+| Loading: `cy-skeleton` list ×5, 正在加载勋章 (wxml:53-55) | `ProfileReadScreen` skeleton with `badgeWall.loading` 正在加载勋章… (ProfileReadScreen.swift:73-78; ProfileOrderSourcePresentation.swift `badgeWall`) | SAME |
+| Signed out: 登录后查看我的勋章 + 登录 (wxml:62-65) | `badgeWall.signIn` + 登录 (ProfileReadScreen.swift:82-94) | SAME (the extra 登录已过期… line is the shared sign-in description: NATIVE-EQUIVALENT) |
+| Read failed or 403: 勋章数据没有到达 + 重试, no sub line (wxml:62-65; cy-error sub empty) | Was: 403 → 当前身份不能查看勋章; failure carried 请重试，已保存的信息不会改变。 Now `badgeWall.loadFailed` for both, no detail key, `action.retry` 重试 | FIX → fixed in c23c8592c (`Core/ProfileOrderSourcePresentation.swift` badgeWall copy, a badge-wall-only constant) |
+| Partial (wall-v2 ok, medal wall failed): album head + 部分勋章数据未到达，当前结果不完整 + 重试 only; no ring, no list (wxml:13, 48-50, 62-65) | Was: `— / —` count + 收集情况暂时未知… line, the error card with 已显示身份卡… hint, then the identity grid. Now: error card (`profile.badges.partial`, `action.retry`) only (ObjectBadgeViews.swift:64-79, 93-104; ObjectBadgeWallParityViews.swift:21-38) | FIX → fixed in c23c8592c (a server message, when the API sends one, is still shown under the title) |
+| Ring: 24 dots lighting up to the lit share, N + 共 M inside, aria 已点亮 N 枚，共 M 枚; no side sentence (wxml:15-22) | `CYAlbumProgressRing` (gold arc, count-up, `collection.ofTotal` 共 M), label 已点亮 N 枚，共 M 枚. Was also followed by 已收集 / 未解锁 count tiles (`CYCollectedLockedSummary`) | FIX → fixed in c23c8592c (tiles removed; spoken label now the MP aria text). Dot ring vs arc: NATIVE-EQUIVALENT (shared DesignSystem ring, Reduce Motion safe) |
+| Groups 已点亮 then 未解锁, two per row (wxml:24-26, index.js:29-30) | `Section("profile.badges.unlocked")` / `Section("profile.badges.notUnlocked")`, `LazyVGrid` 2 columns, 1 at accessibility sizes (ObjectBadgeViews.swift:52-56, 92-105, 118-124) | SAME (1 column at AX sizes: NATIVE-EQUIVALENT, Dynamic Type) |
+| Tile: badge image / enamel pin / monogram / star; locked greyed but recognisable; name; meta = locked ? (condition or 尚未点亮) : (date or 已点亮) (wxml:30-41) | `ObjectBadgeTileArtwork` (server art, else MP `badge-demo.png`; `cyLockedArt`), name, `meta` (ObjectBadgeViews.swift:171-232). Locked fallback read 未解锁 | FIX → fixed in c23c8592c (`g8c.badgeWall.notLit` 尚未点亮). Date shows 2026年10月1日 / "Oct 1, 2026" instead of 2026-10-01: NATIVE-EQUIVALENT (locale long date, kept from mp-mine r3). Enamel-pin canvas art: the app has no client-drawn pins and falls back to the badge art: NATIVE-EQUIVALENT (no new art assets) |
+| Play-side `badgeCode`: scroll to the tile and highlight it 1.6 s, no text (index.js:327-329, `_showFocus`) | Was: a 「X」已在墙上 / 还没点亮 / 这枚不是身份卡… text line under the ring. Now no line | FIX → fixed in c23c8592c (line removed). Scroll + highlight: FIX-BLOCKED (`test_object_badge_wall_layout.py` forbids `.onAppear` / `.task(` in the wall source, which a scroll-to hook needs; owner decision) |
+| Empty: 还没有点亮勋章 + 去探索 (switchTab home) (wxml:57-59) | `CYEmptyState(systemImage: "medal", "badgeWall.empty")` + `badgeWall.explore` 去探索 via the root tab switch (ObjectBadgeViews.swift:80-91) | SAME |
+| Tap a tile: it flies to the centre, page dims, caption name + meta; tap blank to fly back; tap the medal to spin it in badge-3d; tiles without art open the `bw-sheet` (wxml:68-94, index.js:416-466) | Tap pushes `ObjectBadgeDetailView` with the zoom hero transition from the tile (`cyHeroSource` / `cyHeroDestination`, ObjectBadgeViews.swift:125-142) | NATIVE-EQUIVALENT (system zoom navigation transition from the tile = the fly-to-centre; one detail for both MP paths, back gesture flies it home) |
+| Sheet: title = badge name + close; category pill (探索 / 创造 / 组织 / 连接 / 共创, 城市纪念章, 成就徽章); statement / 城市节点点亮奖励; 获得时间 (未点亮 / —); 如何点亮 or 获得条件 only when a condition exists (wxml:69-83, index.js:388-404) | Inline title = badge name; category line; statement; `LabeledContent` 获得时间 / 如何点亮 · 获得条件 (ObjectBadgeViews.swift:295-343) | SAME (system back instead of the close glyph: NATIVE-EQUIVALENT) |
+| 查看 3D 徽章 ›: enamel style, or an unlocked badge with a pin glyph (wxml:85) | Toolbar `badgeWall.threeD.open` 查看 3D 徽章 (cube). Was offered for every unlocked identity badge; now only when it has a pin glyph (ObjectBadgeWallParityViews.swift:57-86) | FIX → fixed in c23c8592c. Toolbar placement: NATIVE-EQUIVALENT (primary action) |
+| Lit badge haptic: none (MP has no haptics) | `.sensoryFeedback(.success)` on opening a lit badge (ObjectBadgeViews.swift:339) | NATIVE-EQUIVALENT (ADA bar: haptic on a meaningful moment) |
+| No refresh control (MP page has no pull-down) | Pull to refresh only, no toolbar ↻ (ObjectBadgeViews.swift:113-114) | NATIVE-EQUIVALENT |
+| Roam entry 查看徽章墙 opens the same page | `RoamBadgeWallDestination` → owned wall for the session's roam account, else 路线已变化 state (RoamBadgeWallDestination.swift:3-30) | SAME |
+
+## 3D 徽章 (subpackageP3/pages/badge-3d/index)
+
+App: `App/ObjectBadgeWallParityViews.swift` (`ObjectBadgeShowroomView`, `ObjectBadgeShowroomSceneFactory`, `ObjectBadgeShowroomSCNView`),
+`App/ObjectBadgeViews.swift` (`ObjectBadgeRoutePreview`, the static fallback).
+
+| MP | App | verdict |
+|---|---|---|
+| Header: back + title 徽章 (wxml:7-11) | `.cyPageTitle("badge3d.title")` 徽章, system back (ObjectBadgeWallParityViews.swift:395) | NATIVE-EQUIVALENT (system bar) |
+| Missing / bad `img` (not pin): `cy-empty` missing-param 链接已失效 + 返回 (wxml:13, index.js:66-69) | The showroom is only reached from the detail toolbar; an enamel medal without art draws the medallion placeholder | FIX-BLOCKED (the MP opens a dead 链接已失效 page for an enamel medal with no art; owner decision whether the app should hide the entry or show that state) |
+| Loading: 正在准备 3D 徽章… / 正在准备发光徽章… (glow) (wxml:32) | `CYSkeleton(.detail, label: badge3d.loading / badge3d.loading.glow)` (ObjectBadgeWallParityViews.swift:384-391) | SAME |
+| Stage: enamel WebGL turntable / pin spin (tap = turn, drag) / glow dot engine (wxml:18-26) | SceneKit medallion turntable or a GLB scene, drag to rotate (`ObjectBadgeShowroomSCNView`, ObjectBadgeWallParityViews.swift:342-345) | NATIVE-EQUIVALENT (SceneKit turntable; one native renderer for all three styles; Reduce Motion stops the idle spin) |
+| Name under the stage unless it is the 徽章 placeholder (wxml:29) | Was: always the name. Now `shownName` hides 徽章 / blank (ObjectBadgeWallParityViews.swift:347-353) | FIX → fixed in 68dc55292 (unit test `testShowroomHidesPlaceholderName`) |
+| Subtitle when given (wxml:30) | `parameters.subtitle` caption (ObjectBadgeWallParityViews.swift:354-358) | SAME |
+| Hints: 已减少动态效果 under Reduce Motion, and 点一下转一圈，左右拖动 for the pin — two separate lines (wxml:31-32) | Was: one or the other. Now both lines (ObjectBadgeWallParityViews.swift:362-375) | FIX → fixed in 68dc55292 |
+| Not ready in 3 s (6 s pin) / unsupported → static image + 静态预览, aria "{name}，{sub}，静态预览" (wxml:16, 32; index.js:182-223) | `.twoDFallback` → `ObjectBadgeRoutePreview`: image, name (not 徽章), subtitle, `badge3d.toggle.static` 静态预览, same spoken label (ObjectBadgeViews.swift:354-407) | SAME |
