@@ -84,6 +84,6 @@ OK (already closed, verified + cited) 12 · FIXED 4 (KG-10a, KG-10b, KG-11a, KG-
 2. Backend start-date field for club events so the Today card can show "See event" (KG-13, owner to-do #10).
 3. Device pass for KG-14/KG-15 and an Xcode Cloud run for KG-16.
 
-RATCHET: pending
+RATCHET: `python3 tools/contract_ratchet.py --check` on the lane tip = 46 failing, baseline 46, new 0, fixed 0 (baseline unchanged; new module test_g4_known_gaps passes 10/10). `tools/check_scaffold.py` PASS.
 
 STATUS: PARTIAL - 16 rows: 12 verified closed, 4 fixed (China-time official dates, walking privacy line, city points line, city-node unavailable notes); 3 for G1; KG-05 gated; KG-12..16 blocked (merchant proofs need a merchant-release reviewer, backend field, device/CI)
