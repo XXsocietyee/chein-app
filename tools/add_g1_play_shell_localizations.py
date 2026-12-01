@@ -110,6 +110,16 @@ S = {
     'playKitStart.start': ('Start', '开始'),
     'playTools.gameModule': ('Clues this round', '本局线索'),
     'playTools.backpackTasks': ('Backpack and tasks', '背包与任务'),
+    # index.wxml .pref-consent / .pref-inherit
+    'playx.preference.saveTagAsk': ('Save as my theme tag?', '保存为我的主题标签？'),
+    'playx.preference.sendTo %@': ('Shared with: %@', '传给：%@'),
+    'playx.preference.revocable': ('You can withdraw it any time on the finish page after saving.', '保存后仍可在完局页随时撤回。'),
+    'playx.preference.saveTag': ('Save', '确认保存'),
+    'playx.preference.confirmedShort': ('Confirmed', '已确认'),
+    'playx.preference.correctAsk': ('Result not right? Change the tag level', '结果不准？改一下标签档位'),
+    'playx.preference.inheritEyebrow': ('Carried over from the last stop', '已沿用上一站选择'),
+    'playx.preference.inheritTitle': ('Use the conditions you confirmed', '沿用你确认过的条件'),
+    'playx.preference.reuseGenerate': ('Use them and make this stop\'s suggestion', '沿用，直接生成本站建议'),
 }
 
 
