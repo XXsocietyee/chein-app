@@ -351623,13 +351623,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Projects"
+            "value": "Mine"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "项目"
+            "value": "我的"
           }
         }
       }

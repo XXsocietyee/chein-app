@@ -707,11 +707,12 @@ private struct MemberAssetRoll: ViewModifier {
                     }
                 }
             }
+            // G8 mine-settings: MP index.wxml:75 words the streak 连续探索：N天 (member.card.streak + member.card.days).
             if let streakDays {
                 LabeledContent {
-                    Text(verbatim: "\(streakDays)").monospacedDigit()
+                    (Text(verbatim: "\(streakDays)").monospacedDigit() + Text("member.card.days", tableName: "MemberProfile"))
                 } label: {
-                    Label { Text("profile.selfGrowth.streak") } icon: { Image(systemName: "flame") }
+                    Label { Text("member.card.streak", tableName: "MemberProfile") } icon: { Image(systemName: "flame") }
                 }
                 .accessibilityIdentifier("member.achievements.streak")
             }
