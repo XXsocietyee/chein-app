@@ -14,6 +14,26 @@ TABLE = ROOT / 'Resources' / 'ParityG8JourneyJ.xcstrings'
 # key: (en, zh-Hans)
 S = {
     # key: (en, zh-Hans); zh-Hans verbatim from the mini-program (cite file:line in a comment)
+    # subpackageJourney/utils/journey-view.js:337 referralView: inviter without a nickname
+    'g8jj.landing.friend': ('Friend', '朋友'),
+    # subpackageJourney/pages/landing/index.js:192 seat claimed fact 席位
+    'g8jj.landing.seatNo %@': ('Seat %@', '第 %@ 席'),
+    # subpackageRoam/components/cy/share-card/index.js:98 invite heading
+    'g8jj.invite.heading': ('Invite friends', '邀请好友'),
+    # subpackageRoam/components/cy/share-card/index.js:53 invite eyebrow
+    'g8jj.invite.eyebrow': ('Invite · Walk this route with me', '邀请 · 和我一起走这条路'),
+    # subpackageRoam/components/cy/share-card/index.js:41-45 inviterLine
+    'g8jj.invite.inviter %@': ('%@ invited you', '%@ 邀请你'),
+    'g8jj.invite.inviterSeats %@ %lld': ('%1$@ invited you · %2$lld seats left', '%1$@ 邀请你 · 还有 %2$lld 个席位'),
+    # subpackageRoam/components/cy/share-card/index.wxml:55 (no unused seat link yet)
+    'g8jj.invite.preparing': ('Preparing the next seat', '正在准备下一席'),
+    # subpackageRoam/components/cy/share-card/index.wxml:23 sc-brand
+    'g8jj.brand': ('Questify', '城瘾'),
+    # subpackageJourney/pages/settle/index.wxml:97-99 st-next-route
+    'g8jj.settle.nextRoute': ('Next route', '推荐下一程'),
+    'g8jj.settle.nextRouteA11y %@': ('Next route: %@', '推荐下一程：%@'),
+    # subpackageJourney/pages/promo/index.js:29 requireLogin reason
+    'g8jj.promo.signInReason': ('Sign in to see earnings', '登录后查看收益'),
 }
 
 
