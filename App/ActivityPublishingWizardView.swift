@@ -67,7 +67,7 @@ enum ActivityPublishingStatusHelper {
                         .foregroundStyle(item.state == "todo" ? Color.secondary : Color.primary)
                         .frame(maxWidth: .infinity, alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .center)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .disabled(index >= current)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("publishModes.activity.wizard.progress." + item.key)
@@ -85,8 +85,7 @@ enum ActivityPublishingStatusHelper {
                 Spacer(minLength: 0)
                 if let onRetry = retryAction {
                     Button(action: onRetry) { EditorKitText.text("editorKit.retry") }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                         .accessibilityIdentifier("publishModes.activity.wizard.saveRetry")
                 }
             }
@@ -152,14 +151,12 @@ enum ActivityPublishingStatusHelper {
     @ViewBuilder private func secondary(_ current: Int, fullWidth: Bool) -> some View {
         if current == 0 {
             Button(action: onCancel) { Text("publishModes.cancel").frame(maxWidth: fullWidth ? CGFloat.infinity : nil) }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(.cy(.secondary, .l))
                 .disabled(!enabled)
                 .accessibilityIdentifier("publishModes.activity.wizard.cancel")
         } else {
             Button(action: onBack) { Text("publishModes.wizard.back").frame(maxWidth: fullWidth ? CGFloat.infinity : nil) }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(.cy(.secondary, .l))
                 .disabled(!enabled)
                 .accessibilityIdentifier("publishModes.activity.wizard.back")
         }
@@ -167,14 +164,12 @@ enum ActivityPublishingStatusHelper {
     @ViewBuilder private func primary(_ current: Int) -> some View {
         if current < ActivityPublishingWizard.steps.count - 1 {
             Button(action: onNext) { Text("publishModes.wizard.next").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l))
                 .disabled(!enabled)
                 .accessibilityIdentifier("publishModes.activity.wizard.next")
         } else {
             Button(action: onReview) { Text("publishModes.review").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l))
                 .disabled(!enabled)
                 .accessibilityIdentifier("publishModes.activity.review")
         }

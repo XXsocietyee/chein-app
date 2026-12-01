@@ -278,7 +278,7 @@ import SwiftUI
                                                 .font(.title3)
                                                 .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
                                         }
-                                        .buttonStyle(.borderless)
+                                        .buttonStyle(.plain)
                                         .accessibilityIdentifier("templateStory.beat.\(index).removeImage.\(imageIndex)")
                                         .accessibilityLabel(Text("templateStory.removeImageNumber \(imageIndex + 1)"))
                                     }

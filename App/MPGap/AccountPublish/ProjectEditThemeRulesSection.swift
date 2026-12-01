@@ -227,7 +227,7 @@ import SwiftUI
                 Button("mpPublish.rules.mode.retry") {
                     Task { await load() }
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.text, .s, fullWidth: false))
             }
         }
     }

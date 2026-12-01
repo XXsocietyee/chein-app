@@ -162,7 +162,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         .toolbar {
             ToolbarItem(placement: .bottomBar) {
                 Button(action: journey.handoffAction(openProfessional)) { Text("publishModes.continueEditor") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .disabled(!journey.canEdit)
                     .accessibilityIdentifier("publishModes.quick.continue")
             }
@@ -671,7 +671,7 @@ extension QuickPublishingView {
         return Button(action: action) {
             Label("publishModes.clear", systemImage: "xmark.circle.fill").labelStyle(.iconOnly).foregroundStyle(.tertiary)
                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.borderless)
+        }.buttonStyle(.cy(.text, .s, fullWidth: false))
             .disabled(!mayClear || !localClear.canClear(field, draft: draft, account: account, draftID: draftID))
             .accessibilityIdentifier("publishModes.activity.clear." + field.id)
     }
@@ -1461,7 +1461,7 @@ struct ActivityPublishingTimeRangeDraft {
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text("publishModes.collaborator.removeNamed \(name ?? "")"))
             }
         }

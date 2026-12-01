@@ -222,7 +222,7 @@ struct ProjectEditNodeMap<Destination: View>: View {
                     NavigationLink { ProjectEditNodeMapPage(chapters: chapters, destination: destination) } label: {
                         Label { OpsR3Text.text("editor.map.open") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .padding(CYSpacing.sm)
                     .accessibilityIdentifier("projectEdit.map.open")
                 }
@@ -277,8 +277,7 @@ struct ProjectEditNodeMap<Destination: View>: View {
             Button { editing = pin; selection = nil } label: {
                 OpsR3Text.text("editor.map.editNode").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l))
             .accessibilityIdentifier("projectEdit.map.editNode")
         }
         .padding()

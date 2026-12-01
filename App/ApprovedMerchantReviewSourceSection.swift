@@ -27,7 +27,7 @@ import SwiftUI
                                 Label(String(localized: LocalizedStringResource("topicReview.sources.selected", defaultValue: "Selected", table: "ApprovedMerchantReviewSources", locale: locale)), systemImage: "checkmark.circle.fill")
                             }
                         }
-                    }.p04RecoveryRecord().buttonStyle(.borderless).accessibilityIdentifier("topicReview.sources.choose.\(choice.selection.merchantConfirmation.sourceID)")
+                    }.p04RecoveryRecord().buttonStyle(.plain).accessibilityIdentifier("topicReview.sources.choose.\(choice.selection.merchantConfirmation.sourceID)")
                 }
                 if group.hasOlderConfirmations {
                     Text(String(localized: LocalizedStringResource("topicReview.sources.older", defaultValue: "Showing the eight most recent saved confirmations for this draft. Older confirmations are not shown here.", table: "ApprovedMerchantReviewSources", locale: locale))).cyText(.bodyCompact)
@@ -36,7 +36,7 @@ import SwiftUI
         }
         Section {
             Button(String(localized: LocalizedStringResource("topicReview.sources.capture", defaultValue: "Check selected sources and prepare review", table: "ApprovedMerchantReviewSources", locale: locale))) { model.captureSources(presentation) }
-                .buttonStyle(.borderless).disabled(!model.flow.canCaptureSources(presentation)).accessibilityIdentifier("topicReview.sources.capture")
+                .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(!model.flow.canCaptureSources(presentation)).accessibilityIdentifier("topicReview.sources.capture")
         }
     }
 }

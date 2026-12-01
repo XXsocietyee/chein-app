@@ -476,7 +476,7 @@ struct ProjectEditRichBlockSummary: View {
             guard scenePhase == .active, let captured else { return }
             presentation.move(direction, captured: captured)
         } label: { Text(LocalizedStringKey(key), tableName: "ProjectAlbumPhotoOrder") }
-            .buttonStyle(.borderless)
+            .buttonStyle(.cy(.text, .s, fullWidth: false))
             .disabled(captured?.snapshot.canMove(direction) != true)
             .accessibilityIdentifier(key + "." + String(presentation.index))
     }

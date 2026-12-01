@@ -134,7 +134,7 @@ import QuestifyCore
                     Button { Task { await create() } } label: {
                         Text("projectInitialState.picker.create", tableName: "ProjectInitialState")
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, .s, fullWidth: false))
                     .frame(minHeight: 44)
                     .disabled(trimmedName.isEmpty || store.saving)
                 }

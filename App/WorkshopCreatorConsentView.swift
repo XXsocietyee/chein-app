@@ -126,8 +126,7 @@ import SwiftUI
                         Button { run(controller.offerConfirm(appearance)) } label: {
                             Text(creatorString("workshopCreator.declare")).frame(maxWidth: .infinity)
                         }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l))
                             .disabled(!controller.canConfirm).accessibilityIdentifier("workshopCreator.declare")
                     }
                 }

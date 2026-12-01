@@ -49,7 +49,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("publishModes.readFailed", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
-                    Button("publishModes.retry") { Task { await load() } }.buttonStyle(.bordered)
+                    Button("publishModes.retry") { Task { await load() } }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }.listRowBackground(Color.clear)
             }
             if rows.isEmpty && !busy && !failed { ContentUnavailableView("publishModes.empty", systemImage: "square.stack").listRowBackground(Color.clear) }
@@ -68,7 +68,7 @@ import SwiftUI
                                 if let reason = receipt.originalResult?.object?["msg"]?.text { Text(reason).font(.subheadline).foregroundStyle(.secondary) }
                             } else { Text("publishModes.request.pending").font(.subheadline).foregroundStyle(.secondary) }
                             Button("publishModes.request.check") { Task { await readOutcome(saved) } }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                                 .disabled(busy || service?.canReadStateReceipt != true)
                         }
                     }
@@ -89,8 +89,8 @@ import SwiftUI
                             }
                             if !readOnly && (project.canToggle || project.canDelete) {
                                 HStack(spacing: 8) {
-                                    if project.canToggle { Button(LocalizedStringKey(project.online ? "publishModes.takeOffline" : "publishModes.putOnline")) { Task { await prepare(project, action: .toggle) } }.buttonStyle(.bordered).disabled(busy || hasPendingRequest(project.resource)) }
-                                    if project.canDelete { Button("publishModes.remove", role: .destructive) { Task { await prepare(project, action: .remove) } }.buttonStyle(.bordered).disabled(busy || hasPendingRequest(project.resource)) }
+                                    if project.canToggle { Button(LocalizedStringKey(project.online ? "publishModes.takeOffline" : "publishModes.putOnline")) { Task { await prepare(project, action: .toggle) } }.buttonStyle(.cy(.secondary, .m, fullWidth: false)).disabled(busy || hasPendingRequest(project.resource)) }
+                                    if project.canDelete { Button("publishModes.remove", role: .destructive) { Task { await prepare(project, action: .remove) } }.buttonStyle(.cy(.destructive, .m, fullWidth: false)).disabled(busy || hasPendingRequest(project.resource)) }
                                 }
                             }
                             if !readOnly && project.canCancelWithRefund { Text("publishModes.refundHandoff").font(.footnote).foregroundStyle(.secondary) }
@@ -230,7 +230,7 @@ import SwiftUI
                         Text("cy.kit.offline.body")
                     } actions: { CYStateActions {
                         Button("publishModes.retry") { reloadToken += 1 }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("publishModes.identity.retry")
                     } }
                     .accessibilityIdentifier("publishModes.identity.failed").listRowBackground(Color.clear)

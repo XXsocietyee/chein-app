@@ -136,7 +136,7 @@ struct MerchantContentBoundary: View {
             let focus = MerchantInsightRecruitingFocus(rows: s.rows, topicID: focusedTopicID)
             if focus.unavailable { Text("merchant.insightNavigation.notLoaded").font(.footnote).accessibilityIdentifier("merchant.insightNavigation.notLoaded") }
             MerchantContentRows(service: service, model: model, rows: focus.rows, kind: .query(query), focusedTopicID: focus.matchedID)
-        case .chapters(let topic): MerchantContentRecruitView(service: service, snapshot: s, topicID: topic).buttonStyle(.borderless)
+        case .chapters(let topic): MerchantContentRecruitView(service: service, snapshot: s, topicID: topic).buttonStyle(.plain)
         case .project(let topic): MerchantContentProjectView(service: service, model: model, value: s.value, topicID: topic, readOnly: readOnlyProject, participantsDestination: participantsDestination(s))
         case .city:
             let quota = MerchantCityQuota(catalog: s.value)
@@ -175,7 +175,7 @@ struct MerchantContentBoundary: View {
             NavigationLink("merchant.content.voice") { MerchantContentDocumentView(service: service, query: .voice(nodeID: node)) }
             NavigationLink("merchant.content.enrollVoice") { MerchantContentEditView(service: service, query: .npc(nodeID: node), kind: .voice(node)) }
         case .voice: MerchantContentFields(value: s.value, names: ["voiceStatus", "voiceSample"])
-        case .game: MerchantContentStationView(service: service, snapshot: s).buttonStyle(.borderless)
+        case .game: MerchantContentStationView(service: service, snapshot: s).buttonStyle(.plain)
         case .poster: MerchantContentCodeView(snapshot: s)
         case .liveCode: MerchantStationLiveCodeView(owner: model, snapshot: s).id(s.observedAt)
         case .cityPlacement, .nodeAuthoring: EmptyView()
@@ -309,7 +309,7 @@ enum MerchantContentEnumCopy {
             }
         }.id(rowNamespace)
         // R10-PC-B-N9: inside the List this stack is one row; borderless keeps each row action its own tap target.
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
     }
     private var fields: [String] {
         switch kind {
@@ -660,8 +660,7 @@ struct MerchantContentCodeView: View {
                 Section {
                     Button("merchant.content.confirm") { Task { await model.confirm(review); dismiss() } }
                         .frame(maxWidth: .infinity)
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l))
                         .listRowBackground(Color.clear)
                         .disabled(model.coordinator.busy || !model.coordinator.service.permits(review.command))
                         .accessibilityIdentifier("merchant.content.confirm")

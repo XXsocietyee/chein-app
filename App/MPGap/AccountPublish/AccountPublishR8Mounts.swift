@@ -751,7 +751,7 @@ enum ProjectEditLook {
                     Text("fixr8.activity.organizerFailedDetail")
                 } actions: { CYStateActions {
                     Button("重试") { Task { await read.load() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("activityPublish.organizer.retry")
                 } }
                 .disabled(read.loading)
@@ -847,8 +847,7 @@ enum ProjectEditLook {
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .accessibilityIdentifier("settings.identityPicker.signIn")
                     }
                 } }.listRowBackground(Color.clear)
@@ -861,7 +860,7 @@ enum ProjectEditLook {
                     Label("fixr8.settings.identityPicker.failed", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
                     Button("重试") { Task { await load() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("settings.identityPicker.retry")
                 } }.listRowBackground(Color.clear)
             case .ready:

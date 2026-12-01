@@ -73,7 +73,8 @@ class PaidInstallReentrySourceContracts(unittest.TestCase):
         # the submitUpgradeDraft action and the confirmedRequestId single-request guard are unchanged.
         # Re-pinned in ds-consistency r3 run 48: manifest / error notice `.red` -> `CYColor.dangerText`, removed note `.orange` -> `CYColor.warningText` (colour only).
         # Re-pinned in ds-consistency r3 run 49: added / saved `.green` -> `CYColor.successText` (colour only).
-        self.assertEqual(hashlib.sha256(original.encode()).hexdigest(), '64c19313947c01e1cb89679ef5d29f43f55a0b01715722d59a044a88e5103f7f')
+        # Re-pinned in G11-editor: system button styles -> design-system buttons (`.cy`), style only.
+        self.assertEqual(hashlib.sha256(original.encode()).hexdigest(), '63e5a3e2463691c7c01a8c04c23975d888f9a4563ba0bdbe625f028445cfcabf')
         self.assertIn('guard confirmedRequestId == nil else { return }', source)
         self.assertNotIn('.modWorkflow', source)
 

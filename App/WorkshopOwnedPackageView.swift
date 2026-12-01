@@ -29,13 +29,13 @@ import SwiftUI
             case .failed, .invalidated:
                 ContentUnavailableView {
                     Label { packageText(browser.issue == .staleSession ? "sessionChanged" : "error") } icon: { Image(systemName: browser.issue == .staleSession ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     if browser.phase != .invalidated {
                         Button { navigation.schedulePackage(presentation, claimId: claimId) } label: { Text("action.retry") }
-                            .buttonStyle(.bordered).controlSize(.large)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("workshopOwned.package.retry")
                     }
-                }
+                } }
                 .listRowBackground(Color.clear)
             case .ready:
                 if let value = browser.value, value.claimId == claimId, let info = value.packageInfo {

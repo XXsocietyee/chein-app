@@ -21,7 +21,7 @@ import QuestifyCore
                 } actions: { CYStateActions {
                     if rootSignIn.isAvailable {
                         Button("action.goSignIn") { rootSignIn() }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .accessibilityIdentifier("aiCreation.signIn")
                     }
                 } }
@@ -169,7 +169,7 @@ import QuestifyCore
             if previousDraft != nil {
                 Section {
                     Button("aiTemplate.openEditor") { showsEditor = true }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .accessibilityIdentifier("aiTemplate.openEditor")
                     Button("aiTemplate.undo", role: .destructive, action: undo)
                         .accessibilityIdentifier("aiTemplate.undo")

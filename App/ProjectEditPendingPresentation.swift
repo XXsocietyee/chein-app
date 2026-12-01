@@ -25,7 +25,7 @@ import SwiftUI
                             Button { controller.open(target) } label: {
                                 Text("projectPending.edit").frame(minHeight: CYSpacing.minTouchTarget)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, .s, fullWidth: false))
                                 .accessibilityIdentifier("projectPending.edit." + material.id)
                             if !model.draft.chapters.isEmpty {
                                 Menu {
@@ -42,7 +42,7 @@ import SwiftUI
                             Button(role: .destructive) { controller.open(target, kind: .remove) } label: {
                                 Text("projectPending.remove").frame(minHeight: CYSpacing.minTouchTarget)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
                                 .accessibilityIdentifier("projectPending.remove." + material.id)
                         }
                         Button {
@@ -53,7 +53,7 @@ import SwiftUI
                             Text(LocalizedStringKey(model.draft.product == .city ? "projectPending.newStoryChapter" : "projectPending.newFreeChapter"))
                                 .frame(minHeight: CYSpacing.minTouchTarget)
                         }
-                        .buttonStyle(.borderless).disabled(newChapter == nil)
+                        .buttonStyle(.plain).disabled(newChapter == nil)
                         .accessibilityIdentifier("projectPending.newChapter." + material.id)
                     }.disabled(target == nil)
                 }
@@ -110,7 +110,7 @@ import SwiftUI
                             Text(verbatim: controller.candidate.name)
                             if controller.saveUnconfirmed { Text("projectPending.saveUnconfirmed").accessibilityIdentifier("projectPending.saveUnconfirmed") }
                             Button("projectPending.remove", role: .destructive) { controller.remove(original) }
-                                .buttonStyle(.borderless).accessibilityIdentifier("projectPending.confirmRemove")
+                                .buttonStyle(.cy(.destructive, .s, fullWidth: false)).accessibilityIdentifier("projectPending.confirmRemove")
                         }
                     }.appNavigationTitle("projectPending.remove").navigationBarTitleDisplayMode(.inline)
                 case .story(let chapterID):
@@ -121,7 +121,7 @@ import SwiftUI
                             return AnyView(VStack(alignment: .leading) {
                                 if controller.saveUnconfirmed { Text("projectPending.saveUnconfirmed") }
                                 Button("projectPending.insertHere") { controller.insert(slot) }
-                                    .buttonStyle(.borderless).disabled(!controller.canInsert(original))
+                                    .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(!controller.canInsert(original))
                                     .accessibilityIdentifier("projectPending.insert." + (before ?? "end"))
                             })
                         }, pendingMaterialName: controller.candidate.name)

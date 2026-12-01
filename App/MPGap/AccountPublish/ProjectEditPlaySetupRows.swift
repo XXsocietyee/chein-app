@@ -223,7 +223,7 @@ enum TopicPlaySetupFormat {
                     Button {
                         if add(newPrep) { newPrep = "" }
                     } label: { Text("creatorEditor.prep.addAction", tableName: "CreatorEditorUI") }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.cy(.text, .s, fullWidth: false))
                         .disabled(newPrep.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }

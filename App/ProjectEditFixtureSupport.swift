@@ -193,22 +193,22 @@ import SwiftUI
             HStack {
                 Button("projectEdit.fixture.signOut") { context.signOut() }.accessibilityIdentifier("projectEdit.fixture.signOut")
                 Button("projectEdit.fixture.reopen") { context.reopen() }.accessibilityIdentifier("projectEdit.fixture.reopen")
-            }.buttonStyle(.bordered).padding(.horizontal)
+            }.buttonStyle(.cy(.secondary, .m, fullWidth: false)).padding(.horizontal)
                 // DEBUG fixture controls must not consume the maximum-text editor viewport.
                 // This modifier is local to this HStack, not the production NavigationStack.
                 .dynamicTypeSize(.large)
             if ProcessInfo.processInfo.arguments.contains("--project-edit-starter-probe") {
                 Button("projectStarter.inspectFixture") { context.inspect() }
                     .accessibilityIdentifier("projectStarter.fixtureSnapshot").accessibilityValue(context.inspection)
-                    .buttonStyle(.borderless).font(.caption).dynamicTypeSize(.large)
+                    .buttonStyle(.cy(.text, .s, fullWidth: false)).font(.caption).dynamicTypeSize(.large)
             }
             if ProcessInfo.processInfo.arguments.contains("--project-release-receipt-write-failure") || ProcessInfo.processInfo.arguments.contains("--project-review-receipt-write-failure") {
                 Button("approvedRelease.fixture.restoreStorage") { context.restoreStorageAccess() }
-                    .accessibilityIdentifier("approvedRelease.fixture.restoreStorage").buttonStyle(.borderless).font(.caption).dynamicTypeSize(.large)
+                    .accessibilityIdentifier("approvedRelease.fixture.restoreStorage").buttonStyle(.cy(.text, .s, fullWidth: false)).font(.caption).dynamicTypeSize(.large)
             }
             if ProcessInfo.processInfo.arguments.contains("--project-review-current") {
                 Button("Test-only: observed task becomes approved") { context.simulateCurrentReviewApproval() }
-                    .accessibilityIdentifier("topicReview.fixture.simulateApproval").buttonStyle(.borderless).font(.caption).dynamicTypeSize(.large)
+                    .accessibilityIdentifier("topicReview.fixture.simulateApproval").buttonStyle(.cy(.text, .s, fullWidth: false)).font(.caption).dynamicTypeSize(.large)
             }
             if ProcessInfo.processInfo.arguments.contains("--project-owned-cover") {
                 Text("Test-only generated cover and in-memory server; no Photos or network")

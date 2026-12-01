@@ -775,7 +775,7 @@ private struct MerchantTemplateRuleStepsFields: View {
                             .accessibilityIdentifier("merchant.ruleSteps.field.\(index)")
                         Button(role: .destructive) { edit { $0.remove(at: index) } } label: {
                             Label("merchant.ruleSteps.remove", systemImage: "minus.circle")
-                        }.buttonStyle(.borderless).disabled(rules.rows.count <= 1)
+                        }.buttonStyle(.cy(.destructive, .s, fullWidth: false)).disabled(rules.rows.count <= 1)
                             .accessibilityLabel(Text("merchant.ruleSteps.removeStep \(index + 1)"))
                             .accessibilityIdentifier("merchant.ruleSteps.remove.\(index)")
                     }
@@ -934,10 +934,10 @@ private struct MerchantTemplateStoryTimelineFields: View {
                                     .disabled(index == timeline.beats.count - 1).accessibilityLabel(Text("merchant.storyTimeline.moveLater \(index + 1)"))
                                     .accessibilityIdentifier("merchant.storyTimeline.down.\(beat.id)")
                                 Button(role: .destructive) { edit { $0.remove(beat.id) } } label: {
-                                    Label("merchant.storyTimeline.remove", systemImage: "minus.circle")
+                                    Label("merchant.storyTimeline.remove", systemImage: "minus.circle").foregroundStyle(CYDS.Tone.danger)
                                 }.disabled(timeline.beats.count <= 1).accessibilityLabel(Text("merchant.storyTimeline.removeMoment \(index + 1)"))
                                     .accessibilityIdentifier("merchant.storyTimeline.remove.\(beat.id)")
-                            }.buttonStyle(.borderless)
+                            }.buttonStyle(.plain)
                         }
                     }
                     Button("merchant.storyTimeline.add", systemImage: "plus") { edit { $0.add() } }

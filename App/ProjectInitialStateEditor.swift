@@ -301,7 +301,7 @@ private struct ProjectInitialStateCarrySection: View {
                         Button { remove(row.key) } label: {
                             Image(systemName: "xmark.circle.fill").imageScale(.large).foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel(Text("projectInitialState.removeCarry \(row.label)", tableName: "ProjectInitialState"))
                         .accessibilityIdentifier("projectInitialState.carry.remove." + row.key)

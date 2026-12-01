@@ -56,7 +56,8 @@ class MerchantTemplateFieldReviewChecks(unittest.TestCase):
 
     def test_independent_form_buttons_have_real_tap_regression(self):
         panel = read('App/MerchantTemplateSuggestionReviewPanel.swift')
-        self.assertEqual(panel.count('.buttonStyle(.borderless)'), 3)
+        # G11-editor: the three independent row actions are design-system text buttons (was `.borderless`).
+        self.assertEqual(panel.count('.buttonStyle(.cy(.text, .s, fullWidth: false))'), 3)
         self.assertIn('let action = review.action(for: suggestion)', panel)
         ui = read('Tests/AppUITests/MerchantTemplateAssistFlowTests.swift')
         for token in ['fieldAction("accept", "title", in: app)', 'fieldAction("undo", "title", in: app)',

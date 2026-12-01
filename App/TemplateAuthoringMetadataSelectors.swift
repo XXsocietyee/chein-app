@@ -141,7 +141,7 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
                         .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }
                 // Three independent controls share this Form row.
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("templateMetadata.open." + field.rawValue)
             }
             NavigationLink { TemplateLocalCategoryRemovalView(model: model).categoryNames(categoryNames) } label: {
@@ -320,7 +320,7 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
                 } label: { Text("templateAuthor.field.usageLocation") }
                     .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .disabled(!model.canEdit || model.busy || model.coordinator.review != nil)
             .accessibilityIdentifier("templateVenue.open")
         }

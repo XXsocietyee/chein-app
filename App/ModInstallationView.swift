@@ -414,7 +414,7 @@ import SwiftUI
                 .cyText(.bodyMedium)
                 .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cy(.destructive, .m, fullWidth: false))
         .accessibilityLabel(installationText("cancelRequest"))
     }
 

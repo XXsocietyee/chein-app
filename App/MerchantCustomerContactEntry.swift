@@ -32,7 +32,7 @@ extension EnvironmentValues {
                         }
                         .frame(minHeight: CYSpacing.minTouchTarget)
                     }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("merchant.contactFlow." + purpose.rawValue + "." + record.id)
                 }
             }

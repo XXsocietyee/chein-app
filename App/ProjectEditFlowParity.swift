@@ -63,12 +63,11 @@ struct ProjectEditNotLoadedState: View {
             Label("fixr3.projectEdit.notLoaded", systemImage: "doc.badge.clock")
         } description: {
             Text("projectEdit.notLoaded.detail")
-        } actions: {
+        } actions: { CYStateActions {
             Button(action: reload) { Text("projectEdit.reload") }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .m, fullWidth: false))
                 .accessibilityIdentifier("projectEdit.reload")
-        }
+        } }
         .accessibilityIdentifier("projectEdit.notLoaded")
     }
 }

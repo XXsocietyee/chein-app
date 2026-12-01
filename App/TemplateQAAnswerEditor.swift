@@ -92,7 +92,7 @@ import Combine
                             }
                             Spacer()
                         }.frame(minHeight: 44).contentShape(Rectangle())
-                    }.buttonStyle(.borderless)
+                    }.buttonStyle(.plain)
                         .accessibilityIdentifier("creator.qa.answers.option.\(option.id)")
                         .accessibilityValue(Text(LocalizedStringKey(option.correct ? "templateQAAnswers.selected" : "templateQAAnswers.notSelected")))
                         .accessibilityAddTraits(option.correct ? [.isSelected] : [])

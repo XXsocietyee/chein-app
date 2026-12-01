@@ -140,7 +140,7 @@ struct ProjectEditCastMemberEditor: View {
                         Label(member.avatarURL == nil ? LocalizedStringKey("castMember.avatar.upload") : LocalizedStringKey("castMember.avatar.change"),
                               systemImage: "camera")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .disabled(uploadingAvatar)
                     .accessibilityIdentifier("projectEdit.castMember.avatar")
                     if uploadingAvatar {
@@ -261,7 +261,7 @@ struct ProjectEditCastMemberEditor: View {
                 } label: {
                     Label("fixr8.cast.preview", systemImage: "play.fill")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
             }
             if voiceUpload != nil {
                 recordRow

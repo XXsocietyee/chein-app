@@ -35,7 +35,7 @@ import SwiftUI
                             Button("merchantVoice.play") { model.coordinator.play(index) }
                                 .disabled(!model.coordinator.ready || model.coordinator.recording != nil || model.coordinator.clips[index] == nil)
                                 .accessibilityIdentifier("merchantVoice.play.\(index)")
-                        }.buttonStyle(.bordered)
+                        }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     }.accessibilityElement(children: .contain)
                 }
             }

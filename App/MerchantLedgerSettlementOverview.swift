@@ -446,7 +446,7 @@ enum MerchantBatchMissingRecord {
                         Button { dismiss() } label: {
                             Text("merchant.gate.batch.backToList").frame(minHeight: CYSpacing.minTouchTarget)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("merchant.ledgerSettlement.batch.missing.back")
                     }
                     .accessibilityIdentifier("merchant.ledgerSettlement.batch.missing")

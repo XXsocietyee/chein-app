@@ -30,13 +30,13 @@ struct MerchantInactiveApplyState: View {
         } actions: {
             if let openApplication {
                 Button(action: openApplication) { Text(actionTitle).frame(minHeight: CYSpacing.minTouchTarget) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".action")
             } else {
                 NavigationLink {
                     MPReviewedPageScreen(page: "pages/merchant/apply/index", query: [:])
                 } label: { Text(actionTitle).frame(minHeight: CYSpacing.minTouchTarget) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".action")
             }
         }
@@ -68,13 +68,13 @@ struct MerchantInactiveApplyAction: View {
             if inactive {
                 if let openApplication {
                     Button(action: openApplication) { Text("merchant.gate.apply").frame(minHeight: CYSpacing.minTouchTarget) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .accessibilityIdentifier(identifier)
                 } else {
                     NavigationLink {
                         MPReviewedPageScreen(page: "pages/merchant/apply/index", query: [:])
                     } label: { Text("merchant.gate.apply").frame(minHeight: CYSpacing.minTouchTarget) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .accessibilityIdentifier(identifier)
                 }
             }
@@ -101,7 +101,7 @@ struct MerchantPosterImageShareButton: View {
                 ShareLink(item: url) { label }
             }
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.cy(.primary, .m, fullWidth: false))
         .accessibilityIdentifier("cityNodeHub.poster.save")
         .task(id: url) {
             image = nil

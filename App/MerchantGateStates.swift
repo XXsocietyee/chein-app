@@ -43,7 +43,7 @@ struct MerchantDeniedState: View {
                 } label: {
                     Text("merchant.gate.apply").frame(minHeight: CYSpacing.minTouchTarget)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary, .m, fullWidth: false))
                 .accessibilityIdentifier(identifier + ".apply")
             } else if hasIdentity != nil || actions == nil {
                 Button {
@@ -51,7 +51,7 @@ struct MerchantDeniedState: View {
                 } label: {
                     Text("merchant.gate.back").frame(minHeight: CYSpacing.minTouchTarget)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .accessibilityIdentifier(identifier + ".back")
             }
         }
@@ -78,7 +78,7 @@ struct MerchantSignInState: View {
             } label: {
                 Text("auth.signIn").frame(minHeight: CYSpacing.minTouchTarget)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.cy(.primary, .m, fullWidth: false))
             .accessibilityIdentifier(identifier + ".action")
         }
         .accessibilityIdentifier(identifier)
@@ -102,7 +102,7 @@ struct MerchantLoadFailedState: View {
             Button(action: retry) {
                 Text("merchant.gate.reload").frame(minHeight: CYSpacing.minTouchTarget)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
             .accessibilityIdentifier(identifier + ".retry")
         }
         .accessibilityIdentifier(identifier)
@@ -121,7 +121,7 @@ struct MerchantMissingParamState: View {
             Button { dismiss() } label: {
                 Text("merchant.gate.backToPrevious").frame(minHeight: CYSpacing.minTouchTarget)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
             .accessibilityIdentifier("merchant.gate.missingParam.back")
         }
         .accessibilityIdentifier("merchant.gate.missingParam")

@@ -379,11 +379,11 @@ private struct TemplateOwnShelfReadCopy: View {
         if let action, let perform {
             if prominent {
                 Button(action: perform) { Text(action) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier(identifier ?? "templateOwnShelf.read.action")
             } else {
                 Button(action: perform) { Text(action) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier(identifier ?? "templateOwnShelf.read.action")
             }
         }
@@ -401,7 +401,7 @@ private struct TemplateOwnShelfEmptyState: View {
         } actions: { CYStateActions {
             if let destination {
                 NavigationLink { destination } label: { Text("templateOwnShelf.read.create") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("templateOwnShelf.read.create")
             }
         } }

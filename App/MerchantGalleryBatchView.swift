@@ -50,7 +50,7 @@ import UIKit
             if batch.blocked { Text("image.galleryBatch.blocked").accessibilityIdentifier("image.galleryBatch.blocked") }
             if batch.failed { Text("image.retained.failed") }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .task(id: autoStepKey) { await runAutoStep() }
         .onDisappear { batch.cancel() }
         .onChange(of: batch.current) { _, value in if batch.active && !value { batch.cancel() } }

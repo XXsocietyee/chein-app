@@ -297,7 +297,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
             }
         } actions: {
             Button { model.loadAll() } label: { Text(verbatim: mcc("merchantCoopCenter.refresh", locale)) }
-                .buttonStyle(.borderedProminent).frame(minHeight: CYSpacing.minTouchTarget)
+                .buttonStyle(.cy(.primary, .m, fullWidth: false)).frame(minHeight: CYSpacing.minTouchTarget)
                 .accessibilityIdentifier("merchantCoopCenter.refresh")
         }
         .frame(maxWidth: .infinity)
@@ -328,7 +328,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
                     Text(message ?? fallback)
                 } actions: {
                     Button(action: retry) { Text(verbatim: mcc("merchantCoopCenter.retry", locale)) }
-                        .buttonStyle(.bordered).frame(minHeight: CYSpacing.minTouchTarget)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: CYSpacing.minTouchTarget)
                         .accessibilityIdentifier("merchantCoopCenter.retry")
                 }
             }

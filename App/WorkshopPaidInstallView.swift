@@ -141,7 +141,7 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                                 }
                                 if !receipt.state.terminal {
                                     Button { controller.reviewRecovery(receipt, appearance: displayed) } label: { installText("reviewSameRequest") }
-                                        .buttonStyle(.bordered) // several controls share this row
+                                        .buttonStyle(.cy(.secondary, .m, fullWidth: false)) // several controls share this row
                                         .disabled(controller.pending != nil && controller.pending?.id != receipt.id)
                                 }
                             }

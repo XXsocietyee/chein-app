@@ -129,7 +129,7 @@ import MapKit
                     Text(openSignIn != nil || rootTabSwitch.isAvailable ? LocalizedStringKey("auth.signIn") : LocalizedStringKey("action.back"))
                         .frame(minHeight: CYSpacing.minTouchTarget)
                 }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("cityNodeCreate.login.action")
             }
         } else if c.issue == "merchant.content.denied" {
@@ -147,7 +147,7 @@ import MapKit
         } actions: {
             if retry {
                 Button { Task { await model.load(); seedIfNeeded() } } label: { MerchantCityNodeCopy.text("merchantCityNode.action.retry") }
-                    .buttonStyle(.bordered).frame(minHeight: CYSpacing.minTouchTarget).accessibilityIdentifier("cityNodeCreate.retry")
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: CYSpacing.minTouchTarget).accessibilityIdentifier("cityNodeCreate.retry")
             } else if identifier == "cityNodeCreate.noPermission" {
                 // MC8-25-2: MP 申请入驻 when the merchant identity is not active yet.
                 MerchantInactiveApplyAction(identifier: "cityNodeCreate.apply")
@@ -249,7 +249,7 @@ import MapKit
             }
             Button { openTemplate() } label: {
                 MerchantCityNodeCopy.text(templateID > 0 ? "merchantCityNode.create.reconfigure" : "merchantCityNode.create.configure")
-            }.buttonStyle(.bordered)
+            }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .disabled(!handoff.active || handoffFactory == nil || !templateBinding.canOpen() || handoff.busy || handoff.opening != nil)
                 .accessibilityIdentifier("cityNodeCreate.template.configure")
             // KG-11: a configure button that can never open says why, instead of staying silently grey.
@@ -315,18 +315,18 @@ import MapKit
                         .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityNodeCreate.address.hint")
                     addressButtonsLayout {
                         Button { confirmProfileAddress() } label: { MerchantCityNodeCopy.text("merchantCityNode.create.confirmAddress") }
-                            .buttonStyle(.borderedProminent).disabled(submitting || submittedID != nil).accessibilityIdentifier("cityNodeCreate.address.confirm")
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(submitting || submittedID != nil).accessibilityIdentifier("cityNodeCreate.address.confirm")
                         Button(action: choose) { MerchantCityNodeCopy.text("merchantCityNode.create.repick") }
-                            .buttonStyle(.bordered).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.repick")
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false)).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.repick")
                     }
                 } else {
                     Button(action: choose) { MerchantCityNodeCopy.text("merchantCityNode.create.repickAddress") }
-                        .buttonStyle(.bordered).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.repickAddress")
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false)).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.repickAddress")
                 }
             } else {
                 MerchantCityNodeCopy.text("merchantCityNode.create.noCoordinate").cyText(.bodyCompact).foregroundStyle(.secondary)
                 Button(action: choose) { MerchantCityNodeCopy.text("merchantCityNode.create.markOnMap") }
-                    .buttonStyle(.bordered).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.mark")
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false)).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.mark")
             }
             // KG-11: map search is unavailable; what was entered stays.
             if !canChoose {
@@ -345,7 +345,7 @@ import MapKit
                     if submitting { ProgressView() }
                     MerchantCityNodeCopy.text(submittedID != nil ? "merchantCityNode.create.reread" : "merchantCityNode.create.submit")
                 }.cyText(.cardTitle).frame(maxWidth: .infinity).padding(.vertical, 6)
-            }.buttonStyle(.borderedProminent).disabled(!ready && submittedID == nil)
+            }.buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(!ready && submittedID == nil)
                 .accessibilityIdentifier("cityNodeCreate.submit")
         }
     }

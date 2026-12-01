@@ -86,7 +86,7 @@ import SwiftUI
                         Button(role: .destructive) {
                             guard let captured else { return }; controller.open(slot: photo.id, captured: captured)
                         } label: { Text("projectNodePhotos.remove", tableName: "ProjectNodePhotoRemoval") }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.cy(.destructive, .s, fullWidth: false))
                         .disabled(captured == nil || original != nil).accessibilityIdentifier("projectNodePhotos.remove." + String(photo.id))
                     }
                 }

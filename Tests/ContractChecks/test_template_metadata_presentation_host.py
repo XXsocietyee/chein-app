@@ -11,7 +11,7 @@ class MetadataPresentationHostChecks(unittest.TestCase):
         host = source.split('@MainActor struct TemplateAuthoringMetadataFields: View {')[1].split('@MainActor private struct TemplateAuthoringMetadataSelector')[0]
         self.assertIn('VStack(spacing: 12) {\n            ForEach(TemplateMetadataField.allCases)', host)
         self.assertEqual(host.count('.cySheet(item: $presented)'), 1)
-        self.assertIn('.buttonStyle(.borderless)', host)
+        self.assertIn('.buttonStyle(.plain)', host)  # G11-editor: `.borderless` -> `.plain` (own tap target in the row, no system style)
         self.assertIn('.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())', host)
         self.assertIn('Button { presented = field }', host)
         self.assertIn('field: field, onCategories: rememberCategories)', host)  # sheet also hands its category read back so the row can show names

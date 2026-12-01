@@ -180,10 +180,10 @@ enum MerchantGameNodeCopy {
             if let message = c.writeMessage { MerchantGameNodeCopy.text(message).cyText(.bodyCompact) }
             HStack {
                 Button { Task { await c.confirmUnknownWrite() } } label: { MerchantGameNodeCopy.text("merchantGameNode.unknown.confirm") }
-                    .buttonStyle(.bordered).accessibilityIdentifier("gameNode.unknown.confirm")
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false)).accessibilityIdentifier("gameNode.unknown.confirm")
                 if c.canRetryUnknownWrite {
                     Button { Task { await c.retryUnknownWrite() } } label: { MerchantGameNodeCopy.text("merchantGameNode.unknown.retry") }
-                        .buttonStyle(.bordered).accessibilityIdentifier("gameNode.unknown.retry")
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false)).accessibilityIdentifier("gameNode.unknown.retry")
                 }
             }
         }
@@ -204,7 +204,7 @@ enum MerchantGameNodeCopy {
         } actions: {
             if retry {
                 Button { Task { await c.load() } } label: { MerchantGameNodeCopy.text("merchantGameNode.retry") }
-                    .buttonStyle(.bordered).frame(minHeight: CYSpacing.minTouchTarget).accessibilityIdentifier("gameNode.retry")
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: CYSpacing.minTouchTarget).accessibilityIdentifier("gameNode.retry")
             }
         }
         .frame(maxWidth: .infinity, minHeight: 280)
@@ -334,11 +334,11 @@ enum MerchantGameNodeCopy {
             adaptiveRow().callAsFunction {
                 if station.canDecline {
                     Button { c.openDecline() } label: { MerchantGameNodeCopy.text("merchantGameNode.invite.decline").frame(maxWidth: .infinity) }
-                        .buttonStyle(.bordered).disabled(writeBlocked).accessibilityIdentifier("gameNode.decline")
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false)).disabled(writeBlocked).accessibilityIdentifier("gameNode.decline")
                 }
                 if station.canAccept {
                     Button { c.prepareAccept() } label: { MerchantGameNodeCopy.text("merchantGameNode.invite.accept").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent).disabled(writeBlocked).accessibilityIdentifier("gameNode.accept")
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(writeBlocked).accessibilityIdentifier("gameNode.accept")
                 }
             }
         }
@@ -382,7 +382,7 @@ enum MerchantGameNodeCopy {
             // is tapped, so the merged always-on list of the same issues is not repeated here.
             Button { readyAttempted = true; Task { await c.submitReady() } } label: {
                 HStack { if c.writeState == .submitting { ProgressView() }; MerchantGameNodeCopy.text("merchantGameNode.ready.submit") }.frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).disabled(writeBlocked).accessibilityIdentifier("gameNode.ready.submit")
+            }.buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(writeBlocked).accessibilityIdentifier("gameNode.ready.submit")
         }
     }
     /// One inline field error under its field (MP `cy-inline-error kind="field"`), from `readyFieldIssues`.
@@ -409,7 +409,7 @@ enum MerchantGameNodeCopy {
             MerchantGameNodeCopy.text("merchantGameNode.pauseInfo.refund").cyText(.bodyCompact).foregroundStyle(.secondary)
             if station.canResume && c.permitsWrites {
                 Button { c.prepareResume() } label: { MerchantGameNodeCopy.text("merchantGameNode.pauseInfo.resume").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).disabled(writeBlocked).accessibilityIdentifier("gameNode.resume")
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(writeBlocked).accessibilityIdentifier("gameNode.resume")
             }
         }
     }
@@ -439,7 +439,7 @@ enum MerchantGameNodeCopy {
                     .monospacedDigit()
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).disabled(writeBlocked).accessibilityIdentifier("gameNode.verify.scan")
+                .buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(writeBlocked).accessibilityIdentifier("gameNode.verify.scan")
             }
             if station.playable || (station.canVerify && c.permitsWrites) {
                 adaptiveRow(spacing: CYSpacing.sm).callAsFunction {
@@ -574,7 +574,7 @@ struct MerchantGameNodeCivilDateField: View {
                         MerchantGameNodeCopy.text(reason.labelKey)
                     }.frame(maxWidth: .infinity)
                 }
-                    .buttonStyle(.bordered).tint(selected == reason.code ? .accentColor : .secondary)
+                    .buttonStyle(.cy(selected == reason.code ? .primary : .secondary, .m))
                     .accessibilityAddTraits(selected == reason.code ? .isSelected : [])
                     .accessibilityIdentifier("gameNode.reason." + reason.code)
             }
@@ -590,7 +590,7 @@ struct MerchantGameNodeCivilDateField: View {
             MerchantGameNodeChoices(reasons: MerchantGameNodeReason.decline, selected: c.declineDraft.reason?.code) { c.declineDraft.reason = $0 }
             Button(role: .destructive) { Task { await c.submitDecline() } } label: {
                 HStack { if c.writeState == .submitting { ProgressView() }; MerchantGameNodeCopy.text("merchantGameNode.decline.submit") }.frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).disabled(c.writeState != .idle).accessibilityIdentifier("gameNode.decline.submit")
+            }.buttonStyle(.cy(.destructive, .m, fullWidth: false)).disabled(c.writeState != .idle).accessibilityIdentifier("gameNode.decline.submit")
         }
     }
 }
@@ -626,7 +626,7 @@ struct MerchantGameNodeCivilDateField: View {
             }
             Button(role: .destructive) { Task { await c.submitPause() } } label: {
                 HStack { if c.writeState == .submitting { ProgressView() }; MerchantGameNodeCopy.text("merchantGameNode.pause.submit") }.frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).disabled(!c.pauseDraft.canSubmit || c.writeState != .idle).accessibilityIdentifier("gameNode.pause.submit")
+            }.buttonStyle(.cy(.destructive, .m, fullWidth: false)).disabled(!c.pauseDraft.canSubmit || c.writeState != .idle).accessibilityIdentifier("gameNode.pause.submit")
         }
     }
 }
@@ -651,7 +651,7 @@ struct MerchantGameNodeCivilDateField: View {
             }
             Button { Task { await c.submitVerify() } } label: {
                 HStack { if c.writeState == .submitting { ProgressView() }; MerchantGameNodeCopy.text("merchantGameNode.verify.submit") }.frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).disabled(c.writeState != .idle).accessibilityIdentifier("gameNode.verify.submit")
+            }.buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(c.writeState != .idle).accessibilityIdentifier("gameNode.verify.submit")
         }
     }
 }
@@ -766,7 +766,7 @@ struct MerchantGameNodeCivilDateField: View {
                 MerchantGameNodeCopy.text(c.checkinError ?? .key("merchantGameNode.checkin.error")).foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("gameNode.checkin.error")
                 Button { Task { await c.issueCheckin() } } label: { MerchantGameNodeCopy.text("merchantGameNode.retry") }
-                    .buttonStyle(.bordered).accessibilityIdentifier("gameNode.checkin.retry")
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false)).accessibilityIdentifier("gameNode.checkin.retry")
             }
             Spacer()
         }

@@ -124,7 +124,7 @@ import SwiftUI
             if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.xs) }
             if hasAudio && !unsupported {
                 Button(role: .destructive) { clear() } label: { Text("mpPublish.themeAudio.remove") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.destructive, .m, fullWidth: false))
                     .disabled(!model.fullEdit || uploads.presentation != nil)
                     .accessibilityLabel(Text("mpPublish.themeAudio.removeLabel"))
                     .accessibilityIdentifier("projectThemeAudio.remove")
@@ -133,7 +133,7 @@ import SwiftUI
                 Button { if let opening { uploads.open(opening) } } label: {
                     Label(hasAudio ? LocalizedStringKey("mpPublish.themeAudio.replace") : LocalizedStringKey("mpPublish.themeAudio.upload"), systemImage: "plus")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .accessibilityLabel(Text("mpPublish.themeAudio.uploadLabel"))
                 .accessibilityIdentifier("projectThemeAudio.upload")
             }
@@ -182,7 +182,7 @@ import SwiftUI
                     Section {
                         Text("projectStoryAudio.unstored")
                         Button { model.persistReceipt() } label: { Text("projectStoryAudio.saveReceipt") }
-                            .buttonStyle(.bordered).disabled(!flow.canPersistReceipt)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false)).disabled(!flow.canPersistReceipt)
                     }
                 }
                 if let receipt = flow.receipt { receiptSection(flow, receipt) }
@@ -205,7 +205,7 @@ import SwiftUI
                     .font(.footnote).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle)
             }
             Button { Task { await model.choose() } } label: { Text("projectStoryAudio.choose") }
-                .buttonStyle(.bordered).controlSize(.large)
+                .buttonStyle(.cy(.secondary, .l))
                 .disabled(!flow.canPick).accessibilityIdentifier("projectThemeAudio.choose")
             if model.selectionFailed { Text("projectStoryAudio.selectionFailed").font(.footnote).foregroundStyle(.secondary) }
         } footer: {
@@ -218,10 +218,10 @@ import SwiftUI
             LabeledContent("projectStoryAudio.bytes",
                            value: Int64(review.audio.bytes.count).formatted(.byteCount(style: .file)))
             Button { model.upload(review) } label: { Text("projectStoryAudio.upload") }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary, .l))
                 .disabled(!flow.canUpload(review)).accessibilityIdentifier("projectThemeAudio.uploadFile")
             Button(role: .cancel) { model.cancel(review) } label: { Text("projectStoryAudio.cancelLocal") }
-                .buttonStyle(.borderless).disabled(flow.busy)
+                .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(flow.busy)
         }
     }
     private func receiptSection(_ flow: ProjectStoryAudioFlow, _ receipt: ProjectStoryUploadedAudio) -> some View {
@@ -229,7 +229,7 @@ import SwiftUI
             Text(verbatim: receipt.filename)
             if !flow.referenceFitsTarget { Text("mpPublish.themeAudio.tooLong").font(.footnote).foregroundStyle(.secondary) }
             Button { model.apply() } label: { Text("mpPublish.themeAudio.apply") }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary, .l))
                 .disabled(!flow.canApply).accessibilityIdentifier("projectThemeAudio.apply")
         }
     }
@@ -242,7 +242,7 @@ import SwiftUI
                 Text("projectStoryAudio.unauthorized")
                 if rootSignIn.isAvailable {
                     Button { signInFromSheet() } label: { Text("mp.common.signIn") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .accessibilityIdentifier("projectThemeAudio.signIn")
                 }
             }

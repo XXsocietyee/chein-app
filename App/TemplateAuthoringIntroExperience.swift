@@ -162,7 +162,7 @@ import Combine
             .fixedSize(horizontal:false,vertical:true)
             .accessibilityElement(children:.combine).accessibilityAddTraits(.isHeader).accessibilityIdentifier("publishParity.intro.value")
             Button(action:advance) { Text("templateAuthor.begin").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary, .l))
                 .disabled(!controller.canContinue || scenePhase != .active).accessibilityIdentifier("templateAuthor.begin")
         }
         .padding(.vertical,8)

@@ -51,13 +51,11 @@ struct EditorResultContent: View {
             }
             VStack(spacing: CYSpacing.sm) {
                 Button(action: primary) { primaryTitle.frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l))
                     .modifier(EditorOptionalIdentifier(identifier: primaryID))
                 if let secondaryTitle, let secondary {
                     Button(action: secondary) { secondaryTitle.frame(maxWidth: .infinity) }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.secondary, .l))
                         .modifier(EditorOptionalIdentifier(identifier: secondaryID))
                 }
             }
@@ -133,7 +131,7 @@ struct EditorStateView: View {
                 } actions: { CYStateActions {
                     if let action {
                         Button(action: action) { actionTitle ?? defaultAction }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     }
                 } }
                 .frame(maxWidth: .infinity)
@@ -273,12 +271,11 @@ struct EditorGameplayPickerGrid: View {
         let isOn = shownCategory == value
         Group {
             if isOn {
-                Button { category = value } label: { Text(verbatim: value) }.buttonStyle(.borderedProminent)
+                Button { category = value } label: { Text(verbatim: value) }.buttonStyle(.cy(.primary, .s, fullWidth: false))
             } else {
-                Button { category = value } label: { Text(verbatim: value) }.buttonStyle(.bordered)
+                Button { category = value } label: { Text(verbatim: value) }.buttonStyle(.cy(.secondary, .s, fullWidth: false))
             }
         }
-        .buttonBorderShape(.capsule)
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
         .sensoryFeedback(.selection, trigger: isOn, condition: CYHapticTransition.isOn)
     }
@@ -338,7 +335,7 @@ struct EditorGameplayPickerGrid: View {
             Spacer(minLength: CYSpacing.sm)
             if let picked, let onPreview {
                 Button { onPreview(picked) } label: { EditorKitText.text("editorKit.gameplay.tryPreview") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("editorKit.gameplay.tryPreview")
             }
         }

@@ -373,11 +373,10 @@ extension EnvironmentValues {
                     ContentUnavailableView {
                         Label("templateAuthor.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
                             .accessibilityIdentifier("templateAuthor.signIn")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button { showsSignIn = true } label: { Text("action.goSignIn") }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
-                    }
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    } }
                 }
             }
             restoreSection
@@ -493,7 +492,7 @@ extension EnvironmentValues {
                             // C-T6b: merchant scope reads 保存并绑定 / 保存玩法 (template-intro/index.js:296).
                             Text(publishLabelKey)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .disabled(!model.canEdit || model.draft.validationMethod.isLocalConfigurationOnly)
                         .accessibilityIdentifier("templateAuthor.reviewPublish")
                     }
@@ -1051,7 +1050,7 @@ enum TemplateBasicClearField {
                 Label { Text(verbatim: controller.field.label(locale)) } icon: { Image(systemName: "xmark.circle") }
             }
         }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: controller.field.label(locale)))
             .opacity(iconOnly && !controller.canClear ? 0 : 1)
             .accessibilityHidden(iconOnly && !controller.canClear)
