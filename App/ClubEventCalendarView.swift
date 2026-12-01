@@ -220,7 +220,7 @@ import SwiftUI
                                 Text(cell.day.day, format: .number)
                                     .font(selected ? Font.body.weight(.semibold) : Font.body)
                                     .monospacedDigit()
-                                    .foregroundStyle(selected ? Color.white : (cell.inMonth ? Color.primary : Color.secondary))
+                                    .foregroundStyle(selected ? CYColor.textOnAccent : (cell.inMonth ? Color.primary : Color.secondary))
                                     .frame(minWidth: daySide, minHeight: daySide)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .background(selected ? CYColor.brand : Color.clear, in: Circle())

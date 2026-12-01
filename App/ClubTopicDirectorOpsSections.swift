@@ -68,8 +68,9 @@ import SwiftUI
             }
             control = data
         }
-        .sheet(item: $editing) { selection in
+        .cySheet(item: $editing) { selection in
             sheet(selection)
+                .presentationDragIndicator(.visible)
         }
         .confirmationDialog("parityB.shared.offlineStart", isPresented: $confirmingAnchor, titleVisibility: .visible) {
             Button("parityB.shared.offlineConfirm") { Task { await startOfflineRecord() } }

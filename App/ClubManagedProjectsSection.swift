@@ -214,7 +214,7 @@ struct ClubManagedProjectPermissions: Equatable {
                 }
                 Button("club.projects.tools") { openTools(project.id) }
                     .accessibilityIdentifier("club.projects.tools.\(project.id)")
-                if busyTopicID == project.id { ProgressView() }
+                if busyTopicID == project.id { ProgressView().accessibilityLabel(Text("club.action.working")) }
             }
             .buttonStyle(.bordered)
             .controlSize(.small)

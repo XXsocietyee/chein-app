@@ -191,6 +191,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         }
         .onDisappear { locality.leaveScreen() }
         .onChange(of: discoveryScope) { _, _ in inlineJoin = [:] }
+        // Inline Join landed (joined, or applied and waiting): one success haptic, like the detail's action panel.
+        .cyHaptic(.success, trigger: inlineJoinSettledCount, where: CYHapticTransition.increased)
+    }
+    private var inlineJoinSettledCount: Int {
+        inlineJoin.values.filter { $0 == .joined || $0 == .pending }.count
     }
     private var playerEmpty: some View {
         let keys = ClubTabPresentation.emptyKeys(merchant: false)

@@ -334,6 +334,7 @@ extension EnvironmentValues {
         .privacySensitive()
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { flow.close(); dismiss() } } }
         .task { await flow.load() }
+        .refreshable { if !flow.loading, shownSettlement == nil { await flow.load() } }
         .onDisappear { if shownSettlement == nil { flow.close() } }
         .cySheet(item: $shownSettlement, onDismiss: {
             if let route = flow.settlement { Task { await flow.returned(route) } }

@@ -163,6 +163,7 @@ struct ClubMembersView<Reader: ClubReading & ObservableObject>: View {
                     }
                 }
                 .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
             }
         }
         .navigationDestination(item: $destination) { target in

@@ -50,7 +50,7 @@ import SwiftUI
                     .foregroundStyle(CYColor.successText)
                     .accessibilityIdentifier("club.admission.original.applied")
                 }
-                if working { ProgressView() }
+                if working { ProgressView().accessibilityLabel(Text("club.action.working")) }
             }
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.vertical, showsChrome(state) ? CYSpacing.md : CGFloat(0))

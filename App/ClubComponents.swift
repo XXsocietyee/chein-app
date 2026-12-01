@@ -342,7 +342,7 @@ struct E3VoiceCard: View {
     var body: some View {
         HStack(spacing: CYSpacing.md) {
             Image(systemName: "play.fill").font(.subheadline).foregroundStyle(isOwn ? CYChat.sent : CYColor.textInverse)
-                .frame(width: 36, height: 36).background(isOwn ? Color.white : CYColor.textPrimary, in: Circle())
+                .frame(width: 36, height: 36).background(isOwn ? CYChat.onSent : CYColor.textPrimary, in: Circle())
             HStack(spacing: 3) {
                 ForEach(Array(heights.enumerated()), id: \.offset) { i, h in
                     Capsule().frame(width: 3, height: h).opacity(i < (played ? 16 : 6) ? 1 : 0.4)
@@ -368,7 +368,7 @@ struct E3FileCard: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
         layout {
             Image(systemName: kind).font(.title3).foregroundStyle(isOwn ? CYChat.sent : CYColor.textInverse)
-                .frame(width: 44, height: 44).background(isOwn ? Color.white : CYColor.textPrimary, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                .frame(width: 44, height: 44).background(isOwn ? CYChat.onSent : CYColor.textPrimary, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name).cyText(.bodyMedium).fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: size).cyText(.meta).opacity(0.72)

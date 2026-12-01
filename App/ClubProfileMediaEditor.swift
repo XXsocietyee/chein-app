@@ -79,7 +79,7 @@ import UIKit
                     Button(String(localized: LocalizedStringResource("media.camera", table: "ClubProfileMedia", locale: locale))) { Task { await openCamera(scope: scope, service: service) } }
                         .disabled(!canSelect || !service.permitsCamera(scope) || !UIImagePickerController.isSourceTypeAvailable(.camera))
                 }
-                if loading || flow.state == .uploading { ProgressView() }
+                if loading || flow.state == .uploading { ProgressView().accessibilityLabel(Text("club.action.working")) }
                 if flow.state == .unknown { Text(String(localized: LocalizedStringResource("media.unknown", table: "ClubProfileMedia", locale: locale))) }
                 if flow.state == .revoked { Text(String(localized: LocalizedStringResource("media.revoked", table: "ClubProfileMedia", locale: locale))) }
                 if flow.state == .notSent { Text(String(localized: LocalizedStringResource("media.notSent", table: "ClubProfileMedia", locale: locale))) }
