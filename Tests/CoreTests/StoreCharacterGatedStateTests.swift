@@ -47,7 +47,7 @@ import XCTest
     }
 
     func testPhotoReferenceStaysUnavailableWhenSavesAreOff() async {
-        let owner = StoreCharacterCoordinator(reader: GatedCharacterReader(), syntheticPhoto: "https://fixture.example/npc.png")
+        let owner = StoreCharacterCoordinator(reader: GatedCharacterReader(), syntheticPhoto: "media-asset:9001")
         await owner.load()
         let before = owner.selection
         owner.choosePhoto()
@@ -59,11 +59,11 @@ import XCTest
     func testPhotoReferenceSelectsOnlyWhenSavesAreOn() async {
         var gates = MerchantCityNPCParityGates()
         gates.storeCharacterSaves = true
-        let owner = StoreCharacterCoordinator(reader: GatedCharacterReader(), writer: RM01UnusedCharacterWriter(), gates: gates, syntheticPhoto: "https://fixture.example/npc.png")
+        let owner = StoreCharacterCoordinator(reader: GatedCharacterReader(), writer: RM01UnusedCharacterWriter(), gates: gates, syntheticPhoto: "media-asset:9001")
         await owner.load()
         owner.choosePhoto()
         XCTAssertNil(owner.notice)
-        XCTAssertEqual(owner.selection, .photo("https://fixture.example/npc.png"))
+        XCTAssertEqual(owner.selection, .photo("media-asset:9001"))
         XCTAssertNil(owner.saveConfirmation)
     }
 
