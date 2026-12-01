@@ -17,6 +17,23 @@
           }
         }
       }
+    },
+    "g8c.stampCamera.close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close viewfinder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭取景框"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -15,6 +15,8 @@ S = {
     # key: (en, zh-Hans); zh-Hans verbatim from the mini-program (cite file:line in a comment)
     # subpackageP3/pages/badge-wall/index/index.wxml:41 (locked tile without a condition)
     'g8c.badgeWall.notLit': ('Not lit yet', '尚未点亮'),
+    # subpackageP3/pages/stamp-camera/index/index.wxml:18 (✕ aria-label)
+    'g8c.stampCamera.close': ('Close viewfinder', '关闭取景框'),
 }
 
 
