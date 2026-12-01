@@ -1,0 +1,7 @@
+LANE G6-craft (Apple Design Award quality). Branch: parity/g6-craft. Doc: docs/parity-g6/craft.md.
+
+SCOPE:
+Visual craft and native feel on the main player screens outside the running lanes' files: home/discover, route and activity detail, ticket wallet, roam, clubs, 我的/passport, settings, search, messages, square. Replace ported WeChat-style widgets with native equivalents (sheets with detents, menus, swipe and context actions, searchable, refreshable, ShareLink); unify spacing, type and radius on DesignSystem tokens; add skeletons, placeholders and retry; fix safe areas, clipping and dark mode; add sensoryFeedback haptics and matchedGeometry/spring continuity where they add meaning, each with a Reduce Motion fallback.
+
+Read docs/parity-g6/ADA-BAR.md on origin/parity/g1-briefs first (`git show origin/parity/g1-briefs:docs/parity-g6/ADA-BAR.md`); it is your quality bar. Base: branch from origin/parity/g1-integration. COMMON RULES as in the G2 lanes (`git show origin/parity/g1-briefs:docs/parity-g2/briefs/api-player.md`, the section after 'COMMON RULES'), except for the base branch. The lanes still running own App/PlayExperienceView*, App/PlayHUD*, App/PlayInPlayTools*, App/PlayKit* and App/Journey*: for issues in those files, record them under 'for owners' with the exact fix instead of editing. Write docs/parity-g6/<lane>.md: screen | issue | bar item | fix | commit. Push every 2-3 fixes. Do not stop until every screen in scope is audited and every issue is fixed or recorded. End with `STATUS: DONE|PARTIAL - ...`. Never merge.
+
