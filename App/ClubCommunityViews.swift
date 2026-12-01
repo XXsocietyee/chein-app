@@ -274,6 +274,14 @@ final class ClubCommunityViewModel: ObservableObject {
             CYHaptics.success.play()
             pendingRecord = coordinator.pendingRecord(for: review.evidence)
             let queued = coordinator.outcome == .moderationQueued
+            // MP wave2 959a0ea7: a confirmed pin / unpin moves only that post; no feed re-read. An in-flight read is
+            // superseded so it cannot put the old order back.
+            if !queued, case .pin(let pinned, _) = review.operation, let postID = targetPost?.id,
+               let patched = snapshot?.applyingPin(postID: postID, pinned: pinned) {
+                generation &+= 1; loading = false; refreshing = false
+                snapshot = patched
+                return true
+            }
             let refreshTicket = generation &+ 1
             await load(refresh)
             guard isCurrent(refreshTicket) else { return false }
