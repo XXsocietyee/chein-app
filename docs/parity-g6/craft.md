@@ -72,7 +72,7 @@ Bar items: 1 native not ported, 2 delight with restraint, 4 visual craft, 5 stat
 | Activity list | two loading indicators when paging | 5 | the second one stays only for the failed-page retry | e5fa66c9a |
 | **Clubs** | | | | |
 | Community feed, deep-link scroll | animated with no Reduce Motion fallback | 2 | jumps under Reduce Motion | 865b8de2e |
-| Director team sheet, members chooser sheet, topic director ops sheet, apply form | no drag indicator / plain `.sheet` | 1 | drag indicator; shared `.cySheet` presenter | 865b8de2e, be848ee9f, 6ef30ffc6 |
+| Director team sheet, members chooser sheet, topic director ops sheet | no drag indicator / plain `.sheet` | 1 | drag indicator; shared `.cySheet` presenter | 865b8de2e, be848ee9f |
 | Lead progress, settlement detail, terminal sessions | remote lists with only a manual refresh row | 1 | `.refreshable` with the same guards | 865b8de2e, be848ee9f |
 | Event calendar, selected day | white number on the brand disc, which is near-white in dark mode: the selected date was invisible | 4 | `CYColor.textOnAccent` | be848ee9f |
 | Chat voice and file cards (own message) | white disc on a near-white bubble in dark mode | 4 | `CYChat.onSent` | be848ee9f |
@@ -192,6 +192,67 @@ No craft defect was found inside `App/PlayExperienceView*`, `App/PlayHUD*`, `App
 
 - None beyond the "owner" rows above. No new surfaces were added.
 
-## Coverage and verification
+## Coverage
 
-In progress: a last full-read pass (remaining roam, club, profile and social files) and the final contract-check comparison are still running. This section and the status line are filled in by the closing commit.
+Read end to end (every view body):
+
+- Home / discover / search / map / nearby: all 48 files, with reduced depth on the logic-only half of
+  `HomeSearchTabParityViews`, the tail of `DiscoveryTemplateDetailView` and five section-view files.
+- Route and activity detail, registration, official events: the 15 main files (`TopicDetailView`, `TopicXcxSections`,
+  `ActivityDetailView`, `RegistrationSheetView`, `OfficialEventDetailView`, browsers, reviews, people, pay section).
+- Roam: 34 files (live session, home tabs, browser, stamps, passport tools, history, item detail, territory, finish
+  report, official tasks, city guide, POI actions, shares, extras).
+- Clubs: 34 player-facing files (detail, community feed, channel chat, enrollment, roster, check-in, action panel,
+  directory, tab home, members, calendar, wizards, welcome sheet, shared components).
+- Ticket wallet, orders, wallet, coupons, invoices: 24 files (ticket pass, wallet list and detail, order list / detail /
+  lifecycle, coupon code and management, invoices, wallet commerce and analysis, ticket team).
+- 我的 / passport / growth / account / settings: 60 files.
+- Messages, square, public profile: 40 files.
+- Player subfolders (`App/MPGap/PlayRoam`, `PlayerContent`, `Member`, `Club`; `App/NativeR2/MapHome`, `Search`,
+  `Explore`, `Social`, `FreeExplore`, `CityOrientation`, `Components`; `App/CityKit`, `App/ClubKit`, `App/AIGuide`,
+  `App/NativeGallery`): all 99 files.
+
+Pattern sweep with every hit read in context, but not read end to end: the remaining files matched by the in-scope
+prefixes, mainly club owner / operations / governance forms (about 95 `Club*` files, including `ClubGovernanceViews`
+and `ClubOperationsViews`), registration and topic host helpers, and small model or composition files. Layout issues
+that leave no grep signature could remain there.
+
+Not audited: `App/PlayExperienceView*`, `App/PlayHUD*`, `App/PlayInPlayTools*`, `App/PlayKit*`, `App/Journey*`
+(owned by running lanes), merchant, project-editor, workshop and template-authoring screens (outside this lane's scope),
+and `App/DesignSystem` / `App/Theme` themselves.
+
+Untouched because their bytes are pinned by a contract check: `SearchMapExplorerView.swift`, `SearchMapFilterSheet.swift`,
+`SocialGuideViews.swift`, `RoamHistoryShareView.swift`, `RoamExperienceComponents.swift`. Their wanted fixes are in
+"Recorded".
+
+## Verification
+
+Run on the final tree. None of this compiles Swift.
+
+| check | result |
+|---|---|
+| `python3 tools/check_scaffold.py` (includes design lint, typography lint, design consistency) | PASS |
+| `python3 tools/check_design_lint.py`, `tools/check_design_consistency.py` | PASS |
+| `python3 tools/check_a11y.py` | PASS |
+| `python3 tools/current_ci.py check` | PASS after `refresh --base 6014efdb9` (ledger committed) |
+| `Tests/ContractChecks` (`python3 -m unittest discover`, 6231 tests) | base commit: 30 failures, 30 errors. Head: same set, except one base failure now passes (`FPM5Pasteboard.test_no_plain_pasteboard_string_assignment_in_app`). Two `test_c07_fulfillment_projections` git-history tests moved from error to failure only because this clone fetched the commits they diff against; they do not depend on this branch's files |
+| standalone `tools/check_*.py` and `Tests/ContractChecks/check_*.py`, exit codes head vs base | CHECKS-RESULT |
+| brace / paren / bracket balance of all 153 changed App files vs base | unchanged |
+
+Caught and fixed by these checks during the lane: an untyped haptic closure (design consistency), a `.cySheet` on
+`ClubActionPanel` that a contract forbids (restored to `.sheet`), and a token edit in the pinned `SocialGuideViews.swift`
+(restored). A repo-wide run of `tools/codemod_cy_sheet.py` by one sub-pass was rolled back in 34 files before commit.
+
+## Owner decisions needed
+
+1. Confirm the visible changes: rounded image covers (search template cover, template shelf heroes, template node
+   gallery, favourites route card, square picker / poster), wallet income amount in `CYColor.successText`, club
+   next-activity date tile fill.
+2. Sheets: run the `.cySheet` codemod on the remaining 50 call sites, and decide the map screens with always-on sheets.
+3. Square workspace, square feed filters, social action review, IM location compose: remove raw IDs and codes.
+4. Re-pin `SearchMapExplorerView`, `SearchMapFilterSheet` and `SocialGuideViews` so their recorded fixes can land.
+5. Thumbnail corner style (square vs continuous rounded) for order, club and ticket QR tiles.
+6. Which haptic, if any, for the order cancel response; remove duplicate refresh controls.
+7. A build on Xcode plus a device pass in light and dark at default and AX sizes: nothing in this lane was compiled.
+
+STATUS-LINE
