@@ -139,3 +139,19 @@ takes no payment, and that digital content is used only by accounts that already
 2. Events with only paid tickets show details but no sign-up in v1. If some should be free for the launch, the backend must publish a ¥0 ticket.
 3. The G1 files have one-condition gates (#47, #48). The edition empty reason (#57) is closed because it borrowed the money label. G1 may want a non-money gate for it.
 4. The circle facts line still names the offer type 购买 (`App/PlayPlayerAndCircleViews.swift:433`, G1 file). It is a plain fact with no action.
+
+## Counts
+
+57 entry points:
+- **hidden: 37.** Not built in Release. 7 of these are replaced by a browse or owned view: free tickets only, 查看场次, read-only withdrawal history, the quiet unavailable state, an unreachable modal, no pay note, and order writes only when sendable.
+- **info-only: 1.** Plus the product facts and price labels kept as information in #18 and #30.
+- **unchanged-owned-use: 8.**
+- **already-off: 6.**
+- **closed-by-switch: 5.**
+
+Checks:
+- `tools/check_scaffold.py`: PASS.
+- `tools/contract_ratchet.py`: the failing set (71 ids) is identical on `origin/parity/g1-integration` and on this branch. That is 0 new failures; the baseline file was already stale on the base branch.
+- No Swift toolchain here. Declarations were read for every type used. XCTest results come from CI.
+
+STATUS: DONE - v1 has no in-app purchase in the China Release composition: payment, payout, withdrawal and virtual goods are off through `ReleaseCommerce.v1NoPurchase`, every purchase/payment/cash-out CTA is hidden, owned content and refunds stay usable, tests and review docs are updated.
