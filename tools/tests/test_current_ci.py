@@ -202,7 +202,7 @@ final class Real: XCTestCase {
         for section in (native,ui):
             self.assertIn('max-parallel: 20',section)
         for section in (native,build,ui):
-            self.assertIn('timeout-minutes: 45',section)
+            self.assertIn('timeout-minutes: 80',section)  # raised 2026-12-01: the parity-merged app no longer builds inside 45 min on hosted macOS
 
     def test_platform_compiles_start_after_bound_ui_build_without_waiting_for_ui_execution(self):
         import copy, os, tempfile, textwrap

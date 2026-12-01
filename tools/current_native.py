@@ -488,9 +488,9 @@ def digest(path):
 import platform
 import tarfile
 
-BUDGET = {'core-build': 1500, 'core-test': 600, 'app-build': 1800, 'app-test': 660,
-          'ui-build': 1200, 'ui-test': 2190, 'boot': 180}
-WORKER_CAP = 2700
+BUDGET = {'core-build': 1500, 'core-test': 600, 'app-build': 2700, 'app-test': 660,
+          'ui-build': 2700, 'ui-test': 2190, 'boot': 180}
+WORKER_CAP = 4500
 RESERVE = 240
 
 
