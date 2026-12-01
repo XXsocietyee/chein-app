@@ -97,7 +97,7 @@ import SwiftUI
                             // MP post-body order: text, then the play card, then the photo strip (index.wxml:56-99).
                             SquarePostContent(post: post, showImages: false, mediaScope: reader.scope, showsCounts: actions?.identity.accountID == nil,
                                               avatarMenuItems: avatarMenuItems(post), onAvatarPick: { pickAvatarItem($0, post: post) },
-                                              onFollow: inlineFollow(post)).accessibilityIdentifier("square.detailPost")
+                                              onFollow: inlineFollow(post), listFacts: false).accessibilityIdentifier("square.detailPost")
                             let cardFacts = SquarePostCardFacts(post)
                             if cardFacts.isCompletionShare {
                                 // MP cy-completion-share-card replaces the play card and the photo strip (index.wxml:57-92).
@@ -603,7 +603,7 @@ import SwiftUI
                         commentAuthor(comment)
                     }
                     Spacer(minLength: 8)
-                    if !comment.createTime.isEmpty { SquareXcxRelativeTime(createTime: comment.createTime, now: Date()).font(.caption).foregroundStyle(.secondary) }
+                    if !comment.createTime.isEmpty { SquareXcxRelativeTime(createTime: comment.createTime, now: Date(), detailFormat: true).font(.caption).foregroundStyle(.secondary) }
                 }
                 if let name = comment.replyName(in: comments.items) {
                     Text("square.replyingTo \(name)").font(.caption).foregroundStyle(.secondary)

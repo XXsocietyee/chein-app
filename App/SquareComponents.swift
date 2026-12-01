@@ -91,6 +91,10 @@ struct SquarePostContent: View {
     var onAvatarPick: ((String) -> Void)? = nil
     /// MP square/detail `.gz` 关注 at the end of the post head (C-S8). Nil hides it; only the detail page passes it.
     var onFollow: (() -> Void)? = nil
+    /// G8 messages-square (MP pages/square/detail/index.wxml:32-99): the detail post head is avatar · name · time only,
+    /// and the post body is text, the play / completion card and the photos. The detail passes false to drop the list
+    /// card's extra fact rows (等级徽章 / 地点 / 俱乐部 / 关联 / 进度 / 已完成) and to use the detail time format.
+    var listFacts = true
     @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 12
     @Environment(\.dynamicTypeSize) private var typeSize
     private static let disclosures: Set<String> = ["SPONSORED", "GIFTED", "MERCHANT_OWNER", "MERCHANT_EMPLOYEE"]
@@ -129,7 +133,7 @@ struct SquarePostContent: View {
                                 .accessibilityLabel(Text("square.verified"))
                         }
                     }
-                    if !post.createTime.isEmpty { SquareXcxRelativeTime(createTime: post.createTime, now: Date()).font(.caption).foregroundStyle(.secondary) }
+                    if !post.createTime.isEmpty { SquareXcxRelativeTime(createTime: post.createTime, now: Date(), detailFormat: !listFacts).font(.caption).foregroundStyle(.secondary) }
                 }
                 // a11y-dt r3: name, verified mark and time are one VoiceOver stop ("Mia, Verified, 5 min ago").
                 .accessibilityElement(children: .combine)
@@ -139,7 +143,7 @@ struct SquarePostContent: View {
             // a11y-dt: at accessibility sizes 关注 squeezed the author name to a few letters per line beside the avatar,
             // so it moves under the post head there.
             if let onFollow, typeSize.isAccessibilitySize { followButton(onFollow) }
-            if post.memberLevel > 0 || post.authorBadge != nil || post.noticeBadge != nil {
+            if listFacts, post.memberLevel > 0 || post.authorBadge != nil || post.noticeBadge != nil {
                 HStack(spacing: 8) {
                     if post.memberLevel > 0 { Text("square.levelBadge \(post.memberLevel)") }
                     if let badge = post.authorBadge { Text(verbatim: badge) }
@@ -156,17 +160,17 @@ struct SquarePostContent: View {
             if showImages && !compact, let routeImage = post.routeImage {
                 NativeMediaGalleryEntry(sources: [routeImage], scope: mediaScope, titleKey: "media.destination.squareImages")
             }
-            if let address = post.address, !address.isEmpty { Label { Text(verbatim: address) } icon: { Image(systemName: "mappin") }.font(.subheadline) }
-            if let club = post.clubName { LabeledContent("square.club", value: club) }
-            if let title = post.referenceTitle { LabeledContent("square.reference", value: title) }
-            if post.nodeTotal > 0 {
+            if listFacts, let address = post.address, !address.isEmpty { Label { Text(verbatim: address) } icon: { Image(systemName: "mappin") }.font(.subheadline) }
+            if listFacts, let club = post.clubName { LabeledContent("square.club", value: club) }
+            if listFacts, let title = post.referenceTitle { LabeledContent("square.reference", value: title) }
+            if listFacts, post.nodeTotal > 0 {
                 // a11y-dt r3: "3 / 6" read "slash"; spoken "3 of 6" / "3，共 6".
                 LabeledContent("square.routeProgress") {
                     Text(verbatim: "\(post.nodeDoneCount) / \(post.nodeTotal)")
                         .accessibilityLabel(Text("a11y.value.ofTotal \(post.nodeDoneCount) \(post.nodeTotal)"))
                 }
             }
-            if post.completed { Label("square.completed", systemImage: "checkmark.circle") }
+            if listFacts, post.completed { Label("square.completed", systemImage: "checkmark.circle") }
             if showsCounts {
                 HStack(spacing: 16) {
                     Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart") }

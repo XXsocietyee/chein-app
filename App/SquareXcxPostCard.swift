@@ -119,7 +119,25 @@ struct SquareXcxPostCard: View {
 struct SquareXcxRelativeTime: View {
     let createTime: String
     let now: Date
+    /// G8 messages-square (MP pages/square/detail/index.js:1121-1149 `formatTimeDifference`): the detail page reads
+    /// N天前 for any day count and N时N分前 inside a day, unlike the post card's single unit.
+    var detailFormat = false
     var body: some View {
+        if detailFormat { detailBody } else { cardBody }
+    }
+    @ViewBuilder private var detailBody: some View {
+        switch SquareRelativeAge.of(createTime, now: now) {
+        case .justNow?: Text("square.xcx.justNow")
+        case .days(let days)?: Text("mpr3.square.ageDays \(days)")
+        case .hoursMinutes(let hours, let minutes)?:
+            if hours > 0 && minutes > 0 { Text("g8.square.detail.ageHoursMinutes \(hours) \(minutes)") }
+            else if hours > 0 { Text("g8.square.detail.ageHours \(hours)") }
+            else { Text("g8.square.detail.ageMinutes \(minutes)") }
+        case nil:
+            if !createTime.isEmpty { Text(verbatim: createTime) }
+        }
+    }
+    @ViewBuilder private var cardBody: some View {
         switch SquareRelativeAge.of(createTime, now: now) {
         case .justNow?: Text("square.xcx.justNow")
         // MP `N天前`; coordinator 19:50: full units within a week, then the locale's absolute date (never "330 d ago").
