@@ -393304,6 +393304,40 @@
           }
         }
       }
+    },
+    "chapterStory.startState.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting state"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "初始状态"
+          }
+        }
+      }
+    },
+    "chapterStory.startState.go": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take these and begin this life"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "带着这些，开始这一生"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

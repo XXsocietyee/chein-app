@@ -90,6 +90,12 @@ final class PlayFullStoryH3Tests: XCTestCase {
         XCTAssertTrue(store.gateSeen(key))
         XCTAssertFalse(store.gateSeen(ChapterReadingPositionStore.key(runIdentity: "run2", contentVersion: "s2", chapterID: 8)))
         XCTAssertFalse(store.gateSeen(nil))
+        // MP index.js:4645-4651: 初始状态 once per run; an unknown run never shows it.
+        XCTAssertTrue(store.startStateSeen(runIdentity: nil))
+        XCTAssertFalse(store.startStateSeen(runIdentity: "run"))
+        store.markStartStateSeen(runIdentity: "run")
+        XCTAssertTrue(store.startStateSeen(runIdentity: "run"))
+        XCTAssertFalse(store.startStateSeen(runIdentity: "run2"))
     }
     private func wire(_ source: String) throws -> PlayWireValue { try JSONDecoder().decode(PlayWireValue.self, from: Data(source.utf8)) }
     private func snapshot(nodes: String) throws -> PlaySnapshot {

@@ -43,6 +43,23 @@ public struct ChapterReadingPositionStore {
         while order.count > Self.limit * 2 { defaults.removeObject(forKey: order.removeFirst()) }
         defaults.set(order, forKey: Self.prefix + "order")
     }
+    /// MP index.js:4645-4651 `_showStartState`: the 初始状态 page shows once per run (story-resume.js `stats`).
+    public static func startStateKey(runIdentity: String?) -> String? {
+        guard let runIdentity, !runIdentity.isEmpty else { return nil }
+        return prefix + runIdentity + "|stats"
+    }
+    public func startStateSeen(runIdentity: String?) -> Bool {
+        guard let key = Self.startStateKey(runIdentity: runIdentity) else { return true }
+        return defaults.bool(forKey: key)
+    }
+    public func markStartStateSeen(runIdentity: String?) {
+        guard let key = Self.startStateKey(runIdentity: runIdentity), !defaults.bool(forKey: key) else { return }
+        defaults.set(true, forKey: key)
+        var order = defaults.stringArray(forKey: Self.prefix + "order") ?? []
+        order.removeAll { $0 == key }; order.append(key)
+        while order.count > Self.limit * 2 { defaults.removeObject(forKey: order.removeFirst()) }
+        defaults.set(order, forKey: Self.prefix + "order")
+    }
     /// Segment to scroll back to: only one still rendered, and never the very first (stay at the top).
     public static func resumeTarget(saved: String?, rendered: [String]) -> String? {
         guard let saved, let index = rendered.firstIndex(of: saved), index > 0 else { return nil }

@@ -23,6 +23,9 @@ S = {
     'playx.finish.replayJournal': ('Look back at the journey notes', '回看旅程手记'),
     # pages/play/components/chapter-flip/index.wxml:45 finale button (index.wxml:1653 bind:save)
     'chapterFlip.finale.saveCard': ('Save the completion card', '保存通关卡'),
+    # pages/play/index.wxml:601, 607 初始状态 (statsIntro)
+    'chapterStory.startState.title': ('Starting state', '初始状态'),
+    'chapterStory.startState.go': ('Take these and begin this life', '带着这些，开始这一生'),
     # pages/play/index.wxml:1668 final letter button
     'playFree.ending.saveCard': ('Save footprint card', '保存足迹卡'),
     # pages/play/index.js:10465-10469 medal page stats and new-record card

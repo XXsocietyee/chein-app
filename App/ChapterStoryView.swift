@@ -30,6 +30,9 @@ import UIKit
     /// Chapter opening gate (mini-program chapter-gate): once per visit of this chapter.
     @State private var showGate = false
     @State private var gateSeen = false
+    /// MP index.wxml:598-608 初始状态 (statsIntro): the run's starting values, once per run (native r2 reader only).
+    @State private var showStartState = false
+    @State private var startStateRows: [PlayRouteAttribute] = []
     /// U04-04 reading resume: the segment at the top of the viewport, restored once per visit.
     @State private var readingSegmentID: String?
     @State private var resumeTried = false
@@ -207,7 +210,7 @@ import UIKit
                 // MP wave2 story-narration.js: the background pauses narration and keeps its queue; coming back within
                 // 60 s with the flow uncovered resumes the same line (index.js:889-893).
                 if phase == .background { narrator?.pause() }
-                else if phase == .active { narrator?.resume(covered: showGate || zoomedImage != nil) }
+                else if phase == .active { narrator?.resume(covered: showGate || showStartState || zoomedImage != nil) }
                 // P-083: native r2 narration continues in the background (the mini player owns that rule); r1 stops it.
                 if NativeR2Flags.storyFlow { if phase != .active { zoomedImage = nil }; return }
                 audioPresentationID = UUID(); if phase != .active { audioURL = nil; zoomedImage = nil }
@@ -220,7 +223,7 @@ import UIKit
     /// MP index.js:1917-1922: a voiced paragraph inside the viewport (below the top band, above the bottom edge) counts as
     /// read and is narrated, unless the chapter gate covers the flow. The cap opening voice goes with the first paragraph.
     private func revealNarration(_ offsets: [String: CGFloat]) {
-        guard let narrator, visible, !showGate, viewportHeight > 0 else { return }
+        guard let narrator, visible, !showGate, !showStartState, viewportHeight > 0 else { return }
         let lower = viewportHeight - 40
         for (index, segment) in segments.enumerated() {
             guard let top = offsets[segment.id], top < lower, top > -viewportHeight else { continue }
@@ -257,14 +260,27 @@ import UIKit
         if showGate { readingStore.markGateSeen(readingKey) }
     }
 
+    /// MP index.js:197-204, 4645-4651: rows the run carries in (the visible route attributes); no rows, no page.
+    /// Read-only: the page is remembered on this device, nothing is written to the server.
+    private func openStartStateOnce() {
+        guard NativeR2Flags.storyFlow, !showStartState, visible, chapter != nil else { return }
+        let rows = model.snapshot?.result.routeState?.attributes ?? []
+        guard !rows.isEmpty, !readingStore.startStateSeen(runIdentity: model.identity) else { return }
+        readingStore.markStartStateSeen(runIdentity: model.identity)
+        startStateRows = rows
+        showStartState = true
+    }
+
     private var chapterStoryLifecycle: some View {
         chapterStoryChrome
             .onAppear {
                 mountNarrator()
                 audioMounted = true; if !gateSeen && visible && chapter != nil { openGateOnce() }
-                if !showGate { presentChapterVideoIfNeeded() }
+                openStartStateOnce()
+                if !showGate && !showStartState { presentChapterVideoIfNeeded() }
             }
             .onChange(of: showGate) { _, shown in if !shown { presentChapterVideoIfNeeded() } }
+            .onChange(of: showStartState) { _, shown in if !shown { presentChapterVideoIfNeeded() } }
             .fullScreenCover(item: $chapterVideo) { item in
                 ChapterVideoCover(item: item, onClose: { chapterVideo = nil })
             }
@@ -300,10 +316,44 @@ import UIKit
             // Unsaved answers: the one exit guard (system-look back + confirm), swipe back blocked while dirty.
             .cyGuardedBack(when: !dirtyNodes.isEmpty, onBack: leave)
             .overlay { chapterGateOverlay }
+            .cyFullScreenCover(isPresented: $showStartState) { chapterStartState }
             .overlay {
                 if transitionCoverage > 0 { CYLookTransition(kind: lookTransition, coverage: transitionCoverage).ignoresSafeArea() }
             }
             .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
+    }
+
+    private var chapterStartState: some View {
+        VStack(spacing: CYSpacing.xl) {
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
+                Text("chapterStory.startState.title").font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(startStateRows.enumerated()), id: \.offset) { _, row in
+                    LabeledContent {
+                        Text(verbatim: row.valueText).font(.title3.monospacedDigit())
+                    } label: {
+                        Text(verbatim: row.label).font(.title3)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .frame(maxWidth: 480)
+            Spacer(minLength: 0)
+            Button { showStartState = false } label: {
+                Text("chapterStory.startState.go").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .frame(maxWidth: 480)
+            .accessibilityIdentifier("chapterStory.startState.go")
+        }
+        .padding(CYSpacing.pageHorizontal)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { chapterStoryBackground }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chapterStory.startState")
+        .cyThemeLook(themeLook)
     }
 
     /// MP index.wxml:200 top bar 「{topicName} · {chapter.name}」 (the topic only when it differs from the chapter name);
