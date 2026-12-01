@@ -1,0 +1,9 @@
+LANE G9-ct2: the last 6 failing core tests. Branch: parity/g9-ct2, from origin/parity/g1-integration. Doc: docs/parity-g9/ct2.md.
+
+CI run 46634436775 on 18143bbbc: the serial core suite now has only 6 failures (from 61). The list with messages is docs/parity-g9/core-test-failures-18143bbbc.txt on origin/parity/g1-briefs:
+1. AcceptanceR2TestHostRouteTests.testTopicEditRequestRoutesAreRefusedOnProductionWithoutABackend: /api/topic/publish-status is still admitted. Check whether the backend serves it (chengyin master and feature/wave2-integrated-1130 controllers). If it is served, the test's list is wrong; if not, the route mark is.
+2. CB93RouteAdaptationTests.testAdaptedRoutesAreTheLiveChinaPathsOnly: /api/club/update and /api/topic/detail have no mark at all (nil), where `.missing` is expected. Fix the route table or the test, consistent with G7 (docs/parity-g7/) and the backend controllers.
+3. ClubGovernanceServiceTests.testEveryJSONMutationBodyEqualsItsSourceBackedClosedFields: a mutation body is no longer valid JSON. Find which builder changed and fix the PRODUCT code (a malformed request body is a real bug).
+4. OwnerDecisionGuardTests.testOWND05aStatusAndUnbindWithoutANativeBind: XCTUnwrap on a source-text Range fails, because the guarded source text moved or was renamed by G4-wp10 or a later lane. Update the guard to the current source while keeping what it guards.
+5. WorkshopPurchasedContinuationRecoveryTests.testLateNetworkFailureCannotRestoreAnOldPageAfterFreshReload: "Expected synthetic delayed continuation". Check whether a lane changed the load/continuation ordering; fix the product if the stale-page protection regressed, otherwise the test harness.
+For each: cause commit, verdict, fix. Same rules as docs/parity-g9/briefs/coretests.md. Refresh and check the CI ledger before pushing. STATUS at the end. Never merge.
