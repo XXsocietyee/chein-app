@@ -73,6 +73,7 @@ struct RoamLiveTopicInfo: Equatable {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .task(id: target.topicID) { await load() }
     }
 

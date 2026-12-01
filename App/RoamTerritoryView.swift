@@ -196,6 +196,7 @@ import SwiftUI
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.vertical, CYSpacing.lg)
         }
+        .refreshable { await reloadAll() }
         .cyDomainPageBackground()
         .cyHeroScreen()
         .task { await reloadAll() }

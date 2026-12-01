@@ -238,7 +238,7 @@ import QuestifyCore
                 "Your footprints and shop visits are saved. After settlement you can collect the footprint card. This roam settles now and can't be continued.",
                 locale: locale))
         }
-        .sheet(item: $checkin) { target in Group { RoamCheckinSheet(target: target) }.cySheet(detents: [.large]) }
+        .sheet(item: $checkin) { target in Group { RoamCheckinSheet(target: target) }.cySheet(detents: [.medium]) }
         .sheet(item: $topicShop) { target in
             RoamLiveTopicSheet(target: target, service: roamGap, topicDestination: discoverDestinations?.topic)
         }
@@ -1182,13 +1182,14 @@ struct RoamLiveStatColumn: View {
 struct RoamLiveStatTile: View {
     let value: String
     let label: LocalizedStringKey
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         // P-040: a system `LabeledContent` row (Fitness summary) instead of a big-number tile.
         LabeledContent {
             Text(verbatim: value).monospacedDigit()
                 // PL-20 / PL-48: live numbers roll instead of jumping.
                 .contentTransition(.numericText())
-                .animation(.snappy, value: value)
+                .animation(reduceMotion ? nil : .snappy, value: value)
         } label: {
             Text(label)
         }

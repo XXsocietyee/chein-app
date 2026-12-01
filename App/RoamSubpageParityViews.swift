@@ -799,7 +799,7 @@ struct RoamPOIMissingView: View {
                     .accessibilityHidden(!revealed)
                     .accessibilityIdentifier("roamSub.w208.stamp.caption")
                 if !revealed {
-                    RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(max(0.15, 1 - Double(scratched / Self.scratchNeeded))))
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.gray.opacity(max(0.15, 1 - Double(scratched / Self.scratchNeeded))))
                         .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                             guard torn, !plainControls else { return }
                             scratched += abs(value.translation.width) / 8 + abs(value.translation.height) / 8
@@ -809,7 +809,7 @@ struct RoamPOIMissingView: View {
                 }
             }
             // N-r11-4: the decorative barcode strip is gone (`RoamStampSlip.bars` stays for the slip model).
-        }.padding().background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: CYRadius.card))
+        }.padding().background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             .accessibilityElement(children: .contain).accessibilityIdentifier("roamSub.w208.stamp.slip")
             .roamStampCollectedBurst(revealed)
     }
@@ -860,7 +860,7 @@ struct RoamStampSlipPhotoView: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 100, maxHeight: 220)
-        .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner))
+        .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
         .accessibilityLabel(Text("roam.experience.stampImage"))
         .accessibilityIdentifier("roamSub.w208.stamp.photo")
     }

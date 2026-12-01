@@ -507,7 +507,7 @@ struct RoamStampCard: View {
                     ZStack {
                         if kit { CYCoverArt(seed: String(stamp.id), symbol: "building.2.crop.circle.fill", cornerRadius: CYRadius.card) }
                         else {
-                            RoundedRectangle(cornerRadius: CYRadius.card).fill(CYColor.brand.opacity(0.13))
+                            RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).fill(CYColor.brand.opacity(0.13))
                             Image(systemName: "building.2.crop.circle").font(.largeTitle).imageScale(.large).foregroundStyle(CYColor.brand)
                         }
                     }.frame(height: 140).accessibilityLabel(Text("roam.experience.sampleArt"))

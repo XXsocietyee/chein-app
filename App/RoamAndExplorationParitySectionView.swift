@@ -263,41 +263,43 @@ public struct RoamAndExplorationParitySectionView: View {
     }
 
     private func pillarCard(_ row: RoamExplorationPillarRow) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                Text(verbatim: "[\(row.code)] \(row.title)")
-                    .cyText(.bodyMedium)
-                Spacer()
-                Text(verbatim: row.status.rawValue)
-                    .cyText(.caption, weight: .semibold)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(statusTint(for: row.status).opacity(0.16))
-                    )
-                    .foregroundStyle(statusTint(for: row.status))
-                    .accessibilityIdentifier(row.statusAccessibilityIdentifier)
-            }
-
-            Text(verbatim: row.contractSummary)
-                .cyText(.meta)
-                .foregroundStyle(.primary)
-
-            Text(verbatim: row.guardrailNote)
-                .cyText(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
-        )
-        .contentShape(Rectangle())
-        .onTapGesture {
+        Button {
             onSelectPillar?(row)
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(verbatim: "[\(row.code)] \(row.title)")
+                        .cyText(.bodyMedium)
+                    Spacer()
+                    Text(verbatim: row.status.rawValue)
+                        .cyText(.caption, weight: .semibold)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(statusTint(for: row.status).opacity(0.16))
+                        )
+                        .foregroundStyle(statusTint(for: row.status))
+                        .accessibilityIdentifier(row.statusAccessibilityIdentifier)
+                }
+
+                Text(verbatim: row.contractSummary)
+                    .cyText(.meta)
+                    .foregroundStyle(.primary)
+
+                Text(verbatim: row.guardrailNote)
+                    .cyText(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+                    .fill(Color.primary.opacity(0.04))
+            )
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(row.rowAccessibilityIdentifier)
     }

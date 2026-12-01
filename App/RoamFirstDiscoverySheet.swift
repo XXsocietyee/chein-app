@@ -97,6 +97,7 @@ extension EnvironmentValues {
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .task { exploreDay = await destinations.exploreDay() }
     }
 
