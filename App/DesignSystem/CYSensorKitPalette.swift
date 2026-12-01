@@ -24,3 +24,38 @@ enum NativeSensorTone {
         }
     }
 }
+
+/// MP `playkit-reaction` stage colours (`.rx--wait` / `.rx--go` / `.rx--early` / `.rx--done`, `ds-ok`: the colour is the rule).
+enum CYReactionPalette {
+    /// 0 wait / idle #c5372f, 1 go #22c55e, 2 early #1b1b22, 3 done #0f172a.
+    static func stage(_ tone: Int) -> Color {
+        switch tone {
+        case 1: return CYRGB(hex: 0x22C55E).swiftUIColor
+        case 2: return CYRGB(hex: 0x1B1B22).swiftUIColor
+        case 3: return CYRGB(hex: 0x0F172A).swiftUIColor
+        default: return CYRGB(hex: 0xC5372F).swiftUIColor
+        }
+    }
+}
+
+/// MP `playkit-countdown` 一钟油: white face #fff, oil #0B0B0C.
+enum CYCountdownPalette {
+    static let face = CYRGB(hex: 0xFFFFFF).swiftUIColor
+    static let oil = CYRGB(hex: 0x0B0B0C).swiftUIColor
+}
+
+/// MP `playkit-walk` amber LCD and stat tiles (`.wk__lcd` / `.wk__stat`, `ds-ok` prop colours).
+enum CYWalkPalette {
+    /// `.wk__n` / `.wk__bar-i` amber #F5A200.
+    static let amber = CYRGB(hex: 0xF5A200).swiftUIColor
+    /// `.wk__k` #C98A12 and `.wk__hint` / `.wk__sub` #8A6413.
+    static let label = CYRGB(hex: 0xC98A12).swiftUIColor
+    static let hint = CYRGB(hex: 0x8A6413).swiftUIColor
+    /// `.wk__lcd` panel gradient #171106 → #0E0B04.
+    static let panel = [CYRGB(hex: 0x171106).swiftUIColor, CYRGB(hex: 0x0E0B04).swiftUIColor]
+    /// `.wk__stat` #141416 with a #202024 edge, `.wk__dt` #7C7C82, `.wk__dd` #F2F2F2.
+    static let statFace = CYRGB(hex: 0x141416).swiftUIColor
+    static let statEdge = CYRGB(hex: 0x202024).swiftUIColor
+    static let statLabel = CYRGB(hex: 0x7C7C82).swiftUIColor
+    static let statInk = CYRGB(hex: 0xF2F2F2).swiftUIColor
+}

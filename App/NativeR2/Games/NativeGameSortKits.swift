@@ -600,7 +600,12 @@ extension PlayKitScreen {
     }
 
     var nativeSlowTaskSubmit: NativeGameSubmit? {
-        guard raw["claimed"].bool != true else { return nil }
+        // MP footer: `wx:elif="{{daysLeft > 0}}"` keeps the disabled 明天再来 even after a claim while days remain.
+        if raw["claimed"].bool == true {
+            guard raw["started"].bool == true, nativeSlowDaysLeft > 0 else { return nil }
+            return nativeSubmit("CLAIM_SLOW_TASK", [:], valid: false, title: Text("playkit.slow.waitCta"),
+                                identifier: "playkit.slowTask.wait")
+        }
         if raw["started"].bool == true {
             // MP: while days remain the footer keeps a disabled 明天再来 button instead of disappearing.
             if nativeSlowDaysLeft > 0 {

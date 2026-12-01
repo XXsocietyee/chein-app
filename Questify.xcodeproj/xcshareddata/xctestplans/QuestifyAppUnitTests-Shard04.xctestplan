@@ -344,6 +344,7 @@
         "NativeFriendRemovalPresentationTests",
         "NativeFriendRequestReviewHostingTests",
         "NativeGameAnswerKitTests",
+        "NativeGameSensorKitTests",
         "NativeGameSkinTests",
         "NativeGameStopwatchTriesLeftTests",
         "NativeHomeReturnCompositionTests",

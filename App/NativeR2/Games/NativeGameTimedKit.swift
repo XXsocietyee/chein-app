@@ -115,12 +115,9 @@ import SwiftUI
     @ViewBuilder private var configSection: some View {
         Section {
             if kind == .reaction {
-                LabeledContent {
-                    Text(verbatim: PlayTimedDisplayLocalization.round(current: reaction.roundsMilliseconds.count, total: reaction.rounds, locale: locale)).monospacedDigit()
-                } label: { Text("playkit.reaction.round") }
-                if let goal = segment["goalMs"].integer, goal > 0 {
-                    LabeledContent { Text(verbatim: PlayTimedDisplayLocalization.milliseconds(goal, locale: locale)).monospacedDigit() } label: { Text("playkit.reaction.goal") }
-                }
+                // G8: MP `playkit-reaction` has no round or goal rows ("整屏只有眉标、大字、一行小字三样东西");
+                // the kicker sits on the tap stage itself.
+                EmptyView()
             } else if kind == .typeIn {
                 // MP playkit-typein `ti__attempt`: 第 N / M 次, only with an attempt cap (tries 0 = unlimited, no row).
                 if let tries = segment["tries"].integer, tries > 0 {
@@ -161,14 +158,6 @@ import SwiftUI
                 if (segment["title"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty {
                     Text(verbatim: typeInKicker).accessibilityIdentifier("nativeGames.type.kicker")
                 }
-            } else if kind == .reaction {
-                // MP playkit-reaction `rx__k`: server `kicker`, default 变绿就点.
-                Text(verbatim: reactionKicker).accessibilityIdentifier("nativeGames.reaction.kicker")
-            }
-        } footer: {
-            if kind == .stopwatch || kind == .reaction {
-                // Mini-program footnote: a device reading for fun; backgrounding interrupts the local clock.
-                Text("playkit.challenge.localNotice").accessibilityIdentifier("playkit.challenge.localNotice")
             }
         }
     }
@@ -227,14 +216,6 @@ import SwiftUI
         }
         Section {
             VStack(spacing: 8) {
-                if kind == .countdown {
-                    // MP `oc__k`: the kicker over the clock (server `kicker`, default 倒计时).
-                    Text(verbatim: countdownKicker)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("nativeGames.countdown.kicker")
-                }
                 if kind == .stopwatch, timing.phase != .idle || stopwatchReadoutMs != nil {
                     // MP `sw__chip` 第 N 局 while running; `sw__miss` 没停准 once a stop missed the window.
                     Group {
@@ -249,9 +230,11 @@ import SwiftUI
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("nativeGames.stopwatch.round")
                 }
-                if let countdownClock {
-                    // Components r1: the countdown counts down by itself and the ring empties (MP playkit-countdown).
-                    NativeGameCountdownClock(start: countdownClock, seconds: seconds)
+                if kind == .countdown {
+                    // MP `playkit-countdown` 一钟油: kicker + mm:ss over a black oil that drains off a white face,
+                    // then the merchant's done line at zero.
+                    NativeCountdownOil(kicker: countdownKicker, seconds: max(0, seconds), start: countdownClock,
+                                       finished: timing.phase == .measured, doneText: countdownDoneText)
                 } else {
                     Text(verbatim: clockLabel)
                         .cyText(.dataXL)
@@ -281,17 +264,30 @@ import SwiftUI
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("nativeGames.stopwatch.cap")
                 }
-                if let countdownDoneText {
-                    // MP `oc__done`: the merchant's line, shown once the countdown reached zero.
-                    Text(verbatim: countdownDoneText)
-                        .font(.headline)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("nativeGames.countdown.done")
+                if kind == .stopwatch, timing.phase == .running {
+                    // MP `sw__pill` (always on the run screen) and the `sw__bar` clock, masked with the figure.
+                    if let tolerance = segment["toleranceMs"].integer {
+                        Text("playkit.stopwatch.pill \(PlayTimedDisplayLocalization.number(seconds, precision: .thousandths, locale: locale)) \(PlayTimedDisplayLocalization.number(Double(tolerance) / 1000, precision: .thousandths, locale: locale))")
+                            .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                            .padding(.horizontal, 12).padding(.vertical, 4)
+                            .background(.quaternary, in: Capsule())
+                            .frame(maxWidth: .infinity)
+                    }
+                    Label {
+                        Text(verbatim: elapsed >= 1000 ? "––:––.––" : Self.stopwatchBarText(elapsed)).monospacedDigit()
+                    } icon: { Image(systemName: "clock") }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
                 }
             }
             .padding(.vertical, 8)
+            // MP `sw__mid bindtap="onStop"`: the whole stage is the stop button (paused: no stop).
+            .contentShape(Rectangle())
+            .onTapGesture { stopwatchStop() }
             .accessibilityElement(children: .ignore)
+            .accessibilityAction { stopwatchStop() }
+            .accessibilityHint(kind == .stopwatch && timing.phase == .running ? Text("playkit.stopwatch.tapStop") : Text(verbatim: ""))
             .accessibilityValue(clockAccessibilityValue)
             .accessibilityLabel(Text(kind == .stopwatch && running && elapsed >= 1000 ? "playkit.stopwatch.hidden" : "playkit.challenge.clock"))
             .sensoryFeedback(.impact(weight: .medium), trigger: timing.phase == .running, condition: CYHapticTransition.isOn)
@@ -309,24 +305,34 @@ import SwiftUI
         let go = reaction.phase == .signal
         Section {
             Button { reactionTap() } label: {
-                VStack(spacing: 8) {
+                VStack(spacing: 14) {
+                    // MP `rx__k`: the server kicker on the stage (`seg.kicker || ''`, so no stand-in).
+                    if let kicker = reactionKicker {
+                        Text(verbatim: kicker)
+                            .font(.footnote.weight(.heavy)).tracking(3.6)
+                            .opacity(0.68)
+                            .accessibilityIdentifier("nativeGames.reaction.kicker")
+                    }
                     Text(verbatim: reactionFigure.big)
                         .cyText(.dataXL)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                     if reactionFigure.unit {
-                        Text("playkit.reaction.unit").font(.subheadline)
+                        Text("playkit.reaction.unit").font(.body).opacity(0.82)
                     }
                     if let sub = reactionFigure.sub {
-                        Text(sub).font(.subheadline).multilineTextAlignment(.center)
+                        Text(sub).font(.body).multilineTextAlignment(.center).opacity(0.82)
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: 200)
-                .padding(.vertical, 24)
+                .foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity, minHeight: 280)
+                .padding(.vertical, 28).padding(.horizontal, 20)
+                // MP: the colour is the rule — red while waiting / idle, green to tap, dark after a false start, navy when done.
+                .background(CYReactionPalette.stage(reactionStageTone), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .animation(reduceMotion ? nil : .linear(duration: 0.12), value: reactionStageTone)
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.extraLarge)
-            .tint(go ? .green : reaction.phase == .waiting ? .gray : reaction.phase == .early ? .orange : CYColor.gameAccent)
+            .buttonStyle(.plain)
             .sensoryFeedback(.impact(weight: .heavy), trigger: go, condition: CYHapticTransition.isOn)
             .disabled(!enabled || reaction.phase == .measured)
             .accessibilityLabel(reactionAccessibilityLabel)
@@ -334,25 +340,16 @@ import SwiftUI
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         }
-        if !reaction.roundsMilliseconds.isEmpty {
-            Section {
-                ForEach(Array(reaction.roundsMilliseconds.enumerated()), id: \.offset) { index, ms in
-                    LabeledContent {
-                        Text(verbatim: PlayTimedDisplayLocalization.milliseconds(ms, locale: locale)).monospacedDigit()
-                    } label: {
-                        Text(verbatim: PlayTimedDisplayLocalization.count(index + 1, locale: locale))
-                    }
-                }
-            }
-        }
-        if reaction.phase == .measured, !reaction.roundsMilliseconds.isEmpty {
-            // MP `bestOf` / `passed`: the fastest round is the result (「N 轮里最快的一次」), pass = fastest ≤ goalMs.
-            let best = reaction.roundsMilliseconds.min() ?? 0
-            let goal = segment["goalMs"].integer.flatMap { $0 > 0 ? $0 : nil }
-            resultSection(outcome: goal.map { best <= $0 }, value: PlayTimedDisplayLocalization.milliseconds(best, locale: locale),
-                          target: goal.map { PlayTimedDisplayLocalization.milliseconds($0, locale: locale) }, delta: nil,
-                          caption: appLocalized("playkit.reaction.bestOf \(reaction.roundsMilliseconds.count)", locale: locale))
-                .sensoryFeedback(.success, trigger: reaction.phase == .measured, condition: CYHapticTransition.isOn)
+        // G8: MP has no per-round list or result card; 最快 N 毫秒 is the shell's verdict line (server `bestMs`).
+    }
+
+    /// MP `rx--{phase}`: 0 wait / idle (red), 1 go (green), 2 early (dark), 3 done (navy).
+    private var reactionStageTone: Int {
+        switch reaction.phase {
+        case .signal: return 1
+        case .early: return 2
+        case .measured: return 3
+        default: return 0
         }
     }
 
@@ -360,10 +357,11 @@ import SwiftUI
         if timing.phase == .interrupted || reaction.phase == .interrupted || expired || running {
             Section {
                 // Reaction says 刚才中断了，点一下重来 on the stage itself (MP), so only the timed kits add this row.
-                if timing.phase == .interrupted {
+                // G8: MP stopwatch / countdown reset silently (`_abort`), so these lines stay with type-in only.
+                if timing.phase == .interrupted, kind == .typeIn {
                     Label("playkit.challenge.interrupted", systemImage: "pause.circle").foregroundStyle(CYColor.warningText)
                 }
-                if expired { Label("playkit.challenge.expired", systemImage: "timer").foregroundStyle(CYColor.dangerText) }
+                if expired, kind == .typeIn { Label("playkit.challenge.expired", systemImage: "timer").foregroundStyle(CYColor.dangerText) }
                 if kind == .stopwatch, timing.phase == .running {
                     // MP `sw__ico` 暂停 / 继续: the clock holds while paused; 停 is off until it runs again.
                     Button {
@@ -376,7 +374,8 @@ import SwiftUI
                     .disabled(!enabled)
                     .accessibilityIdentifier("nativeGames.stopwatch.pause")
                 }
-                if running {
+                // G8: MP reaction / stopwatch / countdown have no 放弃 button (退出 on the stage ends a run).
+                if running, kind == .typeIn {
                     Button("playkit.challenge.abort", role: .destructive) { interrupt() }
                         .accessibilityIdentifier("playkit.challenge.abort")
                 }
@@ -443,32 +442,6 @@ import SwiftUI
     static func triesLeft(segment: PlayWireValue) -> Int? {
         guard let cap = segment["maxTries"].integer ?? segment["maxAttempts"].integer ?? segment["tries"].integer, cap > 0 else { return nil }
         return max(0, cap - (segment["attempts"].integer ?? 0))
-    }
-
-    /// Local pre-review readout only; the server still grades. Unknown tolerance claims no verdict.
-    private func resultSection(outcome: Bool?, value: String, target: String?, delta: String?, caption: String? = nil) -> some View {
-        Section {
-            Label {
-                Text(verbatim: outcome == true ? ChannelCopy.text("正中目标", "Right on target", locale: locale)
-                     : outcome == false ? ChannelCopy.text("差一点，再来一次", "So close, try again", locale: locale)
-                     : ChannelCopy.text("你的成绩", "Your result", locale: locale))
-            } icon: {
-                Image(systemName: outcome == true ? "checkmark.circle.fill" : outcome == false ? "arrow.triangle.2.circlepath.circle.fill" : "stopwatch.fill")
-            }
-            .foregroundStyle(outcome == true ? Color.green : outcome == false ? Color.orange : Color.secondary)
-            Text(verbatim: value).cyText(.pageTitle, weight: .semibold, monospacedDigit: true)
-            if let caption {
-                Text(verbatim: caption).font(.footnote).foregroundStyle(.secondary)
-            }
-            if let target {
-                LabeledContent { Text(verbatim: target).monospacedDigit() } label: { Text("playkit.challenge.target") }
-            }
-            if let delta {
-                LabeledContent { Text(verbatim: delta).monospacedDigit() } label: { Text("nativeGames.timed.delta") }
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("nativeGames.timed.result")
     }
 
     /// MP `big` / `unit` / `sub` per phase (`playkit-reaction/index.js:53-156`).
@@ -598,12 +571,14 @@ import SwiftUI
             let again = kind == .stopwatch && stopwatchOutcome == false && (Self.triesLeft(segment: segment) ?? 1) > 0
             return NativeGameSubmit(title: Text(LocalizedStringKey(again ? "playkit.stopwatch.again" : "playkit.challenge.start")),
                                     enabled: enabled && validConfiguration,
-                                    identifier: again ? "nativeGames.stopwatch.again" : "playkit.challenge.start", action: { start() })
+                                    identifier: again ? "nativeGames.stopwatch.again" : "playkit.challenge.start", action: { start() },
+                                    accessibilityLabel: kind == .countdown ? Text("playkit.countdown.startA11y") : nil)
         case .running:
             if kind == .countdown {
                 // MP `g-btn--disabled` 计时中 while the clock runs.
                 return NativeGameSubmit(title: Text("playkit.countdown.running"), enabled: false,
-                                        identifier: "playkit.countdown.running", action: {})
+                                        identifier: "playkit.countdown.running", action: {},
+                                        accessibilityLabel: Text("playkit.countdown.runningA11y"))
             }
             return NativeGameSubmit(title: Text(kind == .stopwatch ? "playkit.stopwatch.stop" : "playkit.type.finishSubmit"),
                                     enabled: enabled && !timing.isPaused
@@ -619,7 +594,8 @@ import SwiftUI
             if kind == .countdown {
                 // MP 再来一次: the finish was already reported at zero; another run starts with a new START_CHALLENGE.
                 return NativeGameSubmit(title: Text("playkit.countdown.again"), enabled: enabled && validConfiguration,
-                                        identifier: "playkit.countdown.again", action: { start() })
+                                        identifier: "playkit.countdown.again", action: { start() },
+                                        accessibilityLabel: Text("playkit.countdown.startA11y"))
             }
             return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && !(kind == .typeIn && input.isEmpty),
                                     identifier: "playkit.challenge.submit", action: { reviewMeasurement() })
@@ -656,17 +632,19 @@ import SwiftUI
         guard kind == .countdown, timing.phase == .running, seconds > 0 else { return nil }
         return countdownStart
     }
-    private var countdownKicker: String {
+    /// MP `oc__k`: `playkit-view.js` passes `seg.kicker || ''`, so the component default 倒计时 never shows.
+    private var countdownKicker: String? {
         let text = segment["kicker"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return text.isEmpty ? ChannelCopy.text("倒计时", "Countdown", locale: locale) : text
+        return text.isEmpty ? nil : text
     }
     private var typeInKicker: String {
         let text = segment["title"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return text.isEmpty ? appLocalized("playkit.type.kicker", locale: locale) : text
     }
-    private var reactionKicker: String {
+    /// MP `rx__k`: `playkit-view.js` passes `seg.kicker || ''`; the component default 变绿就点 never shows.
+    private var reactionKicker: String? {
         let text = segment["kicker"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return text.isEmpty ? appLocalized("playkit.reaction.kicker", locale: locale) : text
+        return text.isEmpty ? nil : text
     }
     private var stopwatchEyebrow: String {
         let text = segment["kicker"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -691,14 +669,17 @@ import SwiftUI
         return max(0, min(1, 1 - Double(elapsed) / (seconds * 1000)))
     }
     private var clockLabel: String {
-        if kind == .stopwatch && timing.phase == .running && elapsed >= 1000 { return "—.—" }
+        // MP `sw__dash`: the running figure hides after one second.
+        if kind == .stopwatch && timing.phase == .running && elapsed >= 1000 { return "—— · ——" }
         if kind == .stopwatch, timing.phase == .idle, let lastStopMs {
             return PlayTimedDisplayLocalization.seconds(Double(lastStopMs) / 1000, locale: locale)
         }
         // design-r2-play P1: before the start the countdown shows the challenge length it will run, not a dash.
         // Once started the server-acknowledged clock (NativeGameCountdownClock) takes over; nothing is computed here.
         if kind == .countdown {
-            return timing.phase == .idle && seconds > 0 ? PlayTimedDisplayLocalization.seconds(seconds, precision: .tenths, locale: locale) : "—"
+            // MP `formatElapsed`: mm:ss of the full length before a run, 00:00 once it reached zero.
+            let whole = timing.phase == .measured ? 0 : max(0, Int(seconds))
+            return String(format: "%02d:%02d", whole / 60, whole % 60)
         }
         if kind == .typeIn {
             if seconds <= 0 { return PlayTimedDisplayLocalization.seconds(Double(elapsed) / 1000, locale: locale) }
@@ -711,6 +692,17 @@ import SwiftUI
         guard PlayKitChallengeAttempt.kinds.contains(kind),
               let id = PlayKitChallengeAttempt.fresh(current: segment[PlayKitChallengeAttempt.key], atRunStart: attemptAtRun) else { return payload }
         var next = payload; next[PlayKitChallengeAttempt.key] = .int(id); return next
+    }
+    /// MP stopwatch `onStop` from a tap on the stage (not while paused, MP: 暂停中不接受停).
+    private func stopwatchStop() {
+        guard kind == .stopwatch, enabled, timing.phase == .running, !timing.isPaused else { return }
+        timing.measure(now: ProcessInfo.processInfo.systemUptime); elapsed = timing.elapsedMilliseconds
+        if timing.phase == .measured { lastStopMs = timing.elapsedMilliseconds; reviewMeasurement() }
+    }
+    /// MP stopwatch `clockText`: mm:ss.xx.
+    static func stopwatchBarText(_ milliseconds: Int) -> String {
+        let total = Double(max(0, milliseconds)) / 1000, minutes = Int(total / 60)
+        return String(format: "%02d:%05.2f", minutes, total - Double(minutes * 60))
     }
     private func submitReaction() {
         guard kind == .reaction, enabled, reaction.phase == .measured else { return }
@@ -777,5 +769,53 @@ private extension NativeGameTimedKit {
     func measuredFeedback(_ old: Bool, _ now: Bool) -> SensoryFeedback? {
         guard now else { return nil }
         return stopwatchOutcome == false ? .warning : .success
+    }
+}
+
+/// MP `playkit-countdown` 一钟油: a white face with a black oil that drains as time runs (full before the start, empty at
+/// zero); the kicker and the mm:ss clock (remaining seconds rounded up) sit on it in difference blend, so they read black on
+/// white and white in the oil. The merchant's line shows at zero. Reduce Motion: the oil steps without sliding.
+@MainActor struct NativeCountdownOil: View {
+    let kicker: String?
+    let seconds: Double
+    let start: Date?
+    let finished: Bool
+    let doneText: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let elapsed = finished ? seconds : start.map { max(0, context.date.timeIntervalSince($0)) } ?? 0
+            let left = seconds > 0 ? max(0, Int((seconds - elapsed).rounded(.up))) : 0
+            let level = seconds > 0 ? max(0, min(1, 1 - elapsed / seconds)) : (finished ? 0 : 1)
+            let clock = String(format: "%02d:%02d", left / 60, left % 60)
+            ZStack {
+                CYCountdownPalette.face
+                GeometryReader { geometry in
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        CYCountdownPalette.oil.frame(height: geometry.size.height * level)
+                    }
+                    .animation(reduceMotion ? nil : .linear(duration: 1), value: level)
+                }
+                VStack(spacing: 12) {
+                    if let kicker { Text(verbatim: kicker).font(.subheadline.weight(.semibold)) }
+                    Text(verbatim: clock).cyText(.dataXL).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    if finished, let doneText {
+                        Text(verbatim: doneText).font(.headline).multilineTextAlignment(.center)
+                            .accessibilityIdentifier("nativeGames.countdown.done")
+                    }
+                }
+                .padding(20)
+                .foregroundStyle(Color.white)
+                .blendMode(.difference)
+            }
+            .compositingGroup()
+            .frame(maxWidth: .infinity, minHeight: 260)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: [kicker, clock, finished ? doneText : nil].compactMap { $0 }.joined(separator: "，")))
+            .accessibilityIdentifier("nativeGames.countdown.clock")
+        }
     }
 }
