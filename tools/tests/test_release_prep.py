@@ -250,6 +250,7 @@ elif "-exportArchive" in args:
             for rel in (
                 "Questify.xcodeproj/project.pbxproj",
                 "Config/Base.xcconfig",
+                "Config/OwnerValues.xcconfig",
                 "Config/China.xcconfig",
                 "Config/China.Development.xcconfig",
                 "Config/China.Staging.xcconfig",
@@ -270,6 +271,8 @@ elif "-exportArchive" in args:
                 # One app for CN + US (owner 2026-11-27): runtime market inputs.
                 "App/RegionalLaunchConfiguration.swift",
                 "App/StripePayBridge.swift",
+                "App/RegistrationPaySection.swift",
+                "Core/StripePayContracts.swift",
                 "Core/UserMarket.swift",
             ):
                 dst = tmp_root / rel
@@ -293,12 +296,31 @@ elif "-exportArchive" in args:
             us_prod.write_text(original_us + "\nPRODUCT_BUNDLE_IDENTIFIER = com.chengyinhub.chengyinApp.us\n")
             self.assertTrue(any("second App Store bundle ID" in f for f in preflight.run_checks(tmp_root)))
             us_prod.write_text(original_us)
+            # Fix 11-28 P1-3: Stripe keys off the order's currency, never a market, and stays behind the money switch.
             stripe = tmp_root / "App/StripePayBridge.swift"
             original_stripe = stripe.read_text()
-            stripe.write_text(original_stripe.replace("RegionalLaunchConfiguration.storefrontMarket == .unitedStates",
-                                                      "session.regionalConfiguration?.market == .unitedStates"))
-            self.assertTrue(any("StripePayBridge" in f for f in preflight.run_checks(tmp_root)))
+            open_guard = "guard RegistrationPayBridge.paymentsOpen(session) else { return nil }"
+            self.assertIn(open_guard, original_stripe)
+            for gate in ("session.regionalConfiguration?.market == .unitedStates",
+                         "RegionalLaunchConfiguration.storefrontMarket == .unitedStates"):
+                stripe.write_text(original_stripe.replace(
+                    open_guard, f"guard RegistrationPayBridge.paymentsOpen(session), {gate} else {{ return nil }}"))
+                self.assertTrue(any("StripePayBridge" in f for f in preflight.run_checks(tmp_root)), gate)
+            stripe.write_text(original_stripe.replace(open_guard, "guard true else { return nil }"))
+            self.assertTrue(any("RegistrationPayBridge.paymentsOpen" in f for f in preflight.run_checks(tmp_root)))
             stripe.write_text(original_stripe)
+            contracts = tmp_root / "Core/StripePayContracts.swift"
+            original_contracts = contracts.read_text()
+            self.assertIn("guard ReleaseMoneyWriteSwitch.paymentEnabled,", original_contracts)
+            contracts.write_text(original_contracts.replace("guard ReleaseMoneyWriteSwitch.paymentEnabled,", "guard true,", 1))
+            self.assertTrue(any("StripePayEligibility.applies" in f for f in preflight.run_checks(tmp_root)))
+            contracts.write_text(original_contracts)
+            pay = tmp_root / "App/RegistrationPaySection.swift"
+            original_pay = pay.read_text()
+            pay.write_text(original_pay.replace("StripePayEligibility.applies(currency: payCurrency, paymentChannels: payChannels)",
+                                                "RegionalLaunchConfiguration.storefrontMarket == .unitedStates"))
+            self.assertTrue(any("RegistrationPaySection" in f for f in preflight.run_checks(tmp_root)))
+            pay.write_text(original_pay)
             self.assertEqual(preflight.run_checks(tmp_root), [])
 
             # Forcing the payment derivation default to true must fail

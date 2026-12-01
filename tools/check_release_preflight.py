@@ -11,7 +11,8 @@ Verifies:
    binary serves China and the United States. QUESTIFY_MARKET (CN) is only the default/fallback; the
    per-user market is decided at runtime (account region -> sign-in phone country code -> device region ->
    build market) by App/UserMarketMemory.swift + Core/UserMarket.swift. So no Config/*.xcconfig may name a
-   second App Store bundle ID, and the US pay channel must key off the runtime market, not the build.
+   second App Store bundle ID. The US pay channel keys off the order (USD currency / Stripe channels, fix 11-28
+   P1-3), never the build or storefront market, and stays behind the money switches.
 3. Release-compiled Swift projection (DEBUG and TEST unset, Release exclusions applied)
    contains no DEBUG fixture hosts, test-host overrides, or E2E test-host endpoints.
 4. Money writes follow the host derivation in Release and default off when no host is installed.
@@ -218,11 +219,32 @@ def check_one_app_runtime_market(root: Path, failures: list[str]) -> None:
                                                  "market(region: deviceRegion)", "buildDefault ?? .china")]
         if -1 in order or order != sorted(order):
             failures.append("Core/UserMarket.swift: resolution order must be account region, sign-in phone, device region, build")
+    # Fix 11-28 P1-3 (7332e1b33): the backend decides USD per topic, so Apple Pay / Stripe keys off the order itself
+    # (quote / order currency + paymentChannels via StripePayEligibility.applies), never a market: not the shared
+    # deployment's market and not the storefront market (a China-storefront player on a USD topic gets Stripe, not a
+    # 409 from the China route). It stays behind the same money switches as the China pay step.
     stripe = (root / "App/StripePayBridge.swift").read_text(encoding="utf-8")
-    if "regionalConfiguration?.market == .unitedStates" in stripe or \
-            "RegionalLaunchConfiguration.storefrontMarket == .unitedStates" not in stripe:
-        failures.append("App/StripePayBridge.swift: Apple Pay / Stripe must key off the per-user market "
-                        "(RegionalLaunchConfiguration.storefrontMarket), not the shared deployment's market")
+    stripe_code = "\n".join(line.split("//", 1)[0] for line in stripe.splitlines())
+    if re.search(r"regionalConfiguration\??\.market\b|storefrontMarket|\.market\s*==", stripe_code):
+        failures.append("App/StripePayBridge.swift: Apple Pay / Stripe must not key off a market (deployment or storefront); "
+                        "the order's currency + paymentChannels decide (StripePayEligibility.applies, fix 11-28 P1-3)")
+    if "guard RegistrationPayBridge.paymentsOpen(session) else { return nil }" not in stripe_code:
+        failures.append("App/StripePayBridge.swift: the Stripe context must stay behind RegistrationPayBridge.paymentsOpen "
+                        "(ReviewedAreaSwitch.moneyPayments), like the China pay step")
+    eligibility_path = root / "Core/StripePayContracts.swift"
+    eligibility = eligibility_path.read_text(encoding="utf-8") if eligibility_path.exists() else ""
+    applies = re.search(r"public static func applies\(currency: String\?, paymentChannels: \[String\]\?\) -> Bool \{(.*?)\n    \}",
+                        eligibility, re.S)
+    if not applies or "guard ReleaseMoneyWriteSwitch.paymentEnabled," not in applies.group(1) or \
+            "isUSDOrder(currency: currency, paymentChannels: paymentChannels)" not in applies.group(1) or \
+            re.search(r"[Mm]arket", applies.group(1)):
+        failures.append("Core/StripePayContracts.swift: StripePayEligibility.applies must require ReleaseMoneyWriteSwitch.paymentEnabled "
+                        "and a USD order (currency / paymentChannels), with no market input")
+    pay_section_path = root / "App/RegistrationPaySection.swift"
+    pay_section = pay_section_path.read_text(encoding="utf-8") if pay_section_path.exists() else ""
+    if "StripePayEligibility.applies(currency: payCurrency, paymentChannels: payChannels)" not in pay_section:
+        failures.append("App/RegistrationPaySection.swift: the pay step must pick Stripe from the quote / order "
+                        "(StripePayEligibility.applies(currency:paymentChannels:))")
 
 
 def check_no_debug_fixtures_or_test_host_in_release(root: Path, excluded_names: set[str], failures: list[str]) -> None:
