@@ -186,7 +186,7 @@ extension EnvironmentValues {
             }
         }
         .safeAreaInset(edge: .bottom) { submitBar }
-        .animation(reduceMotion ? nil : .smooth, value: wrongReply)
+        .animation(reduceMotion ? nil : CYMotion.standard, value: wrongReply)
         .modifier(NativeGameFeedback(wrongReply: wrongReply, verdict: verdict, celebrate: celebrate))
         .onChange(of: wrongReply) { _, next in flashWrong(next) }
         .cySheet(isPresented: $resultPresented) { resultSheet }
@@ -206,7 +206,7 @@ extension EnvironmentValues {
             if let submit { submitButton(submit) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : .smooth, value: wrongReply)
+        .animation(reduceMotion ? nil : CYMotion.standard, value: wrongReply)
         .modifier(NativeGameFeedback(wrongReply: wrongReply, verdict: verdict, celebrate: celebrate))
         .onChange(of: wrongReply) { _, next in flashWrong(next) }
         .accessibilityIdentifier(identifier)
@@ -231,7 +231,7 @@ extension EnvironmentValues {
         guard let next, !next.isEmpty, !reduceMotion else { return }
         wrongShake += 1
         wrongFlash = true
-        withAnimation(.easeOut(duration: 0.42).delay(0.06)) { wrongFlash = false }
+        withAnimation(CYMotion.standard.delay(0.06)) { wrongFlash = false }
     }
 
     /// The host's server values plus the question progress and the hint ladder's revealed / total layers.
@@ -450,7 +450,7 @@ extension EnvironmentValues {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             if verdict == .passed { celebration += 1 }
-            if let score { withAnimation(.smooth(duration: 0.8)) { shownScore = score } }
+            if let score { withAnimation(CYMotion.numericRoll) { shownScore = score } }
         }
     }
 
@@ -538,7 +538,7 @@ extension EnvironmentValues {
 
 /// Motion spec §6.3 答错 (Error state shake): one horizontal shake of 8 / 6 / 4 pt on each new trigger value.
 /// The error haptic is `NativeGameFeedback`'s. The caller does not bump the trigger under Reduce Motion.
-private struct NativeGameErrorShake: ViewModifier {
+struct NativeGameErrorShake: ViewModifier {
     let trigger: Int
 
     func body(content: Content) -> some View {

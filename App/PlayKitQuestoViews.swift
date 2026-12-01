@@ -30,6 +30,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
     @State private var popped: Int?
     @State private var sent = false
     @State private var wrong = false
+    @State private var wrongShake = 0
     @State private var unavailable = false
     @State private var loaded = false
     /// UG-01 whole-word answer: one field for the full word, sent as `{input}`. The cells keep the server state.
@@ -134,7 +135,15 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 if next.solved { cooldown.clear() }
                 guard sent else { return }
                 sent = false
-                if !next.solved { wrong = true; startCooldown(next) }
+                UIKitHapticsDriver.ensureInstalled()
+                if !next.solved {
+                    wrong = true
+                    if !reduceMotion { wrongShake += 1 }
+                    startCooldown(next)
+                    HapticsService.shared.play(.wrongAnswer)
+                } else {
+                    HapticsService.shared.play(.rewardOrMedal)
+                }
                 return
             }
             if next.solved { cooldown.clear() }
@@ -145,6 +154,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
             if !next.solved {
                 // MP F02: a wrong answer keeps the filled cells; only the red line shows.
                 wrong = true
+                if !reduceMotion { wrongShake += 1 }
                 startCooldown(next)
                 HapticsService.shared.play(.wrongAnswer)
             } else {
@@ -186,6 +196,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
             else { Text(verbatim: " ").accessibilityHidden(true) }
         }
         .cyText(.meta).foregroundStyle(CYColor.dangerText)
+        .modifier(NativeGameErrorShake(trigger: wrongShake))
     }
 
     /// Cells or the whole word; switching keeps what was typed in each.
@@ -758,12 +769,12 @@ typealias PlayKitAccusationWrite = (String) -> Void
     private func flipNext() {
         let count = projection.suspects.count
         guard count > 1, !flipping, !confirmOpen else { return }
-        let half = reduceMotion ? 0.01 : 0.24
-        withAnimation(.easeIn(duration: half)) { flipping = true }
+        let half = reduceMotion ? 0.01 : CYMotion.Duration.quick
+        withAnimation(CYMotion.resolve(CYMotion.hide, reduceMotion: reduceMotion)) { flipping = true }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(half))
             current = (current + 1) % count
-            withAnimation(.easeOut(duration: half)) { flipping = false }
+            withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { flipping = false }
         }
     }
 }

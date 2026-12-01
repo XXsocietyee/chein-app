@@ -87,7 +87,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             loadInitial()
             PlayStageAnalytics.track(analytics, .stageEnter, nodeID: model.state?.nodeID, kit: kind.rawValue)
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: CYMotion.Duration.quick), value: showsStoryResult)
+        .animation(reduceMotion ? nil : CYMotion.reduced, value: showsStoryResult)
         .onChange(of: model.playKitPresentation.playKitOpen) { _, open in
             if !open { review = nil; reviewedCompletion = nil }
         }

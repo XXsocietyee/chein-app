@@ -313,7 +313,7 @@ import SwiftUI
         edgeOn = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.5)) { edgeOn = false }
+            withAnimation(reduceMotion ? nil : CYMotion.hide) { edgeOn = false }
         }
     }
 }

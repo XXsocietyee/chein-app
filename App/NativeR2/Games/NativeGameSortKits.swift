@@ -78,11 +78,15 @@ extension PlayKitScreen {
     /// MP sort / match / classify show no attempt rows (MP feeds sort no max-tries, so no HUD 还能错 pill) and no how-to line;
     /// the judged outcome is one feedback line in place, overall only (the server never says which row is off).
     @ViewBuilder var nativeReasoning: some View {
-        switch kind {
-        case .sort: nativeSortSection
-        case .match: nativeMatchSection
-        default: nativeClassifySections
+        let wrongAttempts = raw["passed"].bool == false ? (raw["attempts"].integer ?? 0) : 0
+        Group {
+            switch kind {
+            case .sort: nativeSortSection
+            case .match: nativeMatchSection
+            default: nativeClassifySections
+            }
         }
+        .sensoryFeedback(.error, trigger: wrongAttempts, condition: CYHapticTransition.increased)
     }
 
     var nativeReasoningPassed: Bool { (raw["attempts"].integer ?? 0) > 0 && raw["passed"].bool == true }
@@ -233,6 +237,7 @@ extension PlayKitScreen {
         } footer: {
             nativeReasoningFeedbackLine
         }
+        .sensoryFeedback(.selection, trigger: nativePlacement)
     }
 
     /// MP `ma__c0…c5` pair colours (`CYSortKitPalette.matchPairs`), one per pair in turn; `--sub` at half strength
@@ -275,6 +280,7 @@ extension PlayKitScreen {
                     .accessibilityIdentifier("playkit.classify.bin." + bin.id)
                 }
             }
+            .sensoryFeedback(.selection, trigger: nativePlacement)
         }
         ForEach(nativeBins) { bin in
             let placed = items.filter { placement[$0.id] == bin.id }
@@ -768,7 +774,7 @@ extension PlayKitScreen {
         .background(shape.fill(CYSortKitPalette.bingoEdge).offset(y: filled ? 1 : 4))
         .offset(y: filled ? 3 : 0)
         .padding(.bottom, 4)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.14), value: filled)
+        .animation(reduceMotion ? nil : CYMotion.press, value: filled)
         .contentShape(Rectangle())
     }
 }

@@ -172,7 +172,7 @@ import UIKit
                 if !torn {
                     Text(printing ? LocalizedStringKey("playkit.daily.printing") : LocalizedStringKey("roamSub.w208.stamp.tearHint"))
                     if !printing {
-                        Button { tear() } label: { Text("playkit.daily.tearAlt").underline() }
+                        Button("playkit.daily.tearAlt") { tear() }
                             .buttonStyle(.cy(.text, fullWidth: false))
                             .accessibilityLabel(Text("playkit.daily.tearAlt.a11y"))
                             .accessibilityIdentifier("playkit.dailySign.tearTap")

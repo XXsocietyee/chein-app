@@ -556,7 +556,7 @@ private struct ChanceDie: View {
                     .listRowBackground(theme)
                     .listRowInsets(EdgeInsets())
                     // MP: the field colour sweeps over (.95 s); Reduce Motion swaps it at once.
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.95), value: current)
+                    .animation(reduceMotion ? nil : CYMotion.hero, value: current)
                 }
             }
         }

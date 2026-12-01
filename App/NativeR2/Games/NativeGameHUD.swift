@@ -66,7 +66,7 @@ struct NativeGameHUDModel: Equatable {
             .frame(maxWidth: .infinity, alignment: .leading)
             .monospacedDigit()
             .contentTransition(.numericText())
-            .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: rollKey)
+            .animation(reduceMotion ? nil : CYMotion.standard, value: rollKey)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("nativeGames.hud.label"))
             .accessibilityIdentifier("nativeGames.hud")
@@ -174,8 +174,8 @@ struct NativeGameHUDModel: Equatable {
     private func play() {
         guard animates else { landed = true; return }
         landed = false; ripple = false
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.55)) { landed = true }
-        withAnimation(.easeOut(duration: 0.9).delay(0.12)) { ripple = true }
+        withAnimation(CYMotion.seal) { landed = true }
+        withAnimation(CYMotion.hero.delay(CYMotion.Duration.instant)) { ripple = true }
         bursting = true
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.3))
