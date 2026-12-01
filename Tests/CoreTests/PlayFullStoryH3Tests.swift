@@ -90,6 +90,13 @@ final class PlayFullStoryH3Tests: XCTestCase {
         XCTAssertTrue(store.gateSeen(key))
         XCTAssertFalse(store.gateSeen(ChapterReadingPositionStore.key(runIdentity: "run2", contentVersion: "s2", chapterID: 8)))
         XCTAssertFalse(store.gateSeen(nil))
+        // MP index.js:4645-4651 / 4858: 初始状态 and the boot sweep once per run; an unknown run never shows them.
+        XCTAssertTrue(store.runOnceSeen(runIdentity: nil, flag: "stats"))
+        XCTAssertFalse(store.runOnceSeen(runIdentity: "run", flag: "stats"))
+        store.markRunOnceSeen(runIdentity: "run", flag: "stats")
+        XCTAssertTrue(store.runOnceSeen(runIdentity: "run", flag: "stats"))
+        XCTAssertFalse(store.runOnceSeen(runIdentity: "run", flag: "boot"))
+        XCTAssertFalse(store.runOnceSeen(runIdentity: "run2", flag: "stats"))
     }
     private func wire(_ source: String) throws -> PlayWireValue { try JSONDecoder().decode(PlayWireValue.self, from: Data(source.utf8)) }
     private func snapshot(nodes: String) throws -> PlaySnapshot {
@@ -198,5 +205,29 @@ final class PlayThemeTransitionTests: XCTestCase {
         XCTAssertNil(PlayThemeLookTokens(style: nil, palette: nil, neon: nil))
         XCTAssertEqual(PlayThemeLookTokens(style: "PAPER", palette: nil, neon: nil)?.storyFont, "HAND")
         XCTAssertEqual(PlayThemeLookTokens(style: "PAPER", palette: nil, neon: nil, storyFont: "kai")?.storyFont, "KAI")
+    }
+
+    private struct Holder: Decodable {
+        let look: PlayThemeLookTokens?
+        enum Key: String, CodingKey { case look }
+        init(from decoder: Decoder) throws {
+            look = PlayThemeLookTokens.read(try decoder.container(keyedBy: Key.self), .look)
+        }
+    }
+    private func decode(_ json: String) throws -> PlayThemeLookTokens? {
+        try JSONDecoder().decode(Holder.self, from: Data(json.utf8)).look
+    }
+
+    /// theme-look.js:99-101: a look without `style` is STARDUST; play-look.js:55-57: no palette stays unset.
+    func testLookWithoutStyleIsStardustAndPaletteStaysUnset() throws {
+        let red = try XCTUnwrap(decode(#"{"look":{"palette":"RED"}}"#))
+        XCTAssertEqual(red.style, "STARDUST")
+        XCTAssertEqual(red.palette, "RED")
+        let paper = try XCTUnwrap(decode(#"{"look":"{\"style\":\"PAPER\"}"}"#))
+        XCTAssertEqual(paper.style, "PAPER")
+        XCTAssertNil(paper.palette)
+        XCTAssertNil(PlayThemeLookTokens(style: "PAPER", palette: "PURPLE", neon: nil)?.palette)
+        XCTAssertNil(try decode(#"{}"#))
+        XCTAssertNil(try decode(#"{"look":""}"#))
     }
 }

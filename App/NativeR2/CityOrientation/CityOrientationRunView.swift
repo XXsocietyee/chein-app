@@ -40,6 +40,8 @@ extension EnvironmentValues {
     let onPunch: (Int) -> Void
     @ViewBuilder var channel: () -> Channel
     @ViewBuilder var panel: () -> Panel
+    /// The route's look picks the base map (MP `_applyMapLook`, `utils/map-style.js:33-42`). Nil is the MP default (black).
+    var look: CYThemeLook? = nil
     /// mp-journey r3 (sweep 05:50, stop 1 blank): starts on an explicit city region so the tiles load at once (a
     /// `.userLocation` camera drew an empty beige panel until a fix arrived); the stops are fitted once they land, or,
     /// with no mapped stop, the player's first fix (MP route map: `show-location` off, centred on the route).
@@ -53,6 +55,8 @@ extension EnvironmentValues {
     private var peek: CGFloat { model.clock.phase == .paused ? peekHeight + pausedHeaderHeight : peekHeight }
     /// a11y-dt r3: teammate map marker grows with Dynamic Type, capped like Maps pins so it never covers the route.
     @ScaledMetric(relativeTo: .caption) private var teammateMarkerSize: CGFloat = 28
+    /// MP `teamFollowKey`: the team the map camera follows, if any.
+    @State private var followedTeamID: String?
     /// P-052: a tapped control-point marker opens its punch sheet.
     @State private var selectedStop: Int?
     /// Motion r1: the route and team trails draw on when the run map appears.
@@ -186,6 +190,11 @@ extension EnvironmentValues {
                           radius: model.clock.phase == .idle ? PlayArrivalPolicy.startRadiusMeters : PlayArrivalPolicy.stationHighlightMeters)
                     .foregroundStyle(CYColor.brand.opacity(0.15))
             }
+            // MP `trail-polyline={{fmTrail}}` (index.wxml:237): the player's own walked path.
+            if location.walkedPath.count > 1 {
+                MapPolyline(coordinates: location.walkedPath.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) })
+                    .stroke(Color.secondary, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+            }
             if NativeR2Flags.motion {
                 ForEach(teammates) { team in
                     if team.points.count > 1 {
@@ -209,7 +218,12 @@ extension EnvironmentValues {
                 }
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        // MP `_applyMapLook` (pages/play/utils/play-look.js:43-53): paper → light paper map, 2077 → a muted dark map,
+        // black → the dark map. MapKit's dark appearance is the native black base map.
+        .mapStyle(CYThemeLook.mapKind(for: look) == .black
+                  ? .standard(pointsOfInterest: .excludingAll)
+                  : .standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .environment(\.colorScheme, CYThemeLook.mapKind(for: look) == .paper ? .light : .dark)
         // fix-r11 N-r11-2 / comp-r1 C6: no locate-me control, as in the MP (subpackageRoam/session/index.wxml:27,
         // components/cy/route-thumb/index.wxml:6 `show-location="{{false}}"`; only 开启定位 when location is off).
         .mapControls {
@@ -227,7 +241,27 @@ extension EnvironmentValues {
             onPunch(id)
         }
         .task(id: route?.segments.count ?? 0) { await draw.run(reduceMotion: reduceMotion) }
+        // MP `_flushTrail`: each poll moves the camera to the followed team's newest point.
+        .onChange(of: teammates) { _, teams in
+            guard let id = followedTeamID else { return }
+            if let team = teams.first(where: { $0.id == id }) { centre(on: team) } else { followedTeamID = nil }
+        }
         .accessibilityIdentifier("nativeR2.city.map")
+    }
+
+    /// MP `onTeamRailTap`: centre on the team's last point; the same team again stops following.
+    private func follow(_ team: TeamTrailTeam) {
+        if followedTeamID == team.id { followedTeamID = nil; return }
+        followedTeamID = team.id
+        centre(on: team)
+    }
+    private func centre(on team: TeamTrailTeam) {
+        guard let last = team.points.last else { return }
+        let center = CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude)
+        guard CYMapRegion.isValid(center) else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+            camera = .region(CYMapRegion.region(center: center, span: 0.01))
+        }
     }
 
     private func fitCamera() {
@@ -310,7 +344,8 @@ extension EnvironmentValues {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         } else {
-                            Text("nativeR2.city.banner.to \(stop.order) \(stopTitle(stop))")
+                            // MP index.wxml:665 (`.navtop` title line): the target name only.
+                            Text(verbatim: stopTitle(stop))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
@@ -346,7 +381,26 @@ extension EnvironmentValues {
         HStack(spacing: 8) {
             // Design pass roam (P6): the other teams on this route sit next to the map controls.
             if !teammates.isEmpty {
-                CityOrientationTeamStack(teams: teammates)
+                // MP `.team-rail` (index.wxml:234-240, `onTeamRailTap` index.js:5925): pick a team and the map follows
+                // it; pick it again to stop.
+                Menu {
+                    ForEach(teammates.filter { !$0.points.isEmpty }) { team in
+                        Button {
+                            follow(team)
+                        } label: {
+                            if followedTeamID == team.id {
+                                Label("nativeR2.city.unfollow \(team.name)", systemImage: "location.slash")
+                            } else {
+                                Label("nativeR2.city.follow \(team.name)", systemImage: "location")
+                            }
+                        }
+                    }
+                } label: {
+                    CityOrientationTeamStack(teams: teammates)
+                }
+                .labelStyle(.titleAndIcon)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("nativeR2.city.teamFollow")
             }
             Spacer(minLength: 0)
             // MP pages/roam/index.wxml:150: the only location control is 开启定位, shown while location is off.
@@ -540,6 +594,8 @@ private struct CityMapControlMaterial: ViewModifier {
     let distance: Double?
     let onPunch: () -> Void
     let onHint: () -> Void
+    /// MP 「导航过去」 (`index.wxml:255`, `openNextStopNav` → `wx.openLocation`): the reviewed external-maps seam. Nil hides it.
+    var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
     @Environment(\.locale) private var locale
     var body: some View {
         Section("nativeR2.city.next") {
@@ -568,9 +624,49 @@ private struct CityMapControlMaterial: ViewModifier {
                 Label { Text(verbatim: reason) } icon: { Image(systemName: "lock") }
                     .foregroundStyle(.secondary)
             }
+            if let makeExternalMaps {
+                let destination = PlatformMapDestination(name: node.name ?? "", address: node.addressHidden == true ? nil : node.address,
+                                                         latitude: node.latitude, longitude: node.longitude)
+                if destination.hasCoordinates {
+                    CityOrientationNavigateRow(destination: destination, makeModel: makeExternalMaps)
+                }
+            }
             Button(action: onHint) { Label("playHUD.hint", systemImage: "lightbulb") }
                 .accessibilityIdentifier("playHUD.hint")
         }
+    }
+}
+
+/// MP 「导航过去」 (`index.wxml:255`): hands the next stop to a map app (Apple Maps through MapKit, or an installed AMap /
+/// Baidu Maps), after the same review dialog as every other external-maps hand-off. Gated like `PlatformExternalMapHost`.
+@MainActor struct CityOrientationNavigateRow: View {
+    let destination: PlatformMapDestination
+    let makeModel: @MainActor () -> PlatformExternalMaps
+    @State private var model: PlatformExternalMaps?
+    @State private var review = false
+    var body: some View {
+        Button { review = true } label: {
+            Label("im.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
+        }
+        .disabled(model == nil || model?.state == .gated || model?.state == .opening)
+        .accessibilityIdentifier("nativeR2.city.navigate")
+        .confirmationDialog(PlatformMapApp.reviewTitle(model?.apps ?? []), isPresented: $review, titleVisibility: .visible) {
+            if let model {
+                ForEach(model.apps, id: \.self) { app in
+                    Button(PlatformMapApp.label(app, among: model.apps)) {
+                        let selected = destination
+                        Task { await model.openReviewedDestination(selected, in: app) }
+                    }
+                }
+            }
+            Button("platform.cancel", role: .cancel) {}
+        } message: { Text(verbatim: destination.copyText) }
+        .onAppear {
+            if model == nil { model = makeModel() }
+            model?.select(destination)
+        }
+        .onChange(of: destination) { _, next in review = false; model?.select(next) }
+        .onDisappear { review = false; model?.invalidate(); model = nil }
     }
 }
 

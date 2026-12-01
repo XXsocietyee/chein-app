@@ -9,6 +9,8 @@ import SwiftUI
     /// Imported sandboxed games stay hidden unless the caller passes `externalGames`.
     /// `PlayExperienceView` passes `ExternalGameSessionRead.externalGamesOpen(baseURL:)`. Callers that do not pass it get no import UI.
     var externalGamesEnabled: Bool = false
+    /// G8 tools_popups #33 (MP theme-backpack.wxml:32 查看本局结果 when `themeBag.result`): the run's result page. Nil hides it.
+    var resultDestination: (() -> AnyView)? = nil
     @State private var tab = Tab.items
     @State private var defaultExternalGameStore = ExternalGameStore()
     @Environment(\.locale) private var locale
@@ -92,9 +94,15 @@ import SwiftUI
                 onClose: { inspectedItem = nil }
             ) {
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    effect(item.effect)
-                        .cyText(.body)
-                        .foregroundStyle(CYColor.textSecondary)
+                    // G8 tools_popups #35 (MP theme-backpack.wxml:64-65): claim-only line, then 占格 / 效果 / 持有数量.
+                    if model.displayedBackpack?.claimOnly == true {
+                        Text("playx.backpack.item.claimOnly").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    }
+                    LabeledContent("playx.backpack.item.slots") {
+                        if let cost = item.slotCost { Text("playx.backpack.item.slotsValue \(cost)").monospacedDigit() }
+                        else { Text(verbatim: "—") }
+                    }
+                    LabeledContent("playx.backpack.item.effect") { effect(item.effect) }
                     if let q = item.quantity {
                         Text(verbatim: copy("持有数量：\(q)", "Owned: \(q)"))
                             .cyText(.meta)
@@ -126,7 +134,7 @@ import SwiftUI
                 .accessibilityIdentifier("playx.backpack.value.\(row.key)")
             }
         }
-        if let zero = bag.zeroHP { zeroSection(zero, hp: bag.values.first { $0.key == "hp" }?.name ?? .hp) }
+        if let zero = bag.zeroHP { zeroSection(zero, hp: bag.values.first { $0.key == "hp" }?.name ?? .hp, hasResult: bag.hasResult) }
         Picker("playx.backpack.tabs", selection: $tab) {
             Text("playx.backpack.tab.items").tag(Tab.items)
             Text("playx.backpack.tab.clues").tag(Tab.clues)
@@ -266,7 +274,8 @@ import SwiftUI
             .accessibilityIdentifier("playx.backpack.receipt")
         }
         if !gameplay.actionRows.isEmpty {
-            Section(copy("主题行动", "Theme Actions")) {
+            // G8 tools_popups #36 (MP theme-backpack.wxml:47-48): the task rows carry no section title.
+            Section {
                 ForEach(Array(gameplay.actionRows.enumerated()), id: \.element.id) { idx, row in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
@@ -291,8 +300,11 @@ import SwiftUI
                     }
                 }
             }
-        } else {
-            Text("playx.backpack.gameUnavailable").accessibilityIdentifier("playx.backpack.gameUnavailable")
+        } else if gameplay.plans.isEmpty && !gameplay.challenge.awaitingChallenge {
+            // G8 tools_popups #36 (MP theme-backpack.wxml:49): 当前没有可用任务.
+            CYEmptyStateView(systemImage: "checklist", title: "playx.backpack.noTasks")
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("playx.backpack.noTasks")
         }
         if self.gameplay == nil { PlayThemeGameplayFlowSection(flow: gameplayFlow, view: gameplay.rawView, client: { runtimeGap?.client() },
             applied: { receipt in gameplay.applyView(receipt); await model.refresh(); await syncLiveGameplay() }) }
@@ -451,8 +463,12 @@ import SwiftUI
                 if let actions = model.actions, actions.isCurrent {
                     if actions.facts?.status == "COMPLETED", choice.operation == .receive,
                        let bag = actions.facts?.backpack {
-                        Section(copy("丢弃持有物资", "Discard held supplies")) {
-                            Text(copy("可选择丢弃本人持有物资，腾出容量后领取待领奖励。", "You may discard your own held supplies to make space for the pending reward."))
+                        // G8 tools_popups #37 (MP theme-backpack.wxml:88-89): 领取待领奖励 sheet copy.
+                        Text("playx.backpack.claim.ended")
+                        Section {
+                            Text("playx.backpack.claim.recheck").cyText(.meta).foregroundStyle(.secondary)
+                        }
+                        Section("playx.backpack.claim.discardSection") {
                             ForEach(bag.items) { item in
                                 if let quantity = item.quantity, quantity > 0 {
                                     Stepper(value: Binding(get: { discardQuantities[item.id] ?? 0 }, set: { discardQuantities[item.id] = $0 }), in: 0...quantity) {
@@ -470,7 +486,8 @@ import SwiftUI
                         Text(copy("状态已变化，请关闭后重新确认。", "The state changed. Close this review and confirm again."))
                             .accessibilityIdentifier("playx.backpack.action.reviewStale")
                     }
-                    Button(copy("确认", "Confirm"), role: choice.operation == .discard ? .destructive : nil) {
+                    Button(isPendingClaim(choice) ? appLocalized("playx.backpack.claim.confirm", locale: locale) : copy("确认", "Confirm"),
+                           role: choice.operation == .discard ? .destructive : nil) {
                         guard reviewIsCurrent(choice, actions: actions) else { return }
                         do {
                             let discarded: [PlayThemeBackpackDiscard]? = actions.facts?.status == "COMPLETED" && choice.operation == .receive
@@ -487,7 +504,8 @@ import SwiftUI
                     .accessibilityIdentifier("playx.backpack.action.confirm")
                 }
             }.cyGroupedSurface()
-            .navigationTitle(copy("确认操作", "Confirm action")).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(isPendingClaim(choice) ? appLocalized("playx.backpack.claim.title", locale: locale) : copy("确认操作", "Confirm action"))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(copy("取消", "Cancel")) { selection = nil }.accessibilityIdentifier("playx.backpack.action.cancel")
@@ -496,16 +514,38 @@ import SwiftUI
         }
     }
 
-    @ViewBuilder private func zeroSection(_ zero: PlayThemeBackpack.ZeroHP, hp: PlayThemeBackpack.ValueName) -> some View {
+    /// MP 领取待领奖励 (`themePendingClaim`): a pending reward claimed after the run ended.
+    private func isPendingClaim(_ choice: ActionSelection) -> Bool {
+        choice.operation == .receive && model.actions?.facts?.status == "COMPLETED"
+    }
+
+    @ViewBuilder private func zeroSection(_ zero: PlayThemeBackpack.ZeroHP, hp: PlayThemeBackpack.ValueName, hasResult: Bool = false) -> some View {
         Section {
             Text(LocalizedStringKey("playx.backpack.zeroPolicy." + (zero.policy.flatMap { ["WAIT", "CHALLENGE", "STEPS", "BLOCK_HP_COST", "BLOCK_PAID", "THEME_FAIL"].contains($0) ? $0 : nil } ?? "OTHER")))
                 .cyText(.cardTitle)
             HStack { name(hp); Text("playx.backpack.zero") }
             if let message = zero.message { Text(verbatim: message) }
             if let progress = zero.progress, let required = zero.required {
-                ProgressView(value: Double(min(progress, required)), total: Double(required)) { Text(verbatim: "\(progress) / \(required)").accessibilityLabel(Text("a11y.value.ofTotal \(progress) \(required)")) }
+                // MP theme-backpack.wxml:20: 完整挑战次数 (CHALLENGE) or 恢复步数, then N / M and the meter.
+                ProgressView(value: Double(min(progress, required)), total: Double(required)) {
+                    LabeledContent {
+                        Text(verbatim: "\(progress) / \(required)").monospacedDigit()
+                            .accessibilityLabel(Text("a11y.value.ofTotal \(progress) \(required)"))
+                    } label: {
+                        Text(LocalizedStringKey(zero.policy == "CHALLENGE" ? "playx.backpack.zero.challengeCount" : "playx.backpack.zero.steps"))
+                    }
+                }
             }
             zeroRecovery(zero)
+            // MP :31 刷新 / 等待同步 when no sync is offered and there is no result yet (WeChat Run rows are N/A on iOS).
+            if !zero.canSync && !hasResult {
+                Button { Task { await model.refresh() } } label: { Text("playx.backpack.zero.refresh") }
+                    .accessibilityIdentifier("playx.backpack.zero.refresh")
+            }
+            if hasResult, let resultDestination {
+                NavigationLink { resultDestination() } label: { Text("playx.backpack.zero.result") }
+                    .accessibilityIdentifier("playx.backpack.zero.result")
+            }
         }
         .accessibilityIdentifier("playx.backpack.zeroHP")
         // ZEROHP-r11-1: at the deadline the state is re-synced once; the server still decides (MP theme-backpack.js:103-110).

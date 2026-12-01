@@ -187,6 +187,23 @@
           }
         }
       }
+    },
+    "chapterStory.thought.kicker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A thought came to you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "得到一个念头"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -110,3 +110,17 @@ import XCTest
         XCTAssertTrue(WeatherKitReader.isEnabled(info: [WeatherKitReader.infoKey: true]))
     }
 }
+
+/// MP play-look.js:55-57 / look-tokens.wxss `.look--X .atmosphere--P`: a look without a palette paints each chapter
+/// with that chapter's atmosphere palette; an explicit theme palette wins.
+final class CYThemeLookChapterPaletteTests: XCTestCase {
+    func testMissingPaletteFollowsTheChapter() throws {
+        let open = try XCTUnwrap(CYThemeLook(style: "PAPER"))
+        XCTAssertFalse(open.paletteSet)
+        XCTAssertEqual(open.resolved(chapterPalette: "WHITE").palette, .white)
+        XCTAssertEqual(open.resolved(chapterPalette: nil).palette, .black)
+        let red = try XCTUnwrap(CYThemeLook(style: "PAPER", palette: "RED"))
+        XCTAssertTrue(red.paletteSet)
+        XCTAssertEqual(red.resolved(chapterPalette: "WHITE").palette, .red)
+    }
+}

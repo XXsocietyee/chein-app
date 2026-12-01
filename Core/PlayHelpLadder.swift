@@ -284,6 +284,8 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
 @MainActor @Observable public final class PlayHelpLadderModel {
     public enum Notice: Equatable {
         case storageUnavailable
+        /// MP play-help-panel.js:287 / :352 「无法保存原请求，暂不提交」: the request id could not be saved.
+        case saveFailed
         case pending
         case pendingNote(String)
         case refused(String?)
@@ -357,10 +359,12 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
 
     public func use(_ level: Int) async {
         guard !busy, let row = row(level), row.tappable else { return }
+        // MP play-help-panel.js:268 (L02-078): a review row already showing its content is not sent again.
+        if row.state == .review, row.content != nil, !row.pending { return }
         let key = client.identity.storageKey(.use, level: level)
         let requestID = store.requestID(for: key) ?? makeRequestID()
         guard store.remember(requestID, for: key), store.requestID(for: key) == requestID else {
-            notice = .storageUnavailable; return
+            notice = .saveFailed; return
         }
         let ticket = epoch
         busy = true; busyLevel = level; notice = nil
@@ -423,7 +427,7 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
         let key = client.identity.storageKey(.skip)
         let requestID = store.requestID(for: key) ?? makeRequestID()
         guard store.remember(requestID, for: key), store.requestID(for: key) == requestID else {
-            notice = .storageUnavailable; return
+            notice = .saveFailed; return
         }
         let ticket = epoch
         busy = true; notice = nil
@@ -469,9 +473,8 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
         else { receipt = nil; receiptUnavailable = true }
     }
 
-    /// LETTER and DIGIT carry exactly one character. Anything else is not drawn.
+    /// MP play-help.wxml:15 draws every text layer as given (LETTER / DIGIT included, any length).
     static func renderable(content: String, type: String) -> String? {
-        if type == "LETTER" || type == "DIGIT" { return content.unicodeScalars.count == 1 ? content : nil }
         return PlayHelpProjection.renderable.contains(type) ? content : nil
     }
 

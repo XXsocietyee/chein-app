@@ -356,6 +356,8 @@ struct TeamTrailSection: View {
     /// mp-journey r3: MP 同场路线 sheet (`teamConsent`), asked once per entry before the run uploads anything.
     @State private var consentShown = false
     @State private var consentAsked = false
+    /// G8 tools_popups #25 (MP index.js:5875-5889): closing the sheet without 开始 decides nothing, so it asks again.
+    @State private var consentDecided = false
     /// L01-039: never upload for a player who has not decided, even when the server's default says share.
     private var recording: Bool { scenePhase == .active && model?.canRun == true && model?.needsConsent == false }
 
@@ -408,7 +410,14 @@ struct TeamTrailSection: View {
             consentAsked = true
             consentShown = true
         }
-        .sheet(isPresented: $consentShown) {
+        .onAppear {
+            // Back on the page with the choice still open: ask again (MP resets `_teamConsentAsked` on close).
+            if !consentAsked, model?.needsConsent == true { consentAsked = true; consentShown = true }
+        }
+        .sheet(isPresented: $consentShown, onDismiss: {
+            if !consentDecided { consentAsked = false }
+            consentDecided = false
+        }) {
             if let model { consentSheet(model) }
         }
         .onChange(of: recording, initial: true) { _, on in if on { recorder.start() } else { recorder.stop() } }
@@ -430,6 +439,7 @@ struct TeamTrailSection: View {
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) {
                 Button {
+                    consentDecided = true
                     consentShown = false
                     Task { await model.consent(share) }
                 } label: {

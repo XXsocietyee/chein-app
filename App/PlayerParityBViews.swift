@@ -286,6 +286,8 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
 @MainActor struct LeadMemberTicketScanButton: View {
     @Environment(\.playerGapService) private var service
     let activityID: Int
+    /// G8 tools_popups #2: 游玩工具 names the same flow 扫成员票核销 (MP index.wxml:376).
+    var titleKey: LocalizedStringKey = "parityB.lead.scan"
     @State private var scanning = false
     @State private var busy = false
     @State private var note: LocalizedStringKey?
@@ -295,7 +297,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
     var body: some View {
         if service != nil {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                CYPillButton("parityB.lead.scan", style: .secondary, systemImage: "qrcode.viewfinder") { scanning = true }
+                CYPillButton(titleKey, style: .secondary, systemImage: "qrcode.viewfinder") { scanning = true }
                     .disabled(busy).accessibilityIdentifier("parityB.lead.scan")
                 if let serverNote { Text(verbatim: serverNote).cyText(.meta).foregroundStyle(color) }
                 else if let note { Text(note).cyText(.meta).foregroundStyle(color) }

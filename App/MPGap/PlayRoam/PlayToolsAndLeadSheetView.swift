@@ -62,6 +62,21 @@ public struct PlayToolsAndLeadSheetView: View {
     /// mp-journey-b r3: MP 队伍位置 tap = `leadBroadcastFromTools` → 队长广播 prompt (对全队说一句…) → `POST
     /// /api/club/lead/broadcast`; returns the server line (r.msg, else 已广播). Nil keeps the row as a value only.
     public var onTeamBroadcast: ((String) async -> String)? = nil
+    /// G8 tools_popups #14 (MP index.wxml:523-532): 背景音乐 only with `musicAvailable`, 旁白 only with `narrationAvailable`.
+    public var showsMusic = true
+    public var showsNarration = true
+    /// G8 tools_popups #12 (MP index.wxml:510 `gpsLowAcc`): 到点提醒 reads 定位精度不足 · 可扫码完成.
+    public var lowAccuracy = false
+    /// G8 tools_popups #10 (MP index.wxml:437 我的角色, `hudChar.state === 'ok'`): pushes the character card. Nil hides the row.
+    public var characterDestination: (() -> AnyView)? = nil
+    /// G8 tools_popups #7 (MP index.wxml:416 背包与任务 + status line). Nil hides the row.
+    public var backpackRow: PlayToolsBackpackRow? = nil
+    /// G8 tools_popups #2 (MP index.wxml:376-405): the captain rows. `leadTicketScan` replaces the plain 扫成员票核销
+    /// button with the existing scan flow; `leadGroupCodeDestination` pushes 展示整团码 inside the sheet.
+    public var leadBusy = false
+    public var leadUnlockReady = true
+    public var leadTicketScan: AnyView? = nil
+    public var leadGroupCodeDestination: (() -> AnyView)? = nil
     @State private var confirmCall = false
     @State private var broadcastAsk = false
     @State private var broadcastText = ""
@@ -148,6 +163,13 @@ public struct PlayToolsAndLeadSheetView: View {
         self.evidenceCards = evidenceCards
     }
 
+    /// Sets the G8 optional rows without growing the initialiser.
+    public func configured(_ change: (inout PlayToolsAndLeadSheetView) -> Void) -> PlayToolsAndLeadSheetView {
+        var copy = self
+        change(&copy)
+        return copy
+    }
+
     private var entryRegistration: Int? {
         guard let id = entryCodeRegistrationID, id > 0 else { return nil }
         return id
@@ -168,16 +190,25 @@ public struct PlayToolsAndLeadSheetView: View {
                     }
                 }
                 if chapterCount > 0 {
-                    Section("playTools.stats.section") {
-                        LabeledContent("playTools.stats.chapters") { Text(verbatim: "\(chapterCount)").monospacedDigit() }
-                        LabeledContent("playTools.stats.completed") { Text(verbatim: "\(completedCount)").monospacedDigit() }
-                        if remainingGamesCount > 0 {
-                            LabeledContent("playTools.stats.remainingGames") { Text(verbatim: "\(remainingGamesCount)").monospacedDigit() }
-                        }
+                    // G8 tools_popups #9 (MP index.wxml:426-431): one static row 本局读数 · 章节 N · 已完成 N · 还有游戏 N
+                    // (已完成 = finished stations, 还有游戏 = game stations not yet done).
+                    Section {
+                        Label {
+                            Text("playTools.stats.section")
+                            Text("playTools.stats.line \(chapterCount) \(completedCount) \(remainingGamesCount)").monospacedDigit()
+                        } icon: { Image(systemName: "info.circle") }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("playTools.stats")
                     }
                 }
-                if scoreDestination != nil || boardDestination != nil {
+                if scoreDestination != nil || boardDestination != nil || characterDestination != nil {
                     Section {
+                        if let characterDestination {
+                            NavigationLink { characterDestination() } label: {
+                                Label("advancedTeam.myRole", systemImage: "person.crop.circle")
+                            }
+                            .accessibilityIdentifier("playTools.character")
+                        }
                         if let scoreDestination, !sessionStatsOff {
                             sessionStatsRows(scoreDestination)
                         }
@@ -204,7 +235,7 @@ public struct PlayToolsAndLeadSheetView: View {
                                     detail: locationOn ? "playTools.loc.track.on" : "playTools.loc.track.off",
                                     symbol: "point.topleft.down.to.point.bottomright.curvepath", identifier: "playTools.loc.track")
                         locationRow("playTools.loc.remind", on: locationOn,
-                                    detail: locationOn ? "playTools.loc.remind.on" : "playTools.loc.remind.off",
+                                    detail: locationOn ? (lowAccuracy ? "playx.device.lowAccuracy" : "playTools.loc.remind.on") : "playTools.loc.remind.off",
                                     symbol: "bell", identifier: "playTools.loc.remind")
                     }
                 }
@@ -250,14 +281,22 @@ public struct PlayToolsAndLeadSheetView: View {
                                     symbol: "point.topleft.down.to.point.bottomright.curvepath", identifier: "playTools.loc.track")
                     }
                 }
-                // MP pages/play/index.wxml:462-468 游玩工具: two independent switches 背景音乐 / 旁白 (sound-prefs.js), then 减少动态效果.
+                // MP pages/play/index.wxml:523-537 游玩工具: 背景音乐 / 旁白 only when the run has music / a voice (sound-prefs.js),
+                // then 动态效果 (on = normal motion; subtitle 已减少 / 正常播放).
                 Section("playTools.preferences.section") {
-                    Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
-                        .accessibilityIdentifier("playTools.pref.bgm")
-                    Toggle("playTools.pref.narration", isOn: $narrationAutoplay)
-                        .accessibilityIdentifier("playTools.pref.narration")
-                    Toggle("playTools.pref.reduceMotion", isOn: $reduceMotionOverride)
-                        .accessibilityIdentifier("playTools.pref.reduceMotion")
+                    if showsMusic {
+                        Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
+                            .accessibilityIdentifier("playTools.pref.bgm")
+                    }
+                    if showsNarration {
+                        Toggle("playTools.pref.narration", isOn: $narrationAutoplay)
+                            .accessibilityIdentifier("playTools.pref.narration")
+                    }
+                    Toggle(isOn: Binding(get: { !reduceMotionOverride }, set: { reduceMotionOverride = !$0 })) {
+                        Text("playTools.pref.motion")
+                        Text(LocalizedStringKey(reduceMotionOverride ? "playTools.pref.motion.reduced" : "playTools.pref.motion.normal"))
+                    }
+                    .accessibilityIdentifier("playTools.pref.reduceMotion")
                 }
             }
             .navigationTitle(Text("playTools.title"))
@@ -274,7 +313,9 @@ public struct PlayToolsAndLeadSheetView: View {
 
     private func locationRow(_ title: LocalizedStringKey, on: Bool, detail: LocalizedStringKey, symbol: String,
                              identifier: String) -> some View {
-        Button { if !on { onLocationRow() } } label: {
+        // G8 tools_popups #13 (MP index.js:8252-8255): on or off, the row follows the location permission, so a tap
+        // opens this app's Settings page (MP: 跟着定位权限走，去微信设置里改 / ask for location).
+        Button { onLocationRow() } label: {
             LabeledContent {
                 Text(on ? "playTools.loc.state.on" : "playTools.loc.state.off")
             } label: {
@@ -422,10 +463,24 @@ public struct PlayToolsAndLeadSheetView: View {
     @ViewBuilder private var leadSection: some View {
         if lead.exists && lead.isLeader {
             Section("playTools.lead.section") {
-                Button("playTools.lead.scanMemberTicket", action: onVerifyMemberTicket)
-                Button("playTools.lead.showGroupCode", action: onShowGroupCode)
+                if let leadTicketScan {
+                    leadTicketScan
+                } else {
+                    Button("playTools.lead.scanMemberTicket", action: onVerifyMemberTicket)
+                        .disabled(leadBusy)
+                }
+                if let leadGroupCodeDestination {
+                    NavigationLink { leadGroupCodeDestination() } label: {
+                        Label("playTools.lead.showGroupCode", systemImage: "qrcode")
+                    }
+                    .accessibilityIdentifier("playTools.lead.showGroupCode")
+                } else {
+                    Button("playTools.lead.showGroupCode", action: onShowGroupCode)
+                }
                 if !lead.isDirectorRun {
                     Button("playTools.lead.unlockNext", action: onUnlockNextChapter)
+                        .disabled(leadBusy || !leadUnlockReady)
+                        .accessibilityIdentifier("playTools.lead.unlockNext")
                 }
                 ForEach(lead.skipRequests) { req in
                     Button {
@@ -438,8 +493,12 @@ public struct PlayToolsAndLeadSheetView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .disabled(leadBusy)
+                    .accessibilityIdentifier("playTools.lead.release.\(req.id)")
                 }
                 Button("playTools.lead.settle", action: onLeadSettle)
+                    .disabled(leadBusy)
+                    .accessibilityIdentifier("playTools.lead.settle")
             }
         }
     }
@@ -459,9 +518,21 @@ public struct PlayToolsAndLeadSheetView: View {
                     .navigationTitle(Text("playTools.evidence"))
                     .navigationBarTitleDisplayMode(.inline)
                 } label: {
-                    LabeledContent("playTools.evidence") { Text(verbatim: "\(evidenceCards.count)").monospacedDigit() }
+                    LabeledContent("playTools.evidence") { Text("playTools.evidence.count \(evidenceCards.count)").monospacedDigit() }
                 }
                 .accessibilityIdentifier("playTools.evidence.list")
+            }
+        }
+        // G8 tools_popups #7 (MP index.wxml:416): 背包与任务 with its status line, right after 证据卡 / 各站奖励.
+        if let backpackRow {
+            Section {
+                NavigationLink { backpackRow.destination() } label: {
+                    Label {
+                        Text("背包与任务")
+                        if let subtitle = backpackRow.subtitle { Text(verbatim: subtitle) }
+                    } icon: { Image(systemName: "backpack") }
+                }
+                .accessibilityIdentifier("playTools.backpack")
             }
         }
     }
@@ -475,7 +546,7 @@ public struct PlayToolsAndLeadSheetView: View {
                     Button {
                         onOpenEvidenceCards()
                     } label: {
-                        LabeledContent("playTools.evidence") { Text(verbatim: "\(evidenceCount)").monospacedDigit() }
+                        LabeledContent("playTools.evidence") { Text("playTools.evidence.count \(evidenceCount)").monospacedDigit() }
                     }
                 }
                 Button("playTools.rewards", action: onOpenRewards)
@@ -533,7 +604,7 @@ struct PlayJournalListView: View {
 
     private func rowLabel(_ row: PlayJournalRow) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            keyText(row.key)
+            Self.keyText(row.key)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(row.key == .now ? CYColor.brand : Color.secondary)
                 .frame(minWidth: 64, alignment: .leading)
@@ -553,7 +624,7 @@ struct PlayJournalListView: View {
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private func keyText(_ key: PlayJournalRow.Key) -> some View {
+    @ViewBuilder static func keyText(_ key: PlayJournalRow.Key) -> some View {
         switch key {
         case .station(let number):
             Text("playTools.journal.station \(number)")
@@ -576,6 +647,11 @@ struct PlayJournalStoryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                // MP components/story-sheet/index.wxml:7-8: the step label (第 N 站 / 我的第 K 步 / 此刻) above the text.
+                PlayJournalListView.keyText(row.key)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("playTools.journal.story.step")
                 if let cover = row.coverURL, let url = URL(string: cover) {
                     CYAsyncImage(url: url) { image in
                         image.resizable().scaledToFill()
@@ -595,6 +671,17 @@ struct PlayJournalStoryView: View {
         }
         .navigationTitle(Text(verbatim: row.title))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// G8 tools_popups #7: MP 游玩工具 背包与任务 — the status line (`zeroHpView` / 已归零 / 有待领取物品 / values) and the
+/// page it opens.
+public struct PlayToolsBackpackRow {
+    public let subtitle: String?
+    public let destination: () -> AnyView
+    public init(subtitle: String?, destination: @escaping () -> AnyView) {
+        self.subtitle = subtitle
+        self.destination = destination
     }
 }
 

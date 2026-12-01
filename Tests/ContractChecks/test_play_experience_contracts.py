@@ -132,9 +132,11 @@ class PlayExperienceSourceChecks(unittest.TestCase):
         self.assertIn('gameplayMode == .cityOrientation', coordinator.split('public func requestReveal', 1)[1].split('public func makeCastCoordinator', 1)[0])
         view = (ROOT / 'App/PlayExperienceView.swift').read_text()
         self.assertIn('model.requestReveal(nodeID: nodeID, context: context)', view)
-        self.assertIn('Text("playx.hints.reveal")', view)
+        # parity g8: the button reads 实在解不出，揭示答案 (MP index.wxml:1395); 揭晓答案 stays the confirm title.
+        self.assertIn('Text("playx.hints.revealGiveUp")', view)
+        self.assertIn('appLocalized("playx.hints.reveal", locale: .current)', view)
         catalog = json.loads((ROOT / 'Resources/Localizable.xcstrings').read_text())['strings']
-        for key in ['playx.hints.reveal', 'playx.hints.revealDetail']:
+        for key in ['playx.hints.reveal', 'playx.hints.revealDetail', 'playx.hints.revealGiveUp']:
             for language in ('en', 'zh-Hans'):
                 self.assertTrue(catalog[key]['localizations'][language]['stringUnit']['value'].strip())
 

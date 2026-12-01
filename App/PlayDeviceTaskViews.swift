@@ -14,6 +14,16 @@ import SwiftUI
         case .sensor: return .motion
         default: return nil }
     }
+    /// MP p03 CTA (index.wxml:1403-1404): 扫码 for a scan; 拍照上传, then 重新拍摄 once a photo is chosen.
+    private func captureTitle(_ kind: PlayDeviceKind) -> LocalizedStringKey {
+        switch kind {
+        case .scan: return "motion2.capture.scan"
+        case .photo:
+            if case .photo(_, _)? = model.output { return "playx.device.retake" }
+            return "nativeR2.city.punch.photo"
+        default: return "playx.device.capture"
+        }
+    }
     var body: some View {
         let outputContext = model.outputInteractionContext, outputID = model.outputID
         Section("playx.device.title") {
@@ -21,7 +31,7 @@ import SwiftUI
                 Text(LocalizedStringKey("playx.device." + kind.rawValue)).cyText(.cardTitle)
                 if unsupportedPhotoSubtype { Text("playhost.photo.unsupported") }
                 if !model.supports(kind) { Text("playx.device.disabled") }
-                CYPillButton("playx.device.capture", style: .secondary) { Task { await model.capture(kind, photoFilter: photoFilter, interaction: interaction) } }
+                CYPillButton(captureTitle(kind), style: .secondary) { Task { await model.capture(kind, photoFilter: photoFilter, interaction: interaction) } }
                     .listRowBackground(Color.clear)
                     .disabled(model.busy || !model.supports(kind) || unsupportedPhotoSubtype).accessibilityIdentifier("playx.device.capture")
                 if model.busy { CYSkeleton(label: "playx.loading") }

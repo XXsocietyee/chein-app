@@ -17,6 +17,24 @@ import SwiftUI
     }
 
     private var content: some View {
+        // MP pages/play/index.wxml:1634: the cover thumbnail leads the card when the route has one.
+        HStack(alignment: .top, spacing: Theme.Space.s3) {
+            if let cover = card.coverURL, !cover.isEmpty {
+                PlayStationArtwork(image: PlayStationImage(source: cover, tier: .station), title: card.title ?? "",
+                                   aspectRatio: 1, cornerRadius: CYRadius.sm)
+                    .frame(width: 56, height: 56)
+                    .accessibilityHidden(true)
+            }
+            textColumn
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Theme.Space.s4)
+        .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).strokeBorder(CYColor.borderSubtle, lineWidth: 1).allowsHitTesting(false))
+        .accessibilityElement(children: .combine)
+    }
+    private var textColumn: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s3) {
             Text("playx.finishRoute.eyebrow").cyText(.caption).foregroundStyle(CYColor.textTertiary)
             if let title = card.title { Text(verbatim: title).cyText(.cardTitle) }
@@ -26,25 +44,24 @@ import SwiftUI
                 priceAndAction.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .leading, spacing: Theme.Space.s2) {
                     price
-                    Text("playx.finishRoute.action").cyText(.label)
+                    actionLabel
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(Theme.Space.s4)
-        .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).strokeBorder(CYColor.borderSubtle, lineWidth: 1).allowsHitTesting(false))
-        .accessibilityElement(children: .combine)
+    }
+    /// MP index.wxml:1643: 「查看票价并购票」 and one arrow icon.
+    private var actionLabel: some View {
+        HStack(spacing: CYSpacing.xs) {
+            Text("playx.finishRoute.action").cyText(.label)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+        }
     }
     private var priceAndAction: some View {
             HStack {
                 price
                 Spacer(minLength: Theme.Space.s4)
-                HStack(spacing: CYSpacing.xs) {
-                    Text("playx.finishRoute.action").cyText(.label)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
-                }
+                actionLabel
             }
     }
     @ViewBuilder private var price: some View {

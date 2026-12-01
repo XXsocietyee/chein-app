@@ -46,7 +46,9 @@ public struct PlayThemeServerFacts: Equatable, Sendable {
 /// falls back the same way as the mini-program normalizer: DEFAULT and YELLOW_CYAN.
 public struct PlayThemeLookTokens: Equatable, Sendable {
     public let style: String
-    public let palette: String
+    /// Nil when the look sets no (known) palette: MP play-look.js `_themePalette` leaves it unset and each
+    /// chapter keeps its own atmosphere palette.
+    public let palette: String?
     public let neon: String
     /// SURVIVAL only (`params.climate` CLEAR / RAIN / STORM / SAND, MP default RAIN); nil for the other styles.
     public let climate: String?
@@ -66,7 +68,7 @@ public struct PlayThemeLookTokens: Equatable, Sendable {
         let palette = palette?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let neon = neon?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         self.style = style
-        self.palette = Self.palettes.contains(palette ?? "") ? palette! : "DEFAULT"
+        self.palette = Self.palettes.contains(palette ?? "") ? palette : nil
         self.neon = Self.neons.contains(neon ?? "") ? neon! : "YELLOW_CYAN"
         let climate = climate?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let volatility = volatility?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -90,7 +92,8 @@ public struct PlayThemeLookTokens: Equatable, Sendable {
     }
 
     private init?(_ wire: Wire) {
-        self.init(style: wire.style, palette: wire.palette, neon: wire.params?.neon ?? wire.neon,
+        // MP theme-look.js:99-101 normalizeLook: a present look without a style is STARDUST, not legacy.
+        self.init(style: wire.style ?? "", palette: wire.palette, neon: wire.params?.neon ?? wire.neon,
                   climate: wire.params?.climate, volatility: wire.params?.volatility, transition: wire.transition,
                   storyFont: wire.storyFont)
     }

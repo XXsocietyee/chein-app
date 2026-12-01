@@ -92,10 +92,45 @@ import XCTest
         XCTAssertEqual(model.notice, .pendingNote("跳过未确认"))
     }
 
-    func testLetterContentMustBeOneCharacter() {
+    /// MP play-help.wxml:15 draws LETTER / DIGIT content as given, whatever its length.
+    func testLetterContentIsShownAsGiven() {
         XCTAssertEqual(PlayHelpLadderModel.renderable(content: "E", type: "LETTER"), "E")
-        XCTAssertNil(PlayHelpLadderModel.renderable(content: "ENDLESS", type: "LETTER"))
+        XCTAssertEqual(PlayHelpLadderModel.renderable(content: "ENDLESS", type: "LETTER"), "ENDLESS")
+        XCTAssertEqual(PlayHelpLadderModel.renderable(content: "42", type: "DIGIT"), "42")
         XCTAssertNil(PlayHelpLadderModel.renderable(content: "x", type: "LOCATION"))
+    }
+
+    /// MP play-help-panel.js:268 (L02-078): 重看 on a row already showing its content sends no /use.
+    func testReviewRowWithContentDoesNotResend() async {
+        var uses = 0
+        let unlocked = view.replacingOccurrences(of: #""unlocked":false,"free":true,"costPoints":5"#, with: #""unlocked":true,"free":true,"costPoints":5"#)
+        let client = PlayHelpClient(identity: identity, view: { self.envelope(uses > 0 ? unlocked : self.view) },
+            use: { _, _ in uses += 1; return self.envelope(#"{"level":1,"type":"TEXT","content":"看门楣"}"#) },
+            skip: { _ in .unknown }, receipt: { .unknown })
+        let model = PlayHelpLadderModel(client: client, store: PlayHelpMemoryRequestStore())
+        await model.load()
+        await model.use(1)
+        XCTAssertEqual(model.row(1)?.state, .review)
+        XCTAssertEqual(uses, 1)
+        await model.use(1)
+        XCTAssertEqual(uses, 1)
+    }
+
+    /// MP play-help-panel.js:287 / :352: a request id that cannot be saved shows 「无法保存原请求，暂不提交」.
+    func testUnsavableRequestShowsSaveFailed() async {
+        @MainActor final class RefusingStore: PlayHelpRequestStore {
+            func requestID(for key: String) -> String? { nil }
+            func remember(_ requestID: String, for key: String) -> Bool { false }
+            func forget(_ key: String) {}
+        }
+        var uses = 0
+        let client = PlayHelpClient(identity: identity, view: { self.envelope(self.view) },
+            use: { _, _ in uses += 1; return .unknown }, skip: { _ in .unknown }, receipt: { .unknown })
+        let model = PlayHelpLadderModel(client: client, store: RefusingStore())
+        await model.load()
+        await model.use(1)
+        XCTAssertEqual(model.notice, .saveFailed)
+        XCTAssertEqual(uses, 0)
     }
 
     func testSkipSettlesOnlyOnServerFact() async {

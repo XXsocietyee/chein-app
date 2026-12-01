@@ -48,9 +48,12 @@ struct CityOrientationETAText: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        if let minutes = CityOrientationETA.minutes(forMeters: meters) {
+        if let minutes = CityOrientationETA.minutes(forMeters: meters), let meters {
             TimelineView(.everyMinute) { context in
-                Text("nativeR2.city.eta \(CityOrientationETA.durationText(minutes: minutes, locale: locale)) \(CityOrientationETA.clockText(minutes: minutes, from: context.date, locale: locale))")
+                // MP index.wxml:669-671 (`.navtop__meta`): 「{{km}} 公里」 then 预计 · 到达; km = (m/1000).toFixed(1) (index.js:4937).
+                (Text("playx.finishRoute.km \(String(format: "%.1f", meters / 1000))")
+                    + Text(verbatim: " · ")
+                    + Text("nativeR2.city.eta \(CityOrientationETA.durationText(minutes: minutes, locale: locale)) \(CityOrientationETA.clockText(minutes: minutes, from: context.date, locale: locale))"))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .lineLimit(2)
@@ -116,14 +119,26 @@ struct CityOrientationArrivalCard: View {
     let total: Int
     let nextName: String?
     let nextMeters: Double?
+    /// MP `post-row` (index.wxml:1171-1174): 「+N 分」 in the accent beside 这一关你已通关.
+    var points: Int? = nil
     @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("nativeR2.city.arrival.cleared", systemImage: "checkmark.seal.fill")
-                .font(.headline)
-                .foregroundStyle(CYColor.successText)
-                .nativeR2BounceOnAppear()
+            HStack(alignment: .firstTextBaseline) {
+                Label("nativeR2.city.arrival.cleared", systemImage: "checkmark.seal.fill")
+                    .font(.headline)
+                    .foregroundStyle(CYColor.successText)
+                    .nativeR2BounceOnAppear()
+                Spacer(minLength: 8)
+                if let points, points > 0 {
+                    Text("nativeR2.city.arrival.points \(points)")
+                        .font(.headline)
+                        .monospacedDigit()
+                        .foregroundStyle(CYColor.brand)
+                        .accessibilityIdentifier("nativeR2.city.arrival.points")
+                }
+            }
             if total > 0 {
                 ProgressView(value: Double(min(doneCount, total)), total: Double(total)) {
                     Text("nativeR2.city.arrival.progress \(min(doneCount, total)) \(total)")

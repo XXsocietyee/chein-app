@@ -387,11 +387,136 @@ enum CYStoryFont {
     static func font(storyFont: String?, hand: Bool) -> Font {
         if hand { return .custom("LongCang-Regular", size: 17, relativeTo: .body) }
         switch storyFont?.uppercased() {
-        case "SONG": return .system(.body, design: .serif)
+        // MP index.wxss:1937 "Songti SC","STSong": a CJK Song face; system body when it is not installed.
+        case "SONG": return .custom("Songti SC", size: 17, relativeTo: .body)
         case "KAI": return .custom("Kaiti SC", size: 17, relativeTo: .body)
         case "HEI": return .system(.body, design: .default)
         case "BOLD": return .system(.body, design: .default).weight(.black).italic()
         default: return .custom("LongCang-Regular", size: 17, relativeTo: .body)
         }
+    }
+}
+
+/// MP pages/play/index.js:194-195 `STORY_VOICE_COLORS`: each inner voice of the story flow has its own colour (the dot
+/// and name of a `voice` block). The alternate names 进程 / 传感器 (`STORY_VOICE_ALT`) keep their voice's colour.
+enum CYStoryVoiceColor {
+    private static let table: [String: UInt32] = [
+        "规矩": 0xB9A7FF, "窗外": 0x5CD6C8, "心": 0xFF9F80, "精密": 0x7EB6FF, "咔哒": 0xFF6B6B,
+        "进程": 0xB9A7FF, "传感器": 0x5CD6C8,
+    ]
+    static func color(for speaker: String) -> Color? {
+        table[speaker.trimmingCharacters(in: .whitespacesAndNewlines)].map { CYRGB(hex: $0).swiftUIColor }
+    }
+}
+
+/// MP chapter-flip finale (components/chapter-flip/index.wxml:42-45, utils/chapter-flip-data.js:76-88; index.js:10514):
+/// when the whole topic is done, 全部完成 over the topic title and the run's stats (站 / 用时 / 解谜分), then 继续 and
+/// 保存通关卡. Saving draws the card face as one image for the share sheet (存储图像); nothing is sent anywhere.
+@MainActor struct CYFinaleCard: View {
+    let title: String
+    let stats: [CYStoryStat]
+    let onContinue: () -> Void
+    @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    @State private var shown = false
+    @State private var card: Image?
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [CYNight.ink2, CYNight.indigo], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            VStack(spacing: CYSpacing.xl) {
+                Spacer(minLength: 0)
+                face
+                    .scaleEffect(shown || reduceMotion ? 1 : 0.92)
+                    .opacity(shown || reduceMotion ? 1 : 0)
+                Spacer(minLength: 0)
+                VStack(spacing: CYSpacing.sm) {
+                    CYPillButton("chapterFlip.continue", action: onContinue)
+                        .accessibilityIdentifier("finale.continue")
+                    if let card {
+                        ShareLink(item: card, preview: SharePreview(Text(verbatim: title), image: card)) {
+                            Label("chapterFlip.finale.saveCard", systemImage: "square.and.arrow.down")
+                                .cyText(.bodyMedium).frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                                .foregroundStyle(.white)
+                        }
+                        .accessibilityIdentifier("finale.saveCard")
+                    }
+                }
+                .frame(maxWidth: 480)
+            }
+            .padding(CYSpacing.xl)
+        }
+        .environment(\.colorScheme, .dark)
+        .accessibilityIdentifier("finale")
+        .onAppear { withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.entrance) { shown = true } }
+        .cyHaptic(.success, trigger: shown)
+        .task { renderCard() }
+    }
+
+    private var face: some View {
+        VStack(spacing: CYSpacing.lg) {
+            ZStack {
+                Circle().fill(CYNight.glow(radius: 48)).frame(width: 156, height: 156)
+                Image(systemName: "seal.fill").resizable().scaledToFit().frame(width: 88, height: 88).foregroundStyle(CYNight.lantern)
+                Image(systemName: "flag.checkered").resizable().scaledToFit().frame(width: 30, height: 30).foregroundStyle(CYNight.ink0)
+            }
+            .accessibilityHidden(true)
+            VStack(spacing: CYSpacing.xs) {
+                Text("nativeR2.freeExplore.map.allDone").cyText(.caption).foregroundStyle(.white.opacity(0.66))
+                Text(verbatim: title).cyText(.pageTitle).foregroundStyle(.white)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if !stats.isEmpty {
+                HStack(spacing: CYSpacing.sm) {
+                    ForEach(Array(stats.prefix(3))) { stat in
+                        VStack(spacing: CYSpacing.xxs) {
+                            Text(verbatim: stat.value ?? "—").cyText(.dataXL).monospacedDigit()
+                                .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(LocalizedStringKey(stat.key)).cyText(.micro).foregroundStyle(.white.opacity(0.6)).lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, CYSpacing.md)
+                        .background(CYNight.glassFill, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: 480)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func renderCard() {
+        let content = face
+            .padding(CYSpacing.xl)
+            .frame(width: 375)
+            .background(LinearGradient(colors: [CYNight.ink2, CYNight.indigo], startPoint: .top, endPoint: .bottom))
+            .environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = displayScale
+        card = renderer.uiImage.map { Image(uiImage: $0) }
+    }
+}
+
+/// MP opening 「开机」 (pages/play/index.wxml:612, index.wxss:1810-1816, index.js:4870-4877): a black field, a white line that
+/// sweeps open and thins away, a soft white light, then the layer fades to reveal the reader. Decorative; never hit-tested.
+/// The caller plays it once per run and never under Reduce Motion.
+struct CYBootSweep: View {
+    enum Stage: Int { case on, line, open, fade }
+    let stage: Stage
+    var body: some View {
+        ZStack {
+            Color.black
+            RadialGradient(colors: [Color.white.opacity(0.32), Color.white.opacity(0)], center: .center, startRadius: 0, endRadius: 280)
+                .opacity(stage.rawValue >= Stage.open.rawValue ? 1 : 0)
+            Rectangle().fill(Color.white).frame(height: 2)
+                .scaleEffect(x: stage.rawValue >= Stage.line.rawValue ? 1 : 0, y: stage.rawValue >= Stage.open.rawValue ? 0.2 : 1)
+                .opacity(stage.rawValue >= Stage.open.rawValue ? 0 : 1)
+        }
+        .opacity(stage == .fade ? 0 : 1)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

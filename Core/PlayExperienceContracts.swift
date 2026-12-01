@@ -431,9 +431,13 @@ public struct PlayEndingDocument: Decodable, Equatable {
 public struct PlayCompanionLeaderboard: Equatable {
     public struct Row: Equatable, Identifiable {
         public let id: Int; public let rank: Int?; public let name: String?; public let score: Int; public let rankPercentage: String?
+        /// G8 tools_popups #23 (MP index.wxml:2016-2017): the member's avatar, https only; nil shows the grey placeholder.
+        public let avatar: String?
         init(_ raw: PlayWireValue) throws {
             guard let id = raw["memberId"].integer, id > 0, let score = raw["score"].integer, score >= 0 else { throw PlayExperienceError.malformed }
             self.id = id; self.score = score; rank = raw["rank"].integer; name = raw["nickname"].text; rankPercentage = raw["rankPercentage"].text
+            avatar = raw["avatar"].text.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .flatMap { $0.lowercased().hasPrefix("https://") ? $0 : nil }
             guard raw["rank"] == .null || (rank ?? 0) > 0 else { throw PlayExperienceError.malformed }
         }
     }
@@ -500,6 +504,8 @@ public struct PlayLeadProgress: Equatable {
         public let memberID: Int; public let nodeID: Int; public let nickname: String?
     }
     public var allArrived: Bool { !members.isEmpty && (arrived ?? -1) >= members.count }
+    /// MP 集合屏 (`index.wxml:1090`): the team is gathering and not a free-entry team.
+    public var isGathering: Bool { exists && status == 1 && !freeEntry }
     init(_ raw: PlayWireValue) throws {
         guard let exists = raw["exists"].bool else { throw PlayExperienceError.malformed }
         self.exists = exists; isLeader = raw["isLeader"].bool == true; leaderMemberID = raw["leaderMemberId"].integer
@@ -522,7 +528,9 @@ public struct PlayLeadProgress: Equatable {
     public func allows(_ action: PlayLeadAction, accountID: Int) -> Bool {
         if action == .arrive { return exists && !meArrived }
         guard isLeader, leaderMemberID == accountID else { return false }
-        if action == .start { return !exists }
+        // MP index.wxml:1103 / index.js:6189 (`leadStart`): the leader also starts from the gathering screen
+        // (`lead.exists && status == 1 && !freeEntry`) with 开始行程.
+        if action == .start { return !exists || isGathering }
         guard exists else { return false }
         return action != .unlockChapter || ChapterArrivalLock.opens(arrivedAtStop: meArrived && allArrived, chapterLocked: false)
     }

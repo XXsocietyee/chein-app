@@ -87,6 +87,89 @@ public struct PlayCorridorBeat: Equatable {
     }
 }
 
+/// MP `utils/walking-sync.js` `createWalkingSync().update` (driven from `pages/play/index.js:4103` `_onWalkingLocation`):
+/// each location fix may fire at most one corridor beat, each beat at most once. LANDMARK fires inside `radiusM` of
+/// the beat; PROGRESS once `doneCount / total` reaches `progressMin`; DWELL after `dwellSec` within 12 m. Without a
+/// compass heading, the walking direction (from fixes at least 6 m apart) decides whether the left/right wording fits.
+public struct PlayWalkingSync {
+    public struct Hit: Equatable {
+        public let id: String
+        public let text: String
+        public let speaker: String
+        public let audioURL: String
+        public let aligned: Bool
+    }
+    public private(set) var beats: [PlayCorridorBeat]
+    public private(set) var fired: Set<String> = []
+    private var lastFix: (lat: Double, lng: Double, at: TimeInterval)?
+    private var anchor: (lat: Double, lng: Double, at: TimeInterval)?
+
+    public init(beats: [PlayCorridorBeat]) { self.beats = beats }
+
+    /// `now` is in seconds; `heading` below 0 or nil means none.
+    public mutating func update(latitude: Double?, longitude: Double?, heading: Double? = nil, progress: Double?,
+                                now: TimeInterval) -> Hit? {
+        guard !beats.isEmpty else { return nil }
+        let lat = latitude.flatMap { $0.isFinite ? $0 : nil }, lng = longitude.flatMap { $0.isFinite ? $0 : nil }
+        var heading = heading.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        if heading == nil, let last = lastFix, let lat, let lng, Self.haversine(last.lat, last.lng, lat, lng) >= 6 {
+            heading = Self.bearing(last.lat, last.lng, lat, lng)
+        }
+        if let lat, let lng {
+            if anchor.map({ Self.haversine($0.lat, $0.lng, lat, lng) > 12 }) ?? true { anchor = (lat, lng, now) }
+            lastFix = (lat, lng, now)
+        }
+        let dwell = anchor.map { now - $0.at } ?? 0
+        for beat in beats where !fired.contains(beat.id) {
+            let hit: Bool
+            switch beat.trigger {
+            case .landmark:
+                if let lat, let lng, let bLat = beat.lat, let bLng = beat.lng { hit = Self.haversine(lat, lng, bLat, bLng) <= beat.radiusM }
+                else { hit = false }
+            case .progress: hit = progress.map { $0 >= beat.progressMin } ?? false
+            case .dwell: hit = dwell >= beat.dwellSec
+            }
+            guard hit else { continue }
+            fired.insert(beat.id)
+            let line = Self.line(beat, heading: heading)
+            guard !line.text.isEmpty || !beat.audioURL.isEmpty else { continue }
+            return Hit(id: beat.id, text: line.text, speaker: beat.speaker, audioURL: beat.audioURL, aligned: line.aligned)
+        }
+        return nil
+    }
+
+    /// `resolveBeatLine`: the authored line when the player faces the beat's bearing (or no bearing / heading is known);
+    /// otherwise the fallback, else the line without its left/right/ahead phrase.
+    static func line(_ beat: PlayCorridorBeat, heading: Double?) -> (text: String, aligned: Bool) {
+        let aligned: Bool
+        if let heading, let bearing = beat.bearing {
+            aligned = angleDiff(heading, bearing) <= (beat.bearingTolerance > 0 ? beat.bearingTolerance : 55)
+        } else { aligned = true }
+        if aligned { return (beat.text.isEmpty ? beat.fallbackText : beat.text, true) }
+        if !beat.fallbackText.isEmpty { return (beat.fallbackText, false) }
+        let stripped = beat.text
+            .replacingOccurrences(of: "(?:在?你的?)?(?:左手边|右手边|左侧|右侧|左边|右边|左手|右手|正前方|前方|身后|背后)[，,、\\s]*",
+                                  with: "", options: .regularExpression)
+            .replacingOccurrences(of: "^[，,、\\s]+", with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (stripped, false)
+    }
+    static func haversine(_ lat1: Double, _ lng1: Double, _ lat2: Double, _ lng2: Double) -> Double {
+        let rad = Double.pi / 180, dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad
+        let s1 = sin(dLat / 2), s2 = sin(dLng / 2)
+        let h = s1 * s1 + cos(lat1 * rad) * cos(lat2 * rad) * s2 * s2
+        return 2 * 6_371_000 * asin(min(1, sqrt(h)))
+    }
+    static func bearing(_ lat1: Double, _ lng1: Double, _ lat2: Double, _ lng2: Double) -> Double {
+        let rad = Double.pi / 180, f1 = lat1 * rad, f2 = lat2 * rad, dl = (lng2 - lng1) * rad
+        let y = sin(dl) * cos(f2), x = cos(f1) * sin(f2) - sin(f1) * cos(f2) * cos(dl)
+        return (atan2(y, x) * 180 / Double.pi + 360).truncatingRemainder(dividingBy: 360)
+    }
+    static func angleDiff(_ a: Double, _ b: Double) -> Double {
+        abs(((a - b).truncatingRemainder(dividingBy: 360) + 540).truncatingRemainder(dividingBy: 360) - 180)
+    }
+}
+
 /// MP `pages/playkit/utils/mistake-cooldown.js` `cooldownSecondsFor`: seconds the submit stays locked after a wrong answer.
 public enum PlayMistakeCooldown {
     public static let maxSeconds = 30

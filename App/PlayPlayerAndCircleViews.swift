@@ -41,11 +41,11 @@ import SwiftUI
                     .accessibilityIdentifier("playx.player.loading")
             }
             if model.hasCurrentProjection, let projection = model.projection {
-                Section("playx.player.role") {
+                Section("play.roleCard.tag") {
                     if let name = projection.role["name"].text { Text(verbatim: name).cyText(.cardTitle) }
                     if let brief = projection.role["publicBrief"].text { Text(verbatim: brief) }
                     if projection.roleConfirmed { CYStatusChip("playx.player.role.confirmed", tone: .success, systemImage: "checkmark.seal") }
-                    else { CYPillButton("playx.player.role.confirm") { actionReview.prepare(.role, ticket: ticket) }.listRowBackground(Color.clear).disabled(!canAct) }
+                    else { CYPillButton("play.roleCard.confirm") { actionReview.prepare(.role, ticket: ticket) }.listRowBackground(Color.clear).disabled(!canAct) }
                 }
                 PlayPlayerTeamStatusView(state: teamReadback?.state ?? .unconfirmed)
                     .islandTeamStatus(String(projection.teamID))

@@ -8,6 +8,8 @@ import SwiftUI
     @State private var continued = false
     /// P39: one success haptic when the unlock appears. Confetti stays inside `CYConfettiBurst` (none under Reduce Motion).
     @State private var celebrated = false
+    /// MP `newBadges.map((b) => b.name).join('、')`; a nameless badge reads as its code.
+    private var badgeNames: String { targets.map { $0.name ?? $0.code }.joined(separator: "、") }
     var body: some View {
         if !targets.isEmpty && !continued {
             VStack(alignment: .leading, spacing: 12) {
@@ -19,16 +21,15 @@ import SwiftUI
                         .cyStampSlam(trigger: true)
                 }
                 CYSectionHeader("playBadge.receipt")
-                ForEach(targets) { target in
-                    VStack(alignment: .leading, spacing: 6) {
-                        // mp-journey r3 (MP pages/play/index.wxml `rdrop`): the reward, then 已记在你的收藏里, then 查看收藏 · 继续.
-                        Text(verbatim: target.name ?? target.code).font(.headline).fixedSize(horizontal: false, vertical: true)
-                        Text("playBadge.savedLine").cyText(.bodyCompact).foregroundStyle(.secondary)
-                        if let destination {
-                            NavigationLink { destination(target) } label: { Label("playBadge.open", systemImage: "medal") }
-                                .accessibilityIdentifier("playBadge.open." + target.code)
-                        } else { Text("playBadge.unavailable").cyText(.bodyCompact) }
-                    }
+                VStack(alignment: .leading, spacing: 6) {
+                    // MP pages/play/index.wxml:1110-1120 `rdrop` (index.js:8016-8020): 「解锁徽章：A、B」, then
+                    // 已记在你的收藏里, then 查看收藏 (the first badge's code) · 继续.
+                    Text("playBadge.unlocked \(badgeNames)").font(.headline).fixedSize(horizontal: false, vertical: true)
+                    Text("playBadge.savedLine").cyText(.bodyCompact).foregroundStyle(.secondary)
+                    if let destination, let target = targets.first {
+                        NavigationLink { destination(target) } label: { Label("playBadge.open", systemImage: "medal") }
+                            .accessibilityIdentifier("playBadge.open." + target.code)
+                    } else { Text("playBadge.unavailable").cyText(.bodyCompact) }
                 }
                 CYPillButton("playBadge.continue") { continued = true }
                     .accessibilityIdentifier("playBadge.continue")

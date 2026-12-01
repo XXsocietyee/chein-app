@@ -15,7 +15,7 @@ class PlayExperienceReturnMountChecks(unittest.TestCase):
   self.assertIn('Text("playx.disabled").accessibilityIdentifier("playx.disabled")',s)
   self.assertIn('Text("playx.disabled").font(CYTypography.bodyCompact).foregroundStyle(CYColor.textSecondary)\n                                .accessibilityIdentifier("playx.disabled")',s)
   # Loading is a skeleton leaf carrying its own id and the page's words (one indicator, P42; mp-journey 11-29).
-  self.assertIn('CYSkeleton(label: "designR2Play.run.loading")\n                        .padding(CYSpacing.lg)\n                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)\n                        .accessibilityIdentifier("playMode.loading")',s)
+  self.assertIn('CYSkeleton(label: "topic.loading")\n                        .padding(CYSpacing.lg)\n                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)\n                        .accessibilityIdentifier("playMode.loading")',s)
   self.assertNotIn('Label("designR2Play.run.loading", systemImage: "hourglass")',s)
   self.assertNotIn('.padding().accessibilityIdentifier("playMode.loading")',s)
  def test_original_real_ui_journeys_remain(self):

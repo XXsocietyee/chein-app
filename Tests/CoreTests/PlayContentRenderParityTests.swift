@@ -77,4 +77,32 @@ final class PlayContentRenderParityTests: XCTestCase {
         let both = try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"referenceImage":"a","remoteFallbackImage":"b"}"#.utf8))
         XCTAssertEqual(PlayKitReferenceImage.source(in: both), "a")
     }
+    // G8 map_hud: utils/walking-sync.js update(): one beat per fix, each once; LANDMARK / PROGRESS / DWELL; direction wording.
+    func testWalkingSyncFiresEachBeatOnceWithMPRules() {
+        func beat(_ id: String, _ trigger: PlayCorridorBeat.Trigger, text: String = "", fallback: String = "", lat: Double? = nil, lng: Double? = nil,
+                  bearing: Double? = nil, dwell: Double = 45, progressMin: Double = 0.5) -> PlayCorridorBeat {
+            PlayCorridorBeat(id: id, trigger: trigger, text: text, fallbackText: fallback, audioURL: "", speaker: "向导", bgmCue: "",
+                             lat: lat, lng: lng, radiusM: 35, bearing: bearing, bearingTolerance: 55, dwellSec: dwell, progressMin: progressMin)
+        }
+        var sync = PlayWalkingSync(beats: [
+            beat("post", .landmark, text: "左手边是老邮局", lat: 31.2, lng: 121.4, bearing: 0),
+            beat("half", .progress, text: "走了一半", progressMin: 0.5),
+            beat("rest", .dwell, text: "歇一会儿", dwell: 30),
+        ])
+        XCTAssertNil(sync.update(latitude: 31.0, longitude: 121.0, progress: 0.2, now: 0))
+        XCTAssertEqual(sync.update(latitude: 31.0, longitude: 121.0, progress: 0.5, now: 5)?.text, "走了一半")
+        XCTAssertNil(sync.update(latitude: 31.0, longitude: 121.0, progress: 0.9, now: 10), "a beat fires once")
+        // Walking north-east (~60°, from the last fix) into a landmark authored facing north: off by more than 55°,
+        // no fallback, so the left/right phrase is dropped.
+        let hit = sync.update(latitude: 31.2001, longitude: 121.4, progress: 0.9, now: 12)
+        XCTAssertEqual(hit?.id, "post"); XCTAssertEqual(hit?.text, "是老邮局"); XCTAssertEqual(hit?.aligned, false)
+        XCTAssertEqual(hit?.speaker, "向导")
+        XCTAssertNil(sync.update(latitude: 31.2000, longitude: 121.4, progress: 0.9, now: 14), "11 m keeps the dwell anchor")
+        XCTAssertEqual(sync.update(latitude: 31.2000, longitude: 121.4, progress: 0.9, now: 50)?.id, "rest")
+        XCTAssertEqual(sync.fired, ["post", "half", "rest"])
+        var facing = PlayWalkingSync(beats: [beat("post", .landmark, text: "左手边是老邮局", fallback: "这里是老邮局", lat: 31.2, lng: 121.4, bearing: 90)])
+        XCTAssertEqual(facing.update(latitude: 31.2, longitude: 121.4, heading: 100, progress: nil, now: 0)?.text, "左手边是老邮局")
+        var away = PlayWalkingSync(beats: [beat("post", .landmark, text: "左手边是老邮局", fallback: "这里是老邮局", lat: 31.2, lng: 121.4, bearing: 90)])
+        XCTAssertEqual(away.update(latitude: 31.2, longitude: 121.4, heading: 270, progress: nil, now: 0)?.text, "这里是老邮局")
+    }
 }

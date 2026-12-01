@@ -102,13 +102,11 @@ struct CastRememberedLines: View {
     var identifier = "chapterStory.remembers"
     var body: some View {
         if !members.isEmpty {
-            VStack(spacing: 2) {
-                ForEach(members) { member in
-                    Text("cast.branch.remembers \(member.name)").font(.caption).foregroundStyle(.tertiary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-            }
-            .accessibilityIdentifier(identifier)
+            // MP cast-play.js:112, :116-120 + cast-play.wxss:56: one left-aligned sentence, names joined by 、.
+            Text("cast.branch.remembers \(members.map(\.name).joined(separator: "、"))")
+                .font(.caption).foregroundStyle(.secondary).opacity(0.84)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier(identifier)
         }
     }
 }
@@ -208,6 +206,7 @@ struct CastRememberedLines: View {
     let mediaScope: UUID
     let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
     var imageReader: (any RetainedPublicImageReading)? = nil
+    @Environment(\.cyThemeLook) private var themeLook
     var body: some View {
         let known = member.knownClues(reachedChapters: reachedChapters)
         let remaining = member.remainingClueCount(reachedChapters: reachedChapters)
@@ -226,19 +225,23 @@ struct CastRememberedLines: View {
                                         mediaScope: mediaScope, makeAudio: makeAudio)
                     }
                 }
-                Section("cast.card.trust") {
+                // MP cast-play.js:151: 「{name}对你」.
+                Section {
                     CastTrustTicks(trust: trust, color: member.color)
+                } header: {
+                    Text("cast.card.trustFor \(member.name)")
                 }
+                // MP cast-play.wxml:41: 你知道的 only renders when there are open or locked clues.
+                if !known.isEmpty || remaining > 0 {
                 Section("cast.card.clues") {
-                    if known.isEmpty && remaining == 0 {
-                        Text("cast.card.noClues").font(.footnote).foregroundStyle(.secondary)
-                    }
                     ForEach(Array(known.enumerated()), id: \.offset) { _, clue in
-                        Text(verbatim: clue.text).font(.body)
+                        // MP cast-play.wxml:43 `.cy-story-hand`: clues take the route's story font.
+                        Text(verbatim: clue.text).font(CYStoryFont.font(storyFont: themeLook?.storyFont, hand: false))
                     }
                     if remaining > 0 {
                         Text("cast.card.locked \(remaining)").font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                     }
+                }
                 }
             }
             .navigationTitle(Text(verbatim: member.name))
@@ -278,13 +281,15 @@ struct CastRememberedLines: View {
     private var nameStep: some View {
         VStack(alignment: .leading, spacing: 24) {
             Text("cast.start.nameQuestion").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-            TextField("cast.start.namePlaceholder", text: $name)
+            // MP cast-play.wxml:7: placeholder 「你」.
+            TextField("cast.player.you", text: $name)
                 .font(.title2.weight(.medium)).textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.go).focused($nameFocused).onSubmit(advance)
                 .onChange(of: name) { _, next in if next.count > 12 { name = String(next.prefix(12)) } }
                 .accessibilityIdentifier("cast.start.name")
             Divider()
-            Button(action: advance) { Text("cast.start.go").frame(maxWidth: .infinity) }
+            // MP cast-play.wxml:16: 「下一步」 when an identity step follows, else 「出发」.
+            Button(action: advance) { Text(LocalizedStringKey(config.asksIdentity ? "cast.start.next" : "cast.start.go")).frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
                 .accessibilityIdentifier("cast.start.go")
         }
@@ -293,7 +298,8 @@ struct CastRememberedLines: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("cast.start.identityQuestion").cyText(.pageTitle).accessibilityAddTraits(.isHeader)
             ForEach(config.identities) { identity in
-                Button { identityKey = identity.key } label: {
+                // MP cast-play.js:394-397: tapping the picked card again clears it.
+                Button { identityKey = identityKey == identity.key ? nil : identity.key } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: identity.title).font(.headline)
                         if let sub = identity.sub { Text(verbatim: sub).font(.subheadline).foregroundStyle(.secondary) }
@@ -307,7 +313,8 @@ struct CastRememberedLines: View {
                 .accessibilityIdentifier("cast.start.identity." + identity.key)
             }
             Button { finish(name, identityKey) } label: { Text("cast.start.go").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large).disabled(identityKey == nil)
+                // MP cast-play.js:399-404: the identity is optional; 出发 works with nothing picked.
+                .buttonStyle(.borderedProminent).controlSize(.large)
                 .accessibilityIdentifier("cast.start.confirmIdentity")
         }
     }
@@ -322,6 +329,8 @@ struct CastRememberedLines: View {
     let config: CastConfig
     let profile: CastPlayerProfile?
     var routeName: String? = nil
+    /// Opened again from the 人物表 menu: the button reads 「收起」 (MP cast-play.wxml:27).
+    var reopened = false
     let start: () -> Void
     var body: some View {
         ScrollView {
@@ -333,7 +342,7 @@ struct CastRememberedLines: View {
                     Divider()
                     playerRow
                 }.padding(.top, 8)
-                Button(action: start) { Text("cast.playbill.start").frame(maxWidth: .infinity) }
+                Button(action: start) { Text(LocalizedStringKey(reopened ? "cast.playbill.close" : "cast.playbill.start")).frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 12)
                     .accessibilityIdentifier("cast.playbill.start")
             }
@@ -470,27 +479,27 @@ public struct CastEndingSection: View {
     }
     public var body: some View {
         let rows = result.rows(config)
-        if !rows.isEmpty {
+        let owner = result.owner(config)
+        let count = result.endingCount ?? 0
+        // MP cast-play.js:183-187: the block shows with rows or a foot; the count foot shows even without an owner.
+        if !rows.isEmpty || count > 1 || owner != nil {
             Section("cast.ending.title") {
                 ForEach(rows) { row in
                     VStack(alignment: .leading, spacing: 8) {
                         if let line = row.line { ChapterStoryLineView(name: row.member.name, text: line, margin: 52) }
-                        else {
-                            HStack(spacing: 10) {
-                                CastAvatar(member: row.member, size: 28)
-                                Text(verbatim: row.member.name).font(.subheadline.weight(.semibold))
-                            }
-                        }
-                        CastTrustTicks(trust: row.trust, color: row.member.color).padding(.leading, row.line == nil ? 0 : 52)
+                        else { ChapterStoryLineView(name: row.member.name, text: "", margin: 52) }
+                        CastTrustTicks(trust: row.trust, color: row.member.color).padding(.leading, 52)
                     }
                     .padding(.vertical, 4)
                 }
-                if let owner = result.owner(config) {
+                if owner != nil || count > 1 {
                     Group {
-                        if let count = result.endingCount, count > 1 {
+                        if let owner, count > 1 {
                             Text("cast.ending.footer \(count) \(owner.name)").monospacedDigit()
-                        } else {
+                        } else if let owner {
                             Text("cast.ending.owner \(owner.name)")
+                        } else {
+                            Text("cast.ending.count \(count)").monospacedDigit()
                         }
                     }
                     .font(.footnote).foregroundStyle(.secondary)
