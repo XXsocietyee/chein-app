@@ -8,10 +8,13 @@ func modSettlementText(_ key: String, locale: Locale) -> String {
 @MainActor struct ModSettlementAccountLink: View {
     let makeReader: @MainActor () -> ModSettlementReader
     @Environment(\.locale) private var locale
+    /// Owner 2026-12-01 (v1 without IAP): creator settlement is payout money; no entry while payouts are off.
     var body: some View {
-        NavigationLink { ModSettlementSessionHost(makeReader: makeReader) } label: {
-            Label(modSettlementText("modSettlement.title", locale: locale), systemImage: "doc.text.magnifyingglass")
-        }.accessibilityIdentifier("modSettlement.accountEntry")
+        if ReleaseMoneyWriteSwitch.payoutEnabled {
+            NavigationLink { ModSettlementSessionHost(makeReader: makeReader) } label: {
+                Label(modSettlementText("modSettlement.title", locale: locale), systemImage: "doc.text.magnifyingglass")
+            }.accessibilityIdentifier("modSettlement.accountEntry")
+        }
     }
 }
 

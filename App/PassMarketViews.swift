@@ -10,7 +10,8 @@ enum PassMarketTab: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
-        case .shop: "mp.pass.tab.shop"
+        // Owner 2026-12-01 (v1 without IAP): with purchases off the first tab is the player's own pass, not a shop.
+        case .shop: MPCommerceGate.purchasesEnabled ? "mp.pass.tab.shop" : "mp.pass.tab.mine"
         case .orders: "mp.pass.tab.orders"
         case .gifts: "mp.pass.tab.gifts"
         }
@@ -319,12 +320,18 @@ struct PassMarketView: View {
                     .accessibilityIdentifier("passMarket.member")
             }
         }
-        if content.products.isEmpty && state.member == nil {
+        // Owner 2026-12-01 (v1 without IAP): products on sale are listed only while purchases are on.
+        let listsProducts = MPCommerceGate.purchasesEnabled && !content.products.isEmpty
+        if !listsProducts && state.member == nil {
             ContentUnavailableView {
-                Label { Text("mp.pass.empty.shop").accessibilityIdentifier("passMarket.shop.empty") } icon: { Image(systemName: "tray") }
+                if MPCommerceGate.purchasesEnabled {
+                    Label { Text("mp.pass.empty.shop").accessibilityIdentifier("passMarket.shop.empty") } icon: { Image(systemName: "tray") }
+                } else {
+                    Label { Text("mp.pass.empty.mine").accessibilityIdentifier("passMarket.mine.empty") } icon: { Image(systemName: "key") }
+                }
             }
         }
-        if !content.products.isEmpty {
+        if listsProducts {
             Section {
                 ForEach(content.products) { product in
                     Group {
@@ -758,7 +765,10 @@ struct PassDetailView: View {
                     .listRowBackground(Color.clear)
                 }
             }
-            if let groupQuote = state.groupQuote {
+            // Owner 2026-12-01 (v1 without IAP): no checkout summary, group quote or buy bar while purchases are off.
+            if !MPCommerceGate.purchasesEnabled {
+                EmptyView()
+            } else if let groupQuote = state.groupQuote {
                 Section {
                     GroupCheckoutPanel(phase: groupQuote, onRetry: onRetry)
                 }
@@ -780,7 +790,9 @@ struct PassDetailView: View {
             // mp-mine r3: MP market/pass has no 首次使用时激活 block (wxml:10-48), so none is drawn here.
         }
         .listStyle(.insetGrouped)
-        .safeAreaInset(edge: .bottom) { bar }
+        .safeAreaInset(edge: .bottom) {
+            if MPCommerceGate.purchasesEnabled { bar }
+        }
     }
 
     private func facts(_ product: PassProductCard) -> [(Text, Text)] {
@@ -1193,7 +1205,8 @@ struct PassOrderDetailView: View {
             .sensoryFeedback(.success, trigger: copied)
             .accessibilityIdentifier("passOrder.copy")
         }
-        if order.canResume || order.canCancel || order.canRefund {
+        // Owner 2026-12-01 (v1 without IAP): a write is drawn only when the app can send it; Release sends none.
+        if PassOrderRefusedWrites.offersAny(order) {
             Section {
                 PassOrderRefusedWrites(order: order, onWritten: onRetry)
             }
@@ -1216,25 +1229,37 @@ private struct PassOrderRefusedWrites: View {
     /// R8-MEM-5-1: MP `cy-inline-error` notice. A refused write says so instead of doing nothing.
     @State private var refusedNotice = false
 
+    static func offersResume(_ order: PlatformPassSubscriptionOrder) -> Bool {
+        order.canResume && PlatformPass.orderWriteEnabled(.confirm)
+    }
+    static func offersCancel(_ order: PlatformPassSubscriptionOrder) -> Bool {
+        order.canCancel && PlatformPass.orderWriteEnabled(.cancel)
+    }
+    static func offersRefund(_ order: PlatformPassSubscriptionOrder) -> Bool {
+        order.canRefund && PlatformPass.orderWriteEnabled(.refundApply)
+    }
+    static func offersAny(_ order: PlatformPassSubscriptionOrder) -> Bool {
+        offersResume(order) || offersCancel(order) || offersRefund(order)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            MPGatedNote(text: Text("mp.passOrder.gated"), identifier: "passOrder.gated")
             if refusedNotice {
                 Label { Text("mp.passOrder.refused") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText) }
                     .font(.subheadline)
                     .accessibilityIdentifier("passOrder.refused")
             }
-            if order.canResume {
+            if Self.offersResume(order) {
                 Button { refuse(.resume) } label: { Text("mp.passOrder.resume").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered).controlSize(.large)
                     .accessibilityIdentifier("passOrder.resume")
             }
-            if order.canCancel {
+            if Self.offersCancel(order) {
                 Button(role: .destructive) { confirmCancel = true } label: { Text("mp.passOrder.cancel").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered).controlSize(.large)
                     .accessibilityIdentifier("passOrder.cancel")
             }
-            if order.canRefund {
+            if Self.offersRefund(order) {
                 Button(role: .destructive) { refunding = true } label: { Text("mp.passOrder.refundApply").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered).controlSize(.large)
                     .accessibilityIdentifier("passOrder.refund")

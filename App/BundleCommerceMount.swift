@@ -90,6 +90,8 @@ enum BundleCommerceCatalog {
 
     static func shows(_ entry: BundleCommerceEntry, baseURL: URL?) -> Bool {
         guard !mountsMoneyActions else { return false }
+        // Owner 2026-12-01 (v1 without IAP): 续期意向 is the start of a renewal purchase; hidden while payment is closed.
+        if case .renewal = entry, !ReleaseMoneyWriteSwitch.paymentEnabled { return false }
         let route = entry.route
         if ReleaseMoneyWriteSwitch.blocks(route) { return false }
         if ChinaReviewedRouteCapability.forcedOff(route) != nil { return false }

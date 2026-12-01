@@ -114,7 +114,7 @@ zh-Hans:
 
 ### Release-claim guard
 
-The description names features by what the voice table and the shipped screens call them (Go, tiles, stamps, badges, passport, clubs, tickets). Before pasting, the owner confirms each is reachable in the archived build. Deliberately not claimed anywhere in the listing: payments, withdrawals, payouts, virtual goods, password sign-in, rewards for steps, merchant tools, a US service.
+The description names features by what the voice table and the shipped screens call them (Go, tiles, stamps, badges, passport, clubs, tickets). Before pasting, the owner confirms each is reachable in the archived build. Deliberately not claimed anywhere in the listing: purchases, payments, withdrawals, payouts, virtual goods, memberships for sale, tips, password sign-in, rewards for steps, merchant tools, a US service. The listing also never says where else something can be bought (owner 2026-12-01, v1 without IAP).
 
 ## 2. URLs and legal
 
@@ -147,7 +147,7 @@ Proposed answers for the App Store Connect age-rating questionnaire, from source
 | User-generated content | Yes | Topics, stories, club channel messages (`ClubChannelMessagingView`, `NativeChannelMessageService`) |
 | Messaging or chat between users | Yes | Club channels (IM) |
 | Advertising | No | No ad SDK; tracking off in the privacy manifest |
-| In-app purchases or payment | Payment: yes (real-world activity registration, WeChat Pay / Alipay / Apple Pay via Stripe). IAP: none | `ReleaseMoneyWriteSwitch.paymentEnabled` on a production host; `virtualGoodsEnabled` always false, so no digital goods are sold (release-readiness-r3 receipt) |
+| In-app purchases or payment | None. No IAP and no other payment (owner 2026-12-01, v1 without IAP) | `ReleaseCommerce.v1NoPurchase`: on the production host and in every Release build `ReleaseMoneyWriteSwitch` keeps payment, payout, withdrawal and virtual goods off, so no pay route is admitted and no purchase control is built (`ReleaseCommerceNoPurchaseTests`, docs/parity-g9/noiap.md) |
 | Location sharing with other users | Yes, opt-in only | Roam nearby presence (`POST api/roam/presence`) after the separate toggle `roam.live.presenceConsent`; personal sharing approvals stay nil in this build |
 | Parental controls, age assurance | No | |
 
@@ -166,7 +166,7 @@ Source of truth for the manifest: `Resources/PrivacyInfo.xcprivacy`, checked by 
 | Location > Precise Location | Yes | Yes | No | Roam/city session tracks (`SessionBackgroundLocationTracker`), arrival check-ins, opt-in roam presence (`RoamLiveService.presence`); when-in-use authorization with `UIBackgroundModes` location for started sessions only | Proven |
 | Identifiers > User ID | Yes | Yes | No | `Account` decodes `id` / `userId` from the service; account-linked requests carry the session token | Declared; owner confirms the id is retained server-side |
 | Identifiers > Device ID | Yes | Yes | No | `deviceKeyId` (App Attest key id) on the step request; not the advertising id | Proven, service off by default |
-| Purchases > Purchase History | Yes | Yes | No | Ticket and registration reads (`TicketWallet*`, registration pay parameters); no StoreKit purchases in 1.0 | Declared; reads only, owner confirms |
+| Purchases > Purchase History | Yes | Yes | No | Ticket, registration and order-history reads of what the account already owns (`TicketWallet*`, orders); nothing is bought in 1.0 | Declared; reads only, owner confirms |
 | User Content > Photos or Videos | Yes | Yes | No | `ProfileAvatarUpload`, image uploads to `api/common/uploadOSS` | Proven (JPEG) |
 | User Content > Audio Data | Yes | Yes | No | `MerchantNPCVoiceUpload`, IM voice upload after confirmation | Proven, gated |
 | User Content > Other User Content | Yes | Yes | No | `NativeChannelMessageContracts`, `NativeChannelMessageService` (`api/im/message/edit`) | Proven |
@@ -199,7 +199,7 @@ Sign in. You can look around without an account ("Look around first" on the welc
 
 Location. Requested after an in-app explanation card, when-in-use authorization only (no Always permission). Background location (UIBackgroundModes: location) is used only while a roam walk or city orienteering run the person started is active, with the blue location indicator; it stops on pause, finish or sign-out. Background audio plays spoken story narration the person started. Nearby players can see a rough location only after the separate opt-in toggle in a roam.
 
-Payouts and withdrawals are disabled. This version has no way to withdraw money, no bank-card entry and no payout. The wallet payout switch (WalletPayoutCapability) is off in this build, and withdrawal screens are not reachable. No virtual goods, memberships or in-app purchases are sold. The app takes payment only for registration to real-world, in-person activities at a physical venue (Guideline 3.1.3(e)), through WeChat Pay, Alipay or Apple Pay.
+No in-app purchases and no payments. This version sells nothing and takes no payment of any kind (no In-App Purchase, WeChat Pay, Alipay, Stripe or Apple Pay), for digital or physical items, and no screen tells the user to buy elsewhere. Digital content (tickets, passes, routes) is used only by accounts that already own it: the ticket wallet and entry code, joining a team with an owned ticket, playing owned routes, and read-only order history. Free events can be registered for in the app; a paid-only event shows its details with no sign-up button. Payouts and withdrawals are disabled: there is no way to withdraw money, no bank-card entry, no payout and no tipping.
 
 User content. Club channels and topics contain user-generated content. Report entries are in the club views. Contact: [OWNER-TO-PROVIDE; PROPOSED 客服电话 15229020419, see section 2].
 
@@ -208,7 +208,7 @@ Account deletion. Me > Settings > Close account (注销账号). Accounts with a 
 Privacy policy: [OWNER-TO-PROVIDE; no hosted URL exists, the in-app text is in Settings]. Support: [OWNER-TO-PROVIDE; PROPOSED 15229020419].
 ```
 
-Evidence for the claims above (not for pasting): `App/AuthChannelView.swift` and `AuthChannelAppleButton.swift` (Apple button shows only when the Apple configuration is verified); `AuthChannelCoordinator` (phone code); `AppSession.passwordLoginCompiledIn` (false outside DEBUG); `App/WalletCommerceViews.swift:91` (`WalletPayoutCapability.isOn = false`) gating every withdrawal entry; `docs/release/app-review-notes.md` for the unconfigured-build facts.
+Evidence for the claims above (not for pasting): `App/AuthChannelView.swift` and `AuthChannelAppleButton.swift` (Apple button shows only when the Apple configuration is verified); `AuthChannelCoordinator` (phone code); `AppSession.passwordLoginCompiledIn` (false outside DEBUG); `Core/ReleaseCommerce.swift` (`v1NoPurchase`) read by `App/ReviewedAreaSwitch.swift`, which installs the `ReleaseMoneyWriteSwitch` derivation (payment, payout, withdrawal and virtual goods off on the production host and in Release); `WalletPayoutCapability.isOn` (withdrawal off) gating every withdrawal entry; `Tests/AppUnitTests/ReleaseCommerceNoPurchaseTests.swift`; docs/parity-g9/noiap.md for every entry point; `docs/release/app-review-notes.md` for the unconfigured-build facts.
 
 Before submission the owner must confirm: the archived build selects the reviewed service (otherwise lists are empty), Sign in with Apple is enabled on the App ID, and the demo account works.
 

@@ -24,7 +24,10 @@ class PaidInstallLifecycleSourceContracts(unittest.TestCase):
         self.assertIn('static func moneyPayments(apiHost: String?, testOrDebug: Bool = compiledTestOrDebug) -> Bool {\n        openMoney(apiHost: apiHost, testOrDebug: testOrDebug)', switch)
         self.assertIn('static func moneyPayments(host: String?) -> Bool { areaOpen(host) }', switch)
         money = switch.split('private static func openMoney(apiHost: String?, testOrDebug _: Bool) -> Bool {', 1)[1].split('\n    }', 1)[0]
-        self.assertEqual(money.strip(), 'normalizedHost(apiHost) != nil')  # host required: no host, no money
+        # Owner 2026-12-01 (v1 without IAP) supersedes 139e06853: a host is still required, and `ReleaseCommerce`
+        # closes payment on the production host and in every Release build.
+        self.assertIn('guard normalizedHost(apiHost) != nil else { return false }', money)  # host required: no host, no money
+        self.assertIn('return !ReleaseCommerce.closes(.payment, host: apiHost)', money)
         self.assertIn('case .virtualGoods: return false', switch)
         app = self.text('App/AppSession.swift')
         self.assertIn('enableApprovedStoreKit: ReleaseMoneyWriteSwitch.virtualGoodsEnabled && !readOnly', app)

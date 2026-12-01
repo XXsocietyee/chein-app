@@ -47,7 +47,11 @@ class ActivityDesignStructureTests(unittest.TestCase):
                    "                    }")
         self.assertIn(ALLOWED, source)
         # The city CTA is built only behind the same registrationEnabled gate, guest sign-in first.
-        self.assertIn("cta: registrationEnabled ? cityEventCTA(detail) : nil", source)
+        # Owner 2026-12-01 (v1 without IAP): the same gate, plus no paid-only sign-up CTA while payment is closed.
+        self.assertIn("cta: cityEventCTAShown(detail) ? cityEventCTA(detail) : nil", source)
+        shown = source.split("private func cityEventCTAShown(", 1)[1].split("private func cityEventCTA(", 1)[0]
+        self.assertIn("guard registrationEnabled else { return false }", shown)
+        self.assertIn("paidSignUpHidden(detail)", shown)
         city_cta = source.split("private func cityEventCTA(", 1)[1].split("/// Secondary sections", 1)[0]
         # Guest sign-in first, then the MP merchant block (商家用户不可报名活动), then the registration sheet.
         self.assertIn("if let guestSignIn { guestSignIn() }\n                else if isMerchantViewer { signUpToast = \"activity.signUp.merchantBlocked\" }\n                else { tileOpenedSheet = true; showsRegistration = true }", city_cta)

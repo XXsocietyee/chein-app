@@ -45,7 +45,7 @@ final class PlayGapOwnerGrantTests: XCTestCase {
         for gated in [PlayerGapService.editionEmptyReasonPath, "api/club/lead/release-station", "api/club/lead/unlock-chapter-receipt"] {
             XCTAssertFalse(ReviewedProductionGateLeases.playPaths.contains(gated), gated)
         }
-        XCTAssertTrue(ReviewedAreaSwitch.moneyPayments(apiHost: "www.chengyinhub.com"))
+        XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(apiHost: "www.chengyinhub.com"))
         XCTAssertFalse(ReviewedAreaSwitch.passwordLogin(apiHost: "www.chengyinhub.com"))
     }
 }

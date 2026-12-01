@@ -58,7 +58,7 @@ import XCTest
         // reviewed base URL, so the base path `/appsec-keychain` stays in front (same as the Wire's hasSuffix routing).
         XCTAssertTrue(h.wire.requests.contains { $0.url?.path == "/appsec-keychain/api/logout" })
         XCTAssertTrue(h.wire.requests.allSatisfy { $0.url?.host == "example.test" })
-        XCTAssertTrue(ReviewedAreaSwitch.moneyPayments(apiHost: ReviewedAreaSwitch.productionAPIHost))
+        XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(apiHost: ReviewedAreaSwitch.productionAPIHost))
         XCTAssertFalse(ReviewedAreaSwitch.passwordLogin(apiHost: ReviewedAreaSwitch.productionAPIHost))
     }
 

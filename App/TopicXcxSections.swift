@@ -322,6 +322,13 @@ struct TopicXcxActionBar: View {
 
     /// The cheapest known ticket, for 「¥X 起」 / 免费 on a sign-up topic. Unknown prices are left out.
     private var lowestTicketPrice: Decimal? { topic.tickets.compactMap(\.price).min() }
+    private var signUpTitleKey: LocalizedStringKey { signUpBrowseOnly ? "topicXcx.cta.sessions" : "topicXcx.cta.signUp" }
+    /// Owner 2026-12-01 (v1 without IAP): payment closed and no ¥0 ticket (an unknown price counts as paid).
+    private var signUpBrowseOnly: Bool {
+        guard !ReleaseMoneyWriteSwitch.paymentEnabled else { return false }
+        guard let lowest = lowestTicketPrice else { return true }
+        return lowest > 0
+    }
 
     @ViewBuilder private func priceText(_ amount: Decimal?) -> some View {
         if let amount {
@@ -354,7 +361,7 @@ struct TopicXcxActionBar: View {
                 .accessibilityIdentifier("topic.cta.sessions")
                 }
             case .signUp:
-                if let lowest = lowestTicketPrice {
+                if !signUpBrowseOnly, let lowest = lowestTicketPrice {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         priceText(lowest).cyText(.numericTitle)
                         if lowest > 0 { Text("topicXcx.bar.from").font(.footnote) }
@@ -430,10 +437,11 @@ struct TopicXcxActionBar: View {
                                 .accessibilityIdentifier("topic.cta.selfPlayNotOnSale")
                         }
                     case .signUp:
-                        Button(action: openSessions) { Text("topicXcx.cta.signUp").frame(minWidth: 132) }.buttonStyle(.borderedProminent)
+                        // Owner 2026-12-01 (v1 without IAP): a priced topic with payment closed is browsed (查看场次), not bought.
+                        Button(action: openSessions) { Text(signUpTitleKey).frame(minWidth: 132) }.buttonStyle(.borderedProminent)
                             .modifier(TopicBarHeroSource(sheet: .sessions, namespace: heroNamespace))
-                            .pageTemplateControl(label: Text("topicXcx.cta.signUp"), traits: .isButton)
-                            .disabled(topic.merchantClosed)
+                            .pageTemplateControl(label: Text(signUpTitleKey), traits: .isButton)
+                            .disabled(topic.merchantClosed && !signUpBrowseOnly)
                             .accessibilityIdentifier("topic.cta.signUp")
                     }
                 }

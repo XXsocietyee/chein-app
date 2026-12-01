@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Owner 2026-11-25: payment, refund, host-cancel refund, payout, and withdrawal are on for Release and
-/// DEBUG/TEST when an API host is installed. www.chengyinhub.com and a non-production test host both count.
+/// Owner 2026-12-01 ("v1 without IAP", `ReleaseCommerce.v1NoPurchase`): payment, payout and withdrawal are OFF on
+/// www.chengyinhub.com and in every Release build. Refund and host-cancel refund still follow an installed host.
+/// A DEBUG/TEST build on a non-production test host keeps the 2026-11-25 derivation (money on) for fixtures and E2E.
 /// A missing host stays off. Password login, merchant content writes, and external games do not follow that gate.
 /// External games: `externalGames(apiHost:)` follows the host only; `externalGames(host:testOrDebug:)` also needs TEST/DEBUG.
 /// Two label sets exist because the cur-be-gap branches were written separately.
@@ -37,6 +38,19 @@ enum ReviewedAreaSwitch {
 
     static func merchantWrites(apiHost: String?, testOrDebug: Bool = compiledTestOrDebug) -> Bool {
         testHostOnly(apiHost: apiHost, testOrDebug: testOrDebug)
+    }
+
+    /// Owner 2026-12-01 (v1 without IAP): a host cancelling an activity refunds its registrations. That is a refund,
+    /// not a purchase, so it follows an installed host and the Core host-cancel-refund switch, not `moneyPayments`.
+    static func hostCancelRefund(apiHost: String?) -> Bool {
+        guard normalizedHost(apiHost) != nil else { return false }
+        return !ReleaseCommerce.closes(.hostCancelRefund, host: apiHost)
+    }
+
+    /// Owner 2026-12-01 (v1 without IAP): reading what the account already bought is owned-content use, not a
+    /// purchase. It needs an installed host only.
+    static func ownedPurchaseReads(apiHost: String?) -> Bool {
+        normalizedHost(apiHost) != nil
     }
 
     static func passwordLogin(apiHost: String?, testOrDebug: Bool = compiledTestOrDebug) -> Bool {
@@ -80,8 +94,11 @@ enum ReviewedAreaSwitch {
     }
 
     static func releaseMoneyDerivation(_ kind: ReleaseMoneyWriteKind, host: String?) -> Bool {
+        if ReleaseCommerce.closes(kind, host: host) { return false }
         switch kind {
-        case .payment, .refund, .hostCancelRefund: return moneyPayments(host: host)
+        case .payment: return moneyPayments(host: host)
+        // Owner 2026-12-01: refunds need no in-app payment, so they follow an installed host, not the payment label.
+        case .refund, .hostCancelRefund: return normalized(host) != nil
         case .payout, .withdrawal: return payout(host: host)
         case .virtualGoods: return false
         }
@@ -89,10 +106,11 @@ enum ReviewedAreaSwitch {
 
     // MARK: shared
 
-    /// Money is on for any installed host, including www.chengyinhub.com, in Release and DEBUG/TEST.
+    /// Money needs an installed host and stays closed where `ReleaseCommerce.v1NoPurchase` closes it (production, Release).
     /// `testOrDebug` stays in the signature so existing call sites compile. A missing host stays off.
     private static func openMoney(apiHost: String?, testOrDebug _: Bool) -> Bool {
-        normalizedHost(apiHost) != nil
+        guard normalizedHost(apiHost) != nil else { return false }
+        return !ReleaseCommerce.closes(.payment, host: apiHost)
     }
 
     /// Password login, merchant content writes, and the test-or-debug external-game label.
@@ -146,7 +164,8 @@ enum ReviewedAreaSwitch {
     static var externalGames: Bool { configuredEnabled }
 
     private static var configuredMoneyEnabled: Bool {
-        configuredHost != nil
+        guard let host = configuredHost else { return false }
+        return !ReleaseCommerce.closes(.payment, host: host)
     }
 
     private static var configuredEnabled: Bool {
@@ -181,10 +200,10 @@ enum ReviewedAreaSwitch {
         payout(host: session.regionalConfiguration?.apiConfiguration?.baseURL.host)
     }
 
-    /// Payment, payout, and withdrawal. Any installed host, including production, in every build.
+    /// Payment, payout, and withdrawal. Owner 2026-12-01: closed on production and in Release (`ReleaseCommerce`).
     private static func areaOpen(_ rawHost: String?) -> Bool {
         guard let given = rawHost?.trimmingCharacters(in: .whitespacesAndNewlines), !given.isEmpty else { return false }
-        return true
+        return !ReleaseCommerce.closes(.payment, host: given)
     }
 
     #if DEBUG || TEST
@@ -214,7 +233,8 @@ enum ReviewedAreaSwitch {
 
     static func admits(debug: Bool, apiBaseURL: String) -> Access {
         let legacy = debug && !isProductionHost(apiBaseURL)
-        let money = installedHost(apiBaseURL)
+        let installed = installedHost(apiBaseURL)
+        let money = installed && !ReleaseCommerce.closes(.payment, host: apiBaseURL)
         return Access(moneyPayments: money, payout: money, merchantWrites: legacy, passwordLogin: legacy)
     }
 

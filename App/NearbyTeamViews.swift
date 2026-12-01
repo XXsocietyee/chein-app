@@ -493,7 +493,8 @@ import SwiftUI
             case "apply": actionButton(.apply(team.id))
             case "buy":
                 // xcx falls back to the topic page when the team has no activity session.
-                if let destination = NearbyTeamBridge.purchaseDestination(team) ?? team.topicID.flatMap({ $0 > 0 ? NearbyTeamDestination.topic($0) : nil }) {
+                // Owner 2026-12-01 (v1 without IAP): 去买这场的票 is a purchase CTA; not built while payment is closed.
+                if ReleaseMoneyWriteSwitch.paymentEnabled, let destination = NearbyTeamBridge.purchaseDestination(team) ?? team.topicID.flatMap({ $0 > 0 ? NearbyTeamDestination.topic($0) : nil }) {
                     routeButton("nearby.w208.buyTicket", destination: destination)
                 }
             default: EmptyView()

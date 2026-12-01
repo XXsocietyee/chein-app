@@ -26,7 +26,8 @@ extension EnvironmentValues {
     @State private var failed = false
 
     var body: some View {
-        if (price ?? .zero) > .zero {
+        // Owner 2026-12-01 (v1 without IAP): with payment closed (no reader) nothing is drawn, not even a locked note.
+        if (price ?? .zero) > .zero, read != nil {
             Section {
                 if read == nil {
                     Label { Text("paymentReadiness.closed", tableName: "PayoutReceiver") } icon: { Image(systemName: "lock") }

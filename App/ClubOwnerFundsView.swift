@@ -250,6 +250,8 @@ struct ClubOwnerFundsSection: View {
                     .accessibilityIdentifier("clubOps.settlement.withdraw." + hint.rawValue)
             } else { Text("club.ownerFunds.manual").font(.footnote).foregroundStyle(.secondary) }
             // HANDOFF-R1 MC-29 (owner Q-C): withdrawal stays a support hand-off, named and explained.
+            // Owner 2026-12-01 (v1 without IAP): withdrawals are off, so neither the hand-off nor the contact is built.
+            if ReleaseMoneyWriteSwitch.withdrawalEnabled {
             ClubWithdrawalHandOffNote()
             Button {
                 guard let offered else { return }
@@ -258,6 +260,7 @@ struct ClubOwnerFundsSection: View {
             } label: { Text(verbatim: clubR1("funds.withdrawViaSupport", locale)) }
             .disabled(offered == nil || workflow.loading || workflow.availability != .positive || context.support == nil)
                 .accessibilityIdentifier("club.ownerFunds.contact")
+            }
             }
             Button("wallet.retry") {
                 guard let offered else { return }

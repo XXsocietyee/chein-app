@@ -28,7 +28,8 @@ struct WorkshopPurchasedAccountLink: View {
     init(browser: WorkshopPurchasedBrowser, navigation: WorkshopPurchasedNavigationState? = nil, makeInstall: @escaping WorkshopPaidInstallControllerFactory = { _ in nil }, makeText: @escaping WorkshopPaidInstalledTextControllerFactory = { _ in nil }, makeProfessional: @escaping WorkshopPaidProfessionalControllerFactory = { _ in nil }, makeUpgrade: @escaping WorkshopPurchasedUpgradeFactory = { nil }) {
         self.browser = browser; self.makeInstall = makeInstall; self.makeText = makeText; self.makeProfessional = makeProfessional; self.makeUpgrade = makeUpgrade;         _navigation = State(initialValue: navigation ?? WorkshopPurchasedNavigationState(browser: browser))
     }
-    private var paymentsOpen: Bool { ReviewedAreaSwitch.moneyPayments(apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host) }
+    /// Owner 2026-12-01 (v1 without IAP): owned purchases stay readable; this follows an installed host, not payment.
+    private var paymentsOpen: Bool { ReviewedAreaSwitch.ownedPurchaseReads(apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host) }
     private var closedCopy: String {
         locale.language.languageCode?.identifier == "zh"
             ? "已购记录暂时无法刷新，请稍后再来看看。" : "Purchased records can’t be refreshed right now. Check back later."
@@ -106,7 +107,8 @@ struct WorkshopPurchasedAccountLink: View {
     init(browser: WorkshopPurchasedBrowser, licenseId: String, navigation: WorkshopPurchasedNavigationState, makeInstall: @escaping WorkshopPaidInstallControllerFactory = { _ in nil }, makeText: @escaping WorkshopPaidInstalledTextControllerFactory = { _ in nil }, makeProfessional: @escaping WorkshopPaidProfessionalControllerFactory = { _ in nil }, makeUpgrade: @escaping WorkshopPurchasedUpgradeFactory = { nil }) {
         self.browser = browser; self.licenseId = licenseId; self.navigation = navigation; self.makeInstall = makeInstall; self.makeText = makeText; self.makeProfessional = makeProfessional;         self.makeUpgrade = makeUpgrade
     }
-    private var paymentsOpen: Bool { ReviewedAreaSwitch.moneyPayments(apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host) }
+    /// Owner 2026-12-01 (v1 without IAP): owned purchases stay readable; this follows an installed host, not payment.
+    private var paymentsOpen: Bool { ReviewedAreaSwitch.ownedPurchaseReads(apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host) }
     var body: some View {
         let displayed = navigation.detailAppearance
         let rendered = displayed.permit

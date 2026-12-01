@@ -423,7 +423,10 @@ extension AppSession {
         bindings.membership = { [weak self] in MPParityPassMembershipModel(session: self) }
         bindings.passLibrary = { [weak self] in MPParityPassLibraryModel(session: self) }
         bindings.passOrder = { [weak self] orderNo in MPParityPassOrderModel(session: self, orderNo: orderNo) }
-        bindings.passStoreCard = { [weak self] in await self?.loadPassStoreCard() ?? nil }
+        // Owner 2026-12-01 (v1 without IAP): the Explore store card is a sales card; no card while purchases are off.
+        if MPCommerceGate.purchasesEnabled {
+            bindings.passStoreCard = { [weak self] in await self?.loadPassStoreCard() ?? nil }
+        }
         bindings.passCheckoutCover = { [weak self] topicID in await self?.loadPassCheckoutCover(topicID: topicID) ?? nil }
         bindings.orderDetail = { [weak self] id in
             guard let self else { return AnyView(EmptyView()) }

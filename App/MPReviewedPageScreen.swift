@@ -1017,7 +1017,12 @@ import SwiftUI
             // R7-MEM-10-1: coupon.js `operationScope = options.scope === 'MERCHANT' ? 'MERCHANT' : ''`.
             SessionCouponManagementView(scope: query["scope"] == "MERCHANT" && PlayerLaunch.merchantCenterEnabled ? .merchant : .player) // Lane G.environmentObject(session)
         case "subpackageMember/tixian/tixian":
-            WithdrawalSupportLandingView(reader: session.walletHistoryReader)
+            // Owner 2026-12-01 (v1 without IAP): withdrawals are off; the apply page shows the history (read-only) instead.
+            if WalletPayoutCapability.isOn {
+                WithdrawalSupportLandingView(reader: session.walletHistoryReader)
+            } else {
+                WithdrawalHistoryView(reader: session.walletHistoryReader, domain: .player, onSignIn: openSignIn)
+            }
         case "subpackageMember/tixianjilu/tixianjilu", "pages/coop/withdraw/records/index":
             WithdrawalHistoryView(reader: session.walletHistoryReader,
                                   domain: page == "pages/coop/withdraw/records/index" || query["theme"] == "merchant" ? .merchant : .player, // tixianjilu.js:9 ?theme=merchant

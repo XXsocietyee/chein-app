@@ -460,7 +460,10 @@ import SwiftUI
     @ViewBuilder private func offerAction(_ offer: PlayWireValue, id: String) -> some View {
         let value = (offer["actionValue"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let isPhone = value.range(of: "^1[0-9]{10}$", options: .regularExpression) != nil
-        if isPhone, let url = URL(string: "tel:" + value) {
+        // G9-noiap (owner 2026-12-01, v1 without IAP): a BUY offer copies a purchase link; not built while payment is closed.
+        if offer["actionType"].text == "BUY", !ReleaseMoneyWriteSwitch.paymentEnabled {
+            EmptyView()
+        } else if isPhone, let url = URL(string: "tel:" + value) {
             Link(destination: url) { Label("playx.circle.actionButton.call", systemImage: "phone") }
                 .buttonStyle(.cySecondary(fullWidth: true))
                 .accessibilityIdentifier("playx.circle.action." + id)

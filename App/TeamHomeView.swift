@@ -371,7 +371,9 @@ private struct TeamHomeRow: View {
         else if TeamPagePresentation.invitationCTA(detail) == .join {
             // C-J2 (MP team/join wxml:55, js goBuyTicket): a TICKET_REQUIRED rejection, or the `/info` join blocker
             // TICKET_REQUIRED, on an activity team (ownerType 2) makes the primary 去买这一场的票 → registration page.
-            if TeamSeatPresentation.showsBuyTicket(errorCode: model.coordinator.rejectionCode) || blocker == "team.blocker.TICKET_REQUIRED",
+            // G9-noiap (owner 2026-12-01, v1 without IAP): 去买这一场的票 is a purchase CTA; not built while payment is closed.
+            if ReleaseMoneyWriteSwitch.paymentEnabled,
+               TeamSeatPresentation.showsBuyTicket(errorCode: model.coordinator.rejectionCode) || blocker == "team.blocker.TICKET_REQUIRED",
                let owner = detail.team.ownerKey, owner.type == 2 {
                 NavigationLink {
                     MPReviewedPageScreen(page: "pages/activity/baoming/baoming", query: ["activityId": String(owner.id)])

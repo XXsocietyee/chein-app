@@ -45,8 +45,9 @@ final class Cur3OfflineUITests: XCTestCase {
         reveal(refresh)
         refresh.tap()
         XCTAssertTrue(refusal.waitForExistence(timeout: 5))
+        // Owner 2026-12-01 (v1 without IAP): with payment closed no pay step is built, not even a locked one.
         let closed = app.descendants(matching: .any)["registration.pay.closed"]
-        XCTAssertTrue(closed.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(closed.waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertFalse(app.buttons["registration.pay.submit"].exists)
         XCTAssertFalse(app.buttons["registration.form.confirm"].exists)
     }

@@ -137,7 +137,8 @@ extension AppSession: OrientScoreEntryProviding {
                 tokenProvider: { await MainActor.run { session.token } },
                 allowsCancelActivity: { await MainActor.run {
                     let host = session.regionalConfiguration?.apiConfiguration?.baseURL.host
-                    return ReviewedAreaSwitch.moneyPayments(apiHost: host)
+                    // Owner 2026-12-01 (v1 without IAP): host cancel is a refund, not a purchase.
+                    return ReviewedAreaSwitch.hostCancelRefund(apiHost: host)
                         && !ReleaseMoneyWriteSwitch.blocks("/api/activity/cancel")
                 } }
             )

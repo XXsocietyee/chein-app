@@ -240,7 +240,7 @@ struct RegistrationSheetView: View {
     private var ticketSheetContent: some View {
         NavigationStack {
             List {
-                ForEach(flow.activity.tickets) { ticket in
+                ForEach(ReleaseCommerce.selectableTickets(flow.activity.tickets, paymentOpen: paymentsOpen)) { ticket in
                     Button {
                         showingTicketSheet = false
                         if flow.selectTicket(id: ticket.id) { Task { await flow.requestQuote() } }
@@ -723,9 +723,26 @@ struct RegistrationSheetView: View {
                                      enabled: flow.canEdit, inCheckoutBar: true,
                                      alipayOffered: alipayOffered)
     }
+    /// Owner 2026-12-01 (v1 without IAP): a priced ticket while payment is closed builds no pay row, consent or submit.
+    private var paidTicketLocked: Bool {
+        guard !paymentsOpen, let price = flow.selectedTicket?.price else { return false }
+        return price > 0
+    }
     private var checkoutBar: some View {
+        CYFooterBar {
+            if paidTicketLocked {
+                Label { Text("registration.noiap.chooseAvailableTicket") } icon: { Image(systemName: "ticket") }
+                    .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                    .accessibilityIdentifier("registration.form.paidTicketLocked")
+            } else {
+                checkoutBarControls
+            }
+        }
+    }
+    private var checkoutBarControls: some View {
         let copy = CoreLoopCopy(locale: locale)
-        return CYFooterBar {
+        return Group {
             VStack(spacing: CYSpacing.sm) {
                 payMethodBarRow
                 // MP baoming.wxml:325-328 bmbottom_box: the separate, unticked sharing consent (PIPL Art. 23) sits

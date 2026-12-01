@@ -117,12 +117,9 @@ import QuestifyCore
                     .accessibilityLabel(W8Text.t("解锁购买 \(row.name)", "Purchase \(row.name)"))
                     .accessibilityHint(W8Text.t("发起 TEST 环境模拟购买并解锁下载", "Trigger a test purchase to unlock download and play"))
                     .accessibilityIdentifier("externalGame.purchase.\(row.gameID)")
-                } else {
-                    Text(verbatim: W8Text.t("付费内容 · 当前环境未开启支付", "Paid game · payments disabled here"))
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.textSecondary)
-                        .accessibilityIdentifier("externalGame.paymentsDisabled.\(row.gameID)")
                 }
+                // Owner 2026-12-01 (v1 without IAP): with payment closed a paid, unowned game shows no purchase and no
+                // payment note; the price label above stays plain information.
             } else {
                 CurA11yTextButton(
                     title: Text(verbatim: W8Text.t("下载并安装", "Download and install")),

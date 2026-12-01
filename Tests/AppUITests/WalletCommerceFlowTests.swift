@@ -152,7 +152,8 @@ final class WalletCommerceFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["Retry"].exists)
         XCTAssertFalse(app.staticTexts["wallet.withdrawals.empty"].exists)
         XCTAssertFalse(app.staticTexts["wallet.withdrawal.40"].exists)
-        XCTAssertTrue(app.buttons["wallet.withdrawals.support"].exists)
+        // Owner 2026-12-01 (v1 without IAP): withdrawals are off, so no 联系客服提现 entry is built.
+        XCTAssertFalse(app.buttons["wallet.withdrawals.support"].exists)
     }
     func testWithdrawal401ShowsSignInWithoutRetry() {
         let app = launch(["--wallet-withdrawals-unauthorized"]); app.buttons["wallet.fixture.withdrawals"].tap()
@@ -177,15 +178,9 @@ final class WalletCommerceFlowTests: XCTestCase {
     func testEmptyWithdrawalHistoryStillOffersSafeSupportAndReturn() {
         let app = launch(["--wallet-withdrawals-empty"]); app.buttons["wallet.fixture.withdrawals"].tap()
         XCTAssertTrue(app.staticTexts["wallet.withdrawals.empty"].waitForExistence(timeout: 5))
-        app.buttons["wallet.withdrawals.support"].tap()
-        XCTAssertTrue(app.otherElements["withdrawal.support.unconfigured"].waitForExistence(timeout: 5)
-                      || app.staticTexts["withdrawal.support.unconfigured"].exists)
+        // Owner 2026-12-01 (v1 without IAP): withdrawals are off; the history is read-only with no support pointer.
+        XCTAssertFalse(app.buttons["wallet.withdrawals.support"].exists)
         XCTAssertFalse(app.buttons["withdrawal.support.copyWeChat"].exists)
-        app.buttons["withdrawal.support.close"].tap()
-        XCTAssertTrue(app.staticTexts["wallet.withdrawals.empty"].waitForExistence(timeout: 5))
-        app.buttons["wallet.withdrawals.support"].tap()
-        XCTAssertTrue(app.buttons["withdrawal.support.close"].waitForExistence(timeout: 5))
-        app.buttons["withdrawal.support.close"].tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["wallet.fixture.withdrawals"].waitForExistence(timeout: 5))
     }
