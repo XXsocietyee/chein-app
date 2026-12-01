@@ -268,13 +268,16 @@ extension CouponCodeView {
 /// Never encode the qrcodeUrl as a new credential, invent an entitlement, or persist pixels.
 @MainActor private struct CouponLocalQRImage: View {
     let token: String
+    @State private var memo = CYQRCodeMemo()
     private var image: UIImage? {
         // "H": the MP voucher covers the centre with the brand mark, so keep the highest error correction.
         // G6-perf: shared context and cache; the countdown tick no longer rebuilds a CIContext.
-        CYQRCodeImageCache.image(key: "H|" + token) { context in
-            let filter = CIFilter.qrCodeGenerator(); filter.message = Data(token.utf8); filter.correctionLevel = "H"
-            guard let output = filter.outputImage else { return nil }
-            return context.createCGImage(output, from: output.extent)
+        memo.image(key: token) {
+            CYQRCodeRenderer.image { context in
+                let filter = CIFilter.qrCodeGenerator(); filter.message = Data(token.utf8); filter.correctionLevel = "H"
+                guard let output = filter.outputImage else { return nil }
+                return context.createCGImage(output, from: output.extent)
+            }
         }
     }
     var body: some View {

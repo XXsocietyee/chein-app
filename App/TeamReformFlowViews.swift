@@ -306,8 +306,9 @@ struct TeamReformSheetHost: View {
 /// Renders the server-issued opaque code locally; nothing is cached or shared.
 private struct TeamMeetingCodeImage: View {
     let payload: String
+    @State private var memo = CYQRCodeMemo()
     private var image: UIImage? {
-        CYQRCodeImageCache.image(for: payload, correctionLevel: "M")
+        memo.image(key: payload) { CYQRCodeRenderer.image(for: payload, correctionLevel: "M") }
     }
     var body: some View {
         if let image {
