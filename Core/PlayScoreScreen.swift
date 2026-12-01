@@ -65,10 +65,7 @@ public struct PlayScoreScreen: Equatable {
             return Int((end.timeIntervalSince(start) * 1000).rounded())
         }()
         let elapsedMs = me?.elapsedMs ?? fallbackMs
-        let disputed = score.disputes.contains { row in
-            if case .object(let fields) = row { return fields["status"]?.exactInteger == 0 }
-            return false
-        }
+        let disputed = score.disputeRecords.contains { $0.status == 0 }
         return PlayScoreScreen(
             sessionID: score.sessionID, final: ended && !windowOpen,
             rank: me.flatMap { $0.rank > 0 ? $0.rank : nil },
