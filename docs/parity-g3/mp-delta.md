@@ -18,7 +18,7 @@ Owner question (2026-11-30): have the changes just made to the mini-program been
 | N/A-MP-only | 96 | WeChat-specific: setData batching, wxss tweaks, onHide/onShow timers, main-package size, CI/tests, or MP features the app does not have at all. Each row gives the reason. |
 | BACKEND-ONLY | 32 | No client impact. New optional response fields, server rules and SQL. |
 
-### Fixed in this lane (19 items, all outside the game-view files)
+### Fixed in this lane (34 items, all outside the game-view files)
 
 | # | MP change (commit) | Was | App change | Commit |
 |---|---|---|---|---|
@@ -41,39 +41,41 @@ Owner question (2026-11-30): have the changes just made to the mini-program been
 | 17 | Activity list summary only when there are rows (fix/1130-ui-b f5e68c10 B5) | 共 0 个活动 over the empty state | `OfficialEventsBrowserView` | 00641aacb |
 | 18 | 我的队伍 empty tab no longer shows 附近在招募 (f5e68c10 B11); stamp album hides 共 0 枚 (B12) | Shown | `NearbyTeamViews`, `NativeStampAlbumView` | 00641aacb |
 | 19 | Session time shows the date only when there is no clock, never 00:00 (768cf0b1) | Date-only sessions showed nothing | `TopicXcxFacts.sessionTime` | 64bdf35f1 |
+| 20 | Square draft box: 草稿读取失败，请重试 instead of "no drafts" (2c53b2cc) | Unreadable file read as 还没有草稿 | `SquareCloudDraftDisk.isUnreadable`; box stays closed | 941c3de71 |
+| 21 | Coupon management denied state: 查看我的优惠券 for non-merchants (e0b7900d) | 申请入驻 / 返回 | Opens the member coupon wallet; the dead merchant-apply route is removed | fa475cce7, a39ceef80 |
+| 22 | Keyword-only search after a filtered one drops category/date/price (4bbf1363) | Old filters silently reused | `GlobalSearchQuery.keywordOnly()`, `filtersConsumed` | 9c50c834e |
+| 23 | Ticket price: digits + one dot, ≤ 2 decimals, ≤ 99999.99; 价格不能为负数 / 票价须为数字，最多两位小数 / 票价不能超过 99999.99 (3a2ab5e6, utils/price-input.js) | Any decimals accepted | `ProjectEditValidation.typingPrice` / `ticketPriceIssue` | a938b3944 |
+| 24 | Group-member ticket scan decided by code + stable `errorCode`, never the Chinese msg (90eaaebb) | Required msg == 该订单已核销 | `LeadTicketScanOutcome.errorCodeClass` | b34cd6d46 |
+| 25 | IM unread total: only an explicit non-negative integer (number, digit string, `{total}`/`{unread}`); failure keeps the badge (6bb7318d) | null → 0, failure hid the badge | `IMUnreadTotalService.decode`, `IMInboxViews` | d2c0e4473 |
+| 26 | Nearby-sharing switch-off failure: inline 附近的人位置分享未能关闭，请重试, no server text (a1a5f33a) | Toast with server text | `SettingsPrivacyLocationView` | 8f1d48a0d |
+| 27 | Merchant workbench 全部 N only with a known total, no 还有 N 个 otherwise (27c8c9bf) | Row count shown as total | `MerchantProjectPage.reportedTotal` | e68304288 |
+| 28 | Club 场次工具 read failure: 场次没能加载，请重试 (7d7f0ee9) | Silent | `ClubManagedProjectsSection.openTools` (server msg not carried yet) | 8f055bb33 |
+| 29 | CRM export polling: ≤ 20 polls, backoff 1.5 s·2ⁿ ≤ 30 s, stop after > 6 failures; 导出仍在进行，可稍后再次查询; 重新查询 restarts (27c8c9bf) | Polled forever | `MerchantExportPollPolicy` | 858bd977b |
+| 30 | Unified search labels for players: 主题 / 玩法; merchants keep 主题模板 / 玩法模板 (a13a2980) | Template labels for everyone | `GlobalTemplateResultRow.kindKey` (merging into the 主题 tab not done) | 8b74a33bf |
+| 31 | Invite history reads every points-ledger page (200 × ≤ 8); changed total / repeated page / later failure = unfinished (f13cebaa) | Page 1 only | `SocialAccountService.rewards`, `SocialRewardScan(merging:)`, route allows pages 1-8 | 1fe2d4fe7 |
+| 32 | Coupon not yet usable: no countdown, no polling, no token churn; wake at start time (≤ 1 h segments) (138a97fc) | Polled every 5 s and re-issued tokens | `CouponCodeCoordinator` waiting branch, `waitingWake` | 54bea5dc3 |
+| 33 | N1-04 AI labels: 内容由 AI 生成，仅供参考 on store NPC and roam AI guide; media credit · AI 生成 when `aiGenerated` (d83ff472) | Not shown | `ShopNPCView`, `AIGuideSheet`, `MediaAttributionCredit` | a3a1e35ab |
+| 34 | Topic 收藏 seeded from detail isLike / isLiked / liked; no `like_list` read on entry (5b29f5a7) | Extra read on every entry | `TopicDetail.likedFlag`, `TopicDetailView.applyDetailLikeFlag` | 8da3a625d |
+
+Checks: `python3 tools/check_scaffold.py` passes. The full python contract suite (6215 tests) was run; every module that fails on this branch also fails identically on `origin/ui/combined-r7` (historic byte-identity checks against git objects missing from this clone), and the 7 modules this lane broke were fixed in a39ceef80. No Swift toolchain here, so Swift unit tests are authored, not executed.
 
 New copy goes through `Resources/MPDelta1130Localizations.fragment.json` (merged into `Localizable.xcstrings` with `tools/merge_localization_fragments.py`) and, for the appeal title, `Resources/MemberScoreAppealList.xcstrings`. Each fix has a unit test in Tests/CoreTests (or an updated python contract check).
 
 ### Not done in this lane: non-game NOT-IN-APP / PARTIAL still open
 
-Each has an implementable spec in the full list below (section and spec number in brackets).
+Each has an implementable spec in the full list below (section and spec number in brackets). Also not done from fixed items: the 场次工具 server message (fallback copy only), merging topic templates into the search 主题 tab, and the MP's second NPC line 「AI 合成语音」 (the app does not play the cloned voice).
 
 | Item | Status | Spec |
 |---|---|---|
 | Withdraw popup: no personal WeChat ID; title 联系平台客服提现, 请在小程序客服会话里确认金额。平台不直接打款。, one 知道了 (4347a881, 8326ac50) | NOT-IN-APP, **OWNER** | C row 4347a881; A_1 S8. iOS has no 小程序客服会话, so the native wording needs the owner. The app still shows and copies the WeChat ID configured in `Config/OwnerValues.xcconfig` |
 | Deregister keeps the typed code, consent and in-flight SMS when backgrounded (9cedea3e) | NOT-IN-APP | C row 9cedea3e |
-| Invite history reads all points-ledger pages (f13cebaa) | NOT-IN-APP | C row f13cebaa |
 | Favorites keep loaded pages, 60 s freshness, inline refresh error (6bb7318d, b1025696, fa5cc747, f0bdda1f) | NOT-IN-APP | C rows |
-| Unified search shows 主题/玩法 labels to players (a13a2980) | NOT-IN-APP | C row a13a2980 |
-| Keyword-only search clears last date/price/category filters (4bbf1363) | NOT-IN-APP | C row 4bbf1363 |
-| Square draft box: 草稿读取失败，请重试 instead of 还没有草稿 (2c53b2cc) | NOT-IN-APP | C row 2c53b2cc |
-| Coupon not yet valid: no polling/token churn, wake at start time (138a97fc) | PARTIAL | C row 138a97fc |
-| Privacy: nearby-sharing switch-off failure inline line (a1a5f33a) | PARTIAL | C row a1a5f33a |
-| Publish ticket price: max 2 decimals, ≤ 99999.99, MP copy (3a2ab5e6) | PARTIAL | C row 3a2ab5e6 |
-| Scan verification by response code + `errorCode`, not message text (90eaaebb) | PARTIAL | C row 90eaaebb |
-| IM unread: null/garbage count is an error, not 0 (6bb7318d) | PARTIAL | C row 6bb7318d |
 | Aftercare list keeps loaded pages on return (e0ac44d4) | NOT-IN-APP | B Spec 1 |
 | Club customers keep depth after a save (9bbbb769) | NOT-IN-APP | B Spec 2 |
 | Pin/unpin updates only that post + 已取消置顶 undo (959a0ea7) | NOT-IN-APP | B Spec 5 |
-| 场次工具 load failure visible: 场次没能加载，请重试 (7d7f0ee9) | NOT-IN-APP | B Spec 8 |
-| CRM export polling cap 20 + backoff, 导出仍在进行，可稍后再次查询 (27c8c9bf) | NOT-IN-APP | B Spec 11 |
-| Workbench 全部 N only with a known total (27c8c9bf) | PARTIAL | B Spec 13 |
 | Topic reviews: rating bars, photos, 查看全部 N 条评价 via `/api/comment/list`, per-review 举报评价 via `/api/comment/report` | PARTIAL (markers/spoiler/badge/chips done) | A_1 S1 |
 | Home feed search box, chips, stats line (`soloPlayable`, `tier`, `difficulty`, `cityName`, `averageRating`) | NOT-IN-APP | A_1 S2 |
-| NPC chat 内容由 AI 生成，仅供参考 / AI 合成语音; media credit · AI 生成 (d83ff472) | PARTIAL / NOT-IN-APP | A_1 S3, S4 |
-| Coupon management denied state: 查看我的优惠券 (e0b7900d) | PARTIAL | A_1 S5 |
 | Badge wall monogram fallback (e0b7900d) | NOT-IN-APP (Badge* views are G1-owned) | A_1 S6 |
-| Topic 收藏 seeded from detail `isLike`, no `like_list` read on entry (5b29f5a7) | NOT-IN-APP | A_1 S7 |
 | Store character avatar: only presets, `/profile/`, `media-asset:N` (a3b2b2ca) | PARTIAL (upload is synthetic today) | D row a3b2b2ca |
 | Medal wall topic medals (`medalId: "topic:<id>"`) seen-key fallback (898094d2) | PARTIAL (optional) | D row 898094d2 |
 | Square detail: local 刚刚 comment row, inline 评论没有刷新 (0701a18d); publish-home read failure note; broadcast 这次恢复没有完成 | NOT-IN-APP / PARTIAL | A_2 S5, S6 |
@@ -709,4 +711,4 @@ Statuses: BACKEND-ONLY = no client impact. BACKEND-ONLY+CLIENT-FIELD = the app c
 - BACKEND-ONLY: 18
 - N/A: 14
 
-STATUS: PARTIAL - delta inventoried (≈280 changes from 156 commits); 19 non-game fixes landed (2 were live breakages: coop withdraw clubId, host name); ~28 non-game items and the game delta (FOR G4) remain, with specs
+STATUS: PARTIAL - delta inventoried (≈280 changes from 156 commits); 34 non-game fixes landed (2 were live breakages: coop withdraw clubId, host name); 13 non-game items (1 owner decision: withdraw popup) and the game delta (FOR G4) remain, with specs
