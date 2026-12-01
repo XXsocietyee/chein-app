@@ -344,7 +344,8 @@ struct JourneyRankBoardView: View {
                         .cyText(.cardTitle).monospacedDigit()
                         .foregroundStyle((entry.rank ?? 99) <= 3 ? CYNight.lantern : CYColor.textSecondary)
                         .frame(minWidth: 32)
-                    MPAvatar(url: entry.avatarURL, initial: String((entry.name ?? "").prefix(1)), size: 32)
+                    // MP journey-view.js:130 `initial(name)`: first character, else 玩.
+                    MPAvatar(url: entry.avatarURL, initial: String((entry.name ?? appLocalized("mp.rank.player", locale: .current)).prefix(1)), size: 32)
                     (entry.name.map { Text(verbatim: $0) } ?? Text("mp.rank.player")).cyText(.bodyMedium).cyWrapText()
                     Spacer()
                     Text(verbatim: entry.scoreText).cyText(.bodyMedium).monospacedDigit().accessibilityLabel(CYFractionSpeech.label(entry.scoreText))
@@ -763,15 +764,8 @@ struct JourneyMemoryTimeline: View {
                 if let count = memory.participants, count > 1 {
                     Text("mp.report.memory.together \(count)").cyText(.label).foregroundStyle(CYColor.textSecondary)
                 }
-                if memory.hasPhotos {
-                    Label("mp.report.memory.private", systemImage: "lock")
-                        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                        .accessibilityIdentifier("journeyMemory.private")
-                }
-                if memory.peerPhotosHidden, (memory.participants ?? 0) > 1 {
-                    Text("mp.report.memory.peerHidden").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                        .accessibilityIdentifier("journeyMemory.peerHidden")
-                }
+                // G8-J (MP journey-view.js:202-206 memoryView, L09-153): only 同行人数 and the moments; the photo-privacy
+                // and companion-consent lines are not drawn there.
                 ForEach(memory.moments) { moment in
                     VStack(alignment: .leading, spacing: CYSpacing.sm) {
                         if let day = moment.dayText { Text(verbatim: day).cyText(.label).foregroundStyle(CYNight.lantern).padding(.top, CYSpacing.sm) }
@@ -1345,6 +1339,28 @@ struct JourneySettleView: View {
             .disabled(posterSaver.busy)
             .accessibilityLabel(G5J.text("g5j.settle.savePoster"))
             .accessibilityIdentifier("journeySettle.savePoster")
+            // G8-J (MP settle wxml:97-100 `st-next-route`): 推荐下一程 + the offer name, only when an offer is on sale.
+            if let offer = finishOffer {
+                Button {
+                    onTrackOffer(offer, JourneyFinishOfferAnalytics.click)
+                    onOpenOffer(offer)
+                } label: {
+                    HStack(spacing: CYSpacing.sm) {
+                        G8JJ.text("g8jj.settle.nextRoute").cyText(.label).foregroundStyle(CYColor.textSecondary)
+                        Text(verbatim: offer.name).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(CYColor.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: CYSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(G8JJ.text("g8jj.settle.nextRouteA11y \(offer.name)"))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("journeySettle.nextRoute")
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, CYSpacing.pageHorizontal)

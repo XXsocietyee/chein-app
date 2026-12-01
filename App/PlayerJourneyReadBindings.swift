@@ -552,7 +552,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
         Task { await loadNow() }
     }
 
-    func signIn() { PlayerJourneySignInBridge.shared.request() }
+    /// MP report/index.js:72 `requireLogin({ reason: '登录后查看战报' })`.
+    func signIn() { PlayerJourneySignInBridge.shared.request(reason: appLocalized("mp.report.auth", locale: .current)) }
 
     func loadMemory() {
         memory = .loading
@@ -782,7 +783,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
         Task { await reload() }
     }
 
-    func signIn() { PlayerJourneySignInBridge.shared.request() }
+    /// MP settle/index.js:240 `requireLogin({ reason: '登录后查看结算' })`.
+    func signIn() { PlayerJourneySignInBridge.shared.request(reason: appLocalized("mp.settle.auth", locale: .current)) }
 
     func loadRank() {
         rank.phase = .loading
@@ -1308,10 +1310,11 @@ enum PlayerJourneyProjection {
         }
     }
 
-    /// JSETTLE-2: owner type 2 + activity id when the run has an activity, else 1 + topic id; nil when neither is an id.
+    /// G8-J (MP wave2 settle/index.js:327-332): owner type 1 + topic id when the run has a topic, else 2 + activity id;
+    /// nil when neither is an id (这一局暂时不能评价).
     static func ratingOwner(report: JourneyReport?, scope: JourneyRunScope) -> (type: Int, id: String)? {
-        if let activity = report?.activityID ?? scope.activityID, JourneyLoopSource.isID(activity) { return (2, activity) }
         if let topic = report?.topicID ?? scope.topicID, JourneyLoopSource.isID(topic) { return (1, topic) }
+        if let activity = report?.activityID ?? scope.activityID, JourneyLoopSource.isID(activity) { return (2, activity) }
         return nil
     }
 
