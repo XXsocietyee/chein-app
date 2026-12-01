@@ -107,7 +107,7 @@ import SwiftUI
                     Button { submitSearch() } label: {
                         Text("searchMap.search").frame(maxWidth: .infinity)
                     }
-                        .buttonStyle(.cy(.primary, .l)).disabled(!reader.isConfigured)
+                        .buttonStyle(.cy(.primary)).disabled(!reader.isConfigured)
                         .accessibilityIdentifier("searchMap.submit")
                 }
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
@@ -279,7 +279,7 @@ import SwiftUI
                     sectionTitle("search.r3.recent")
                     Spacer()
                     Button("search.r3.history.clearAll") { if historyStore.clear(namespace: historyNamespace) { history = [] }; historyFailure = historyStore.failed }
-                        .textCase(nil).buttonStyle(.cy(.text, .s, fullWidth: false))
+                        .textCase(nil).buttonStyle(.cy(.text, fullWidth: false))
                         .accessibilityIdentifier("searchMap.clearHistory")
                         .accessibilityLabel(Text("searchMap.clearHistory.a11y"))
                 }
@@ -290,10 +290,9 @@ import SwiftUI
                 // MP `hot-keys .li` chips: one wrapping row of capsules (a column at accessibility sizes).
                 capsuleLayout {
                     ForEach(Array(recommendedKeywords.enumerated()), id: \.offset) { index, keyword in
-                        Button { setKeyword(keyword); Task { await search() } } label: {
-                            Text(verbatim: keyword)
+                        CYFilterChip(verbatim: keyword, systemImage: "magnifyingglass", isSelected: false) {
+                            setKeyword(keyword); Task { await search() }
                         }
-                        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                         .disabled(!reader.isConfigured)
                         .accessibilityIdentifier("searchMap.recommended.\(index)")
                     }
@@ -318,25 +317,15 @@ import SwiftUI
                     // P18: category shortcuts as system capsules in one wrapping row (no cover art or scrim).
                     capsuleLayout {
                         ForEach(categories) { category in
-                            Button {
+                            // MP 类别 tiles carry an icon beside the name (utils/category-icon.js): the DS chip, icon + name.
+                            CYFilterChip(
+                                verbatim: category.name,
+                                systemImage: SearchCategorySymbol.name(for: category.name),
+                                isSelected: filter.categoryID == category.id
+                            ) {
                                 guard !showsFilters, let context, categoryRecovery.accepts(context) else { return }
                                 var next = filter; next.categoryID = category.id; applyFilter(next)
-                            } label: {
-                                // MP 类别 tiles carry an icon beside the name (utils/category-icon.js).
-                                Label {
-                                    Text(verbatim: category.name)
-                                } icon: {
-                                    Image(systemName: SearchCategorySymbol.name(for: category.name)).accessibilityHidden(true)
-                                }
-                                // 16:37 sweep: the capsule rendered as one tall narrow icon pill. Always icon + name on
-                                // one line at its natural width (the flow wraps whole capsules, never the name).
-                                // At accessibility sizes the capsules sit in a column, so a long name wraps inside
-                                // its capsule instead of running past the screen edge.
-                                .labelStyle(.titleAndIcon)
-                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
                             }
-                            .buttonStyle(.cy(filter.categoryID == category.id ? .primary : .secondary, .s, fullWidth: false))
                             .accessibilityAddTraits(filter.categoryID == category.id ? .isSelected : [])
                             .accessibilityIdentifier("searchMap.category.\(category.id)")
                         }
@@ -473,7 +462,7 @@ import SwiftUI
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Button("searchMap.retryPage") { Task { await search() } }
-                                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                                    .buttonStyle(.cy(.text, fullWidth: false))
                             }
                         } else {
                             HStack(spacing: CYSpacing.md) {
@@ -483,7 +472,7 @@ import SwiftUI
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: CYSpacing.sm)
                                 Button("searchMap.retryPage") { Task { await search() } }
-                                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                                    .buttonStyle(.cy(.text, fullWidth: false))
                             }
                         }
                     }
@@ -513,7 +502,7 @@ import SwiftUI
                 } actions: { CYStateActions {
                     // mp-states r3: the MP footer 刷新 sits inside the empty state (one action), not as a separate row.
                     Button("searchMap.refreshResults") { Task { await search() } }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("searchMap.refreshResults")
                 } }
             }
@@ -559,7 +548,7 @@ import SwiftUI
                         Text("searchMap.endOfResults").font(.footnote).foregroundStyle(.secondary)
                     }
                     Button("searchMap.refreshResults") { Task { await search() } }
-                        .buttonStyle(.cy(.text, .s, fullWidth: false))
+                        .buttonStyle(.cy(.text, fullWidth: false))
                         .accessibilityIdentifier("searchMap.refreshResults")
                 }
                 .frame(maxWidth: .infinity)
@@ -571,9 +560,9 @@ import SwiftUI
     private var resultScopeChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYSpacing.sm) {
-                CYFilterChip("searchMap.all", isSelected: searchModel.scope == nil) { searchModel.scope = nil }
+                CYFilterChip("searchMap.all", systemImage: CYChipIcons.all, isSelected: searchModel.scope == nil) { searchModel.scope = nil }
                 ForEach(searchModel.kinds, id: \.self) { kind in
-                    CYFilterChip(kind.titleKey, count: Int(searchModel.scopeCounts[kind] ?? ""),
+                    CYFilterChip(kind.titleKey, systemImage: CYChipIcons.generic, count: Int(searchModel.scopeCounts[kind] ?? ""),
                                  isSelected: searchModel.scope == kind) { searchModel.scope = kind }
                 }
             }

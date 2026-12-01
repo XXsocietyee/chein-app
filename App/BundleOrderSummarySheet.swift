@@ -36,7 +36,7 @@ import SwiftUI
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .l))
+                    .buttonStyle(.cy(.primary))
                     .disabled(paying)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())

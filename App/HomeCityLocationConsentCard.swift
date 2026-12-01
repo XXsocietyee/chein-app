@@ -38,12 +38,12 @@ struct HomeCityLocationConsentCard: View {
         Button(action: onDecline) {
             Text("homeCityConsent.decline").frame(maxWidth: .infinity)
         }
-            .buttonStyle(.cy(.text, .l))
+            .buttonStyle(.cy(.text))
             .accessibilityIdentifier("homeCityConsent.decline")
         Button(action: onAgree) {
             Text("homeCityConsent.agree").frame(maxWidth: .infinity)
         }
-            .buttonStyle(.cy(.primary, .l))
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("homeCityConsent.agree")
     }
 }

@@ -403,7 +403,7 @@ struct PlayContinuationBannerView: View {
                     Spacer()
                     if readAvailability == .failed, let onRetry {
                         Button("homeFeed.retry", action: onRetry)
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("homeIndex.continuation.retry")
                     }
                 }
@@ -481,7 +481,7 @@ struct HomeIndexShelfHeaderView: View {
                     }
                     .font(.subheadline)
                 }
-                .buttonStyle(.cy(.text, .s, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .accessibilityIdentifier("homeIndex.shelfAction.\(shelf.rawValue)")
             }
         }
@@ -575,7 +575,7 @@ struct HomeIndexEmptyStateView: View {
                     Button(action: onRetry) {
                         Text(verbatim: HomeIndexParityPresentation.retryButtonTitle(locale: locale))
                     }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("homeIndex.state.retry")
                 }
             } }
@@ -600,7 +600,7 @@ struct MerchantRootModeSwitchBannerView: View {
                     Text("rootMode.consumer")
                         .font(.footnote.weight(.semibold))
                 }
-                .buttonStyle(.cy(state.mode == .consumer ? .primary : .secondary, .l, fullWidth: false))
+                .buttonStyle(.cy(state.mode == .consumer ? .primary : .secondary, fullWidth: false))
                 .accessibilityIdentifier("rootTabBar.mode.consumer")
 
                 if canSwitchToMerchant || state.mode == .merchant {
@@ -610,7 +610,7 @@ struct MerchantRootModeSwitchBannerView: View {
                         Text("rootMode.merchant")
                             .font(.footnote.weight(.semibold))
                     }
-                    .buttonStyle(.cy(state.mode == .merchant ? .primary : .secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(state.mode == .merchant ? .primary : .secondary, fullWidth: false))
                     .accessibilityIdentifier("rootTabBar.mode.merchant")
                 }
                 Spacer()
@@ -1420,6 +1420,7 @@ struct SessionMerchantRootContainerView: View {
                     }
                 }
             }
+            .cyCapsuleTabRoot()
             .tabItem { merchantTabLabel(.workbench).accessibilityIdentifier("rootTabBar.tab.merchant.0") }
             .tag(MerchantRootBusinessTab.workbench)
 
@@ -1465,6 +1466,7 @@ struct SessionMerchantRootContainerView: View {
                     }
                 }
             }
+            .cyCapsuleTabRoot()
             .tabItem { merchantTabLabel(.marketing).accessibilityIdentifier("rootTabBar.tab.merchant.1") }
             .tag(MerchantRootBusinessTab.marketing)
 
@@ -1487,6 +1489,7 @@ struct SessionMerchantRootContainerView: View {
                     }
                 }
             }
+            .cyCapsuleTabRoot()
             .tabItem { merchantTabLabel(.templates).accessibilityIdentifier("rootTabBar.tab.merchant.2") }
             .tag(MerchantRootBusinessTab.templates)
 
@@ -1520,6 +1523,7 @@ struct SessionMerchantRootContainerView: View {
                     }
                 }
             }
+            .cyCapsuleTabRoot()
             .tabItem { merchantTabLabel(.cooperation).accessibilityIdentifier("rootTabBar.tab.merchant.3") }
             .tag(MerchantRootBusinessTab.cooperation)
 
@@ -1537,10 +1541,13 @@ struct SessionMerchantRootContainerView: View {
                     WelcomeView()
                 }
             }
+            .cyCapsuleTabRoot()
             .tabItem { merchantTabLabel(.mine).accessibilityIdentifier("rootTabBar.tab.merchant.4") }
             .tag(MerchantRootBusinessTab.mine)
         }
         .id(coordinator.merchantContainerGeneration)
+        // G11 v2 (§6.9): the merchant's five tabs in one light glass capsule over the system TabView.
+        .cyCapsuleTabBar { merchantCapsuleBar }
         .cyScreenStyle()
         .cyTabBarAccessibilityIdentifiers(["rootTabBar.tab.merchant.0", "rootTabBar.tab.merchant.1", "rootTabBar.tab.merchant.2", "rootTabBar.tab.merchant.3", "rootTabBar.tab.merchant.4"])
         .cyTabSelectionFeedback(coordinator.selectedMerchantTab)
@@ -1571,6 +1578,23 @@ struct SessionMerchantRootContainerView: View {
         .accessibilityIdentifier("merchant.rootMode.switchToConsumer")
     }
 
+    private var merchantCapsuleBar: some View {
+        let items = MerchantRootBusinessTab.allCases.map { tab in
+            CYCapsuleTabItem(
+                id: tab,
+                titleKey: CYDomainTabIcons.titleKey(for: tab.rootTab, domain: .merchant),
+                systemImage: tab.rootTab.nativeSystemImage,
+                art: CYDomainTabIcons.icon(for: tab.rootTab, domain: .merchant),
+                identifier: "rootTabBar.tab.merchant.\(tab.rawValue)"
+            )
+        }
+        return CYCapsuleTabRow(items: items, selection: coordinator.selectedMerchantTab) { tab in
+            coordinator.selectedMerchantTab = tab
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.bottom, CYDS.Space.x1)
+    }
+
     private func merchantTabLabel(_ tab: MerchantRootBusinessTab) -> some View {
         CYDomainTabLabel(tab: tab.rootTab, selected: coordinator.selectedMerchantTab.rootTab, domain: .merchant)
     }
@@ -1594,7 +1618,7 @@ struct PublishTabFloatingButton: View {
             .frame(minHeight: CYSpacing.minTouchTarget)
             .foregroundStyle(CYColor.textOnAccent)
         }
-        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+        .buttonStyle(.cy(.primary, fullWidth: false))
         .accessibilityIdentifier("publishTab.floatingButton")
     }
 }

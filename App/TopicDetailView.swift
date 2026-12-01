@@ -417,7 +417,7 @@ struct TopicDetailView: View {
                     } label: {
                         Text(verbatim: PlayCloseCopy.text("移交给俱乐部承接", "Transfer to club", locale))
                     }
-                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("topic.transferClub.open")
                 }
                 if value.betaFlag == 1 {
@@ -433,7 +433,7 @@ struct TopicDetailView: View {
                             } label: {
                                 Text(verbatim: PlayCloseCopy.text("转为正式主题", "Graduate from Beta", locale))
                             }
-                            .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("topic.graduateBeta.open")
                         }
                     }
@@ -592,7 +592,7 @@ struct TopicDetailView: View {
                     TopicPrice(value: value.selfPlayPrice, label: "topic.selfPlayPrice")
                     if sellsSelfPlay(value) {
                         Button { asSignedIn { showingSelfPlay = true } } label: { Text("contextSelfPlay.title") }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("contextSelfPlay.open")
                     }
                 }
@@ -603,7 +603,7 @@ struct TopicDetailView: View {
                 // mp-home r3 (MP topic/index.wxml:302-316): with no reviews the 还没有评价 card is the only write entry.
                 if !(value.reviews.hasConfirmedNoReviews && value.reviews.preview.isEmpty) {
                     Button("context.review.title") { asSignedIn { showsReview = true } }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false)).accessibilityIdentifier("topic.openReview")
+                        .buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("topic.openReview")
                 }
                 // R8-PC-B1-2 (MP `det6`): the 还没有评价 card itself is the write entry; the content view stays read-only.
                 // R9-PC-BN-4: a real Button (system traits and highlight) instead of onTapGesture + a manual trait.
@@ -682,13 +682,13 @@ struct TopicDetailView: View {
                     }
                     if sellsSelfPlay(value) {
                         Button { asSignedIn { showingSelfPlay = true } } label: { Text("topicXcx.paywall.unlock").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.primary, .l))
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("topic.paywall.unlock")
                     }
                     // PC-B-1-15: a buyer whose purchase has not synced yet has a way out (MP 已购？去票夹).
                     if ticketWalletDestination != nil {
                         Button { showingTickets = true } label: { Text("topicXcx.paywall.purchased") }
-                            .buttonStyle(.cy(.text, .s, fullWidth: false))
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             .accessibilityIdentifier("topic.paywall.tickets")
                     }
                 } header: {
@@ -1048,11 +1048,11 @@ struct TopicChapterView: View {
             } actions: { CYStateActions {
                 if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                     Button(action: signIn) { Text("mp.common.signIn") }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("topic.signIn")
                 }
                 if let retry {
-                    Button("topic.retry", action: retry).buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    Button("topic.retry", action: retry).buttonStyle(.cy(.secondary, fullWidth: false))
                 }
             } }
             // Same container id as TopicIssueView: UI tests find the one 重试 by `topic.error`; 登录 keeps its own id.
@@ -1066,11 +1066,11 @@ struct TopicChapterView: View {
             } actions: { CYStateActions {
                 if let wallet {
                     NavigationLink { wallet } label: { Text("topicXcx.bar.toTickets") }
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("topic.error.tickets")
                 }
                 Button { dismiss() } label: { Text("mpfresh.topic.back", tableName: "MpFresh") }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("topic.error.back")
             } }
                 .accessibilityIdentifier("topic.error")

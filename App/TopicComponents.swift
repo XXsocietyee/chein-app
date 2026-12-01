@@ -54,10 +54,10 @@ struct TopicIssueView: View {
         } actions: { CYStateActions {
             if issue == .unauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button(action: signIn) { Text("mp.common.signIn") }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("topic.signIn")
             } else if let retry {
-                Button("topic.retry", action: retry).buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                Button("topic.retry", action: retry).buttonStyle(.cy(.secondary, fullWidth: false))
             }
         } }
         .accessibilityIdentifier("topic.error")

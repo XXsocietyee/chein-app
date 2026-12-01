@@ -201,7 +201,7 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
             bar = src[src.index(".safeAreaInset(edge: .bottom, spacing: 0)"):] if rel != "App/OrderLifecycleView.swift" \
                 else src[src.index("private var pinnedPrimary"):]
             # G11-home: the order review bar draws the design-system L button; the other two stay until their lane.
-            style = ".buttonStyle(.cy(.primary, .l))" if rel == "App/OrderLifecycleView.swift" else ".buttonStyle(.borderedProminent)"
+            style = ".buttonStyle(.cy(.primary))" if rel == "App/OrderLifecycleView.swift" else ".buttonStyle(.borderedProminent)"
             self.assertIn(style, bar, rel)
             self.assertIn(".disabled(", bar, rel)
             self.assertIn(f".accessibilityIdentifier({ident})", bar, rel)

@@ -16,8 +16,11 @@ struct TopicUnlikeButton: View {
     var body: some View {
         Button { controller.request(topicID: topicID) } label: {
             Image(systemName: "heart.fill")
+                .foregroundStyle(CYDS.Tone.danger)
+                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+        .buttonStyle(.plain)
         .disabled(isBusy)
         .accessibilityLabel(Text("member.unlike.action", tableName: "MemberProfile"))
         .accessibilityIdentifier("member.unlike.\(topicID)")

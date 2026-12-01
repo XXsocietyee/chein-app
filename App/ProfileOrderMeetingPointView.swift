@@ -45,7 +45,7 @@ import SwiftUI
             Button { model.prepare(current: current()) } label: {
                 Label("profile.orderMap.open", systemImage: "map").frame(maxWidth: .infinity)
             }
-                .buttonStyle(.cy(.secondary, .l))
+                .buttonStyle(.cy(.secondary))
                 .disabled(!model.canPrepare(current: current()))
                 .accessibilityIdentifier("profile.orderMap.open")
             if !model.matches(current()) {
@@ -101,7 +101,7 @@ import SwiftUI
                             } label: {
                                 Label("profile.orderMap.confirm", systemImage: "map").frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.cy(.primary, .l))
+                            .buttonStyle(.cy(.primary))
                             .disabled(!model.owns(offered, current: current()))
                             .accessibilityIdentifier("profile.orderMap.confirm")
                             .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)

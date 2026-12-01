@@ -38,7 +38,7 @@ private struct ActivityListDestination: Hashable { let id: Int }
                         Button {
                             loads.start { await model.load(reader: reader, reset: true, keyword: query) }
                         } label: { Text("action.retry") }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("activity.list.retry")
                     } }
                 } else if model.items.isEmpty {

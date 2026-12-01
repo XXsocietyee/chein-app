@@ -68,7 +68,7 @@ struct SearchMapOfflineBannerView: View {
                         .accessibilityIdentifier("searchMap.w208.offline.stillOffline")
                 }
                 Button("searchMap.w208.offline.retry", action: retry)
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("searchMap.w208.offline.retry")
                     .accessibilityLabel(Text("searchMap.w208.offline.retry"))
                     .accessibilityValue(spokenCache)

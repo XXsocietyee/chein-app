@@ -34,12 +34,21 @@ extension View {
         cyHeroChrome(heroScrolledAway: heroScrolledAway).cyPageBackground()
     }
 
-    /// The one primary action of a page, pinned at the bottom (full-width L button). At most one per page;
-    /// secondary actions and confirmations open a `CYSheet`.
-    func cyPinnedPrimary<Actions: View>(@ViewBuilder _ actions: @escaping () -> Actions) -> some View {
+    /// The one primary action of a page, FLOATING over the content at the bottom (§6.3): no bar, gradient or
+    /// background behind the button. At most one per page; secondary actions and confirmations open a `CYSheet`.
+    /// The content keeps scrolling under it and gets the bottom inset it needs to clear the button.
+    func cyFloatingPrimary<Actions: View>(@ViewBuilder _ actions: @escaping () -> Actions) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
-            CYFooterBar(showsDivider: false, actions: actions)
+            actions()
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x2)
+                .padding(.bottom, CYDS.Space.x2)
         }
+    }
+
+    /// v1 name of `cyFloatingPrimary`.
+    func cyPinnedPrimary<Actions: View>(@ViewBuilder _ actions: @escaping () -> Actions) -> some View {
+        cyFloatingPrimary(actions)
     }
 
     /// L3 full-screen flow / overlay (play, roam live, camera, finish): no navigation bar, no tab bar, a glass ✕

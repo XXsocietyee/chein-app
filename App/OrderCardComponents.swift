@@ -87,15 +87,8 @@ struct OrderFilterPill: View {
     let isSelected: Bool
     let choose: () -> Void
     var body: some View {
-        Group {
-            if isSelected {
-                Button(action: choose) { Text(title) }
-                    .buttonStyle(.cy(.primary, .s, fullWidth: false))
-            } else {
-                Button(action: choose) { Text(title) }
-                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
-            }
-        }
+        // G11 v2: the design-system chip (icon required; the mini-program order tabs carry no icon of their own).
+        CYFilterChip(title, systemImage: CYChipIcons.generic, isSelected: isSelected, action: choose)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

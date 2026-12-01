@@ -39,6 +39,26 @@ final class ParityShotsUITests: XCTestCase {
         Shot(id: "21-passport", fixture: "ia-passport"),
         Shot(id: "22-badges", fixture: "d4-badges"),
         Shot(id: "23-club-detail", fixture: "d4-detail"),
+        // G11-home page audit (docs/parity-g11/audit-home.md): one shot per audited page, on its existing fixture.
+        // 首页 = 01-home above.
+        Shot(id: "h00-topic-detail", fixture: "e1-topic-detail"),
+        Shot(id: "h01-template", fixture: "template-topics"),
+        Shot(id: "h02-template-detail", fixture: "template-detail"),
+        Shot(id: "h03-topic-preview", fixture: "topic-preview"),
+        Shot(id: "h04-search", fixture: "d2-search"),
+        Shot(id: "h05-search-results", fixture: "d2-search-results"),
+        Shot(id: "h06-activity-detail", fixture: "e1-activity-detail"),
+        Shot(id: "h07-registration", fixture: "e1-registration"),
+        Shot(id: "h08-activity-list", fixture: "rep3-activity-list"),
+        Shot(id: "h09-official-detail", fixture: "t5-official-detail"),
+        Shot(id: "h10-official-inbox", fixture: "t5-official-inbox"),
+        Shot(id: "h11-official-mine", fixture: "t5-official-mine"),
+        Shot(id: "h12-official-organizer", fixture: "t5-official-organizer"),
+        Shot(id: "h13-im-list", fixture: "e3-inbox"),
+        Shot(id: "h14-im-chat", fixture: "e3-chat"),
+        Shot(id: "h15-square-detail", fixture: "d2-square-detail"),
+        Shot(id: "h16-topic-pricing", fixture: "t5-pricing"),
+        Shot(id: "h17-topic-merchantinfo", fixture: "cur8-merchant-info"),
     ]
 
     override func setUpWithError() throws {

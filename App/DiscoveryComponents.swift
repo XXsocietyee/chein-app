@@ -63,11 +63,11 @@ struct DiscoveryErrorView: View {
             // mp-states r3: an expired session gets the global 登录 (MP cy-empty no-permission), not a dead end.
             if isUnauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button("mp.common.signIn", action: signIn)
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("discovery.signIn")
             } else if !isUnauthorized && (reason?.retryable ?? true) {
                 Button("action.retry", action: retry)
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("discovery.retry")
             }
             if showsBackOnRefusal && isRefusal {

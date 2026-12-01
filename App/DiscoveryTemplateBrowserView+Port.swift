@@ -82,7 +82,7 @@ struct DiscoveryTemplateEmptyRefresh: View {
         Button(action: action) {
             Label("discovery.emptyRefresh", systemImage: "arrow.clockwise")
         }
-        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+        .buttonStyle(.cy(.secondary, fullWidth: false))
         .accessibilityIdentifier("discovery.emptyRefresh")
         .accessibilityLabel(Text("discovery.emptyRefresh"))
     }

@@ -40,6 +40,8 @@ enum CYDS {
         static let onAccent = pair(dark: 0x000000, light: 0xFFFFFF)
         /// Destructive text and icons.
         static let danger = pair(dark: 0xFF453A, light: 0xD70015)
+        /// Text link: system blue, no underline ("Learn more", "Download").
+        static let link = pair(dark: 0x0A84FF, light: 0x007AFF)
         /// Success (data only).
         static let success = pair(dark: 0x30D158, light: 0x248A3D)
         /// Scrim under a modal.
@@ -73,8 +75,10 @@ enum CYDS {
         static let card: CGFloat = 16
         /// Field, thumbnail, card in card.
         static let inner: CGFloat = 12
-        /// Sheet top corners and modal.
+        /// Centred modal.
         static let sheet: CGFloat = 24
+        /// Floating bottom sheet (all four corners).
+        static let floatingSheet: CGFloat = 32
         /// Buttons, chips, toasts.
         static let pill: CGFloat = 999
     }
@@ -82,10 +86,17 @@ enum CYDS {
     // MARK: Sizes
 
     enum Size {
-        /// The three button heights. No other button height exists.
-        static let buttonL: CGFloat = 52
-        static let buttonM: CGFloat = 44
-        static let buttonS: CGFloat = 32
+        /// The one button height (owner verdict 2026-12-01: every button is 52 pt).
+        static let button: CGFloat = 52
+        /// Chip, small grey text pill.
+        static let chip: CGFloat = 32
+        /// Segmented track.
+        static let control: CGFloat = 44
+        /// Floating bottom sheet: margin from both sides and the bottom.
+        static let sheetInset: CGFloat = 10
+        /// Capsule tab bar height, and the bottom space a tab root keeps free for it.
+        static let tabBar: CGFloat = 56
+        static let tabBarClearance: CGFloat = 72
         /// Round glass icon button.
         static let glassIcon: CGFloat = 44
         /// Minimum touch target.
@@ -240,6 +251,7 @@ struct CYDSSurface {
     let accent: Color
     let onAccent: Color
     let danger: Color
+    let link: Color
 
     init(look: CYThemeLook?) {
         self.look = look
@@ -253,6 +265,7 @@ struct CYDSSurface {
             accent = CYDS.Tone.accent
             onAccent = CYDS.Tone.onAccent
             danger = CYDS.Tone.danger
+            link = CYDS.Tone.link
             return
         }
         let colors = look.colors
@@ -267,6 +280,8 @@ struct CYDSSurface {
         accent = look.style == .cyber ? colors.a.swiftUIColor : ink
         onAccent = colors.bg.swiftUIColor
         danger = look.colorScheme == .dark ? CYDS.Tone.danger : CYRGB(hex: 0xB00020).swiftUIColor
+        // Inside theme play a text link takes the look's accent, not the player blue.
+        link = colors.a.swiftUIColor
     }
 
     /// Button and chip shape: a pill, or the look's radius and cut.
@@ -279,9 +294,14 @@ struct CYDSSurface {
         CYLookShape(style: look?.style, radius: look?.cardRadius ?? CYDS.Radius.card)
     }
 
-    /// Sheet and modal panel shape.
+    /// Modal panel shape.
     var popShape: CYLookShape {
         CYLookShape(style: look?.style, radius: look?.cardRadius ?? CYDS.Radius.sheet)
+    }
+
+    /// Floating bottom sheet shape: all four corners rounded 32, or the look's radius and cut.
+    var sheetShape: CYLookShape {
+        CYLookShape(style: look?.style, radius: look?.cardRadius ?? CYDS.Radius.floatingSheet)
     }
 
     var popKind: CYDSPopSurfaceKind {
@@ -291,6 +311,62 @@ struct CYDSSurface {
         case .survival?: return .survivalPlate
         case .cyber?: return .cyberPanel
         case nil: return .plain
+        }
+    }
+}
+
+// MARK: - Glass
+
+extension View {
+    /// Apple's native glass: `.glassEffect()` (Liquid Glass) on iOS 26, `.ultraThinMaterial` before it, a solid
+    /// raised fill under Reduce Transparency. For glass icon buttons, the tab bar and STARDUST surfaces.
+    /// Nothing is drawn by hand: no rim, no sheen.
+    func cyGlass<S: Shape>(in shape: S) -> some View {
+        modifier(CYGlassModifier(shape: shape, morphID: nil, namespace: nil))
+    }
+
+    /// Glass that takes part in a morph: inside a `CYGlassMorphContainer`, shapes with a stable `id` flow into
+    /// each other on iOS 26 (`glassEffectID`). Before iOS 26 it is plain `cyGlass`.
+    func cyGlass<S: Shape>(in shape: S, id: String, namespace: Namespace.ID) -> some View {
+        modifier(CYGlassModifier(shape: shape, morphID: id, namespace: namespace))
+    }
+}
+
+/// Groups glass shapes so they blend and morph together (`GlassEffectContainer` on iOS 26; passthrough before).
+struct CYGlassMorphContainer<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: CYDS.Space.x3) {
+                content
+            }
+        } else {
+            content
+        }
+    }
+}
+
+private struct CYGlassModifier<S: Shape>: ViewModifier {
+    let shape: S
+    let morphID: String?
+    let namespace: Namespace.ID?
+
+    @Environment(\.cyThemeLook) private var look
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if reduceTransparency {
+            content.background(CYDSSurface(look: look).raised, in: shape)
+        } else if #available(iOS 26.0, *) {
+            if let morphID, let namespace {
+                content.glassEffect(.regular, in: shape).glassEffectID(morphID, in: namespace)
+            } else {
+                content.glassEffect(.regular, in: shape)
+            }
+        } else {
+            content.background(.ultraThinMaterial, in: shape)
         }
     }
 }

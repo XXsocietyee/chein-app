@@ -87,11 +87,11 @@ struct SearchMapIssue: View {
         } actions: { CYStateActions {
             if Self.needsSignIn(key), let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button(action: signIn) { Text("mp.common.signIn") }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("searchMap.signIn")
             } else if let retry {
                 Button(action: retry) { Text("searchMap.retry") }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
             }
         } }
             .accessibilityElement(children: .contain).accessibilityIdentifier("searchMap.issue")

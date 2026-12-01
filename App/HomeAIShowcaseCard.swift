@@ -163,7 +163,7 @@ enum AIShowcaseSuggestionText: Equatable {
                         Text("aiShowcase.chatWith \(npc.name)")
                             .multilineTextAlignment(.leading)
                     }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .padding(.top, CYSpacing.xs)
                     .accessibilityIdentifier("homeAIShowcase.chatNPC")
                 }
@@ -192,7 +192,7 @@ enum AIShowcaseSuggestionText: Equatable {
                 Label("aiShowcase.startGuide", systemImage: "figure.walk.motion")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l))
+            .buttonStyle(.cy(.primary))
             .accessibilityHint(Text("aiShowcase.startGuide.hint"))
             .accessibilityIdentifier("homeAIShowcase.startGuide")
         }
@@ -202,7 +202,7 @@ enum AIShowcaseSuggestionText: Equatable {
             Label("aiShowcase.create", systemImage: "wand.and.stars")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.cy(.secondary, .l))
+        .buttonStyle(.cy(.secondary))
         .accessibilityHint(Text("aiShowcase.create.hint"))
         .accessibilityIdentifier("homeAIShowcase.create")
     }

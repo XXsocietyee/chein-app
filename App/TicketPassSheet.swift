@@ -149,7 +149,7 @@ enum CYPassCardPick {
                                 }
                                 .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.cy(.primary, .l))
+                            .buttonStyle(.cy(.primary))
                             .frame(maxWidth: 360)
                             .accessibilityIdentifier("ticketPass.play")
                         }
@@ -181,11 +181,11 @@ enum CYPassCardPick {
                         // mp-states r3: MP 票夹 signed out = global 登录; the toolbar already closes the sheet.
                         if rootSignIn.isAvailable {
                             Button { signInFromSheet() } label: { Text("mp.common.signIn") }
-                                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                                .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("ticketPass.signIn")
                         } else {
                             Button(action: onClose) { Text(verbatim: c.t("关闭", "Close")) }
-                                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                                .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("cy.state.empty.action")
                         }
                     } }
@@ -196,7 +196,7 @@ enum CYPassCardPick {
                         Label("ticketWallet.parity.error.title", systemImage: "exclamationmark.circle")
                     } actions: { CYStateActions {
                         Button("cy.kit.offline.retry") { loadToken += 1 }
-                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("cy.state.server.action")
                     } }
                     .accessibilityIdentifier("cy.state.server")
@@ -214,11 +214,11 @@ enum CYPassCardPick {
             // pass keeps its own hand-off to the full list instead of a dead button.
             if let explore {
                 Button(action: explore) { Text("ticketWallet.emptyExplore") }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("cy.state.empty.action")
             } else {
                 Button(action: onOpenWallet) { Text(verbatim: c.t("查看全部票券", "All tickets")) }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("cy.state.empty.action")
             }
         } }

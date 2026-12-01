@@ -56,8 +56,8 @@ class HomeCityLocationConsentWiring(unittest.TestCase):
         card = (ROOT / 'App/HomeCityLocationConsentCard.swift').read_text()
         self.assertIn('Label("homeCityConsent.privacy", systemImage: "lock.fill")', card)
         # G11-home: the design-system button; one primary 同意定位 and a text-kind 暂不定位.
-        self.assertEqual(card.count('.buttonStyle(.cy(.primary, .l))'), 1)
-        self.assertIn('.buttonStyle(.cy(.text, .l))', card)
+        self.assertEqual(card.count('.buttonStyle(.cy(.primary))'), 1)
+        self.assertIn('.buttonStyle(.cy(.text))', card)
         self.assertNotIn('.buttonStyle(.borderedProminent)', card)
         catalog = json.loads((ROOT / 'Resources/Localizable.xcstrings').read_text())['strings']
         for language in ('en', 'zh-Hans'):

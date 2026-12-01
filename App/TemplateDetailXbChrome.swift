@@ -154,7 +154,7 @@ struct TemplateCapabilityRows: View {
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.cy(.text, .s, fullWidth: false))
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .font(.footnote)
                 .accessibilityIdentifier("template.cap.\(row.key).toggle")
             }
@@ -173,11 +173,7 @@ private struct TemplateFlowChips: View {
         TemplateChipFlow(spacing: CYSpacing.sm) {
             ForEach(chips, id: \.self) { chip in
                 if let action = chip.action {
-                    Button { onAction(action) } label: {
-                        Label(chip.text, systemImage: "arrow.right")
-                            .labelStyle(.titleAndIcon)
-                    }
-                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                    CYFilterChip(verbatim: chip.text, systemImage: "arrow.right", isSelected: false) { onAction(action) }
                     .accessibilityIdentifier("template.cap.chip.\(action)")
                 } else {
                     Text(verbatim: chip.text).modifier(TemplateChipStyle())

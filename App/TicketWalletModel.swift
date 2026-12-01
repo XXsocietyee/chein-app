@@ -74,11 +74,11 @@ struct TicketWalletIssueView: View {
         } actions: { CYStateActions {
             if let signIn {
                 Button(action: signIn) { Text("ticketWallet.signIn") }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("ticketWallet.signIn")
             } else if let retry {
                 Button("ticketWallet.retry", action: retry)
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("ticketWallet.retry")
             }
         } }
