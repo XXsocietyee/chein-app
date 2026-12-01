@@ -123,6 +123,30 @@ public enum QuestLiveActivityMapping {
         return nil
     }
 
+    /// G6-perf: ActivityKit has an update budget and every update wakes the widget renderer. The roam controller
+    /// republishes on every fix and every foreground second, and the re-anchored `runningSince` jitters by a fraction
+    /// of a second each time, so almost every call used to reach ActivityKit with nothing visible changed.
+    /// False when `next` would draw the same Live Activity as `sent` (the content last handed to ActivityKit):
+    /// a running timer re-anchored by less than `timerSlack` (the system draws it from `runningSince`), and a walked
+    /// distance less than `distanceSlackMeters` from the sent one (measured from the sent value, so drift never builds up).
+    /// Any other change, including status, places, stops, clues, arrival, score or rank, still updates at once.
+    public static let timerSlack: TimeInterval = 2
+    public static let distanceSlackMeters = 10
+
+    public static func needsSystemUpdate(from sent: QuestLiveActivityContent, to next: QuestLiveActivityContent) -> Bool {
+        guard sent != next else { return false }
+        var a = sent, b = next
+        if a.status == .active, b.status == .active, let s1 = a.runningSince, let s2 = b.runningSince,
+           abs(s1.timeIntervalSince(s2)) < timerSlack {
+            a.runningSince = nil; b.runningSince = nil
+            a.elapsedSeconds = nil; b.elapsedSeconds = nil
+        }
+        if let d1 = a.distanceMeters, let d2 = b.distanceMeters, abs(d1 - d2) < distanceSlackMeters {
+            a.distanceMeters = nil; b.distanceMeters = nil
+        }
+        return a != b
+    }
+
     private static func clock(status: QuestLiveActivityStatus, reported: Int?, now: Date,
                               previous: QuestLiveActivityContent?) -> (seconds: Int, since: Date?) {
         let carried: Int

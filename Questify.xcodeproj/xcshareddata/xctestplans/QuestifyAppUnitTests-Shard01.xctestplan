@@ -523,6 +523,7 @@
         "PublishingAIDraftInitialIdeaTests",
         "PublishingAIQuotaSectionTests",
         "QuestLiveActivityMappingTests",
+        "QuestLiveActivityUpdateBudgetTests",
         "QuestifyProgressiveBlurArtworkTests",
         "QuickPublishingJourneyOwnerTests",
         "R3PlayerMotionTests",

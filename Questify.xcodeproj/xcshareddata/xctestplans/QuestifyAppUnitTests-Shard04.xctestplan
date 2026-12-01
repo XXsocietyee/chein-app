@@ -520,6 +520,7 @@
         "PushNotificationAndLiveActivitySectionViewTests",
         "QuestLiveActivityComponentsTests",
         "QuestLiveActivityMappingTests",
+        "QuestLiveActivityUpdateBudgetTests",
         "QuestPlanActivityAndChecklistTests",
         "QuestifyProgressiveBlurArtworkTests",
         "QuickPublishingJourneyOwnerTests",

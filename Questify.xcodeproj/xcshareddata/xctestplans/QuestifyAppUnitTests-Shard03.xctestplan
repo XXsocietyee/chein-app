@@ -513,6 +513,7 @@
         "PushNotificationAndLiveActivitySectionViewTests",
         "QuestLiveActivityComponentsTests",
         "QuestLiveActivityMappingTests",
+        "QuestLiveActivityUpdateBudgetTests",
         "QuestPlanActivityAndChecklistTests",
         "R3PlayerMotionTests",
         "ReceivedStampsAndPassportToolsSectionViewTests",
