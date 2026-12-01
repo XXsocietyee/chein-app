@@ -55,4 +55,14 @@ final class G5JourneySettleTests: XCTestCase {
         XCTAssertEqual(review.contents(tags: ["故事好", "路太远"], text: " 结局反转 "), "[剧透] [氛围5/玩法3/实景4] 故事好，路太远。结局反转")
         XCTAssertEqual(review.contents(tags: [], text: String(repeating: "a", count: 600)).count, 500)
     }
+
+    /// content-render 9d: node `medalStyle` defaults to glow (MP `n.medalStyle || 'glow'`).
+    func testNodeMedalStyleDefaultsToGlow() throws {
+        func extras(_ json: String) throws -> PlayNodeExtras {
+            PlayNodeExtras(raw: try JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)))
+        }
+        XCTAssertEqual(try extras(#"{}"#).medalStyle, "glow")
+        XCTAssertEqual(try extras(#"{"medalStyle":""}"#).medalStyle, "glow")
+        XCTAssertTrue(try extras(#"{"medalStyle":"enamel"}"#).medalIsEnamel)
+    }
 }
