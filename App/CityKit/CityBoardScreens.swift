@@ -80,7 +80,7 @@ struct CityBoardView: View {
                     if let rent = store.todayRent { Text(verbatim: copy("今天 +\(rent) 积分", "Today +\(rent) pts")) }
                 }
                 .cyText(.caption, weight: .semibold).foregroundStyle(palette.textPrimary)
-                .padding(.horizontal, 10).padding(.vertical, 6).background(.ultraThinMaterial, in: Capsule()).padding(CYSpacing.md)
+                .padding(.horizontal, 10).padding(.vertical, 6).cyGlass(in: Capsule()).padding(CYSpacing.md)
                 // a11y-dt: the capsule repeats the 持有 stat and menu row below; capped so it never overflows the 220 pt map at AX sizes.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }

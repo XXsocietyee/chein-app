@@ -129,13 +129,13 @@ struct RoamPrivateIssueView: View {
             Label { text } icon: { Image(systemName: "exclamationmark.circle") }
             HStack {
                 if let retry, issue != .signInRequired, issue != .notConfigured {
-                    Button("action.retry", action: retry).buttonStyle(.borderless).accessibilityIdentifier("roam.private.retry")
+                    Button("action.retry", action: retry).buttonStyle(.cy(.text, .l, fullWidth: false)).accessibilityIdentifier("roam.private.retry")
                 }
                 // mp-states r3: a signed-out private tool offers the global 登录 (MP require-login) instead of a dead end.
                 if issue == .signInRequired, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                    Button("mp.common.signIn", action: signIn).buttonStyle(.borderless).accessibilityIdentifier("roam.private.signIn")
+                    Button("mp.common.signIn", action: signIn).buttonStyle(.cy(.text, .l, fullWidth: false)).accessibilityIdentifier("roam.private.signIn")
                 }
-                if let dismiss { Button("roam.private.dismiss", action: dismiss).buttonStyle(.borderless).accessibilityIdentifier("roam.private.dismiss") }
+                if let dismiss { Button("roam.private.dismiss", action: dismiss).buttonStyle(.cy(.text, .l, fullWidth: false)).accessibilityIdentifier("roam.private.dismiss") }
             }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("roam.private.issue")
     }
@@ -295,6 +295,11 @@ struct RoamPrivatePageScope: Hashable {
         value ?? String(localized: LocalizedStringResource("curA11y.unknown", table: "CurA11y", locale: locale))
     }
     private var options: [RoamCapsuleUnlockOption] { RoamCapsuleUnlockOption.options(now: tools.now) }
+    /// Unlock presets are S chips: the chosen one is primary, the others secondary.
+    private func presetStyle(selected: Bool) -> CYDSButtonStyle {
+        let kind: CYButtonVariant = selected ? .primary : .secondary
+        return CYDSButtonStyle(kind: kind, size: .l, fullWidth: false)
+    }
     private func presetKey(_ preset: RoamCapsuleUnlockOption.Preset) -> LocalizedStringKey {
         switch preset { case .month: return "roam.capsule.unlock.month"; case .halfYear: return "roam.capsule.unlock.halfYear"; case .year: return "roam.capsule.unlock.year" }
     }
@@ -389,28 +394,70 @@ struct RoamPrivatePageScope: Hashable {
             if configured { activate() } else { retire() }
         }
         .onDisappear { retire(leaving: true) }
-        .alert("roam.capsule.lockedTip", isPresented: $lockedTip) { Button("roam.private.ok", role: .cancel) {} }
-        .confirmationDialog("roam.capsule.confirmTitle", isPresented: Binding(get: { model.review != nil }, set: { if !$0 { model.cancelReview() } }), titleVisibility: .visible) {
-            Button("roam.capsule.seal") {
-                page.settle(write: true, {
-                    await SessionOfflineSyncModel.shared.performWriteOptIn(
-                        environmentSession: offlineWriteSession.session,
-                        routes: ["/api/capsules/create"]
-                    ) {
-                        await model.confirmCreate()
-                    }
-                }, refresh: { await model.load() }) { saved in if saved { composing = false; text = "" } }
-            }
-                .accessibilityIdentifier("roam.capsule.confirmSeal")
-            Button("roam.private.notNow", role: .cancel) { model.cancelReview() }
-        } message: { Text("roam.capsule.confirmMessage \(capsuleText(model.review?.unlockDate))") }
-        .confirmationDialog("roam.capsule.deleteTitle", isPresented: Binding(get: { model.deleteReview != nil }, set: { if !$0 { model.cancelDelete() } }), titleVisibility: .visible) {
-            Button("roam.capsule.delete", role: .destructive) { page.settle(write: true, { await model.confirmDelete() }, refresh: { await model.load() }) }
-                .accessibilityIdentifier("roam.capsule.confirmDelete")
-            Button("roam.private.notNow", role: .cancel) { model.cancelDelete() }
-        } message: { Text("roam.capsule.deleteMessage") }
+        // G11: the capsule notices and confirms are design-system sheets with the buttons pinned at the bottom.
+        .cySheet(isPresented: $lockedTip) { lockedTipSheet }
+        .cySheet(isPresented: sealReviewShown) { sealConfirmSheet }
+        .cySheet(isPresented: deleteReviewShown) { deleteConfirmSheet }
         .background { RoamHostedAccessibilityGroup(items: capsuleAccessibilityItems) }
         .accessibilityIdentifier("roam.capsule.screen")
+    }
+    private var sealReviewShown: Binding<Bool> {
+        Binding(get: { model.review != nil }, set: { shown in if !shown { model.cancelReview() } })
+    }
+    private var deleteReviewShown: Binding<Bool> {
+        Binding(get: { model.deleteReview != nil }, set: { shown in if !shown { model.cancelDelete() } })
+    }
+    private var lockedTipSheet: some View {
+        CYSheet("roam.capsule.lockedTip", onClose: { lockedTip = false }) {
+            EmptyView()
+        } footer: {
+            Button("roam.private.ok") { lockedTip = false }
+                .buttonStyle(.cy(.primary, .l))
+        }
+    }
+    private func sealCapsule() {
+        page.settle(write: true, {
+            await SessionOfflineSyncModel.shared.performWriteOptIn(
+                environmentSession: offlineWriteSession.session,
+                routes: ["/api/capsules/create"]
+            ) {
+                await model.confirmCreate()
+            }
+        }, refresh: { await model.load() }) { saved in if saved { composing = false; text = "" } }
+    }
+    private var sealConfirmSheet: some View {
+        CYSheet("roam.capsule.confirmTitle", onClose: { model.cancelReview() }) {
+            Text("roam.capsule.confirmMessage \(capsuleText(model.review?.unlockDate))")
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                Button("roam.capsule.seal") { sealCapsule() }
+                    .buttonStyle(.cy(.primary, .l))
+                    .accessibilityIdentifier("roam.capsule.confirmSeal")
+                Button("roam.private.notNow") { model.cancelReview() }
+                    .buttonStyle(.cy(.secondary, .l))
+            }
+        }
+    }
+    private var deleteConfirmSheet: some View {
+        CYSheet("roam.capsule.deleteTitle", onClose: { model.cancelDelete() }) {
+            Text("roam.capsule.deleteMessage")
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                Button("roam.capsule.delete") {
+                    page.settle(write: true, { await model.confirmDelete() }, refresh: { await model.load() })
+                }
+                .buttonStyle(.cy(.destructive, .l))
+                .accessibilityIdentifier("roam.capsule.confirmDelete")
+                Button("roam.private.notNow") { model.cancelDelete() }
+                    .buttonStyle(.cy(.secondary, .l))
+            }
+        }
     }
     private var capsuleAccessibilityItems: [RoamHostedAccessibilityItem] {
         let _ = (isConfigured, allowsWrites)
@@ -518,7 +565,7 @@ struct RoamPrivatePageScope: Hashable {
             presetLayout {
                 ForEach(options) { option in
                     Button { unlockDate = option.date; custom = false } label: { Text(presetKey(option.preset)) }
-                        .buttonStyle(.bordered).tint(!custom && unlockDate == option.date ? CYColor.brand : Color.secondary)
+                        .buttonStyle(presetStyle(selected: !custom && unlockDate == option.date))
                         .accessibilityAddTraits(!custom && unlockDate == option.date ? .isSelected : [])
                         .accessibilityIdentifier("roam.capsule.unlock.\(option.preset.rawValue)")
                 }
@@ -531,7 +578,7 @@ struct RoamPrivatePageScope: Hashable {
         }
         Section {
             Button("roam.capsule.seal") { guard page.acceptsInput, !page.settlementInFlight else { return }; model.prepareCreate(body: text, unlockDate: unlockDate) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .disabled(model.isBusy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || unlockDate.isEmpty || model.pending != nil || !model.canWrite)
                 .accessibilityIdentifier("roam.capsule.seal")
             Button("roam.capsule.later") { composing = false }.disabled(model.isBusy).accessibilityIdentifier("roam.capsule.later")
@@ -762,12 +809,31 @@ extension RoamGoalState {
             if configured { activate() } else { retire() }
         }
         .onDisappear { retire(leaving: true) }
-        .confirmationDialog("roam.goals.cancelTitle", isPresented: Binding(get: { model.cancelReview != nil }, set: { if !$0 { model.keepGoal() } }), titleVisibility: .visible) {
-            Button("roam.goals.cancelGoal", role: .destructive) { page.settle(write: true, { await model.confirmCancel() }, refresh: { await model.load() }, finished: Self.cancelSettled(model)) }.accessibilityIdentifier("roam.goals.confirmCancel")
-            Button("roam.goals.keep", role: .cancel) { model.keepGoal() }
-        } message: { Text("roam.goals.cancelMessage") }
+        // G11: cancelling a goal is confirmed in a design-system sheet with the buttons pinned at the bottom.
+        .cySheet(isPresented: cancelReviewShown) { cancelConfirmSheet }
         .background { RoamHostedAccessibilityGroup(items: goalsAccessibilityItems) }
         .accessibilityIdentifier("roam.goals.screen")
+    }
+    private var cancelReviewShown: Binding<Bool> {
+        Binding(get: { model.cancelReview != nil }, set: { shown in if !shown { model.keepGoal() } })
+    }
+    private var cancelConfirmSheet: some View {
+        CYSheet("roam.goals.cancelTitle", onClose: { model.keepGoal() }) {
+            Text("roam.goals.cancelMessage")
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                Button("roam.goals.cancelGoal") {
+                    page.settle(write: true, { await model.confirmCancel() }, refresh: { await model.load() }, finished: Self.cancelSettled(model))
+                }
+                .buttonStyle(.cy(.destructive, .l))
+                .accessibilityIdentifier("roam.goals.confirmCancel")
+                Button("roam.goals.keep") { model.keepGoal() }
+                    .buttonStyle(.cy(.secondary, .l))
+            }
+        }
     }
     private var goalsAccessibilityItems: [RoamHostedAccessibilityItem] {
         let _ = (isConfigured, allowsWrites)

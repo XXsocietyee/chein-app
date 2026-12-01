@@ -60,7 +60,6 @@ struct RoamPlaceHeaderView<Actions: View>: View {
             // P12: English labels are longer; the row scrolls instead of squeezing or wrapping capsules.
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CYSpacing.sm) { actions }
-                    .controlSize(.regular)
                     .padding(.vertical, 2)
             }
             .accessibilityIdentifier("roam.place.actions")

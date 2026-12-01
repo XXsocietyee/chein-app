@@ -66,7 +66,7 @@ import SwiftUI
                         Button("roam.experience.live", systemImage: "figure.walk") {
                             liveEntry.activate(reader: reader, hasDestination: liveDestination != nil, presentationID: presentationID)
                         }
-                        .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false)).frame(maxWidth: .infinity)
                         .accessibilityIdentifier("roam.experience.history.live.open")
                     }
                 } else {
@@ -475,7 +475,7 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                     Button { showShare = true } label: {
                         Label("roam.share.title", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("roam.share.open")
                 } else if currentLoaded {
                     // Mini-program empty state: 找不到这次漫游 with one way back to the history list.

@@ -142,6 +142,36 @@ import QuestifyCore
     }
     /// ROAM-4 / P-040 (hand-off PL-20, MP B1 实时漫游地图): the map is the screen. A map fills it and the metrics,
     /// status, nearby and trace lists sit in one persistent system sheet with the Apple Maps detents.
+    /// MP roam finish modal copy (结束本次漫游?) on `CYSheet`: destructive confirm and cancel pinned at the bottom.
+    private var finishConfirmSheet: some View {
+        let title = PlayAreaPopupCopy.text("结束本次漫游?", "End this roam?", locale: locale)
+        let message = PlayAreaPopupCopy.text(
+            "足迹和探店都会保存,结算后可领足迹卡。本次漫游立即结算,结束后不能继续这一次漫游。",
+            "Your footprints and shop visits are saved. After settlement you can collect the footprint card. This roam settles now and can't be continued.",
+            locale: locale)
+        return CYSheet(verbatim: title, onClose: { confirmFinish = false }) {
+            Text(verbatim: message)
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                Button {
+                    confirmFinish = false
+                    Task { await owner.finish() }
+                } label: {
+                    Text(verbatim: PlayAreaPopupCopy.text("结束漫游", "End roam", locale: locale))
+                }
+                .buttonStyle(.cy(.destructive, .l))
+                .accessibilityIdentifier("roam.live.finish.confirm")
+                Button { confirmFinish = false } label: {
+                    Text(verbatim: PlayAreaPopupCopy.text("取消", "Cancel", locale: locale))
+                }
+                .buttonStyle(.cy(.secondary, .l))
+            }
+        }
+    }
+
     private var sessionContent: some View {
         liveMapGround
         .modifier(RoamLiveMapWeather(latitude: weatherPoint?.latitude, longitude: weatherPoint?.longitude))
@@ -226,25 +256,8 @@ import QuestifyCore
                 showingLocationPriming = false
             }, onSecondary: { showingLocationPriming = false })
         }.cySheet(detents: [.large]) }
-        // Was the custom `PlayAreaRoamFinishModal`; same copy, same identifier, system dialog.
-        .confirmationDialog(Text(verbatim: PlayAreaPopupCopy.text("结束本次漫游?", "End this roam?", locale: locale)),
-                            isPresented: $confirmFinish, titleVisibility: .visible) {
-            Button(role: .destructive) {
-                confirmFinish = false
-                Task { await owner.finish() }
-            } label: {
-                Text(verbatim: PlayAreaPopupCopy.text("结束漫游", "End roam", locale: locale))
-            }
-            .accessibilityIdentifier("roam.live.finish.confirm")
-            Button(role: .cancel) { confirmFinish = false } label: {
-                Text(verbatim: PlayAreaPopupCopy.text("取消", "Cancel", locale: locale))
-            }
-        } message: {
-            Text(verbatim: PlayAreaPopupCopy.text(
-                "足迹和探店都会保存,结算后可领足迹卡。本次漫游立即结算,结束后不能继续这一次漫游。",
-                "Your footprints and shop visits are saved. After settlement you can collect the footprint card. This roam settles now and can't be continued.",
-                locale: locale))
-        }
+        // G11: the finish confirm is a design-system sheet with pinned buttons; same copy, same identifier.
+        .cySheet(isPresented: $confirmFinish) { finishConfirmSheet }
         .sheet(item: $checkin) { target in Group { RoamCheckinSheet(target: target) }.cySheet(detents: [.large]) }
         .sheet(item: $topicShop) { target in
             RoamLiveTopicSheet(target: target, service: roamGap, topicDestination: discoverDestinations?.topic)
@@ -329,44 +342,57 @@ import QuestifyCore
         guard !fogOff, let projection = RoamLiveFogProjection.make(record: owner.record, owner: owner.record?.clientSessionKey) else { return nil }
         return FogPresentation(projection)
     }
+    private func livePinName(_ place: RoamPlace) -> String {
+        place.name.isEmpty ? appLocalized("roam.unnamed", locale: locale) : place.name
+    }
+    private func liveShopName(_ shop: RoamRouteNode) -> String {
+        shop.addressName.isEmpty ? appLocalized("nativeR2.mapHome.kind.merchant", locale: locale) : shop.addressName
+    }
+    private func livePlacePin(_ place: RoamPlace) -> some View {
+        let picked = mapPick == .place(place.id)
+        let symbol = RoamLivePlaceLevel.symbol(place.nodeLevel)
+        return CYPhotoPinCallout(title: livePinName(place), url: RoamLivePhotoPin.url(for: place),
+                                 systemImage: symbol, selected: picked) {
+            Text(verbatim: place.address ?? "")
+        }
+    }
+    private func liveShopPin(_ shop: RoamRouteNode) -> some View {
+        let picked = mapPick == .shop(shop.id)
+        return CYPhotoPinCallout(title: liveShopName(shop), url: RoamLivePhotoPin.url(for: shop),
+                                 systemImage: "storefront.fill", selected: picked) {
+            Text("nativeR2.mapHome.kind.merchant")
+        }
+    }
     @ViewBuilder private var liveMarkerMap: some View {
             // ROAM-r11-3: the session's nearby places as markers tinted by node level (普通 / 精选 / 官方合作 / 主题路线),
             // independent of the fog flag. Tapping one opens the 附近 list. MP pages/roam/index.wxml:301-433,
             // index.js:2575 (`buildNodeLevelMarkerStyle`), node-level-style.js.
             Map(position: $mapCamera, selection: $mapPick) {
                 UserAnnotation()
+                // G11 (refs-1201/places.jpg): every nearby place is a round photo pin with a label; the selected pin
+                // pops its place card. A participating shop with a cover shows the photo (MP photo-pins.js `pinPhoto`,
+                // media allowlist); the others show the node-level symbol (MP `buildNodeLevelMarkerStyle`).
                 ForEach(owner.places.filter { $0.coordinate != nil }) { place in
-                    if let point = place.coordinate, let photo = RoamLivePhotoPin.url(for: place) {
-                        // ROAM-r11-3: a participating shop with a cover is a photo pin (MP photo-pins.js `pinPhoto`,
-                        // `isParticipating`); the cover loads through the media allowlist.
-                        Annotation(place.name.isEmpty ? appLocalized("roam.unnamed", locale: locale) : place.name,
-                                   coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)) {
-                            RoamLivePhotoPin(url: photo, tint: RoamLivePlaceLevel.tint(place.nodeLevel))
+                    if let point = place.coordinate {
+                        Annotation(livePinName(place),
+                                   coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
+                                   anchor: .center) {
+                            livePlacePin(place)
                         }
+                        .annotationTitles(.hidden)
                         .tag(RoamLiveMapPick.place(place.id))
-                    } else if let point = place.coordinate {
-                        Marker(place.name.isEmpty ? appLocalized("roam.unnamed", locale: locale) : place.name,
-                               systemImage: RoamLivePlaceLevel.symbol(place.nodeLevel),
-                               coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
-                            .tint(RoamLivePlaceLevel.tint(place.nodeLevel))
-                            .tag(RoamLiveMapPick.place(place.id))
                     }
                 }
-                // MP `_fetchNearbyMerchants` merchant layer: grey shop pins (MP merchant grey), name or 商家 when blank.
+                // MP `_fetchNearbyMerchants` merchant layer: shop pins, name or 商家 when blank.
                 ForEach(owner.registeredShops.filter { $0.coordinate != nil }) { shop in
-                    if let point = shop.coordinate, let photo = RoamLivePhotoPin.url(for: shop) {
-                        // MP photo-pins `pinPhoto`: a shop with a real picUrl is a photo pin.
-                        Annotation(shop.addressName.isEmpty ? appLocalized("nativeR2.mapHome.kind.merchant", locale: locale) : shop.addressName,
-                                   coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)) {
-                            RoamLivePhotoPin(url: photo, tint: .gray)
+                    if let point = shop.coordinate {
+                        Annotation(liveShopName(shop),
+                                   coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
+                                   anchor: .center) {
+                            liveShopPin(shop)
                         }
+                        .annotationTitles(.hidden)
                         .tag(RoamLiveMapPick.shop(shop.id))
-                    } else if let point = shop.coordinate {
-                        Marker(shop.addressName.isEmpty ? appLocalized("nativeR2.mapHome.kind.merchant", locale: locale) : shop.addressName,
-                               systemImage: "storefront.fill",
-                               coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
-                            .tint(.gray)
-                            .tag(RoamLiveMapPick.shop(shop.id))
                     }
                 }
             }
@@ -599,8 +625,7 @@ import QuestifyCore
                 // MP askConsent modal confirmText 同意并开启.
                 Text("roam.g1.consent.accept").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .disabled(owner.busy)
             .accessibilityIdentifier("roam.live.consent")
         }
@@ -793,7 +818,7 @@ import QuestifyCore
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(G8JR.text("g8jr.hud.rules"))
                 .accessibilityIdentifier("roam.live.hud.rules")
             }
@@ -815,8 +840,7 @@ import QuestifyCore
                     Button { owner.pause() } label: {
                         Label("roam.live.pause", systemImage: "pause.fill").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("roam.live.pause")
                 } else if canStart, owner.record == nil {
                     // PL-20 / PL-25: 开始 appears only once location use is allowed. Before that the consent card's
@@ -826,8 +850,7 @@ import QuestifyCore
                             Label("roam.w208.intro.start", systemImage: "figure.walk")
                                 .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .disabled(owner.busy || goCommitted)
                         .accessibilityIdentifier("roam.live.start")
                     }
@@ -844,8 +867,7 @@ import QuestifyCore
                     } label: {
                         Label("roam.live.resume", systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .disabled(!purposeAccepted || owner.busy).accessibilityIdentifier("roam.live.resume")
                 }
                 if canFinish {
@@ -854,8 +876,7 @@ import QuestifyCore
                         Label("roam.live.finish", systemImage: "flag.checkered")
                             .frame(minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.destructive, .l, fullWidth: false))
                     .disabled(owner.busy).accessibilityIdentifier("roam.live.finish")
                 }
             }
@@ -985,7 +1006,7 @@ import QuestifyCore
                             Button { topicShop = topic } label: {
                                 Label("roam.live.topic.entry", systemImage: "map")
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, .l, fullWidth: false))
                             .accessibilityIdentifier("roam.live.topic.entry")
                         }
                         if owner.registeredShopUnresolved(shop) { Text("roam.live.unknownVisit").cyText(.meta) }
@@ -1000,7 +1021,7 @@ import QuestifyCore
                                     }
                                 }
                             }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.cy(.text, .l, fullWidth: false))
                                 .disabled(owner.busy || owner.registeredShopGap(shop) != 0)
                             if let gap = owner.registeredShopGap(shop), gap > 0 { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
                         }

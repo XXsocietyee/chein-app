@@ -256,7 +256,8 @@ private struct RoamExportFileSaveLink: View {
                                         if owner.active, model.fileForDelivery(foreground: scenePhase == .active) != nil,
                                            RoamExportHandoff.callbackMatches(offer.lease, current: model.deliveryLease) {
                                             if saved { saveResult = "roam.export.saved"; HapticsService.shared.play(.success) }
-                                            else { model.revokeDelivery() }
+                                            // MP lib/files.js:33: a cancelled share says 已取消，未完成文件操作.
+                                            else { saveResult = "roam.export.cancelled"; model.revokeDelivery() }
                                         }
                                         shareOffer = nil
                                     })

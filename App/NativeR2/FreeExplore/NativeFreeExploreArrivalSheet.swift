@@ -127,8 +127,7 @@ import SwiftUI
             Button { dismiss(); onOpenStore() } label: {
                 Text("nativeR2.freeExplore.map.open").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .accessibilityIdentifier("nativeR2.freeExplore.arrival.open")
         } else if arrival.offer(for: nodeID) != nil {
             Button {
@@ -137,8 +136,7 @@ import SwiftUI
             } label: {
                 Label("playArrival.action", systemImage: "location.fill").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .disabled(arrival.isBusy || arrival.phase == .unknown)
             .accessibilityIdentifier("playArrival.action")
         } else {
@@ -146,8 +144,7 @@ import SwiftUI
             Button { dismiss(); onOpenStore() } label: {
                 Text("nativeR2.freeExplore.map.open").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
         }
     }
 }

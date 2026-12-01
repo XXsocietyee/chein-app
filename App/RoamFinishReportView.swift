@@ -138,7 +138,7 @@ struct RoamFinishReport: Equatable {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
         .disabled(report.record == nil)
         .accessibilityLabel(Text("u10.roamFinish.shareLabel"))
         .accessibilityIdentifier("roam.finishReport.share")
@@ -147,7 +147,7 @@ struct RoamFinishReport: Equatable {
         Button { dismiss() } label: {
             Text("action.done").fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
         }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .accessibilityHint(Text("u10.roamFinish.close"))
             .accessibilityIdentifier("roam.finishReport.close")
     }
@@ -312,7 +312,7 @@ struct RoamFinishReport: Equatable {
                     Label("u10.roamFinish.data", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                         .cyText(.label).foregroundStyle(CYColor.textPrimary)
                         .padding(.horizontal, CYSpacing.lg).frame(minHeight: 44)
-                        .background(.regularMaterial, in: Capsule()) // native-r3-b: map control on a material, reads on any map style
+                        .cyGlass(in: Capsule()) // map control on glass, reads on any map style
                 }
                 .buttonStyle(.plain)
                 .padding(CYSpacing.lg)
@@ -331,7 +331,7 @@ struct RoamFinishReport: Equatable {
                             .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, .l))
                     .accessibilityIdentifier("roam.finishReport.collection")
                 }
                 NavigationLink { RoamHistoryView(reader: history) } label: {

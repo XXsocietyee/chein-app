@@ -116,7 +116,7 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                     }
                     .accessibilityIdentifier("roam.receivedMetadata.open")
                     if !reader.isConfigured { RoamExperienceIssue(error: reader.identity == nil ? APIError.unauthorized : APIError.notConfigured) }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding().background(.regularMaterial)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding().cyGlass(in: Rectangle())
             }
             .onChange(of: offered) { _, _ in target = nil }
             .navigationDestination(item: $target) { target in
@@ -316,8 +316,21 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                         Label("roam.stamp.hide", systemImage: "eye.slash").frame(minHeight: 44)
                     }.accessibilityIdentifier("roam.receivedMetadata.hide")
                     // Hiding is permanent on this device: confirm first (native destructive pattern).
-                    .confirmationDialog(Text("roam.stamp.hide.footer"), isPresented: $confirmingHide, titleVisibility: .visible) {
-                        Button("roam.stamp.hide", role: .destructive) { RoamHiddenStamps.hide(stamp.id); dismiss() }
+                    .cySheet(isPresented: $confirmingHide) {
+                        CYSheet("roam.stamp.hide.footer", onClose: { confirmingHide = false }) {
+                            EmptyView()
+                        } footer: {
+                            VStack(spacing: CYDS.Space.x2) {
+                                Button("roam.stamp.hide") {
+                                    confirmingHide = false
+                                    RoamHiddenStamps.hide(stamp.id)
+                                    dismiss()
+                                }
+                                .buttonStyle(.cy(.destructive, .l))
+                                Button("action.cancel") { confirmingHide = false }
+                                    .buttonStyle(.cy(.secondary, .l))
+                            }
+                        }
                     }
                 } footer: { Text("roam.stamp.hide.footer") }
             } else { receivedStampText("changed") }

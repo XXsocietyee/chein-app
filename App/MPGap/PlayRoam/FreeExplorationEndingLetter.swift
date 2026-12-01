@@ -69,7 +69,7 @@ import SwiftUI
     }
 }
 
-/// The 足迹卡 image: 你的城市故事, the opener and each step, on a plain light card (no network images).
+/// The 足迹卡 image: 你的城市故事, the opener and each step, on a plain player-black card (no network images).
 private struct FreeExplorationFootprintCard: View {
     let ending: PlayEndingDocument
     var body: some View {
@@ -90,7 +90,8 @@ private struct FreeExplorationFootprintCard: View {
         }
         .padding(CYSpacing.xl)
         .frame(width: 375, alignment: .leading)
-        .background(.white)
-        .environment(\.colorScheme, .light)
+        .foregroundStyle(CYDS.Tone.text)
+        .background(CYDS.Tone.bg)
+        .environment(\.colorScheme, .dark)
     }
 }

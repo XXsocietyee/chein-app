@@ -758,7 +758,7 @@ struct RoamAnniversaryReadIntent {
                         Image(systemName: "chevron.left").frame(width: 44, height: 44)
                             .background(Circle().fill(CYColor.bgRaised)).contentShape(Circle())
                     }
-                        .buttonStyle(.borderless).disabled(!model.canGoPrevious)
+                        .buttonStyle(.plain).disabled(!model.canGoPrevious)
                         .accessibilityLabel(Text("roam.tools.recap.previous"))
                         .accessibilityIdentifier("roam.tools.recap.previous")
                     Spacer()
@@ -771,7 +771,7 @@ struct RoamAnniversaryReadIntent {
                         Image(systemName: "chevron.right").frame(width: 44, height: 44)
                             .background(Circle().fill(CYColor.bgRaised)).contentShape(Circle())
                     }
-                        .buttonStyle(.borderless).disabled(!model.canGoNext)
+                        .buttonStyle(.plain).disabled(!model.canGoNext)
                         .accessibilityLabel(Text("roam.tools.recap.next"))
                         .accessibilityIdentifier("roam.tools.recap.next")
                 }

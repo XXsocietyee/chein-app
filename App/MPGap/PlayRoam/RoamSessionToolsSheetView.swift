@@ -81,18 +81,17 @@ struct RoamSessionToolsSheetView: View {
             Label("roamTools.runners.section", systemImage: "location.slash")
         } description: {
             Text("roamTools.runners.needPresence")
-        } actions: {
+        } actions: { CYStateActions {
             if onSetPresence != nil {
                 NavigationLink {
                     settingsForm
                 } label: {
                     Text("roamTools.more.settings")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("roamTools.runners.openSettings")
             }
-        }
+        } }
         .accessibilityIdentifier("roamTools.runners.needPresence")
         .listRowBackground(Color.clear)
     }
@@ -161,11 +160,23 @@ struct RoamSessionToolsSheetView: View {
                         Text(clearResult).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
-                .confirmationDialog("roamTools.clearCache.confirmTitle", isPresented: $clearAsk, titleVisibility: .visible) {
-                    Button("roamTools.clearCache.confirmAction", role: .destructive) { Task { await clearLocal(onClearLocal) } }
-                    Button("roamTools.clearCache.keep", role: .cancel) {}
-                } message: {
-                    Text("roamTools.clearCache.confirmMessage")
+                .cySheet(isPresented: $clearAsk) {
+                    CYSheet("roamTools.clearCache.confirmTitle", onClose: { clearAsk = false }) {
+                        Text("roamTools.clearCache.confirmMessage")
+                            .cyText(.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } footer: {
+                        VStack(spacing: CYDS.Space.x2) {
+                            Button("roamTools.clearCache.confirmAction") {
+                                clearAsk = false
+                                Task { await clearLocal(onClearLocal) }
+                            }
+                            .buttonStyle(.cy(.destructive, .l))
+                            Button("roamTools.clearCache.keep") { clearAsk = false }
+                                .buttonStyle(.cy(.secondary, .l))
+                        }
+                    }
                 }
             }
         }
@@ -210,11 +221,23 @@ struct RoamSessionToolsSheetView: View {
                 Text("roamTools.presence.failed").font(.footnote).foregroundStyle(CYColor.dangerText)
             }
         }
-        .confirmationDialog("roamTools.presence.consentTitle", isPresented: $presenceConsentShown, titleVisibility: .visible) {
-            Button("roamTools.presence.agree") { Task { await submit(true, apply) } }
-            Button("roamTools.presence.notNow", role: .cancel) {}
-        } message: {
-            Text("roamTools.presence.disclosure")
+        .cySheet(isPresented: $presenceConsentShown) {
+            CYSheet("roamTools.presence.consentTitle", onClose: { presenceConsentShown = false }) {
+                Text("roamTools.presence.disclosure")
+                    .cyText(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                VStack(spacing: CYDS.Space.x2) {
+                    Button("roamTools.presence.agree") {
+                        presenceConsentShown = false
+                        Task { await submit(true, apply) }
+                    }
+                    .buttonStyle(.cy(.primary, .l))
+                    Button("roamTools.presence.notNow") { presenceConsentShown = false }
+                        .buttonStyle(.cy(.secondary, .l))
+                }
+            }
         }
     }
 

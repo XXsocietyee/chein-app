@@ -549,7 +549,7 @@ struct CityEmptyLine: View {
                 Button(action: action) {
                     Text(verbatim: actionTitle)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
             } }
             .accessibilityElement(children: .contain)
         } else {

@@ -163,7 +163,7 @@ struct CYWeatherChip: View {
         .foregroundStyle(.primary)
         .padding(.horizontal, CYSpacing.md)
         .padding(.vertical, CYSpacing.sm)
-        .background(.regularMaterial, in: Capsule())
+        .cyGlass(in: Capsule())
         .contentShape(Capsule())
         .accessibilityElement(children: .combine)
     }

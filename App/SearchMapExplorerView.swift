@@ -164,6 +164,7 @@ import SwiftUI
             scroll.scrollTo("selected-place-summary", anchor: .top)
             selectionFocused = true
         }
+        .sensoryFeedback(.selection, trigger: selectedPin)
         }
         .task { if injectedConnectivity == nil, ownConnectivity == nil { ownConnectivity = SearchMapConnectivity() } }
         .onChange(of: pagination.rows.count) { _, count in if count > 0, isOnline { lastLoadedAt = Date() } }
@@ -308,9 +309,11 @@ import SwiftUI
             Text("mapLayers.title").font(.headline).accessibilityAddTraits(.isHeader)
             Toggle("searchMap.kind.activity", isOn: Binding(get: { mapLayers.shows(.activities) },
                 set: { mapLayers.set(.activities, visible: $0) }))
+                .tint(CYDS.Tone.success)
                 .accessibilityIdentifier("mapLayers.activities")
             Toggle("searchMap.cityNodes", isOn: Binding(get: { mapLayers.shows(.cityPlaces) },
                 set: { mapLayers.set(.cityPlaces, visible: $0) }))
+                .tint(CYDS.Tone.success)
                 .accessibilityIdentifier("mapLayers.cityPlaces")
             if mapLayers.isEmpty {
                 Text("mapLayers.none").font(.subheadline).fixedSize(horizontal: false, vertical: true)

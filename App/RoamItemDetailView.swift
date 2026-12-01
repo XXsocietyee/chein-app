@@ -272,15 +272,15 @@ struct RoamItemDetailView: View {
                 NavigationLink { ChallengePOIHostView(node: node, reader: reader) } label: {
                     Label("design.roam.place.action.challenge", systemImage: "flag.checkered")
                 }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("roam.poiChallenge.open")
             }
             NavigationLink { if let stampDestination { stampDestination() } else { AnyView(RoamStampCameraView()) } } label: {
                 Label("design.roam.place.action.stamp", systemImage: "camera")
             }
-            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
             .accessibilityIdentifier("media.stamp.open")
-            poiShareButton.buttonStyle(.bordered).buttonBorderShape(.capsule)
+            poiShareButton.buttonStyle(.cy(.secondary, .l, fullWidth: false))
         }
     }
     private func merchantRetrySection(node: RoamNodeDetail) -> some View {
@@ -297,7 +297,7 @@ struct RoamItemDetailView: View {
                 Button("action.retry", systemImage: "arrow.clockwise") {
                     retryMerchant(node: node, rendered: renderedScope, snapshot: renderedSnapshot)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .disabled(merchantRetry.isLoading || loading || !eventIsVisible || renderedScope == nil)
                 .accessibilityIdentifier("roam.merchant.retry")
             } }

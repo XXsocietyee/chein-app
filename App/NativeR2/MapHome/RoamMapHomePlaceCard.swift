@@ -145,11 +145,7 @@ import QuestifyCore
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    model.path.removeAll()
-                } label: {
-                    Label("action.close", systemImage: "xmark.circle.fill").symbolRenderingMode(.hierarchical)
-                }
+                CYPopCloseButton { model.path.removeAll() }
                 .accessibilityIdentifier("roam.mapHome.card.close")
             }
         }
@@ -270,7 +266,7 @@ import QuestifyCore
             : AnyLayout(HStackLayout(spacing: 8))) {
             if let primary = primaryAction {
                 Button(action: primary.run) { actionLabel(primary.titleKey, systemImage: primary.systemImage) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .disabled(primary.disabled)
                     .accessibilityIdentifier(primary.identifier)
             }
@@ -282,18 +278,17 @@ import QuestifyCore
                 } label: {
                     actionLabel("nativeR2.mapHome.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("roam.mapHome.card.navigate")
             }
             if showsDetailButton {
                 Button { model.push(.placeDetail(pin.id)) } label: {
                     actionLabel("roam.w208.entry.viewDetail", systemImage: "info.circle")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("roam.mapHome.card.detail")
             }
         }
-        .controlSize(.large)
     }
 
     private func actionLabel(_ key: LocalizedStringKey, systemImage: String) -> some View {

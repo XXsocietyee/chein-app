@@ -32,16 +32,17 @@ import QuestifyCore
                     Label("nativeR2.mapHome.routes.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                 } actions: { CYStateActions {
                     Button("roamSub.w208.poi.backToMap") { dismiss() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityIdentifier("officialRoute.list.empty.backToMap")
                 } }
                 .accessibilityIdentifier("officialRoute.list.empty").listRowBackground(Color.clear)
             case .failed, .offline:
                 ContentUnavailableView {
-                    Label(state == .offline ? LocalizedStringKey("nativeR2.mapHome.offline") : LocalizedStringKey("nativeR2.mapHome.routes.failed"),
+                    // MP official-routes/index.wxml:10: one error title (线路加载失败); offline only changes the glyph.
+                    Label("nativeR2.mapHome.routes.failed",
                           systemImage: state == .offline ? "wifi.slash" : "exclamationmark.triangle")
                 } actions: { CYStateActions {
-                    Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
+                    Button("action.retry") { Task { await load() } }.buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 } }
                 .accessibilityIdentifier("officialRoute.list.error").listRowBackground(Color.clear)
             }
@@ -150,7 +151,7 @@ import QuestifyCore
                 ContentUnavailableView {
                     Label("nativeR2.mapHome.routes.failed", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
-                    Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
+                    Button("action.retry") { Task { await load() } }.buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 } }
                 .accessibilityIdentifier("officialRoute.detail.error").listRowBackground(Color.clear)
             }
@@ -168,9 +169,7 @@ import QuestifyCore
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { model.path.removeAll() } label: {
-                    Label("action.close", systemImage: "xmark.circle.fill").symbolRenderingMode(.hierarchical)
-                }
+                CYPopCloseButton { model.path.removeAll() }
             }
         }
         .task(id: routeID) { await load() }

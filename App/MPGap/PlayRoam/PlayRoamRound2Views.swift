@@ -138,14 +138,11 @@ public struct RoamPOIDetailGapSections: View {
 
             HStack(spacing: CYSpacing.sm) {
                 Button(LocalizedStringKey(isFavorited ? "roamSub.w208.poi.favorited" : "i18nR3.favorite"), systemImage: isFavorited ? "heart.fill" : "heart", action: onToggleFavorite)
-                    .buttonStyle(.bordered)
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(.cy(.secondary, .l))
                 Button("导航", systemImage: "location", action: onNavigate)
-                    .buttonStyle(.bordered)
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(.cy(.secondary, .l))
                 Button("投一张", systemImage: "envelope", action: onPostCityStamp)
-                    .buttonStyle(.bordered)
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(.cy(.secondary, .l))
             }
 
             if pendingCheckIn != nil {
@@ -154,9 +151,9 @@ public struct RoamPOIDetailGapSections: View {
                         .cyText(.cardTitle)
                     HStack(spacing: CYSpacing.sm) {
                         Button("查询当前状态", action: onQueryPendingCheckIn)
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         Button("重新现场核验", action: onRetryOnSiteCheckIn)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     }
                 }
                 .padding(CYSpacing.md)

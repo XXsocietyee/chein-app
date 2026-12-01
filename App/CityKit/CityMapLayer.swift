@@ -247,8 +247,8 @@ struct CityPin: View {
 
     @ViewBuilder private var badge: some View {
         if place.isProtected(now: Date()) {
-            Image(systemName: "lock.fill").accessibilityHidden(true).font(.caption2.weight(.bold)).foregroundStyle(.black)
-                .frame(width: 16, height: 16).background(Color.white, in: Circle()).offset(x: -2, y: 2)
+            Image(systemName: "lock.fill").accessibilityHidden(true).font(.caption2.weight(.bold)).foregroundStyle(CYDS.Tone.onAccent)
+                .frame(width: 16, height: 16).background(CYDS.Tone.accent, in: Circle()).offset(x: -2, y: 2)
         } else if place.isWeathered {
             Image(systemName: "exclamationmark").accessibilityHidden(true).font(.caption2.weight(.black)).foregroundStyle(.black)
                 .frame(width: 16, height: 16).background(CityTokens.coin, in: Circle()).offset(x: -2, y: 2)
@@ -307,9 +307,7 @@ struct CityMapLegend: View {
         .cyText(.caption)
         .foregroundStyle(palette.textSecondary)
         .padding(.horizontal, CYSpacing.md).frame(minHeight: 32)
-        .background {
-            if reduceTransparency { Capsule().fill(palette.bgElevated) } else { Capsule().fill(.ultraThinMaterial) }
-        }
+        .cyGlass(in: Capsule())
         .accessibilityElement(children: .combine)
     }
     private func item(_ glyph: AnyView, _ text: String) -> some View {

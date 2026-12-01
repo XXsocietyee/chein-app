@@ -312,7 +312,6 @@
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
     },
     "App/RoamBrowserView.swift": {
-      "card shadow": "map chrome (level A): the round material control floating over the 漫游 map",
       "custom search": "漫游 browser map mode: Maps-style search field pinned inside the persistent results sheet over the live map; list mode uses system .searchable (RoamBrowserView searchable modifier)",
       "list style": "map mode only: results list in the panel over the full-screen map (map chrome); list mode stays the standard list"
     },

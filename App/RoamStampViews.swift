@@ -197,13 +197,13 @@ struct RoamAlbumReadOwner: Hashable {
                     // mp-states r3: the CTA sits inside the one empty state (system ContentUnavailableView), as the MP cy-empty cta.
                     ContentUnavailableView {
                         Label("roam.experience.albumEmpty", systemImage: "rectangle.stack")
-                    } actions: {
+                    } actions: { CYStateActions {
                         if allowsCapture {
                             NavigationLink { captureDestination } label: { Label("stampAlbum.openCamera", systemImage: "camera") }
-                                .buttonStyle(.borderedProminent).controlSize(.large)
+                                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                                 .accessibilityIdentifier("roam.experience.album.openCamera")
                         }
-                    }
+                    } }
                     .accessibilityIdentifier("roam.experience.album.empty")
                 }
                 LazyVGrid(columns: collage ? Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: 4)
@@ -597,7 +597,7 @@ struct RoamCityStampDraftView: View {
                         LabeledContent("roam.experience.remaining", value: String(draft.remaining)).cyText(.meta).monospacedDigit()
                         if !draft.canReview { Label("roam.experience.captionLimit", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText) }
                         Button("roam.experience.previewDraft") { withAnimation(reduceMotion ? nil : QuestifyMotion.content) { review = true } }
-                            .buttonStyle(.borderedProminent).disabled(!draft.canReview)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false)).disabled(!draft.canReview)
                             .accessibilityIdentifier("roam.experience.stamp.preview")
                         if review {
                             Divider()

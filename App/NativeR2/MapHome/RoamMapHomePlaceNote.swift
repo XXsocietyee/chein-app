@@ -95,7 +95,7 @@ struct RoamPlaceNoteRows: View {
                     .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityLabel(Text("roam.placeNote.copyLink"))
             .accessibilityValue(Text("roam.placeNote.source \(index + 1)"))
             .accessibilityHint(Text("roam.placeNote.copyHint"))

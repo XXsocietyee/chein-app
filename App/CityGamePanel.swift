@@ -31,6 +31,7 @@ struct CityGamePanel: View {
     var boardLayout = false
     @State private var selectedProperty: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("cityGame.title", tableName: "CityGame").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
@@ -44,10 +45,9 @@ struct CityGamePanel: View {
             if let notice = model.notice { noticeText(notice).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityGame.notice") }
             if let outcome = model.lastOutcome { outcomeText(outcome).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityGame.outcome") }
             if model.phase == .unknown { unknownSection }
-            if let review = model.review, model.phase == .review { reviewCard(review) }
             if let snapshot = model.snapshot { boardContent(snapshot) }
             if model.phase == .unavailable || model.phase == .ready {
-                Button { Task { if model.phase == .ready { await model.refresh() } else { await model.load() } } } label: { Text("cityGame.refresh", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                Button { Task { if model.phase == .ready { await model.refresh() } else { await model.load() } } } label: { Text("cityGame.refresh", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("cityGame.refresh")
             }
             Text("cityGame.privacy", tableName: "CityGame").cyText(.meta).foregroundStyle(CYColor.textTertiary).fixedSize(horizontal: false, vertical: true)
@@ -57,6 +57,18 @@ struct CityGamePanel: View {
         .accessibilityElement(children: .contain)
         .cyHaptic(.success, trigger: outcomeApplied)
         .accessibilityIdentifier("cityGame.panel")
+        // G11: the action review is a sheet with the confirm and cancel pinned at the bottom (was an inline card).
+        .cySheet(isPresented: reviewShown) {
+            if let review = model.review { reviewCard(review) }
+        }
+    }
+
+    /// The review sheet follows the coordinator: shown while a review is pending, and closing it cancels the review.
+    private var reviewShown: Binding<Bool> {
+        Binding(
+            get: { model.review != nil && model.phase == .review },
+            set: { shown in if !shown { model.cancelReview() } }
+        )
     }
 
     @ViewBuilder private func boardContent(_ snapshot: CityGameSnapshot) -> some View {
@@ -92,7 +104,7 @@ struct CityGamePanel: View {
             Text("cityGame.points.zero", tableName: "CityGame").cyText(.bodyCompact).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityGame.zeroPoints")
         }
         if model.canRoll {
-            Button { model.prepareRoll() } label: { Label { Text("cityGame.roll", tableName: "CityGame") } icon: { Image(systemName: "dice") }.frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
+            Button { model.prepareRoll() } label: { Label { Text("cityGame.roll", tableName: "CityGame") } icon: { Image(systemName: "dice") }.frame(maxWidth: .infinity) }.buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("cityGame.roll")
         }
         if snapshot.properties.isEmpty { Text("cityGame.properties.empty", tableName: "CityGame").cyText(.body).foregroundStyle(CYColor.textSecondary) }
@@ -124,7 +136,7 @@ struct CityGamePanel: View {
     @ViewBuilder private func propertyActions(_ property: CityPropertyState) -> some View {
         ForEach(model.actions(for: property), id: \.rawValue) { kind in
             Button { Task { await model.prepare(kind, property: property) } } label: { actionText(kind) }
-                .buttonStyle(.bordered).controlSize(.small)
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("cityGame.action.\(kind.rawValue).\(property.propertyId)")
         }
     }
@@ -153,7 +165,7 @@ struct CityGamePanel: View {
                     }
                     Spacer(minLength: 0)
                     if model.canAcceptService(offer, on: property) {
-                        Button { Task { await model.prepare(.acceptServiceVisit, property: property, service: offer) } } label: { Text("cityGame.service.accept", tableName: "CityGame") }.buttonStyle(.bordered)
+                        Button { Task { await model.prepare(.acceptServiceVisit, property: property, service: offer) } } label: { Text("cityGame.service.accept", tableName: "CityGame") }.buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .accessibilityIdentifier("cityGame.service.\(offer.serviceId)")
                     }
                 }
@@ -180,8 +192,31 @@ struct CityGamePanel: View {
     }
 
     @ViewBuilder private func reviewCard(_ review: CityGameReview) -> some View {
+        CYSheet(verbatim: reviewTitle, onClose: { model.cancelReview() }) {
+            reviewFacts(review)
+        } footer: {
+            reviewButtons
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("cityGame.review")
+    }
+
+    private var reviewTitle: String {
+        String(localized: LocalizedStringResource("cityGame.review.title", table: "CityGame", locale: locale))
+    }
+
+    @ViewBuilder private var reviewButtons: some View {
+        VStack(spacing: CYDS.Space.x2) {
+            Button { Task { await model.confirm() } } label: { Text("cityGame.review.confirm", tableName: "CityGame") }
+                .buttonStyle(.cy(.primary, .l))
+                .disabled(!model.reviewAffordable).accessibilityIdentifier("cityGame.confirm")
+            Button { model.cancelReview() } label: { Text("cityGame.review.cancel", tableName: "CityGame") }
+                .buttonStyle(.cy(.secondary, .l))
+                .accessibilityIdentifier("cityGame.cancel")
+        }
+    }
+
+    @ViewBuilder private func reviewFacts(_ review: CityGameReview) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("cityGame.review.title", tableName: "CityGame").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
             actionText(review.kind)
             if let propertyId = review.propertyId, let property = model.snapshot?.properties.first(where: { $0.propertyId == propertyId }) {
                 Text(verbatim: title(for: property))
@@ -202,13 +237,8 @@ struct CityGamePanel: View {
                 Text("cityGame.review.insufficient", tableName: "CityGame").cyText(.bodyCompact).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("cityGame.review.insufficient")
             }
-            Button { Task { await model.confirm() } } label: { Text("cityGame.review.confirm", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large)
-                .disabled(!model.reviewAffordable).accessibilityIdentifier("cityGame.confirm")
-            Button { model.cancelReview() } label: { Text("cityGame.review.cancel", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large)
-                .accessibilityIdentifier("cityGame.cancel")
         }
-        .cityGameGroupBox()
-        .accessibilityElement(children: .contain).accessibilityIdentifier("cityGame.review")
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // N-ORIENT (r10): system Buttons (borderedProminent primary, bordered secondary) replace CYPillButton;
@@ -216,10 +246,10 @@ struct CityGamePanel: View {
     @ViewBuilder private var unknownSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("cityGame.unknown.explain", tableName: "CityGame").cyText(.bodyCompact).fixedSize(horizontal: false, vertical: true)
-            Button { Task { await model.readBack() } } label: { Text("cityGame.unknown.readBack", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+            Button { Task { await model.readBack() } } label: { Text("cityGame.unknown.readBack", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("cityGame.readBack")
             if model.canRetryExact {
-                Button { Task { await model.retryExact() } } label: { Text("cityGame.unknown.retry", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                Button { Task { await model.retryExact() } } label: { Text("cityGame.unknown.retry", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("cityGame.retry")
             }
         }

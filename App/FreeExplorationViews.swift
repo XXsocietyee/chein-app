@@ -716,12 +716,21 @@ struct FreeExplorationStoreName: View {
                     if kind == .freeVisit, !purposeShown { askingPurpose = true; return }
                     Task { await arrival.arrive(nodeID: nodeID, context: context) }
                 }
-                .alert(Text("playFree.visit.purposeTitle"), isPresented: $askingPurpose) {
-                    Button("playFree.visit.purposeConfirm") {
-                        purposeShown = true
-                        Task { await arrival.arrive(nodeID: nodeID, context: context) }
+                .cySheet(isPresented: $askingPurpose) {
+                    CYSheet("playFree.visit.purposeTitle", onClose: { askingPurpose = false }) {
+                        EmptyView()
+                    } footer: {
+                        VStack(spacing: CYDS.Space.x2) {
+                            Button("playFree.visit.purposeConfirm") {
+                                askingPurpose = false
+                                purposeShown = true
+                                Task { await arrival.arrive(nodeID: nodeID, context: context) }
+                            }
+                            .buttonStyle(.cy(.primary, .l))
+                            Button("action.cancel") { askingPurpose = false }
+                                .buttonStyle(.cy(.secondary, .l))
+                        }
                     }
-                    Button("action.cancel", role: .cancel) {}
                 }
                 .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
                 .accessibilityIdentifier("playArrival.action")

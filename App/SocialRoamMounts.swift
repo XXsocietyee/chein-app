@@ -44,7 +44,7 @@ import SwiftUI
                     Button { correcting = true } label: {
                         Label(PlayerCapabilityCopy.text("商家信息纠错", "Correct merchant info", locale), systemImage: "exclamationmark.bubble")
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, .l, fullWidth: false))
                     .accessibilityIdentifier("merchant.publicHome.correction")
                     .cySheet(isPresented: $correcting) {
                         MerchantCorrectionSheet(merchantID: merchantID, client: capabilities.client)
@@ -75,7 +75,7 @@ import SwiftUI
                 Button { Task { await open(owner, reader: capabilities.merchantHome) } } label: {
                     Label(PlayerCapabilityCopy.text("评价安全感受", "Rate how safe it felt", locale), systemImage: "shield.lefthalf.filled")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .disabled(resolving)
                 .accessibilityIdentifier("storeDayPage.safetyRating")
                 if missed {

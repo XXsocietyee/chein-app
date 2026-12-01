@@ -192,14 +192,36 @@ import SwiftUI
                 ForEach(mappedStops) { stop in
                     // P-066: the pin carries the store's name (untitled fallback) for the map label and VoiceOver.
                     Annotation(displayName(stop.node), coordinate: stop.coordinate, anchor: .center) {
-                        stopPin(state(of: stop.node, in: snapshot), name: displayName(stop.node))
+                        mapStopPin(stop.node, in: snapshot)
                             .accessibilityIdentifier("playFree.store.\(stop.node.id)")
                     }
+                    .annotationTitles(.hidden)
                     .tag(stop.node.id)
                 }
             }
         }
         .task(id: mappedStops.count) { await draw.run(reduceMotion: reduceMotion) }
+    }
+
+    /// G11 (refs-1201/places.jpg): the map pin is a round pin with the store's name; the picked pin pops its card.
+    private func mapStopPin(_ node: PlayNode, in snapshot: PlaySnapshot) -> some View {
+        let stopState = state(of: node, in: snapshot)
+        let name = displayName(node)
+        let stateText = Text(LocalizedStringKey(Self.stateKey(stopState)))
+        return CYPhotoPinCallout(title: name, systemImage: Self.pinSymbol(stopState),
+                                 selected: mapSelection == node.id, dimmed: stopState == .done) {
+            stateText
+        }
+        .accessibilityLabel(Text(verbatim: name + ", ") + stateText)
+    }
+
+    private static func pinSymbol(_ state: StopState) -> String {
+        switch state {
+        case .done: return "checkmark"
+        case .next: return "location.fill"
+        case .locked: return "lock.fill"
+        case .open: return "storefront.fill"
+        }
     }
 
     /// `name` is set on the map, where the pin is the whole element; list rows already show the name.
@@ -355,11 +377,10 @@ import SwiftUI
                         Label("nativeR2.freeExplore.map.skip", systemImage: "forward")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .disabled(openStores(snapshot).count < 2)
                     .accessibilityIdentifier("nativeR2.freeExplore.skip")
                 }
-                .controlSize(.regular)
             } header: {
                 Text("nativeR2.freeExplore.map.next")
             }
@@ -376,15 +397,13 @@ import SwiftUI
             Button { arrivalStore = node.id } label: {
                 Label("playArrival.action", systemImage: "location.fill").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .accessibilityIdentifier("playArrival.action")
         } else {
             Button { open(node.id) } label: {
                 Text("nativeR2.freeExplore.map.open").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .accessibilityIdentifier("nativeR2.freeExplore.open")
         }
     }
@@ -470,15 +489,14 @@ import SwiftUI
                 }
             }
         }
-        .buttonStyle(.borderless)
-        .tint(.primary)
+        .buttonStyle(.plain)
         .accessibilityIdentifier("playFree.store.\(node.id)")
         // P-070: 我已到达 is a visible button on the row when the store offers it (was only a swipe action).
         if arrival?.offer(for: node.id) != nil {
             Button { arrivalStore = node.id } label: {
                 Label("playArrival.action", systemImage: "location.fill").labelStyle(.iconOnly)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
             .accessibilityIdentifier("playArrival.action.\(node.id)")
         }
         }
@@ -605,17 +623,27 @@ import SwiftUI
         Button { review = true } label: {
             Label("nativeR2.freeExplore.map.walk", systemImage: "figure.walk").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
         .disabled(model == nil || model?.state == .gated || model?.state == .opening)
         .accessibilityIdentifier("platform.map.open")
-        .confirmationDialog("platform.map.review", isPresented: $review, titleVisibility: .visible) {
-            Button("platform.map.open") {
-                let selected = destination
-                Task { await model?.openReviewedDestination(selected) }
+        .cySheet(isPresented: $review) {
+            CYSheet("platform.map.review", onClose: { review = false }) {
+                Text(verbatim: destination.copyText)
+                    .cyText(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                VStack(spacing: CYDS.Space.x2) {
+                    Button("platform.map.open") {
+                        review = false
+                        let selected = destination
+                        Task { await model?.openReviewedDestination(selected) }
+                    }
+                    .buttonStyle(.cy(.primary, .l))
+                    Button("platform.cancel") { review = false }
+                        .buttonStyle(.cy(.secondary, .l))
+                }
             }
-            Button("platform.cancel", role: .cancel) {}
-        } message: {
-            Text(verbatim: destination.copyText)
         }
         .onAppear {
             if model == nil { model = makeModel?() }
