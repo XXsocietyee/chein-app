@@ -47,7 +47,7 @@ class PlayRouteMapCameraContracts(unittest.TestCase):
         self.assertTrue(controls_have_independent_list_button_style(self.controls))
         self.assertIn('let choice = request(action)', self.controls)
         self.assertIn('Button { if let choice { onFocus(choice) } }', self.controls)
-        self.assertIn('.buttonStyle(.cy(.secondary, .s, fullWidth: false))', self.controls)  # G11: DS S button, 44 pt target
+        self.assertIn('.buttonStyle(.cy(.secondary))', self.controls)  # G11 §6: the one 52 pt DS button
 
     def test_camera_container_style_guard_rejects_missing_automatic_and_misplaced_styles(self):
         missing = self.controls.replace('}.buttonStyle(.plain)', '}')

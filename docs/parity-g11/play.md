@@ -32,6 +32,8 @@ Both are additive. Another lane that adds the same name will conflict on merge; 
 
 ## 2. Screens
 
+> Round 2 (§6 below) then moved every button in these files to the one 52 pt size. Where the "After" column says M or S, read "52 pt"; the kinds are unchanged.
+
 Lint count = hits of `tools/check_design_lint.py` G11 rules in the file, before → after.
 
 | Screen | File | Before | After | Lint |
@@ -110,5 +112,34 @@ Whole tree after this lane: system button style 2041 → 1922, custom button sty
 | `team()` in the HUD dock and `channel()` on the map are drawn by `.cyGlassIcon` around a label that has its own 44 pt frame and an unread badge offset outside the circle. | `PlayHUD.swift`, `CityOrientationRunView.swift`, `InGameChannelEntryViews.swift` |
 | `CYSheet` hug height opens at the medium detent for one frame (known from ds-core); the end-run, discard and role-card sheets use it. | `CYDSPopups.swift` |
 
-STATUS: DONE, NOT COMPILED - every play-chrome file of the scope is at zero in `tools/check_design_lint.py` (121 hits removed in 32 files; the lane's one custom button style and one forced light scheme are gone), the play page, title card and story reader are inside `cyThemePlay`, the station panel, station half-sheet, hint, tools, 紧急求助, 切换章节 and clue-drawer sheets take the look's pop-up surface (STARDUST jelly glass), and end run, the reader's two discards and the role card are sheets with pinned buttons. Copy, order, flows and identifiers of the MP-parity work are unchanged. The design lint, design consistency and scaffold gates pass (the fixture release-exclusion check fails on the base as well, see §4) and the source contracts show no new failure against the base; the CI ledger is refreshed and checks. Unverified: Swift compile, unit and UI tests, and how the look surfaces actually render (no macOS here, no CI on this branch). Open for the owner or the lead: the stop / task page is not look-scoped (left to G11-kits), and five system dialogs in play remain (§3).
+## 6. Round 2: owner verdicts (DESIGN-SYSTEM.md §6, 2026-12-01)
 
+Read: `docs/design-ref/DESIGN-SYSTEM.md` §6 and the frames `docs/design-ref/refs-1201/checklist.jpg`, `edgeglow.jpg`, `sheetA.jpg`, `sheetB.jpg` on `origin/parity/g1-briefs` (`bcaacb862`).
+
+`origin/parity/g11-ds` was fetched at the start and at the end of this round: its head is still `74c868fba` and it has **no** `feat(ds): G11 设计系统 v2` commit. Nothing was merged. The rules that live inside the shared components wait for it.
+
+| §6 rule | State in the play screens | Where |
+|---|---|---|
+| 1. One button size, 52 pt | **Done at the call sites.** No play file names a size any more: 65 `.buttonStyle(.cy(kind))` and every `CYButton` take the default 52 pt. Standalone buttons are full width; pairs (背包 使用 / 丢弃, team pool 提示 / 跳过) are equal-width. | all files of §2 |
+| 1. Exceptions kept inline (`fullWidth: false`) | Buttons that sit beside other content in one row: run 暂停 / 继续 in the metrics row, 结束 in the paused header, the audio speed, 跳过 over the chapter video, the cast voice button, the five circle keywords, three text links. They are 52 pt tall but hug their label. The keywords should become DS chips with icons (§6.5) once v2 has them. | `PlayExperienceView.swift`, `CityOrientationRunView.swift`, `NR2StoryAudioTransport.swift`, `ChapterVideoCover.swift`, `CastViews.swift`, `PlayPlayerAndCircleViews.swift` |
+| 1. Text link = system blue | **Waits for v2.** The play files use the `.text` kind; the colour is the component's. | `CYDSButton.swift` (ds-core) |
+| 2. Native glass (`.glassEffect()`) | **Waits for v2.** The play screens use `CYGlassIconButton` / `.cyGlassIcon` and `CYPopSurface` only, so they follow the component. The `.cyGlassIcon` style this lane added to `CYDSButton.swift` still fills with `.ultraThinMaterial`; ds-core should switch it with the rest (or drop it if v2 has its own). | `CYDSButton.swift` |
+| 4. Floating inset sheets, no ✕ | **Waits for v2.** Every pinned-button pop-up of this lane is a `CYSheet` (end run, reader discard, reader switch, role card, team-pool skip, contact call), so the inset, the corners and the missing ✕ arrive with the component. The role card passes `onClose`; without a ✕ it is dismissed by swipe or its own buttons. | `CYDSPopups.swift` (ds-core) |
+| 7. Theme cards and pop-ups without a stroke | **Done in the play files:** the reader dock's hairline, the corridor cue's outline (now `.cyPopSurface()`), the locked-chapter gate's look edge and the cast identity cards' outline (now DS cards; the picked one carries a checkmark) are removed. The STARDUST rim inside `CYPopSurface` and the look border of the secondary button are the component's and **wait for v2**. | `PlayInPlayTools.swift`, `PlayHUD.swift`, `ChapterStoryView.swift`, `CastViews.swift` |
+| 8. PAPER aged paper, SURVIVAL brushed metal, CYBER refined | **Waits for v2** (`CYPopSurface`, `CYLookShape`). No play file draws a look surface itself. | ds-core |
+| 10. Screen edge glow on arrival / finish | **Done.** The station sheet already glowed on its own edge when a station was punched; the run screen now glows too when the done count of the read goes up (`PlayArrivalEdgeGlow`, built on the existing `motionR2EdgeGlow`; the first read only records its count; Reduce Motion off). The finish cover already glows on appear (`CityOrientationFinishSummaryView`). | `PlayComponents.swift`, `PlayExperienceView.swift` |
+| 10. Checklist with progress ring for the station list | **Already there, unchanged:** the run panel's station list is `CityOrientationStepChecklistSection` → `CYStepChecklist` (title, 「n / m 已完成」, `CYRing`, the current station highlighted with its 继续, a collapsible 已完成 (n)). Its two 开始 buttons are system-styled inside the shared component (`App/NativeR2/Components/CYStepChecklist.swift`), which is outside this lane's files. | `CYStepChecklistAdoptions.swift` |
+| 3, 5, 6, 9 (floating page primary, chip icons, photo-card blur, tab bar) | Not play chrome, or component work. | other lanes |
+
+Also in this round:
+
+| Change | Where |
+|---|---|
+| Two more confirms are sheets with pinned buttons: 团队跳过 (identifier `teamPool.skip.confirm` kept; a UI test waits for it) and the contact call. `PlayResolvedConfirmSheet` is the same sheet for already-resolved copy. | `TeamPoolHintSection.swift`, `PlayToolsAndLeadSheetView.swift`, `PlayComponents.swift` |
+| The sha256 line for `App/CharacterCardReadbackView.swift` is updated again; the route-map camera contract pins `.buttonStyle(.cy(.secondary))`. | `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`, `Tests/ContractChecks/test_play_route_map_camera.py` |
+
+Still system dialogs, on purpose: the station review confirm (three UI tests wait for `playx.confirm`, and it consumes its review before dismissing), the start-mode list and its desk alert (the alert opens while the list closes; a sheet there can be dropped), the lead confirm (it opens while the tools sheet closes, same risk), the broadcast alert (it has a text field) and the external-maps chooser. These need a build to change safely.
+
+Round 2 checks: design lint PASS (scope files at 0), design consistency PASS, scaffold PASS, the 47 source-contract files that name a changed file show the same failures as the base, CI ledger refreshed and `PASS_CURRENT_SOURCE_LEDGER`. Swift was not compiled.
+
+STATUS: PARTIAL, NOT COMPILED - round 1 stands (32 play files at zero lint, theme play scope, look pop-up surfaces, pinned-button sheets). Round 2 applied every §6 rule that lives in the play files: one 52 pt button size, no strokes on theme-play cards, screen edge glow on arrival, two more confirms as sheets; the station list already is the checklist with the progress ring. NOT done: the §6 rules that live in the shared components (native glass, floating inset sheets without ✕, blue text links, strokeless STARDUST rim, PAPER / SURVIVAL / CYBER surfaces), because `origin/parity/g11-ds` has no `feat(ds): G11 设计系统 v2` commit yet (head `74c868fba`); it must be merged into this branch when it lands, then §6 re-checked against the play screens. Also open: the stop / task page is not look-scoped (left to G11-kits) and five system dialogs remain. Unverified: Swift compile, unit and UI tests, rendering (no macOS here, no CI on this branch).

@@ -40,7 +40,7 @@ import SwiftUI
                     Text("nativeR2.city.hint.onStop")
                 } actions: { CYStateActions {
                     Button("nativeR2.city.hint.openStop") { onOpenStop(nodeID) }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary))
                         .accessibilityIdentifier("nativeR2.city.hint.openStop")
                 } }
             }

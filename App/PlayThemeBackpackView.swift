@@ -188,11 +188,11 @@ import SwiftUI
                         if let actions = model.actions {
                             HStack {
                                 Button(copy("使用", "Use")) { openReview(.use, id: item.id, name: itemName(item.name), actions: actions) }
-                                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                                    .buttonStyle(.cy(.secondary))
                                     .disabled(!canSelect(.use, id: item.id, actions: actions))
                                     .accessibilityIdentifier("playx.backpack.use.\(item.id)")
                                 Button(copy("丢弃", "Discard"), role: .destructive) { openReview(.discard, id: item.id, name: itemName(item.name), actions: actions) }
-                                    .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+                                    .buttonStyle(.cy(.destructive))
                                     .disabled(!canSelect(.discard, id: item.id, actions: actions))
                                     .accessibilityIdentifier("playx.backpack.discard.\(item.id)")
                             }
@@ -383,7 +383,7 @@ import SwiftUI
             if let message { Text(verbatim: message) }
         } actions: { CYStateActions {
             Button("playx.backpack.retry") { Task { await model.refresh() } }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("playx.backpack.retry")
         } }
         .listRowBackground(Color.clear)

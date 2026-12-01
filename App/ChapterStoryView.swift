@@ -374,7 +374,7 @@ import UIKit
             Button { showStartState = false } label: {
                 Text("chapterStory.startState.go").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l))
+            .buttonStyle(.cy(.primary))
             .frame(maxWidth: 480)
             .accessibilityIdentifier("chapterStory.startState.go")
         }
@@ -594,7 +594,7 @@ import UIKit
                 .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
                 .accessibilityHidden(true)
             Button { leave() } label: { Text("chapterHold.backToMap").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.secondary, .l))
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("chapterHold.back")
         }
         .frame(maxWidth: .infinity)
@@ -749,7 +749,7 @@ import UIKit
             VStack(alignment: .leading, spacing: 28) {
                 Text("chapterStory.end").font(.footnote).foregroundStyle(.secondary)
                 Button { leave() } label: { Text("chapterStory.return").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.secondary, .l))
+                    .buttonStyle(.cy(.secondary))
             }
         } else if let progress = chapterProgress, progress.done == progress.total {
             VStack(alignment: .leading, spacing: 28) {
@@ -784,7 +784,7 @@ import UIKit
                 Text("chapterStory.unavailable.detail")
             } actions: { CYStateActions {
                 Button("homeFeed.retry") { Task { await model.load() } }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
             } }
             .accessibilityIdentifier("chapterStory.error")
         } else if model.phase == .loading && model.snapshot == nil {
@@ -948,7 +948,7 @@ import UIKit
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    .buttonStyle(.cy(.secondary, .m))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("chapterStory.choice.\(index)")
                 }
             }
@@ -1121,11 +1121,11 @@ import UIKit
         if state.readyForBase { ready(state) }
     }
 }
-/// Locked chapter. The same empty state, with the resting ink look on the gate card.
+/// Locked chapter. The same empty state.
 @MainActor private struct ChapterGate: View {
     var body: some View {
+        // G11 §6.7: theme play cards carry no outline; the look edge stroke is gone.
         CYEmptyState(systemImage: "lock", "chapterStory.unavailable", detail: "chapterStory.unavailable.detail")
-            .cyThemeEdge(mood: nil, odd: 0)
             .accessibilityIdentifier("chapterStory.gate")
     }
 }

@@ -577,7 +577,7 @@ struct PlayThemeMusicKey: Equatable {
                             )
                         )
                         Button("referenceTask.open") { selectedNode = id }
-                            .buttonStyle(.cy(.primary, .m))
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("referenceTask.open")
                     }
                     .listRowBackground(Color.clear)
@@ -600,7 +600,7 @@ struct PlayThemeMusicKey: Equatable {
                     Button { Task { await model.load() } } label: {
                         Label("playx.refresh", systemImage: "arrow.clockwise")
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .disabled(model.phase == .submitting)
                     .accessibilityIdentifier("playx.city.retry")
                 }
@@ -1026,6 +1026,8 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         .modifier(PlayNavBubbleOverlay(model: ambientModel, nodeID: hudStop?.node.id, meters: cityNextStopMeters))
+        // G11 §6.10: screen edge glow when a station is completed (the finish cover glows on its own appear).
+        .modifier(PlayArrivalEdgeGlow(doneCount: cityDoneCount))
         // MP `_onWalkingLocation` (index.js:4103): corridor beats fire on location fixes; progress = doneCount / total.
         .modifier(PlayCorridorCueOverlay(beats: model.hasCurrentMediaSnapshot ? model.corridorBeats : [],
                                          latitude: cityLocation.fix?.latitude, longitude: cityLocation.fix?.longitude,
@@ -1107,12 +1109,12 @@ struct PlayThemeMusicKey: Equatable {
                     .accessibilityIdentifier("playx.run.end.message")
             } footer: {
                 VStack(spacing: CYDS.Space.x2) {
-                    CYButton("playx.run.end", variant: .destructive, size: .m) {
+                    CYButton("playx.run.end", variant: .destructive) {
                         cityEndDialog = false
                         Task { await endRunAndOpenFinish() }
                     }
                     .accessibilityIdentifier("playx.run.end.confirm")
-                    CYButton("playx.cancel", variant: .secondary, size: .m) { cityEndDialog = false }
+                    CYButton("playx.cancel", variant: .secondary) { cityEndDialog = false }
                         .accessibilityIdentifier("playx.run.end.cancel")
                 }
             }
@@ -1124,6 +1126,11 @@ struct PlayThemeMusicKey: Equatable {
             return Text("playx.run.end.remaining \(cityEndRemaining)") + Text(verbatim: "\n") + Text("playx.run.end.detail")
         }
         return Text("playx.run.end.detail")
+    }
+    /// Stations done in the current read; nil before the first read.
+    private var cityDoneCount: Int? {
+        guard let snapshot = model.snapshot else { return nil }
+        return snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
     }
     /// MP `runHoldLeft`: the stops not yet done (index.js:1577).
     private var cityEndRemaining: Int {
@@ -1160,14 +1167,14 @@ struct PlayThemeMusicKey: Equatable {
                 Button { Task { await model.pauseRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds) } } label: {
                     Label("playx.run.pause", systemImage: "pause.fill")
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .disabled(!model.canManageRun)
                 .accessibilityIdentifier("playx.run.pause")
             } else if model.clock.phase != .ended {
                 Button { model.startRun(now: ProcessInfo.processInfo.systemUptime) } label: {
                     Label(model.clock.elapsedSeconds == 0 ? "playx.run.start" : "playx.run.resume", systemImage: "play.fill")
                 }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary, fullWidth: false))
                 .disabled(!model.canManageRun)
                 .accessibilityIdentifier("playx.run.resume")
             }
@@ -1716,7 +1723,7 @@ struct PlayThemeMusicKey: Equatable {
                             Button(CoreLoopCopy(locale: locale).t("前往盲盒任务", "Open Mystery Task")) {
                                 openNode(dispatched.nodeID)
                             }
-                            .buttonStyle(.cy(.primary, .m))
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("playx.random.openDispatched")
                         }
                     }
@@ -2329,7 +2336,7 @@ struct PlayExperienceIssueView: View {
                 Text("playx.signInRequired").fixedSize(horizontal: false, vertical: true)
                 if rootSignIn.isAvailable {
                     Button("mp.common.signIn") { rootSignIn() }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary))
                         .accessibilityIdentifier("playx.issue.signIn")
                 }
             } else { Text(LocalizedStringKey(issue == .disabled ? "playx.disabled" : issue == .staleSession ? "playx.session.changed" : issue == .unsupported ? "playx.unsupported" : "playx.error")) }

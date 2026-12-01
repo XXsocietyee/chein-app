@@ -545,8 +545,8 @@ extension EnvironmentValues {
         .padding(.horizontal, CYSpacing.sm)
         .padding(.vertical, CYSpacing.xxs)
         // G11: the dock is one raised pill of the surface (the look's control colour and ink inside theme play).
+        // §6.7: no outline.
         .background(dockSurface.raised, in: Capsule())
-        .overlay(Capsule().strokeBorder(dockSurface.hairline, lineWidth: CYDS.Size.hairline))
         .padding(.bottom, CYSpacing.sm)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
@@ -731,16 +731,16 @@ struct PlayFaceDownRitualTarget: Identifiable {
                 VStack(spacing: CYSpacing.sm) {
                     if done {
                         Button(action: onClose) { Text("play.ritual.continue").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.primary, .l))
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("play.ritual.continue")
                     } else {
                         if !active {
                             Button { fallback = true } label: { Text("play.ritual.fallback").frame(maxWidth: .infinity) }
-                                .buttonStyle(.cy(.primary, .l))
+                                .buttonStyle(.cy(.primary))
                                 .accessibilityIdentifier("play.ritual.fallback")
                         }
                         Button(action: onClose) { Text("play.ritual.skip").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.secondary, .l))
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("play.ritual.skip")
                     }
                 }
@@ -910,27 +910,27 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
         VStack(spacing: CYSpacing.sm) {
             if confirmed {
                 Button(action: close) { Text("play.roleCard.accept").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("play.roleCard.accept")
             } else if player.phase == "unknown" {
                 Button { Task { await player.recover() } } label: { Text("play.roleCard.checkResult").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("play.roleCard.checkResult")
                 Button { Task { await player.retryExact() } } label: { Text("play.roleCard.retryExact").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.secondary, .m))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("play.roleCard.retryExact")
             } else if player.phase == "submitting" {
                 Button {} label: { Text("play.roleCard.confirming").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary))
                     .disabled(true)
             } else if role["code"].text?.isEmpty == false {
                 Button(action: openConfirm) { Text("play.roleCard.confirm").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("play.roleCard.confirm")
             } else {
                 Text("play.roleCard.notReady").cyText(.meta).foregroundStyle(CYDSSurface(look: look).text2)
                 Button { Task { await player.load() } } label: { Text("action.reload").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.secondary, .m))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("play.roleCard.reload")
             }
         }

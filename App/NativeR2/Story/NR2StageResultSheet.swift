@@ -82,7 +82,7 @@ struct NR2StageResultTarget: Identifiable, Equatable {
                         Text(canOpenNext(outcome) ? "play.nr2.result.next" : "play.nr2.result.continue")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary))
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("playVerdict.continue")
                 }

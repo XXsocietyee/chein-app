@@ -52,7 +52,7 @@ struct ChapterVideoItem: Identifiable, Equatable {
         }
         .overlay(alignment: .topTrailing) {
             Button("chapterVideo.skip", action: close)
-                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .padding()
                 .accessibilityIdentifier("chapterVideo.skip")
         }

@@ -568,7 +568,7 @@ extension EnvironmentValues {
             Button(role: .destructive, action: onEnd) {
                 Label("playx.run.end", systemImage: "flag.checkered")
             }
-            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+            .buttonStyle(.cy(.destructive, fullWidth: false))
             .disabled(!canEnd)
             .accessibilityIdentifier("playx.run.end.panel")
         }

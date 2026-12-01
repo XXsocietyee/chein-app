@@ -560,7 +560,7 @@ struct PlayCloseResultSheet: View {
                     Button { showingMyCode = false; showingRotateConfirm = true } label: {
                         Text(verbatim: PlayCloseCopy.text("更换签到码", "Change check-in code", locale))
                     }
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .disabled(busy)
                     .accessibilityIdentifier("attendance.rotate.trigger")
                 }

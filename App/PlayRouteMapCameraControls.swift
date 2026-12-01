@@ -41,7 +41,7 @@ struct PlayRouteMapCameraControls: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .contain)
                 if preview.canOpen {
                     Button("playRouteCamera.openTask") { onOpen(preview.id) }
-                        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("playRouteCamera.openTask")
                 }
             }

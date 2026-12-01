@@ -319,7 +319,7 @@ enum NR2StoryAudioTime {
             }
             .contentTransition(.numericText())
         }
-        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+        .buttonStyle(.cy(.secondary, fullWidth: false))
         .disabled(transport == nil)
         .accessibilityIdentifier("play.nr2.reader.player.speed")
     }

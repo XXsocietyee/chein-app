@@ -223,7 +223,7 @@ struct PlayHUDBar<Team: View>: View {
     var body: some View {
         HStack(spacing: CYDS.Space.x3) {
             Button(action: onHint) { Label("playHUD.hint", systemImage: "lightbulb") }
-                .buttonStyle(.cy(.secondary, .l))
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playHUD.hint")
             team()
                 .buttonStyle(.cyGlassIcon)
@@ -509,8 +509,8 @@ struct PlayCorridorCueOverlay: ViewModifier {
                         }
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         .frame(maxWidth: 360, alignment: .leading)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).stroke(Color.primary.opacity(0.35), lineWidth: 1))
+                        // G11: an in-play pop-up; the look's pop-up surface, no outline (§6.7).
+                        .cyPopSurface()
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, 16)

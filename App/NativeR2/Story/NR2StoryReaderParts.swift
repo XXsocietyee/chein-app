@@ -207,7 +207,7 @@ import SwiftUI
                 Text(nextTitle == nil ? "play.nr2.reader.finish" : "play.nr2.reader.next")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l))
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("chapterFlip.end.continue")
         }
         .frame(maxWidth: .infinity, alignment: .leading)

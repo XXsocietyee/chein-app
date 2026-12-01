@@ -35,8 +35,8 @@ struct G01JourneyNotice: View {
 struct G01JourneyActionStyle: ViewModifier {
     var primary = false
     @ViewBuilder func body(content: Content) -> some View {
-        if primary { content.buttonStyle(.cy(.primary, .l, fullWidth: false)) }
-        else { content.buttonStyle(.cy(.secondary, .l, fullWidth: false)) }
+        if primary { content.buttonStyle(.cy(.primary, fullWidth: false)) }
+        else { content.buttonStyle(.cy(.secondary, fullWidth: false)) }
     }
 }
 
@@ -66,9 +66,9 @@ struct PlayConfirmSheet: ViewModifier {
                 .frame(maxWidth: .infinity, alignment: .leading)
         } footer: {
             VStack(spacing: CYDS.Space.x2) {
-                CYButton(confirmTitle, variant: isDestructive ? .destructive : .primary, size: .m, action: confirm)
+                CYButton(confirmTitle, variant: isDestructive ? .destructive : .primary, action: confirm)
                     .accessibilityIdentifier(identifier + ".confirm")
-                CYButton(cancelTitle, variant: .secondary, size: .m, action: cancel)
+                CYButton(cancelTitle, variant: .secondary, action: cancel)
                     .accessibilityIdentifier(identifier + ".cancel")
             }
         }
@@ -82,6 +82,71 @@ struct PlayConfirmSheet: ViewModifier {
     private func cancel() {
         isPresented = false
         onCancel()
+    }
+}
+
+/// `PlayConfirmSheet` for copy that is already resolved (another string table, an interpolated name). The message is
+/// optional. Button identifiers are `<identifier>.confirm` / `<identifier>.cancel`.
+struct PlayResolvedConfirmSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    let title: String
+    var message: String? = nil
+    let confirmTitle: String
+    let cancelTitle: String
+    var isDestructive = true
+    let identifier: String
+    let onConfirm: () -> Void
+
+    func body(content: Content) -> some View {
+        content.cySheet(isPresented: $isPresented) { sheet }
+    }
+
+    private var sheet: some View {
+        CYSheet(verbatim: title) {
+            if let message {
+                Text(verbatim: message)
+                    .cyText(.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYButton(verbatim: confirmTitle, variant: isDestructive ? .destructive : .primary, action: confirm)
+                    .accessibilityIdentifier(identifier + ".confirm")
+                CYButton(verbatim: cancelTitle, variant: .secondary) { isPresented = false }
+                    .accessibilityIdentifier(identifier + ".cancel")
+            }
+        }
+    }
+
+    private func confirm() {
+        isPresented = false
+        onConfirm()
+    }
+}
+
+/// G11 §6.10 (refs-1201/edgeglow.jpg): the screen edge glows once when a station is completed during this visit.
+/// The first read of a run only records its count, so opening a run that already has done stations stays quiet.
+/// Decoration only; Reduce Motion turns it off inside `motionR2EdgeGlow`.
+struct PlayArrivalEdgeGlow: ViewModifier {
+    /// Stations done in the current read; nil while there is no read.
+    let doneCount: Int?
+    @State private var pulse = false
+
+    func body(content: Content) -> some View {
+        content
+            .motionR2EdgeGlow(when: pulse)
+            .onChange(of: doneCount) { old, new in
+                guard let old, let new, new > old else { return }
+                fire()
+            }
+    }
+
+    private func fire() {
+        pulse = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            pulse = false
+        }
     }
 }
 
@@ -125,11 +190,11 @@ struct PlayIssueView: View {
         } actions: { CYStateActions {
             if issue.isUnauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button(action: signIn) { Text("mp.common.signIn") }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("play.signIn")
             } else if issue.retryable, let retry {
                 Button("play.retry", action: retry)
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("play.retry")
             }
         } }

@@ -253,7 +253,7 @@ import CoreMotion
             .frame(maxWidth: .infinity)
         }
         // G11: the design-system destructive M button (sheet action).
-        .buttonStyle(.cy(.destructive, .m))
+        .buttonStyle(.cy(.destructive))
         .disabled(model.busy)
         .accessibilityIdentifier("playHelp.skip")
     }

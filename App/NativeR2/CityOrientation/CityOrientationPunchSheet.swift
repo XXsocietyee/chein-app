@@ -522,13 +522,13 @@ import SwiftUI
                     Button(action: onFinish) {
                         Label("nativeR2.city.punch.footprint", systemImage: "rosette").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("nativeR2.city.punch.footprint")
                 } else if let next = nextNodeID {
                     Button { onNext(next) } label: {
                         Label("nativeR2.city.punch.goNext", systemImage: "arrow.right").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("nativeR2.city.punch.next")
                 }
             } else {
@@ -541,7 +541,7 @@ import SwiftUI
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary))
                     .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
                     .accessibilityIdentifier("playArrival.action")
                 }
@@ -550,7 +550,7 @@ import SwiftUI
                 Button { if scanArrives { startScan() } else { onOpenTask(nodeID) } } label: {
                     Label("nativeR2.city.punch.scan", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.secondary, .m))
+                .buttonStyle(.cy(.secondary))
                 .disabled(scanArrives && model.phase == .submitting)
                 .accessibilityIdentifier("nativeR2.city.punch.scan")
             }
