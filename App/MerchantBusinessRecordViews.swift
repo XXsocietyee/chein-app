@@ -29,12 +29,16 @@ struct MerchantBusinessField: View {
     var reviewPhotoOwner: MerchantBusinessViewModel? = nil
     var settlementReader: (any MerchantBusinessReading)? = nil
     var settlementSnapshot: (() -> MerchantBusinessSnapshot?)? = nil
+    /// G2 pages-ops (MP ledger/order-detail/index.wxml:26-29): when the order-detail hero already carries store, accrual,
+    /// state, amount and refund, only 核销时间 remains — no raw enum / developer field rows under it.
+    var redemptionHeroShown = false
     private var keys: [String] {
         switch row.kind {
         case .customer: return compact ? ["tier", "lastAction", "lastTime"] : ["phone", "contactHint", "arrivedCount", "pendingCount", "refundedCount", "paidAmount", "lastInteractionTime", "lastTime", "latestNote", "teamName", "roleName"]
         case .refund: return compact ? ["customerNickname", "activityTitle", "reason", "processing", "merchantOpinion", "refundAmount"] : ["sourceType", "sourceId", "customerNickname", "activityTitle", "refundAmount", "reason", "processing", "merchantOpinion", "refundPolicyCode", "refundPolicyVersion", "refundDeadline", "createTime"]
         // MC8-13-6 (reviews/index.wxml:150-175): rating, content and time are on the author line / card; no raw version row.
         case .review: return ["verifiedRedemption", "status", "merchantReply", "repliedAt"]
+        case .redemption where redemptionHeroShown && !compact: return ["occurredAt"]
         case .redemption: return compact ? ["customerDisplayName", "occurredAt", "displayState", "settlementAmount", "noCashReason", "refundState"] : ["topicName", "chapterName", "storeName", "customerDisplayName", "verificationCodeTail", "fulfillmentState", "settlementState", "settlementRoute", "displayState", "settlementAmount", "noCashReason", "refundState", "occurredAt", "unitFee", "headCount"]
         case .entry: return ["entryKind", "settlementRoute", "source", "destination", "signedAmount", "headCount", "displayState", "occurredAt", "arrivalAt"]
         case .batch: return ["periodYm", "amountTotal", "netDirection", "paymentState", "invoiceState", "holdState", "displayState", "paidAt", "payVoucherNo"]
@@ -59,6 +63,10 @@ struct MerchantBusinessField: View {
                         else { Text("merchant.business.amountPending").foregroundStyle(.secondary) }
                     }.font(.subheadline)
                         .accessibilityIdentifier("merchant.settlementEntry.amount")
+                } else if row.kind == .redemption, redemptionHeroShown, key == "occurredAt" {
+                    LabeledContent("merchant.ledger.detail.redeemedAt") {
+                        MerchantSettlementTimestampText(raw: value.string)
+                    }.font(.subheadline)
                 } else if row.kind == .batch, key == "paidAt" {
                     LabeledContent("merchant.business.field.paidAt") {
                         MerchantSettlementTimestampText(raw: value.string)

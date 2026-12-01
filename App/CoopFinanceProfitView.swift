@@ -185,7 +185,7 @@ extension EnvironmentValues {
                     LocalizedStringKey("cooperation.finance.issue." + key + ".title"),
                     detail: LocalizedStringKey("cooperation.finance.issue." + key + ".detail"),
                     messageIdentifier: "cooperation.finance.issue.\(key)",
-                    actionTitle: "cooperation.refresh",
+                    actionTitle: "action.retry",
                     actionIdentifier: "cooperation.finance.retry",
                     actionStyle: .primary,
                     kind: .failure

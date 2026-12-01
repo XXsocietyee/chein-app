@@ -20208,13 +20208,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "End topic and review refunds"
+            "value": "End topic"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结束主题并审核退款"
+            "value": "结束主题"
           }
         }
       }
@@ -30838,13 +30838,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publicly visible"
+            "value": "Club is publicly visible"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "公开可见"
+            "value": "俱乐部公开可见"
           }
         }
       }
@@ -43579,13 +43579,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This account cannot view profit share"
+            "value": "You can't view profit share with this role"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前账号无法查看分润"
+            "value": "当前身份不能查看分润"
           }
         }
       }
@@ -43611,13 +43611,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Profit share data did not load"
+            "value": "Couldn't load profit share"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "分润数据没加载出来"
+            "value": "分润数据加载失败"
           }
         }
       }
@@ -46179,13 +46179,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settlement details did not load"
+            "value": "Couldn't load settlement details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算详情没加载出来"
+            "value": "结算详情加载失败"
           }
         }
       }
@@ -47592,13 +47592,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add the support WeChat account; the amount is checked and handled offline."
+            "value": "Add the support WeChat account; the amount is confirmed and handled offline."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加客服微信，核对金额后线下处理。"
+            "value": "添加客服微信，确认金额后线下处理"
           }
         }
       }
@@ -48412,13 +48412,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cooperation"
+            "value": "Discover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "合作"
+            "value": "发现"
           }
         }
       }
@@ -51099,13 +51099,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some profiles are incomplete or unavailable."
+            "value": "Some club profiles are unavailable"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分资料不完整或暂不可用。"
+            "value": "部分俱乐部资料暂不可用"
           }
         }
       }
@@ -93776,7 +93776,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清空搜索"
+            "value": "清除搜索"
           }
         }
       }
@@ -93786,13 +93786,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load more cases"
+            "value": "Load more"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载更多申请"
+            "value": "加载更多"
           }
         }
       }
@@ -93818,13 +93818,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search loaded cases"
+            "value": "Search customer, activity, number or reason"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索已加载申请"
+            "value": "搜索客户、活动、单号或原因"
           }
         }
       }
@@ -95165,13 +95165,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paid at"
+            "value": "Paid on"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打款时间"
+            "value": "打款日期"
           }
         }
       }
@@ -96269,13 +96269,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Follow-up note (up to 500 UTF-16 units)"
+            "value": "Preferences, commitments or next contact plan"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跟进备注（最多500个UTF-16单元）"
+            "value": "记录偏好、承诺事项或下次联系计划"
           }
         }
       }
@@ -96653,13 +96653,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opinion or reason"
+            "value": "Facts about the order for platform review"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "意见或原因"
+            "value": "写下可供平台审核的订单事实"
           }
         }
       }
@@ -100174,13 +100174,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My chapter applications"
+            "value": "My hosting applications"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我的章节申请"
+            "value": "我的承接申请"
           }
         }
       }
@@ -100190,13 +100190,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply for this chapter"
+            "value": "Apply to host"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "申请承接本章"
+            "value": "申请承接"
           }
         }
       }
@@ -103071,13 +103071,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original station receipt"
+            "value": "Refresh result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对原本站操作回执"
+            "value": "刷新结果"
           }
         }
       }
@@ -103247,13 +103247,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the frozen station request"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试原冻结的本站请求"
+            "value": "重试"
           }
         }
       }
@@ -103455,13 +103455,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configure chapter node"
+            "value": "Set up node"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "配置章节点位"
+            "value": "配置节点"
           }
         }
       }
@@ -104513,13 +104513,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear advanced filters"
+            "value": "Clear filters"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除高级筛选"
+            "value": "清除筛选"
           }
         }
       }
@@ -104564,13 +104564,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear the tag, source and source-date filters while keeping the selected group."
+            "value": "Try another filter"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可清除标签、来源和来源时间筛选，保留当前分组。"
+            "value": "换个筛选试试"
           }
         }
       }
@@ -104615,13 +104615,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try viewing all customer groups."
+            "value": "Try another filter"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以查看全部客户分组。"
+            "value": "换个筛选试试"
           }
         }
       }
@@ -104717,13 +104717,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try another name or clear the search."
+            "value": "Try another keyword"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "换个姓名再试试，或清除搜索。"
+            "value": "换个关键词试试"
           }
         }
       }
@@ -104751,13 +104751,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View all groups while keeping your search and other filters."
+            "value": "Try another filter"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保留关键词和其他条件，查看全部分组。"
+            "value": "换个筛选试试"
           }
         }
       }
@@ -113051,7 +113051,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下一步"
+            "value": "继续"
           }
         }
       }
@@ -113316,13 +113316,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter your store address"
+            "value": "Enter the store address"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写门店地址"
+            "value": "请填写店铺地址"
           }
         }
       }
@@ -113367,13 +113367,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload a business license before continuing"
+            "value": "Upload your business license"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先上传营业执照"
+            "value": "请上传营业执照"
           }
         }
       }
@@ -113384,13 +113384,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter your brand name"
+            "value": "Enter a store name"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写品牌名称"
+            "value": "请填写店铺名称"
           }
         }
       }
@@ -113401,13 +113401,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a contact phone number"
+            "value": "Enter a contact phone"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写联系手机号"
+            "value": "请填写联系电话"
           }
         }
       }
@@ -115162,13 +115162,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These changes have not been sent to your store."
+            "value": "If you leave, these changes won't be kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这些修改尚未发送到门店。"
+            "value": "离开后，本次修改不会保留。"
           }
         }
       }
@@ -115194,13 +115194,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Discard local changes?"
+            "value": "Not saved yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "放弃本地修改？"
+            "value": "还没有保存"
           }
         }
       }
@@ -118603,13 +118603,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No active employees in this list. Use Invite employee to choose a role."
+            "value": "No staff yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此名单中暂无在职员工。可通过“邀请员工”选择岗位。"
+            "value": "还没有员工"
           }
         }
       }
@@ -119653,13 +119653,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offers that already use it are not changed."
+            "value": "Perks already issued are unaffected; this one just can't be attached again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已使用它的邀约不受影响。"
+            "value": "已经发出去的权益不受影响，只是之后不能再挂这一条。"
           }
         }
       }
@@ -119670,13 +119670,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete this perk?"
+            "value": "Delete this standing perk?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除这条常备权益？"
+            "value": "删除常备权益？"
           }
         }
       }
@@ -119891,13 +119891,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a whole-number quantity above 0"
+            "value": "Enter a whole number of servings"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入大于 0 的整数份数"
+            "value": "请填写正整数可接待份数"
           }
         }
       }
@@ -119908,13 +119908,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a retail price above 0 (up to 2 decimals)"
+            "value": "Retail price: up to 8 digits and 2 decimals"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入大于 0 的零售价（最多两位小数）"
+            "value": "零售价最多8位整数和2位小数"
           }
         }
       }
@@ -120010,13 +120010,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save"
+            "value": "Save perk"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存"
+            "value": "保存权益"
           }
         }
       }
@@ -391822,6 +391822,788 @@
           "stringUnit": {
             "state": "translated",
             "value": "已核销 %1$lld 家，共 %2$lld 家"
+          }
+        }
+      }
+    },
+    "club.gov.endTopic.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unredeemed tickets are refunded at full price"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未核销票原价退回"
+          }
+        }
+      }
+    },
+    "club.gov.endTopic.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redeemed orders are handed to the platform"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已核销订单转平台处理"
+          }
+        }
+      }
+    },
+    "cloudDraft.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft saved to the cloud"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "草稿已保存到云端"
+          }
+        }
+      }
+    },
+    "merchant.ledger.detail.redeemedAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redeemed at"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销时间"
+          }
+        }
+      }
+    },
+    "merchantApply.title.create": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchant registration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家报名"
+          }
+        }
+      }
+    },
+    "merchantApply.submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit registration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交报名"
+          }
+        }
+      }
+    },
+    "merchantApply.saveEdit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save changes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存修改"
+          }
+        }
+      }
+    },
+    "merchant.home.applicationProgress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View application progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看申请进度"
+          }
+        }
+      }
+    },
+    "cooprelation.loadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load cooperation data"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作数据加载失败"
+          }
+        }
+      }
+    },
+    "merchant.workbench.manualCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter code manually"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手输核销码"
+          }
+        }
+      }
+    },
+    "merchant.verifyToday.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天"
+          }
+        }
+      }
+    },
+    "merchant.verifyToday.count %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld orders"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 单"
+          }
+        }
+      }
+    },
+    "merchant.verifyToday.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load today's redemptions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天的核销加载失败"
+          }
+        }
+      }
+    },
+    "merchant.verifyToday.freeExplore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free explore"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自由探索"
+          }
+        }
+      }
+    },
+    "merchant.verifyToday.store": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This store"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本店站点"
+          }
+        }
+      }
+    },
+    "merchantApply.club.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Club host status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主理人身份处理"
+          }
+        }
+      }
+    },
+    "merchantApply.club.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand over your clubs before the merchant account takes effect"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家账号生效前，须完成俱乐部移交"
+          }
+        }
+      }
+    },
+    "merchantApply.club.sub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only active clubs can be handed over"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅已生效的俱乐部可移交"
+          }
+        }
+      }
+    },
+    "merchantApply.club.transfer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand over"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往移交"
+          }
+        }
+      }
+    },
+    "merchantApply.club.unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unnamed club"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名俱乐部"
+          }
+        }
+      }
+    },
+    "merchantApply.club.status.active": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active · hand over first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已生效，须先移交"
+          }
+        }
+      }
+    },
+    "merchantApply.club.status.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Under review · cannot hand over yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待审核，暂不能移交"
+          }
+        }
+      }
+    },
+    "merchantApply.club.status.rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not approved · resolve first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核未通过，需先处置"
+          }
+        }
+      }
+    },
+    "merchantApply.club.status.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status unconfirmed · cannot hand over yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态待确认，暂不能移交"
+          }
+        }
+      }
+    },
+    "merchant.gate.batch.notVisible": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement batch not visible"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算批次不可见"
+          }
+        }
+      }
+    },
+    "merchant.business.aftercare.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
+      }
+    },
+    "clubBadge.validation.nameRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a badge name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写勋章名"
+          }
+        }
+      }
+    },
+    "clubBadge.validation.nameTooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Badge names can be up to 120 characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "勋章名最多 120 个字"
+          }
+        }
+      }
+    },
+    "clubBadge.validation.descTooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descriptions can be up to 255 characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明最多 255 个字"
+          }
+        }
+      }
+    },
+    "merchant.content.noTaskGuide": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No task guide yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无任务向导"
+          }
+        }
+      }
+    },
+    "merchantPredict.pick": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is the answer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "就是这个"
+          }
+        }
+      }
+    },
+    "merchantPredict.confirm.title %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish the answer “%@”?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公布答案「%@」？"
+          }
+        }
+      }
+    },
+    "merchantPredict.confirm.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Players who chose it get rewards under your rules. A round can be published only once and cannot be changed afterwards."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选对的人会按你配的规则拿到奖励。这一轮只能公布一次，公布后不能改。"
+          }
+        }
+      }
+    },
+    "merchantPredict.confirm.publish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish and settle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公布并结算"
+          }
+        }
+      }
+    },
+    "merchantPredict.confirm.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再想想"
+          }
+        }
+      }
+    },
+    "merchant.customers.batchTagAdded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag added"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标签已添加"
+          }
+        }
+      }
+    },
+    "merchant.engagement.segmentSaveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save the segment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存分群失败"
+          }
+        }
+      }
+    },
+    "club.settings.toolsSection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project tools"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目工具"
+          }
+        }
+      }
+    },
+    "club.settings.publishTopic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish a topic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布主题"
+          }
+        }
+      }
+    },
+    "club.settings.aiDesign": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI planning"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 策划"
+          }
+        }
+      }
+    },
+    "club.settings.membersSection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Members and permissions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成员与权限"
+          }
+        }
+      }
+    },
+    "club.settings.members": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage members"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成员管理"
+          }
+        }
+      }
+    },
+    "club.settings.pendingJoin %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld join requests"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条入会申请"
+          }
+        }
+      }
+    },
+    "merchantDecor.location.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Store address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "店铺地址"
+          }
+        }
+      }
+    },
+    "merchantDecor.location.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the store location"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择门店位置"
+          }
+        }
+      }
+    },
+    "merchantDecor.location.pinned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location set"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选择门店位置"
           }
         }
       }

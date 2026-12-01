@@ -202,7 +202,8 @@ import SwiftUI
                         }
                     }
                     if showsConfirm {
-                        Button { beginPrepare() } label: { Text(verbatim: text("publisherPricing.confirmFinalPriceAndSubmitFor")).frame(maxWidth: .infinity) }
+                        // MP topic/pricing/index.wxml:109: free explore confirms the price only (确认终价).
+                        Button { beginPrepare() } label: { Text(verbatim: text(preview.productType == 2 ? "publisherPricing.confirmFinalPrice" : "publisherPricing.confirmFinalPriceAndSubmitFor")).frame(maxWidth: .infinity) }
                             .buttonStyle(.borderedProminent).controlSize(.large)
                             .disabled(busy || preview.canConfirm == false || selfPriceErrorText(preview) != nil).accessibilityIdentifier("publisher.reviewPrice")
                     } else {

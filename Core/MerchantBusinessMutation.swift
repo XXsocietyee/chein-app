@@ -188,6 +188,8 @@ public struct MerchantBusinessReceipt: Equatable {
     public let data: MerchantBusinessValue
     /// An opinion response is never relabeled as an executed refund.
     public let refundActuallyConfirmed: Bool
+    /// MP customer/index.js:725: a confirmed batch tag says 标签已添加.
+    public private(set) var tagsAdded = false
     public init(mutation: MerchantBusinessMutation, message: String?, data: MerchantBusinessValue) throws {
         self.message = message; self.data = data
         let object = data.object ?? [:]
@@ -223,6 +225,7 @@ public struct MerchantBusinessReceipt: Equatable {
         default: guard data != .null else { throw MerchantBusinessFailure.malformed }
         }
         refundActuallyConfirmed = refunded
+        if case .batchTag = mutation { tagsAdded = true }
     }
     private static func operatorReceipt(_ object: MerchantBusinessObject, id: Int, version: Int, kind: MerchantBusinessRecord.Kind) throws -> MerchantBusinessRecord {
         guard version >= 0, version <= Int.max - 2 else { throw MerchantBusinessFailure.malformed }

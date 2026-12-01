@@ -237,6 +237,8 @@ enum ClubDetailR8Route: Hashable, Identifiable {
     case publish
     /// CLB-detail-35: 出示团码 / 出示二维码 → that topic's 选择场次 step (MP showGroupCode js:3072-3088).
     case groupCode(topicID: Int)
+    /// G2 pages-ops: 俱乐部设置 · 项目工具 AI 策划 and 成员与权限 成员管理 (MP detail wxml:725-760).
+    case aiDesign, members
     var id: Self { self }
 }
 
@@ -316,7 +318,7 @@ enum ClubDetailR8Route: Hashable, Identifiable {
             case .groupCode(let topicID):
                 ClubGroupCodeSessionStep(clubID: clubID, topicID: topicID, identity: identity,
                                          access: governance.access, coordinator: governance.coordinator)
-            case .myCoop, .workspace, .undertake, .publish:
+            case .myCoop, .workspace, .undertake, .publish, .aiDesign, .members:
                 nonGovernance
             }
         } else {
@@ -342,6 +344,13 @@ enum ClubDetailR8Route: Hashable, Identifiable {
             }
         case .publish:
             if let session { SessionClubProjectLaunchView(session: session, club: club) }
+        case .aiDesign:
+            if let session { SessionClubAIDesignView(session: session, clubID: clubID) }
+        case .members:
+            if let management {
+                ClubManagementView(clubID: clubID, identity: identity, access: management.access, coordinator: management.coordinator,
+                                   viewerRevision: management.viewerRevision, onMembershipChanged: {})
+            }
         default:
             EmptyView()
         }

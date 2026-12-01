@@ -471,13 +471,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This account cannot view profit share"
+            "value": "You can't view profit share with this role"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前账号无法查看分润"
+            "value": "当前身份不能查看分润"
           }
         }
       }
@@ -503,13 +503,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Profit share data did not load"
+            "value": "Couldn't load profit share"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "分润数据没加载出来"
+            "value": "分润数据加载失败"
           }
         }
       }
@@ -647,13 +647,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add the support WeChat account; the amount is checked and handled offline."
+            "value": "Add the support WeChat account; the amount is confirmed and handled offline."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加客服微信，核对金额后线下处理。"
+            "value": "添加客服微信，确认金额后线下处理"
           }
         }
       }
@@ -887,13 +887,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settlement details did not load"
+            "value": "Couldn't load settlement details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算详情没加载出来"
+            "value": "结算详情加载失败"
           }
         }
       }

@@ -439,7 +439,9 @@ enum MerchantBatchMissingRecord {
                 Section {
                     ContentUnavailableView {
                         // MP batch-detail cy-empty kind="empty" title="结算批次不可见": the MP empty art.
-                        Label { Text("merchant.gate.batch.missingRecord") } icon: { CYEmptyIllustration(kind: .generic) }
+                        Label { Text("merchant.gate.batch.notVisible") } icon: { CYEmptyIllustration(kind: .generic) }
+                    } description: {
+                        Text("merchant.gate.batch.missingRecord")
                     } actions: {
                         Button { dismiss() } label: {
                             Text("merchant.gate.batch.backToList").frame(minHeight: CYSpacing.minTouchTarget)

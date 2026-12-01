@@ -33,6 +33,9 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
     @State private var toastMessage: String?
     /// G2-wp-money WP-03: MP apply intro 「门店已在城瘾上线？认领已有门店」 opens the claim sheet.
     @State private var showsClaim = false
+    /// G2 pages-ops (apply/index.wxml:61-77): clubs this account still owns; non-empty shows 主理人身份处理 and skips the intro.
+    @State private var ownedClubs: [MerchantOwnedClubHandoverItem] = []
+    @Environment(\.merchantOwnedClubHandover) private var ownedClubHandover
     init(session: Session, coordinator: MerchantOnboardingCoordinator, openMerchant: (() -> Void)? = nil) {
         self.session = session; _model = StateObject(wrappedValue: MerchantOnboardingModel(coordinator: coordinator))
         self.openMerchant = openMerchant
@@ -83,8 +86,9 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
             showUploadConfirmation = false; showSubmitConfirmation = false
             showLicenseRemoval = false; licenseRemoval = nil; model.cancelLicenseRemoval()
             showsDiscardModal = false; baselineDraft = nil
-            model.reset(); await model.load()
+            model.reset(); ownedClubs = []; await model.load()
             if model.isEditing { baselineDraft = model.draft }
+            await loadOwnedClubs()
         }
         .onChange(of: model.isEditing) { _, editing in
             if editing, baselineDraft == nil { baselineDraft = model.draft }
@@ -230,7 +234,7 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                         refreshButton
                     }
                 }
-            } else if snapshot == .none, !introDismissed, model.step == 1, !model.isBusy {
+            } else if snapshot == .none, !introDismissed, ownedClubs.isEmpty, model.step == 1, !model.isBusy {
                 introScreen
             } else { applicationForm }
         }
@@ -284,9 +288,40 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
         default: return "merchant.onboarding.step.review"
         }
     }
+    /// Source 主理人身份处理: 商家账号生效前，须完成俱乐部移交 · 仅已生效的俱乐部可移交; 前往移交 opens that club's governance.
+    @ViewBuilder private var ownedClubSection: some View {
+        if !ownedClubs.isEmpty {
+            Section {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    Text("merchantApply.club.title").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                    Text("merchantApply.club.sub").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                }
+                ForEach(ownedClubs) { club in
+                    HStack(alignment: .center, spacing: CYSpacing.sm) {
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                            if club.name.isEmpty { Text("merchantApply.club.unnamed").cyText(.body) } else { Text(verbatim: club.name).cyText(.body) }
+                            CYStatusChip(LocalizedStringKey(club.statusText), tone: club.canTransfer ? .warning : .neutral)
+                        }
+                        Spacer(minLength: CYSpacing.sm)
+                        if club.canTransfer, let destination = ownedClubHandover?.destination {
+                            NavigationLink { destination(club.id) } label: { Text("merchantApply.club.transfer") }
+                                .accessibilityIdentifier("merchant.onboarding.club.transfer.\(club.id)")
+                        }
+                    }
+                }
+            } header: { Text("merchantApply.club.header") }
+            .accessibilityIdentifier("merchant.onboarding.ownedClubs")
+        }
+    }
+    private func loadOwnedClubs() async {
+        guard let ownedClubHandover, session.isSignedIn else { ownedClubs = []; return }
+        // A failed read keeps the form usable; the server still refuses activation while a club is owned.
+        ownedClubs = (try? await ownedClubHandover.read()) ?? ownedClubs
+    }
     private var applicationForm: some View {
         Form {
             onboardingHero
+            ownedClubSection
             submissionSection
             switch model.step {
             case 1: basicSection
@@ -797,5 +832,22 @@ struct MerchantOnboardingProgressBar: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("merchant.onboarding.progress \(min(step, count)) \(count)"))
         .accessibilityIdentifier("merchant.onboarding.progress")
+    }
+}
+
+/// Root-injected `api/role/info` ownedClubs read and the club governance page (pages/club/governance/index?clubId=).
+struct MerchantOwnedClubHandoverAction {
+    var read: @MainActor () async throws -> [MerchantOwnedClubHandoverItem]
+    var destination: (@MainActor (Int) -> AnyView)?
+}
+
+private struct MerchantOwnedClubHandoverActionKey: EnvironmentKey {
+    static let defaultValue: MerchantOwnedClubHandoverAction? = nil
+}
+
+extension EnvironmentValues {
+    var merchantOwnedClubHandover: MerchantOwnedClubHandoverAction? {
+        get { self[MerchantOwnedClubHandoverActionKey.self] }
+        set { self[MerchantOwnedClubHandoverActionKey.self] = newValue }
     }
 }

@@ -22,13 +22,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Try another name or clear the search."
+          "value": "Try another keyword"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "换个姓名再试试，或清除搜索。"
+          "value": "换个关键词试试"
         }
       }
     }
@@ -56,13 +56,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "View all groups while keeping your search and other filters."
+          "value": "Try another filter"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "保留关键词和其他条件，查看全部分组。"
+          "value": "换个筛选试试"
         }
       }
     }
@@ -90,13 +90,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Clear the tag, source and source-date filters while keeping the selected group."
+          "value": "Try another filter"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "可清除标签、来源和来源时间筛选，保留当前分组。"
+          "value": "换个筛选试试"
         }
       }
     }
@@ -124,13 +124,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Try viewing all customer groups."
+          "value": "Try another filter"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "可以查看全部客户分组。"
+          "value": "换个筛选试试"
         }
       }
     }
@@ -277,13 +277,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Clear advanced filters"
+          "value": "Clear filters"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "清除高级筛选"
+          "value": "清除筛选"
         }
       }
     }

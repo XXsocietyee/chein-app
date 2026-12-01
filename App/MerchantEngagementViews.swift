@@ -29,6 +29,11 @@ import SwiftUI
                 if reader.isSyntheticEnabled { Text("merchant.engagement.synthetic").cyText(.caption).foregroundStyle(CYColor.textSecondary) }
                 if let name = model.access?.identity?.name { Text(name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
                 if let issue = model.issue { Text(LocalizedStringKey(issue)).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                // MP customer/index.js:784: a failed 存为分群 is titled 保存分群失败 above the reason.
+                if state.failure != nil, case .saveSegment? = state.lastConfirmedCommand {
+                    Text("merchant.engagement.segmentSaveFailed").cyText(.body).foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("merchant.engagement.segmentSaveFailed")
+                }
                 if let failure = state.failure { Text(LocalizedStringKey(failure.key)).cyText(.meta).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("merchant.engagement.error") }
                 if state.locked { Text("merchant.business.unknownResult").cyText(.meta).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("merchant.engagement.locked") }
                 if model.loading || state.busy { CYSkeleton(variant: .row) }

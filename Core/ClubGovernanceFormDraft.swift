@@ -27,7 +27,8 @@ public struct ClubGovernanceFormDraft {
         switch operation {
         case .hostApply:
             for key in ["leaderName", "phone", "identity", "coFounders", "maxEventSize", "avgEventSize", "certImages"] { text[key] = "" }
-            text["experience"] = "没有经验"
+            // MP club/apply/index.js:43 starts with experience: '' — the host must pick one (step-2 gate, 请选择你带过多少场).
+            text["experience"] = ""
             for key in ["canDesignRoute", "canDesignTask", "canNpc", "canMerchantCoop", "hasGuideCert"] { flags[key] = false }
         case .saveCustomer:
             text["remark"] = seed["remark"]?.string ?? ""

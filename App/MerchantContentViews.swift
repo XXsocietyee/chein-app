@@ -444,6 +444,8 @@ enum MerchantContentEnumCopy {
                     (chapter["nodes"].array ?? []).compactMap { node in node["id"].integer.map { ($0, chapter["name"].text ?? "") } }
                 }, uniquingKeysWith: { first, _ in first })
                 let routeName = snapshot.value["topic"]["name"].text ?? ""
+                // G2 pages-ops (merchantinfo.wxml:299): a route without chapters shows 暂无任务向导.
+                if chapters.isEmpty { ContentUnavailableView("merchant.content.noTaskGuide", systemImage: "map") }
                 ForEach(Array(nodes.enumerated()), id: \.offset) { _, node in
                     if let id = node["id"].integer, id > 0 {
                         let route = [routeName, chapterNames[id] ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")

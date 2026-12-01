@@ -66,10 +66,11 @@ struct MerchantHomeView<Reader: MerchantReading>: View {
                         Section {
                             if let openApplication {
                                 Button(action: openApplication) {
-                                    Text("merchant.onboarding.openApplication").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                                    // MP merchant/index/index.wxml:29-41: 查看申请进度.
+                                    Text("merchant.home.applicationProgress").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                 }
                                 .buttonStyle(.borderedProminent)
-                                .pageTemplateControl(label: Text("merchant.onboarding.openApplication"), traits: .isButton)
+                                .pageTemplateControl(label: Text("merchant.home.applicationProgress"), traits: .isButton)
                                 .accessibilityIdentifier("merchant.onboarding.entry")
                                 Button { Task { await reload() } } label: {
                                     Text("merchant.refreshAccess").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
@@ -492,6 +493,12 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                     NavigationLink(value: aftercareRoute) {
                         Label(LocalizedStringKey(MerchantWorkbenchBusinessShortcut.aftercare.query.titleKey), systemImage: MerchantWorkbenchBusinessShortcut.aftercare.symbol)
                     }.accessibilityIdentifier("merchant.workbench.direct.aftercare")
+                }
+                // MP merchant/index/index.js:1495 更多 › 手输核销码 (canVerify): the native verification screen holds the
+                // typed-code field, the review step and the same redeem path as a scan.
+                if showsScanAction {
+                    Button { showsScan = true } label: { Label("merchant.workbench.manualCode", systemImage: "keyboard") }
+                        .accessibilityIdentifier("merchant.workbench.manualCode")
                 }
                 if let businessReader, let businessJournal, access.allows(.verify) || access.allows(.verifyRecordRead) {
                     // Parity verify-records P1 / bundle-reservations P0: MP 更多 › 核销记录 and 套票到店 are one tap away.
