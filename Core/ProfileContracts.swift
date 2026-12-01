@@ -420,11 +420,13 @@ public struct ProfileMedal: Decodable, Equatable {
     public let condition: String
     public let kind: String
     public let badgeCode: String
+    /// Backend wave2 898094d2: topic-finish medals carry `medalId: "topic:<id>"` and no templateId / badgeCode.
+    public let medalID: String?
     public var isAchievement: Bool { kind == "achievement" }
     /// Achievement rows do not supply a condition; do not borrow city-node conditions.
     public var displayCondition: String { isAchievement ? "" : condition }
     private enum CodingKeys: String, CodingKey {
-        case templateId, medalImg, medalName, style, topicId, getTime, condition, kind, badgeCode
+        case templateId, medalImg, medalName, style, topicId, getTime, condition, kind, badgeCode, medalId
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -433,10 +435,14 @@ public struct ProfileMedal: Decodable, Equatable {
         medalName = try c.profileText(.medalName)
         style = try c.profileText(.style)
         topicID = try c.decodeIfPresent(ProfileWireInteger.self, forKey: .topicId)?.value
-        getTime = try c.decodeIfPresent(String.self, forKey: .getTime)
+        // A Java Date may arrive as epoch milliseconds; that is unknown text, not a failed medal wall.
+        getTime = (try? c.decodeIfPresent(String.self, forKey: .getTime)) ?? nil
         condition = try c.profileText(.condition)
         kind = try c.profileText(.kind)
         badgeCode = try c.profileText(.badgeCode)
+        if let text = (try? c.decodeIfPresent(String.self, forKey: .medalId)) ?? nil, !text.isEmpty { medalID = text }
+        else if let number = ((try? c.decodeIfPresent(ProfileWireInteger.self, forKey: .medalId)) ?? nil)?.value { medalID = String(number) }
+        else { medalID = nil }
     }
 }
 
