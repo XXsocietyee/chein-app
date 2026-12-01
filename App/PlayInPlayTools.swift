@@ -344,9 +344,9 @@ enum PlayToolsFacts {
         let requests = lead.skipRequests.map { request in
             PlayLeadSkipRequest(
                 memberID: request.memberID, nodeID: request.nodeID,
-                nickname: request.nickname ?? String(localized: "lead.release.member", table: "PlayCreatorTail"),
+                nickname: request.nickname ?? String(localized: LocalizedStringResource("lead.release.member", table: "PlayCreatorTail", locale: .current)),
                 nodeName: snapshot?.visibleNodes.first { $0.id == request.nodeID }?.name.flatMap { $0.isEmpty ? nil : $0 }
-                    ?? String(localized: "lead.release.station", table: "PlayCreatorTail"))
+                    ?? String(localized: LocalizedStringResource("lead.release.station", table: "PlayCreatorTail", locale: .current)))
         }
         return PlayLeadToolsState(exists: lead.exists, isLeader: lead.isLeader, isDirectorRun: false, skipRequests: requests)
     }
@@ -397,15 +397,18 @@ enum PlayToolsLeadIntent: Identifiable, Equatable {
     @State private var context: PlayInteractionContext?
     /// The intent being confirmed, kept apart from the binding the alert clears when it dismisses.
     @State private var pending: PlayToolsLeadIntent?
+    @Environment(\.locale) private var locale
 
     private static let tail = "PlayCreatorTail"
-    private func tail(_ key: String) -> String { String(localized: String.LocalizationValue(key), table: Self.tail) }
+    private func tail(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(key), table: Self.tail, locale: locale))
+    }
 
     private var title: String {
         switch intent {
         case .unlock?: return tail("lead.unlock.confirm.title")
         case .release?: return tail("lead.release.confirm.title")
-        default: return String(localized: "playx.review")
+        default: return appLocalized("playx.review", locale: locale)
         }
     }
     private var message: String {
@@ -416,7 +419,7 @@ enum PlayToolsLeadIntent: Identifiable, Equatable {
             let station = model.snapshot?.visibleNodes.first { $0.id == request.nodeID }?.name.flatMap { $0.isEmpty ? nil : $0 }
                 ?? tail("lead.release.station")
             return String(format: tail("lead.release.confirm.body"), member, station)
-        case .settle?: return String(localized: "playx.lead.settle.consequence")
+        case .settle?: return appLocalized("playx.lead.settle.consequence", locale: locale)
         case nil: return ""
         }
     }
@@ -424,7 +427,7 @@ enum PlayToolsLeadIntent: Identifiable, Equatable {
         switch intent {
         case .unlock?: return tail("lead.unlock.confirm.action")
         case .release?: return tail("lead.release.confirm.action")
-        default: return String(localized: "playx.submit")
+        default: return appLocalized("playx.submit", locale: locale)
         }
     }
 
@@ -603,9 +606,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
         NavigationStack {
             List {
                 if clues.isEmpty && evidence.isEmpty {
-                    ContentUnavailableView {
-                        Label("play.clues.empty", systemImage: "doc.text.magnifyingglass")
-                    }
+                    ContentUnavailableView("play.clues.empty", systemImage: "doc.text.magnifyingglass")
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("play.clues.empty")
                 }
@@ -690,7 +691,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
 
     var body: some View {
         ZStack {
-            Color(red: 8 / 255, green: 8 / 255, blue: 8 / 255).opacity(0.94).ignoresSafeArea()
+            Color.black.opacity(0.94).ignoresSafeArea() // MP .fd-ritual rgba(8,8,8,.94)
             VStack(spacing: CYSpacing.lg) {
                 Group {
                     if let title = ritual.title { Text(verbatim: title) } else { Text("play.ritual.title") }
@@ -863,7 +864,7 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
                 .foregroundStyle(CYColor.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             Image(systemName: Self.symbol(role["code"].text))
-                .font(.system(size: 44, weight: .semibold))
+                .font(.largeTitle.weight(.semibold))
                 .foregroundStyle(CYColor.brand)
                 .frame(width: 88, height: 88)
                 .background(Circle().fill(.fill.tertiary))

@@ -44,6 +44,8 @@ struct PlayCompanionBoardView: View {
                 if case .server(let message) = failure {
                     ContentUnavailableView {
                         Label { Text(verbatim: message) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } description: {
+                        EmptyView()
                     } actions: {
                         Button { Task { await load() } } label: { Text("action.retry") }
                             .buttonStyle(.bordered)

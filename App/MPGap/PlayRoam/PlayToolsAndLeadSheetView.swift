@@ -294,7 +294,7 @@ public struct PlayToolsAndLeadSheetView: View {
                     }
                     Toggle(isOn: Binding(get: { !reduceMotionOverride }, set: { reduceMotionOverride = !$0 })) {
                         Text("playTools.pref.motion")
-                        Text(reduceMotionOverride ? "playTools.pref.motion.reduced" : "playTools.pref.motion.normal")
+                        Text(LocalizedStringKey(reduceMotionOverride ? "playTools.pref.motion.reduced" : "playTools.pref.motion.normal"))
                     }
                     .accessibilityIdentifier("playTools.pref.reduceMotion")
                 }

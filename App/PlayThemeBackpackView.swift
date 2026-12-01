@@ -532,7 +532,7 @@ import SwiftUI
                         Text(verbatim: "\(progress) / \(required)").monospacedDigit()
                             .accessibilityLabel(Text("a11y.value.ofTotal \(progress) \(required)"))
                     } label: {
-                        Text(zero.policy == "CHALLENGE" ? "playx.backpack.zero.challengeCount" : "playx.backpack.zero.steps")
+                        Text(LocalizedStringKey(zero.policy == "CHALLENGE" ? "playx.backpack.zero.challengeCount" : "playx.backpack.zero.steps"))
                     }
                 }
             }
