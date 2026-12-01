@@ -74,7 +74,8 @@ import SwiftUI
             }
         }
         .frame(minWidth: tileSide, minHeight: tileSide)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        // Same fill as the club list thumbnail: `.background.secondary` equals the grouped row colour in Dark Mode, so the tile vanished.
+        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
         .accessibilityHidden(true)
     }
 

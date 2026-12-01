@@ -193,6 +193,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         .onChange(of: discoveryScope) { _, _ in inlineJoin = [:] }
         // Inline Join landed (joined, or applied and waiting): one success haptic, like the detail's action panel.
         .cyHaptic(.success, trigger: inlineJoinSettledCount, where: CYHapticTransition.increased)
+        // Inline Join refused, not sent or outcome unknown: one warning, so the notice under the row is not silent.
+        .cyHaptic(.warning, trigger: inlineJoinFailedCount, where: CYHapticTransition.increased)
+    }
+    private var inlineJoinFailedCount: Int {
+        inlineJoin.values.filter { if case .notice(let key) = $0 { return key != "club.action.acknowledged" }; return false }.count
     }
     private var inlineJoinSettledCount: Int {
         inlineJoin.values.filter { $0 == .joined || $0 == .pending }.count

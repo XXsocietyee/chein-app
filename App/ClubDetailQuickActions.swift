@@ -22,6 +22,9 @@ import SwiftUI
     @State private var resultTitle: LocalizedStringKey?
     @State private var resultMessage: String?
     @State private var showsResult = false
+    /// Result haptics: one success when a code is redeemed, one error when it is refused or the outcome is unknown.
+    @State private var redeemed = 0
+    @State private var refused = 0
 
     private var scanOffered: Bool { canScan && submitScan != nil }
 
@@ -37,6 +40,9 @@ import SwiftUI
                     .disabled(busy)
                     .accessibilityLabel(Text("club.quick.scan.a11y"))
                     .accessibilityIdentifier("club.quick.scan")
+                    // On the one scan row, not the Section (a List applies Section modifiers to every row).
+                    .cyHaptic(.success, trigger: redeemed)
+                    .cyHaptic(.error, trigger: refused)
                 }
                 if let onGroupCode {
                     Button(action: onGroupCode) {
@@ -106,14 +112,14 @@ import SwiftUI
             defer { busy = false }
             do {
                 if try await submitScan(raw, canGovern, canManageActivities) {
-                    resultTitle = Self.successKey(kind: matched.kind); resultMessage = nil
+                    resultTitle = Self.successKey(kind: matched.kind); resultMessage = nil; redeemed += 1
                 } else {
-                    resultTitle = "club.scan.failed"; resultMessage = nil
+                    resultTitle = "club.scan.failed"; resultMessage = nil; refused += 1
                 }
             } catch let refusal as MPGapServerRefusal {
-                resultTitle = "club.scan.failed"; resultMessage = refusal.message
+                resultTitle = "club.scan.failed"; resultMessage = refusal.message; refused += 1
             } catch {
-                resultTitle = "club.scan.unknown"; resultMessage = nil
+                resultTitle = "club.scan.unknown"; resultMessage = nil; refused += 1
             }
             showsResult = true
         }

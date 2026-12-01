@@ -45,7 +45,9 @@ import SwiftUI
                                     HStack {
                                         card(row)
                                         Spacer()
-                                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                                        Image(systemName: "chevron.right")
+                                            .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                                            .accessibilityHidden(true)
                                     }.contentShape(Rectangle())
                                 }
                                 .buttonStyle(.borderless)

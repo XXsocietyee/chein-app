@@ -64,7 +64,7 @@ import SwiftUI
                 Button { if let previous = month.shifted(by: -1) { month = previous } }
                     label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                     .accessibilityLabel("club.calendar.previous").disabled(month.shifted(by: -1) == nil)
-                Spacer(); Text(verbatim: month.key); Spacer()
+                Spacer(); Text(verbatim: month.key).font(.headline).monospacedDigit(); Spacer()
                 Button { if let next = month.shifted(by: 1) { month = next } }
                     label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                     .accessibilityLabel("club.calendar.next").disabled(month.shifted(by: 1) == nil)
@@ -96,6 +96,7 @@ import SwiftUI
             Button("club.gov.refresh") { Task { await reload() } }.disabled(!loadKey.active || model.loading)
         }
         .navigationTitle(Text("sessions.title", tableName: "ClubCalendarSessions")).navigationBarTitleDisplayMode(.inline)
+        .refreshable { await reload() }
         .task(id: loadKey) {
             model.invalidate(); model.bind(key)
             if loadKey.active { model.resume(); await model.load(key, access: access) }

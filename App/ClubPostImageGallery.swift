@@ -140,6 +140,7 @@ import UIKit
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index: Int
     @State private var retries: [Int: Int] = [:]
     init(selection: ClubPostImageSelection, initialImage: Image, post: ClubCommunityPost, model: ClubCommunityViewModel) {
@@ -208,11 +209,11 @@ import UIKit
         Text("\(index + 1) / \(selection.sources.count)").accessibilityLabel(Text("carousel.position \(Int(index + 1)) \(Int(selection.sources.count))")).monospacedDigit().accessibilityIdentifier("club.postImages.position")
     }
     private var previous: some View {
-        Button { index = selection.previous(index) } label: { stepLabel("media.destination.previous") }
+        Button { withAnimation(reduceMotion ? nil : CYMotion.standard) { index = selection.previous(index) } } label: { stepLabel("media.destination.previous") }
             .disabled(index == 0).accessibilityIdentifier("club.postImages.previous")
     }
     private var next: some View {
-        Button { index = selection.next(index) } label: { stepLabel("media.destination.next") }
+        Button { withAnimation(reduceMotion ? nil : CYMotion.standard) { index = selection.next(index) } } label: { stepLabel("media.destination.next") }
             .disabled(index == selection.sources.count - 1).accessibilityIdentifier("club.postImages.next")
     }
     /// The 44 pt frame sits inside the label so the whole area is the hit target; full width when stacked at AX sizes.
@@ -235,6 +236,7 @@ import UIKit
     @State private var zoom = ClubPostImageZoom()
     @State private var pinchStart: Double?
     @State private var dragStart: CGSize?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         GeometryReader { geometry in
             let width = Double(geometry.size.width), height = Double(geometry.size.height)
@@ -251,7 +253,10 @@ import UIKit
                     zoom.pan(x: Double(dragStart?.width ?? 0) + Double(value.translation.width),
                              y: Double(dragStart?.height ?? 0) + Double(value.translation.height), width: width, height: height)
                 }.onEnded { _ in dragStart = nil }, including: zoom.scale > 1 ? .all : .none)
-                .onTapGesture(count: 2) { zoom.setScale(zoom.scale > 1 ? 1 : 2.5, width: width, height: height) }
+                .onTapGesture(count: 2) {
+                    // Photos-style double tap: the zoom eases instead of jumping (instant under Reduce Motion).
+                    withAnimation(reduceMotion ? nil : CYMotion.standard) { zoom.setScale(zoom.scale > 1 ? 1 : 2.5, width: width, height: height) }
+                }
                 .accessibilityLabel("media.destination.image")
                 .accessibilityHint("media.destination.zoomHint")
                 .accessibilityAction(named: Text("club.postImages.zoomIn")) { zoom.setScale(zoom.scale * 1.5, width: width, height: height) }
@@ -259,7 +264,7 @@ import UIKit
                 .accessibilityAction(named: Text("club.postImages.reset")) { zoom.reset() }
                 .overlay(alignment: .topTrailing) {
                     if zoom.scale > 1 {
-                        Button("club.postImages.reset") { zoom.reset() }
+                        Button("club.postImages.reset") { withAnimation(reduceMotion ? nil : CYMotion.standard) { zoom.reset() } }
                             .buttonStyle(.bordered).buttonBorderShape(.capsule).padding(8)
                             .accessibilityIdentifier("club.postImages.reset")
                     }
