@@ -61,7 +61,8 @@ public enum ChinaReviewedRouteCapability {
     public static func admitsChinaProductionCall(_ path: String) -> Bool {
         let key = normalized(path)
         // G7-routes: a `.missing` route has no backend controller, so no owner grant may open it.
-        if isBackendMissing(key) { return false }
+        // The DEBUG/TEST E2E admission below stays possible (constant false in Release).
+        if isBackendMissing(key), !TestHostOnlyRouteAdmission.admits(key) { return false }
         // Prefix literals are not routes. Concrete children stay on their own keys.
         if key == "/api/workshop/purchased" || key == "/api/reward-pledge/versions"
             || key == "/api/friend/channel-invite" || key == "/api/friend/team-invite" { return false }
@@ -119,7 +120,7 @@ public enum ChinaReviewedRouteCapability {
         return g6OwnerGrant.contains(key)
     }
 
-    /// G7-routes (lead 2026-12-01). True when `path` matches a `.missing` row: no controller serves it on
+    /// G7-routes (lead 2026-12-01). True when `path` matches a `.missing` row or `backendAbsentGrantPaths`: no controller serves it on
     /// chengyin master (production jar 0b535f5d) or on feature/wave2-integrated-1130, so the call would 404.
     /// A `{}` row matches any one segment. A row ending in `/` covers every child under it.
     /// `admitsChinaProductionCall` refuses these before any owner grant, so every gate built on it
@@ -139,13 +140,52 @@ public enum ChinaReviewedRouteCapability {
         }
     }
 
-    private static let missingRoutePatterns: [(segments: [String], prefix: Bool)] = marks
-        .filter { $0.value == .missing }
-        .map { entry -> (segments: [String], prefix: Bool) in
-            let prefix = entry.key.count > 1 && entry.key.hasSuffix("/")
-            let trimmed = prefix ? String(entry.key.dropLast()) : entry.key
+    private static let missingRoutePatterns: [(segments: [String], prefix: Bool)] =
+        (marks.filter { $0.value == .missing }.map(\.key) + backendAbsentGrantPaths.sorted())
+        .map { key -> (segments: [String], prefix: Bool) in
+            let prefix = key.count > 1 && key.hasSuffix("/")
+            let trimmed = prefix ? String(key.dropLast()) : key
             return (segments: trimmed.split(separator: "/", omittingEmptySubsequences: false).map(String.init), prefix: prefix)
         }
+
+    /// G7-routes. Admitted grant paths with no `marks` row that no controller serves either (chengyin master and
+    /// feature/wave2-integrated-1130). A row ending in `/` covers every child: the backend has no controller for that
+    /// family at all. Kept outside `marks` so `callSiteCount` does not move. Matched like a `.missing` row.
+    public static let backendAbsentGrantPaths: Set<String> = [
+        // Families with no controller at all.
+        "/api/approved-topic-release/", "/api/asset/", "/api/channel-platform/", "/api/channels/",
+        "/api/city-game/", "/api/city-value/", "/api/external-game/", "/api/friend/",
+        "/api/guilds/", "/api/invite/", "/api/join-request/", "/api/location-share/",
+        "/api/mod-commerce/", "/api/mod-installation/", "/api/mod-owned-report/", "/api/mod-settlement/",
+        "/api/mod-upgrade/", "/api/native/", "/api/npc/", "/api/onboarding/",
+        "/api/pay/", "/api/privacy/", "/api/progress/", "/api/reward-pledge/",
+        "/api/rewards/", "/api/space/", "/api/support/", "/api/ugc/",
+        "/api/us/", "/api/welcome-screen/",
+        // Single routes inside served families, or the bare family root.
+        "/api/channel/{}/board/{}/detail", "/api/channel/{}/board/{}/me/best", "/api/channel/{}/board/{}/me/recent",
+        "/api/channel/{}/board/{}/top", "/api/channel/{}/board/{}/version", "/api/channels",
+        "/api/club/post/operation", "/api/club/post/operation/comment", "/api/club/roles",
+        "/api/coop/candidates/reject", "/api/creator/analytics/post-game-outcome", "/api/creator/feedback",
+        "/api/creator/maintenance/requests/{}", "/api/creator/maintenance/tickets", "/api/creator/maintenance/tickets/{}",
+        "/api/creator/maintenance/tickets/{}/close", "/api/free-explore/bundle/shelf", "/api/im/appeals/{}",
+        "/api/im/chain", "/api/im/channel", "/api/im/file/delete",
+        "/api/im/file/message", "/api/im/moderation", "/api/im/notification-requests",
+        "/api/im/notification-requests/{}", "/api/im/roles/{}", "/api/im/video/delete",
+        "/api/im/video/message", "/api/im/voice/delete", "/api/im/voice/message",
+        "/api/im/webhook/endpoints", "/api/im/webhook/endpoints/{}", "/api/im/webhook/endpoints/{}/logs",
+        "/api/im/webhook/endpoints/{}/rotate-token", "/api/im/webhook/subscriptions", "/api/im/webhook/subscriptions/{}",
+        "/api/im/webhook/subscriptions/{}/deliveries", "/api/im/webhook/subscriptions/{}/deliveries/{}/retry", "/api/im/webhook/subscriptions/{}/rotate-secret",
+        "/api/im/webhook/subscriptions/{}/test", "/api/member/attributes", "/api/member/attributes/ledger",
+        "/api/member/titles/equip", "/api/merchant", "/api/merchant/crm/marketing-consents/result",
+        "/api/mod-installation", "/api/mod-owned-report", "/api/mod-upgrade",
+        "/api/official/v2/events/{}", "/api/play/environment", "/api/roam/territory/checkin",
+        "/api/roam/territory/claim", "/api/roam/territory/leaderboard", "/api/roam/territory/my",
+        "/api/roam/territory/nearby", "/api/team/pool", "/api/team/pool/hint",
+        "/api/team/pool/requests/{}", "/api/team/pool/skip", "/api/team/pool/timer/start",
+        "/api/user/deregister/result", "/api/workshop/purchased/professional-operations", "/api/workshop/purchased/professional-targets"
+    ]
+
+
 
     /// fix-r10 member MKT-3-1b. MP `subpackageMember/market/gift/index.js:101-123` claims a gift with
     /// `POST /api/marketing/product/gifts/claim {token, requestId}`. The claimer sends only the gift token:
