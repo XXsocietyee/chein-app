@@ -252,6 +252,8 @@ struct FreeExplorationStoreName: View {
     @State private var showPlayTools = false
     /// mp-journey r3: MP 终章结局信 (`.ending`) opens as its own page once the ending is read.
     @State private var endingShown = false
+    /// MP index.js:9413: the letter opens by itself once a read ending has visible words; once per ending on this page.
+    @State private var endingAutoShown: PlayEndingDocument?
     /// MP index.js:7574-7580 (mode 2 碎片翻卡): the finished place's story fragment, flipped open once after completion.
     @State private var fragment: FreeExplorationFragment?
     @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
@@ -330,6 +332,11 @@ struct FreeExplorationStoreName: View {
         .background(CYColor.bgPage.ignoresSafeArea())
         .sheet(isPresented: $endingShown) {
             if let ending = model.ending { FreeExplorationEndingLetter(ending: ending) }
+        }
+        .onChange(of: model.ending) { _, ending in
+            guard let ending, ending != endingAutoShown, FreeExplorationEndingLetter.hasVisibleContent(ending) else { return }
+            endingAutoShown = ending
+            endingShown = true
         }
         .refreshable { if model.available && model.phase != .submitting { await model.load() } }
         .toolbar {

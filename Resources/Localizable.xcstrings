@@ -393270,6 +393270,23 @@
           }
         }
       }
+    },
+    "playFree.ending.saveCard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save footprint card"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存足迹卡"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

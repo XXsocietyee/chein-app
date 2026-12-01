@@ -21,6 +21,8 @@ S = {
     'playx.finish.branchPath': ('The way you went', '你走过的路'),
     'playx.finish.photos': ('My trip photos', '我的旅途照片'),
     'playx.finish.replayJournal': ('Look back at the journey notes', '回看旅程手记'),
+    # pages/play/index.wxml:1668 final letter button
+    'playFree.ending.saveCard': ('Save footprint card', '保存足迹卡'),
     # pages/play/index.js:10465-10469 medal page stats and new-record card
     'medalScreen.stat.walkKm': ('Walk · km', '步行 · 公里'),
     'medalScreen.stat.visited': ('Visited · places', '去过 · 家'),
