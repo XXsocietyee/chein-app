@@ -199361,6 +199361,23 @@
         }
       }
     },
+    "privacy.location.holds.orient": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device is using location for city orienteering or free explore"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机正在为城市定向或自由探索使用定位"
+          }
+        }
+      }
+    },
     "privacy.location.holds.play": {
       "extractionState": "manual",
       "localizations": {
