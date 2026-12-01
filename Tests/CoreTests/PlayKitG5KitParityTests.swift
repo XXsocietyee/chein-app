@@ -114,4 +114,29 @@ final class PlayKitG5KitParityTests: XCTestCase {
         XCTAssertEqual(PlayKitChallengeAttempt.fresh(current: .integer(7), atRunStart: 6), 7)
         XCTAssertNil(PlayKitChallengeAttempt.fresh(current: .integer(7), atRunStart: 7))
     }
+
+    // play-help-panel.js _startHintCharge: target ?? targetTaps; > 0 ? min(12, floor) : 6; every free row charges.
+    func testHintChallengeProjectionAndDefaults() throws {
+        let view = try wire(#"{"enabled":true,"hintChallenge":{"enabled":true,"kind":"SHAKE","target":20,"prompt":"摇三下"},"layers":[{"level":1,"type":"TEXT","usable":true,"free":true},{"level":2,"type":"TEXT","usable":true,"costPoints":5,"hintChallenge":{"target":3}}]}"#)
+        let rows = PlayHelpProjection.project(view).rows
+        XCTAssertEqual(rows[0].charge, PlayHintChallenge(targetTaps: 12, prompt: "摇三下"))
+        XCTAssertTrue(rows[0].needsCharge)
+        XCTAssertFalse(rows[1].needsCharge)          // a cost row keeps the confirm
+        XCTAssertEqual(rows[1].charge.targetTaps, 3)
+        XCTAssertNil(PlayHintChallenge(try wire(#"{"enabled":false,"target":4}"#)))
+        XCTAssertEqual(PlayHintChallenge(try wire(#"{"target":0}"#))?.targetTaps, 6)
+        let plain = PlayHelpProjection.project(try wire(#"{"enabled":true,"layers":[{"level":1,"type":"TEXT","usable":true,"free":true}]}"#)).rows[0]
+        XCTAssertEqual(plain.charge, .standard)
+    }
+
+    // tapHintChargeOrb + accelerometer: |a| ≥ 1.85 g and ≥ 260 ms apart count as a tap.
+    func testHintChargeCountsTapsAndShakes() {
+        var charge = PlayHintCharge(target: 3)
+        XCTAssertFalse(charge.tap()); XCTAssertEqual(charge.progress, 33)
+        XCTAssertFalse(charge.ingest(x: 0, y: 0, z: 1, time: 0))        // resting: 1 g
+        XCTAssertFalse(charge.ingest(x: 2, y: 0, z: 0, time: 1.0)); XCTAssertEqual(charge.taps, 2)
+        XCTAssertFalse(charge.ingest(x: 2, y: 0, z: 0, time: 1.1)); XCTAssertEqual(charge.taps, 2)  // too soon
+        XCTAssertTrue(charge.ingest(x: 0, y: 2, z: 0, time: 1.3)); XCTAssertTrue(charge.complete)
+        XCTAssertFalse(charge.tap()); XCTAssertEqual(charge.progress, 100)
+    }
 }

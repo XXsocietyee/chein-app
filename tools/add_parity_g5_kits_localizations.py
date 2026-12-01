@@ -37,6 +37,11 @@ S = {
     'playkit.photo.uploadRetry': ('Retry', '重试'),
     # play-verdict/index.wxml:30 pv__cue (670ab662)
     'playVerdict.cue': ('Tap anywhere to continue', '轻点任意处继续'),
+    # play-help.wxml:27-35 hint charge ritual (wave2 hintChallenge)
+    'playHelp.charge.title %@': ('Charge to unlock · %@', '充能解锁提示 · %@'),
+    'playHelp.charge.orb %lld': ('Tap the signal orb to charge, now at %lld%%', '轻点信号球充能，当前进度 %lld%%'),
+    'playHelp.charge.prompt %lld': ('Shake the phone or tap the orb to charge: %lld', '摇一摇手机或轻点光球 %lld 次充能'),
+    'playHelp.charge.cancel': ('Cancel charging', '取消充能'),
 }
 
 

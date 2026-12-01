@@ -14,6 +14,8 @@ import SwiftUI
     let close: () -> Void
     @State private var confirmLevel: Int?
     @State private var confirmSkip = false
+    /// G5 wave2: the free row being charged (orb / shake) before its first unlock.
+    @State private var chargingLevel: Int?
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.locale) private var locale
@@ -48,6 +50,15 @@ import SwiftUI
                 }
             }
             .listStyle(.insetGrouped)
+            .overlay {
+                if let level = chargingLevel, let row = model.row(level) {
+                    NativeGameHintChargeView(
+                        label: appLocalized(String.LocalizationValue(stringLiteral: row.typeLabelKey), locale: locale),
+                        challenge: row.charge,
+                        complete: { chargingLevel = nil; use(level) },
+                        cancel: { chargingLevel = nil })
+                }
+            }
             .navigationTitle(Text("hint.sheet.title", tableName: "DesignR1"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -228,7 +239,9 @@ import SwiftUI
 
     private func tap(_ row: PlayHelpRow) {
         guard row.tappable, !model.busy else { return }
-        if row.needsConfirmation { confirmLevel = row.level } else { Task { await model.use(row.level) } }
+        // G5 wave2: every free first unlock charges (no confirm); a cost row keeps 查看将消耗 N 积分.
+        if row.needsCharge { chargingLevel = row.level }
+        else if row.needsConfirmation { confirmLevel = row.level } else { Task { await model.use(row.level) } }
     }
 
     private func use(_ level: Int) {

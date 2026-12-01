@@ -110,6 +110,8 @@ public struct PlayHelpRow: Equatable, Identifiable {
     public internal(set) var chargedPoints: Int?
     public internal(set) var balanceAfter: Int?
     public internal(set) var problem: Problem?
+    /// G5 (wave2 `play-help-panel.js` project): `layer.hintChallenge || rootChallenge`. Nil = MP default (6 taps).
+    public internal(set) var hintChallenge: PlayHintChallenge? = nil
     public var id: Int { level }
     public var pending: Bool {
         switch problem {
@@ -120,6 +122,10 @@ public struct PlayHelpRow: Equatable, Identifiable {
     public var tappable: Bool { pending || state == .review || state == .free || state == .cost }
     /// First unlocks confirm; a re-view or a resend of the same request does not.
     public var needsConfirmation: Bool { !pending && (state == .free || state == .cost) }
+    /// G5 wave2 (`play-help.wxml` data-charge='1' on every free row): a free first unlock is charged, not confirmed.
+    public var needsCharge: Bool { !pending && state == .free }
+    /// The ritual for this row: its own (or the panel's) challenge, else the MP default of 6 taps.
+    public var charge: PlayHintChallenge { hintChallenge ?? .standard }
     public var typeLabelKey: String { "playHelp.type." + (PlayHelpProjection.renderable.contains(type) ? type.lowercased() : "other") }
 }
 
@@ -145,6 +151,7 @@ public struct PlayHelpProjection: Equatable {
         var rows: [PlayHelpRow] = []
         var skip: Int?
         var previousUnlocked = true
+        let rootChallenge = PlayHintChallenge(view["hintChallenge"])
         for layer in layers {
             guard let level = layer["level"].integer, level > 0 else { continue }
             let type = layer["type"].text ?? ""
@@ -167,7 +174,8 @@ public struct PlayHelpProjection: Equatable {
             else if usable, cost == 0 { state = .free }
             else { state = .unavailable }
             rows.append(PlayHelpRow(level: level, type: type, state: state, cost: state == .cost ? (cost ?? 0) : 0,
-                                    content: nil, contentType: nil, chargedPoints: nil, balanceAfter: nil, problem: nil))
+                                    content: nil, contentType: nil, chargedPoints: nil, balanceAfter: nil, problem: nil,
+                                    hintChallenge: PlayHintChallenge(layer["hintChallenge"]) ?? rootChallenge))
             previousUnlocked = unlocked
         }
         let free = view["remainingFreeUses"].integer.flatMap { $0 >= 0 ? $0 : nil }
@@ -448,5 +456,51 @@ public enum PlayHelpReceiptLine: Equatable, Identifiable {
             merged.chargedPoints = previous.chargedPoints; merged.balanceAfter = previous.balanceAfter
             return merged
         }
+    }
+}
+
+/// G5 wave2 hint charge ritual (`AdvancedGamePublicProjection.projectHintChallenge`, MP `play-help-panel.js`
+/// `_startHintCharge`): `targetTaps = target ?? targetTaps`, `> 0 ? min(12, floor) : 6`; `prompt` as sent.
+public struct PlayHintChallenge: Equatable {
+    public static let maxTaps = 12
+    public static let defaultTaps = 6
+    public static let standard = PlayHintChallenge(targetTaps: defaultTaps, prompt: nil)
+    public let targetTaps: Int
+    public let prompt: String?
+    public init(targetTaps: Int, prompt: String?) { self.targetTaps = targetTaps; self.prompt = prompt }
+    /// Nil for a missing / non-object value or `enabled:false` (the server projects those as null).
+    public init?(_ raw: PlayWireValue) {
+        guard raw.object != nil, raw["enabled"].bool != false else { return nil }
+        let requested = raw["target"].parityNumber ?? raw["count"].parityNumber ?? raw["targetTaps"].parityNumber
+        if let requested, requested > 0 { targetTaps = min(Self.maxTaps, max(1, Int(requested.rounded(.down)))) }
+        else { targetTaps = Self.defaultTaps }
+        let line = raw["prompt"].parityText
+        prompt = line.isEmpty ? nil : line
+    }
+}
+
+/// MP `tapHintChargeOrb` / accelerometer: each orb tap or shake (|a| ≥ 1.85 g, ≥ 260 ms apart) adds one;
+/// `progress = min(100, round(taps / target * 100))`; at 100 the hint `use` runs with no confirm.
+public struct PlayHintCharge: Equatable {
+    public static let shakeThreshold = 1.85
+    public static let shakeGap: Double = 0.26
+    public let target: Int
+    public private(set) var taps = 0
+    private var lastShake: Double?
+    public init(target: Int) { self.target = max(1, target) }
+    public var progress: Int { min(100, Int((Double(taps) * 100 / Double(target)).rounded())) }
+    public var complete: Bool { progress >= 100 }
+    /// One orb tap. Returns true when this tap completed the charge.
+    @discardableResult public mutating func tap() -> Bool {
+        guard !complete else { return false }
+        taps += 1
+        return complete
+    }
+    /// One accelerometer sample in g at `time` seconds. Returns true when it counted as a tap and completed the charge.
+    @discardableResult public mutating func ingest(x: Double, y: Double, z: Double, time: Double) -> Bool {
+        guard !complete, (x * x + y * y + z * z).squareRoot() >= Self.shakeThreshold else { return false }
+        if let lastShake, time - lastShake < Self.shakeGap { return false }
+        lastShake = time
+        return tap()
     }
 }

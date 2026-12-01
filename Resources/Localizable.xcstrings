@@ -388365,6 +388365,74 @@
           }
         }
       }
+    },
+    "playHelp.charge.title %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Charge to unlock · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "充能解锁提示 · %@"
+          }
+        }
+      }
+    },
+    "playHelp.charge.orb %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the signal orb to charge, now at %lld%%"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点信号球充能，当前进度 %lld%%"
+          }
+        }
+      }
+    },
+    "playHelp.charge.prompt %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shake the phone or tap the orb to charge: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摇一摇手机或轻点光球 %lld 次充能"
+          }
+        }
+      }
+    },
+    "playHelp.charge.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel charging"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消充能"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
