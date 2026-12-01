@@ -57,6 +57,31 @@ Not touched, another lane's files in the same folder: `MPGap/PlayRoam/PlayCompan
 | Hide a received stamp (`roam.stamp.hide`) | `confirmationDialog` | `CYSheet`, same added cancel |
 | Free-explore visit purpose (`playFree.visit.purposeTitle`) | `alert` | `CYSheet` |
 | City Monopoly action review (`cityGame.review`, `cityGame.confirm`, `cityGame.cancel`) | inline card in the panel | `CYSheet`; closing the sheet calls `cancelReview()` |
+| Seal a time capsule (`roam.capsule.confirmSeal`) | `confirmationDialog` | `CYSheet`; closing it calls `cancelReview()` |
+| Delete a capsule (`roam.capsule.confirmDelete`) | `confirmationDialog` | `CYSheet`, destructive + 暂不 |
+| Cancel an exploration goal (`roam.goals.confirmCancel`) | `confirmationDialog` | `CYSheet`, destructive + keep |
+| Capsule not yet open (`roam.capsule.lockedTip`) | `alert` | `CYSheet` with one button |
+
+`RoamPassportPrivateToolsFlowTests` now taps the capsule and goal confirms by identifier instead of `app.sheets.buttons[...]`,
+and `tools/check_roam_private_tools.py` checks the sheet form of those confirms.
+
+## 2b. Map pins and the pop-out place card (DESIGN-SYSTEM.md §6.10, `refs-1201/places.jpg`)
+
+New in `App/DesignSystem/CYMapChrome.swift`: `CYPhotoPin` (40 pt round photo or symbol disc, white ring, label bubble),
+`CYPinPlaceCard` (photo, name, one meta line) and `CYPhotoPinCallout` (the pin, with the card springing out of it
+while the map selects it; a fade under Reduce Motion).
+
+| Map | File | Before | After |
+|---|---|---|---|
+| Roam home | `NativeR2/MapHome/RoamMapHomeView.swift` | system balloon `Marker`s tinted per kind | photo pins (`pin.imageURL` when the server sent one, else the kind symbol) with the title as label; the selected pin pops a card with the kind line. Numbered official-route stops keep the monogram marker |
+| Roam live | `RoamLiveSessionView.swift` | a photo disc only for shops with a cover, system markers for the rest | every place and shop is a photo pin; the picked pin pops a card (address, or 商家) |
+| Free explore map-first home | `NativeR2/FreeExplore/NativeFreeExploreMapView.swift` | coloured SF Symbol per stop state | round pin with the store name and a state symbol; done stops recede; the picked pin pops a card with the state |
+
+Selection still drives what it drove before (the bottom panel / 附近 list); the card is display only.
+The City Monopoly map keeps its own tile pins.
+
+Invite card (`refs-1201/invite.jpg`): no screen in this lane gathers a team before a route. The gathering curtain is on
+the play page (lane G11-play); roam's nearby-teams list has no member positions or ETA to draw. Nothing added here.
 
 ## 3. Screenshot fixtures and shot ids
 
@@ -91,20 +116,22 @@ The mode-2 synthetic run has English placeholder names ("Synthetic shop"); the c
 
 | Item | Why |
 |---|---|
-| Compile | Every edit was reviewed by hand only. The riskiest ones are the eight `CYSheet` confirms and the `CityGamePanel` review sheet |
+| Compile | Every edit was reviewed by hand only. The riskiest ones are the `CYSheet` confirms, the `CityGamePanel` review sheet and the new photo-pin components |
 | UI tests that expect the old presentations | `CityGameFlowTests` and `WorkflowJourneyGoldenPathUITests` look up `cityGame.review` / `cityGame.confirm` by identifier, which are kept on the sheet, but were not run. Any test that reached the seven converted dialogs through `app.sheets` / `app.alerts` would need the identifier instead; a search of the roam UI tests found none |
-| Capsule seal, capsule delete and goal cancel confirms (`RoamPassportPrivateToolsViews.swift`) | Left as system dialogs: `RoamPassportPrivateToolsFlowTests` taps them through `app.sheets.buttons[...]`, and their bindings cancel the model on dismiss, so the move needs a simulator run |
-| Text-entry alerts (square share text, POI answer) and the POI quiz choice dialog | They need a form sheet with a field, not a two-button confirm. Not converted |
-| Map-app chooser dialogs (`RoamMapHomePlaceCard`, `RoamLiveAddressSearch`) | Option lists; they belong on `CYOptionSheet`. Not converted |
+| Section 6 of DESIGN-SYSTEM.md (one 52 pt button size, blue text links, floating sheets without ✕, chips with icons, progressive blur on photo cards, native glass) | `origin/parity/g11-ds` had no `feat(ds): G11 设计系统 v2` commit when this was pushed (last checked 2026-12-01, about 16:00 UTC, head `74c868fba`). The lane still uses the v1 sizes (M in sheets and cards, S in rows) and the v1 sheet chrome. Only §6.10 (photo pins, pop-out card) is applied |
+| The pop-out card over other pins | MapKit decides annotation draw order; the card may sit under a neighbouring pin. Needs a simulator look |
+| Text-entry alerts (square share text, POI answer) | They need a form sheet with a field. Not converted |
+| POI quiz choice and the two map-app chooser dialogs (`RoamPOIActions`, `RoamMapHomePlaceCard`, `RoamLiveAddressSearch`) | Option lists for `CYOptionSheet`. Their cancel path resets model state (`disarmReverify`, `navigateTarget`), which a swipe-dismissed sheet would skip; left for the v2 option sheet and a simulator run |
 | `ContentUnavailableView` states (64 in scope) | Kept: `check_design_consistency.py` treats it as the one state pattern, with `CYStateActions`. Not replaced by `CYEmptyState` / `CYErrorState` |
 | Raw `.font(.headline)`-style text styles (about 220 in scope) | Covered by the typography ratchet, which passes; not swept to `.cyText` here |
 | `GroupBox` cards in `CityGamePanel` | Still system `GroupBox`; nested fills could not be checked without a render |
 | City Monopoly `CityTokens` night palette (board, deed, dice screens) | Unchanged. Whether the board keeps its own palette or moves to plain player black is an owner call |
-| 17 plain `.sheet(` call sites in scope | Not moved to `.cySheet` / `CYSheet` chrome; the window is forced dark by the role root, so they are dark, but they keep the system grab bar and their own headers |
+| 17 plain `.sheet(` call sites in scope | Left. The persistent map panels (roam live session panel, free-explore panel) use `.sheet` on purpose so the map behind them does not recede; the others keep the system grab bar and their own headers |
+| `RoamPassportPrivateToolsFlowTests` "Create goal" step | The test still expects a confirmation sheet for creating a goal, which the app removed earlier (TGOALS-r11-1). Not from this lane; left as found |
 | MP comparison | Content was not re-compared with the `chengyin` mini-program in this pass; nothing in content or copy was changed |
 
 STATUS: PARTIAL, NOT COMPILED - all G11 lint hits in the roam, fog, free-explore and City Monopoly files are at zero
-(142 → 0), eight confirms are sheets with pinned buttons, map and media controls use the round glass / close
+(142 → 0), twelve confirms and notices are sheets with pinned buttons, the roam and free-explore maps have round photo pins with a pop-out place card, map and media controls use the round glass / close
 components, the free-explore share card is player black, and shots 24–31 are in the parity-shots harness. Python
-gates pass and the ledger is refreshed. Open: Swift compile, UI tests and screenshots (no macOS here), the remaining
-system dialogs and plain sheets listed above, and the state / typography sweeps.
+gates pass and the ledger is refreshed. Open: Swift compile, UI tests and screenshots (no macOS here); section 6 (waiting for the
+design-system v2 commit on `parity/g11-ds`); the option-list and text-entry dialogs; the state / typography sweeps.

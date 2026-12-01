@@ -534,3 +534,153 @@ struct CYMapScaffold<Map: View, Controls: View, Floating: View, Panel: View>: Vi
             }
     }
 }
+
+// MARK: - Photo pin and pop-out place card (DESIGN-SYSTEM.md §6.10, refs-1201/places.jpg)
+
+/// Round photo pin with a label bubble, for the roam and free-explore maps.
+/// The disc shows the place photo when there is one and the symbol otherwise. The pin's frame is the disc, so a
+/// `.center` annotation anchor stays on the coordinate; the label floats above it.
+struct CYPhotoPin: View {
+    let title: String
+    var url: URL? = nil
+    var systemImage: String = "mappin"
+    var selected = false
+    /// Visited / closed places recede.
+    var dimmed = false
+    var showsLabel = true
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let side: CGFloat = 40
+
+    var body: some View {
+        disc
+            .overlay(alignment: .top) { labelBubble }
+            .scaleEffect(selected ? 1.12 : 1)
+            .opacity(dimmed ? 0.6 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.85), value: selected)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: title))
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var disc: some View {
+        ZStack {
+            CYDS.Tone.raised
+            Image(systemName: systemImage)
+                .cyText(.label, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text)
+            if let url {
+                CYAsyncImage(url: url, maxPixel: 160) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            }
+        }
+        .frame(width: Self.side, height: Self.side)
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(CYDS.Tone.accent, lineWidth: 2))
+        .contentShape(Circle())
+    }
+
+    @ViewBuilder private var labelBubble: some View {
+        if showsLabel && !selected && !title.isEmpty {
+            Text(verbatim: title)
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.onAccent)
+                .lineLimit(1)
+                .padding(.horizontal, CYDS.Space.x2)
+                .padding(.vertical, 2)
+                .background(CYDS.Tone.accent, in: Capsule())
+                .frame(maxWidth: 120)
+                .fixedSize()
+                .offset(y: -18)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The place card that pops out of a selected `CYPhotoPin`: photo, name and one meta line.
+struct CYPinPlaceCard<Meta: View>: View {
+    let title: String
+    var url: URL? = nil
+    @ViewBuilder var meta: () -> Meta
+
+    static var width: CGFloat { 220 }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return VStack(alignment: .leading, spacing: 0) {
+            photo
+            texts
+        }
+        .frame(width: Self.width, alignment: .leading)
+        .background(CYDS.Tone.card)
+        .clipShape(shape)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var photo: some View {
+        if let url {
+            CYAsyncImage(url: url, maxPixel: 480) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                CYDS.Tone.raised
+            }
+            .frame(width: Self.width, height: 104)
+            .clipped()
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var texts: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(verbatim: title)
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(2)
+            meta()
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+                .lineLimit(2)
+        }
+        .padding(CYDS.Space.x3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A `CYPhotoPin` whose place card pops out of it while it is selected (spring from the pin; a fade under
+/// Reduce Motion). Use as the content of a map `Annotation`; the map's own selection drives `selected`.
+struct CYPhotoPinCallout<Meta: View>: View {
+    let title: String
+    var url: URL? = nil
+    var systemImage: String = "mappin"
+    var selected = false
+    var dimmed = false
+    @ViewBuilder var meta: () -> Meta
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        CYPhotoPin(title: title, url: url, systemImage: systemImage, selected: selected, dimmed: dimmed)
+            .overlay(alignment: .bottom) { card }
+            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82), value: selected)
+            .zIndex(selected ? 1 : 0)
+    }
+
+    @ViewBuilder private var card: some View {
+        if selected {
+            CYPinPlaceCard(title: title, url: url, meta: meta)
+                .fixedSize()
+                .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
+                .transition(popTransition)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var popTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .scale(scale: 0.2, anchor: .bottom).combined(with: .opacity)
+    }
+}

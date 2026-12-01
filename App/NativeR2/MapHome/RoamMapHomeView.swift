@@ -107,6 +107,13 @@ struct RoamMapHomeDependencies {
         }
     }
 
+    private func photoPin(_ pin: RoamMapHomePin) -> some View {
+        let picked = model.selectedPinID == pin.id
+        return CYPhotoPinCallout(title: pin.title, url: pin.imageURL, systemImage: pin.systemImage, selected: picked) {
+            Text(pin.kindKey)
+        }
+    }
+
     /// The map layer under the panel.
     private var map: some View {
         let pins = model.mapPins(reader: dependencies.entryReader, center: area?.coordinate)
@@ -114,15 +121,19 @@ struct RoamMapHomeDependencies {
                                           routeOpen: model.officialRoute != nil)
         return Map(position: $position, selection: $model.selectedPinID) {
             UserAnnotation()
+            // G11 (refs-1201/places.jpg): round photo pins with a label; the selected pin pops its place card.
             ForEach(pins) { pin in
                 if let monogram = pin.monogram {
+                    // Numbered official-route stops keep the system monogram marker (Maps' guide numbering).
                     Marker(pin.title, monogram: Text(verbatim: monogram), coordinate: pin.coordinate)
                         .tint(pin.tint)
                         .tag(pin.id)
                 } else {
-                    Marker(pin.title, systemImage: pin.systemImage, coordinate: pin.coordinate)
-                        .tint(pin.tint)
-                        .tag(pin.id)
+                    Annotation(pin.title, coordinate: pin.coordinate, anchor: .center) {
+                        photoPin(pin)
+                    }
+                    .annotationTitles(.hidden)
+                    .tag(pin.id)
                 }
             }
             if let route = model.officialRoute {

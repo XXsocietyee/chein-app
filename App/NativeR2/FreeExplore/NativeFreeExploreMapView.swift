@@ -192,14 +192,36 @@ import SwiftUI
                 ForEach(mappedStops) { stop in
                     // P-066: the pin carries the store's name (untitled fallback) for the map label and VoiceOver.
                     Annotation(displayName(stop.node), coordinate: stop.coordinate, anchor: .center) {
-                        stopPin(state(of: stop.node, in: snapshot), name: displayName(stop.node))
+                        mapStopPin(stop.node, in: snapshot)
                             .accessibilityIdentifier("playFree.store.\(stop.node.id)")
                     }
+                    .annotationTitles(.hidden)
                     .tag(stop.node.id)
                 }
             }
         }
         .task(id: mappedStops.count) { await draw.run(reduceMotion: reduceMotion) }
+    }
+
+    /// G11 (refs-1201/places.jpg): the map pin is a round pin with the store's name; the picked pin pops its card.
+    private func mapStopPin(_ node: PlayNode, in snapshot: PlaySnapshot) -> some View {
+        let stopState = state(of: node, in: snapshot)
+        let name = displayName(node)
+        let stateText = Text(LocalizedStringKey(Self.stateKey(stopState)))
+        return CYPhotoPinCallout(title: name, systemImage: Self.pinSymbol(stopState),
+                                 selected: mapSelection == node.id, dimmed: stopState == .done) {
+            stateText
+        }
+        .accessibilityLabel(Text(verbatim: name + ", ") + stateText)
+    }
+
+    private static func pinSymbol(_ state: StopState) -> String {
+        switch state {
+        case .done: return "checkmark"
+        case .next: return "location.fill"
+        case .locked: return "lock.fill"
+        case .open: return "storefront.fill"
+        }
     }
 
     /// `name` is set on the map, where the pin is the whole element; list rows already show the name.

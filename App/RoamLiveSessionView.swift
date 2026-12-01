@@ -342,44 +342,57 @@ import QuestifyCore
         guard !fogOff, let projection = RoamLiveFogProjection.make(record: owner.record, owner: owner.record?.clientSessionKey) else { return nil }
         return FogPresentation(projection)
     }
+    private func livePinName(_ place: RoamPlace) -> String {
+        place.name.isEmpty ? appLocalized("roam.unnamed", locale: locale) : place.name
+    }
+    private func liveShopName(_ shop: RoamRouteNode) -> String {
+        shop.addressName.isEmpty ? appLocalized("nativeR2.mapHome.kind.merchant", locale: locale) : shop.addressName
+    }
+    private func livePlacePin(_ place: RoamPlace) -> some View {
+        let picked = mapPick == .place(place.id)
+        let symbol = RoamLivePlaceLevel.symbol(place.nodeLevel)
+        return CYPhotoPinCallout(title: livePinName(place), url: RoamLivePhotoPin.url(for: place),
+                                 systemImage: symbol, selected: picked) {
+            Text(verbatim: place.address ?? "")
+        }
+    }
+    private func liveShopPin(_ shop: RoamRouteNode) -> some View {
+        let picked = mapPick == .shop(shop.id)
+        return CYPhotoPinCallout(title: liveShopName(shop), url: RoamLivePhotoPin.url(for: shop),
+                                 systemImage: "storefront.fill", selected: picked) {
+            Text("nativeR2.mapHome.kind.merchant")
+        }
+    }
     @ViewBuilder private var liveMarkerMap: some View {
             // ROAM-r11-3: the session's nearby places as markers tinted by node level (普通 / 精选 / 官方合作 / 主题路线),
             // independent of the fog flag. Tapping one opens the 附近 list. MP pages/roam/index.wxml:301-433,
             // index.js:2575 (`buildNodeLevelMarkerStyle`), node-level-style.js.
             Map(position: $mapCamera, selection: $mapPick) {
                 UserAnnotation()
+                // G11 (refs-1201/places.jpg): every nearby place is a round photo pin with a label; the selected pin
+                // pops its place card. A participating shop with a cover shows the photo (MP photo-pins.js `pinPhoto`,
+                // media allowlist); the others show the node-level symbol (MP `buildNodeLevelMarkerStyle`).
                 ForEach(owner.places.filter { $0.coordinate != nil }) { place in
-                    if let point = place.coordinate, let photo = RoamLivePhotoPin.url(for: place) {
-                        // ROAM-r11-3: a participating shop with a cover is a photo pin (MP photo-pins.js `pinPhoto`,
-                        // `isParticipating`); the cover loads through the media allowlist.
-                        Annotation(place.name.isEmpty ? appLocalized("roam.unnamed", locale: locale) : place.name,
-                                   coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)) {
-                            RoamLivePhotoPin(url: photo, tint: RoamLivePlaceLevel.tint(place.nodeLevel))
+                    if let point = place.coordinate {
+                        Annotation(livePinName(place),
+                                   coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
+                                   anchor: .center) {
+                            livePlacePin(place)
                         }
+                        .annotationTitles(.hidden)
                         .tag(RoamLiveMapPick.place(place.id))
-                    } else if let point = place.coordinate {
-                        Marker(place.name.isEmpty ? appLocalized("roam.unnamed", locale: locale) : place.name,
-                               systemImage: RoamLivePlaceLevel.symbol(place.nodeLevel),
-                               coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
-                            .tint(RoamLivePlaceLevel.tint(place.nodeLevel))
-                            .tag(RoamLiveMapPick.place(place.id))
                     }
                 }
-                // MP `_fetchNearbyMerchants` merchant layer: grey shop pins (MP merchant grey), name or 商家 when blank.
+                // MP `_fetchNearbyMerchants` merchant layer: shop pins, name or 商家 when blank.
                 ForEach(owner.registeredShops.filter { $0.coordinate != nil }) { shop in
-                    if let point = shop.coordinate, let photo = RoamLivePhotoPin.url(for: shop) {
-                        // MP photo-pins `pinPhoto`: a shop with a real picUrl is a photo pin.
-                        Annotation(shop.addressName.isEmpty ? appLocalized("nativeR2.mapHome.kind.merchant", locale: locale) : shop.addressName,
-                                   coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)) {
-                            RoamLivePhotoPin(url: photo, tint: .gray)
+                    if let point = shop.coordinate {
+                        Annotation(liveShopName(shop),
+                                   coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
+                                   anchor: .center) {
+                            liveShopPin(shop)
                         }
+                        .annotationTitles(.hidden)
                         .tag(RoamLiveMapPick.shop(shop.id))
-                    } else if let point = shop.coordinate {
-                        Marker(shop.addressName.isEmpty ? appLocalized("nativeR2.mapHome.kind.merchant", locale: locale) : shop.addressName,
-                               systemImage: "storefront.fill",
-                               coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
-                            .tint(.gray)
-                            .tag(RoamLiveMapPick.shop(shop.id))
                     }
                 }
             }

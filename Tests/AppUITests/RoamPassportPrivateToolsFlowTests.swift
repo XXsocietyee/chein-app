@@ -40,7 +40,7 @@ final class RoamPassportPrivateToolsFlowTests: XCTestCase {
         XCTAssertTrue(text.waitForExistence(timeout: 5)); text.tap(); text.typeText("Synthetic note")
         tap("roam.capsule.unlock.30", app)
         tap("roam.capsule.seal", app)
-        let confirm = app.sheets.buttons["Seal capsule"]
+        let confirm = app.buttons["roam.capsule.confirmSeal"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Sealing needs an explicit confirmation")
         confirm.tap()
         let locked = app.descendants(matching: .any).matching(identifier: "roam.capsule.row.locked")
@@ -57,7 +57,7 @@ final class RoamPassportPrivateToolsFlowTests: XCTestCase {
         let text = app.textViews["roam.capsule.text"].exists ? app.textViews["roam.capsule.text"] : app.textFields["roam.capsule.text"]
         XCTAssertTrue(text.waitForExistence(timeout: 5)); text.tap(); text.typeText("Synthetic note")
         tap("roam.capsule.seal", app)
-        let confirm = app.sheets.buttons["Seal capsule"]
+        let confirm = app.buttons["roam.capsule.confirmSeal"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5)); confirm.tap()
         XCTAssertTrue(element("roam.capsule.pending", app).waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["roam.capsule.retryOriginal"].exists)
@@ -79,7 +79,7 @@ final class RoamPassportPrivateToolsFlowTests: XCTestCase {
         XCTAssertTrue(element("roam.goals.detail.progress", app).waitForExistence(timeout: 5))
         XCTAssertTrue(rows.element(boundBy: 2).waitForExistence(timeout: 5))
         tap("roam.goals.cancelThis", app)
-        let cancel = app.sheets.buttons["Cancel goal"]
+        let cancel = app.buttons["roam.goals.confirmCancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5)); cancel.tap()
         XCTAssertTrue(app.buttons["roam.goals.cancelThis"].waitForAbsence(timeout: 5), "A cancelled goal cannot be cancelled again")
     }
