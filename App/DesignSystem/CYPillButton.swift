@@ -5,9 +5,9 @@ enum CYPillStyle { case primary, secondary, tertiary }
 /// Kept for call-site compatibility. Since native r2 both sizes render as the system `.large` control.
 enum CYPillSize { case regular, moment }
 
-/// Native r2 (owner, 2026-11-26: "identical to Apple's official ones"): the system button, nothing drawn by us.
-/// primary → `.borderedProminent`, secondary → `.bordered`, tertiary → `.borderless`; `.controlSize(.large)`,
-/// system tint (accent), system label colour, height and shape. One prominent button per screen.
+/// G11: a title (+ optional symbol) on the one design-system button. primary → `.primary`, secondary →
+/// `.secondary`, tertiary → `.text`; L (52 pt) by default, M (44 pt) when `compact`. One primary per page.
+/// New code uses `CYButton`; this type stays for its call sites.
 struct CYPillButton: View {
     private let title: LocalizedStringKey
     private let tableName: String?
@@ -66,7 +66,7 @@ struct CYPillButton: View {
             labelView
                 .frame(maxWidth: fullWidth ? .infinity : nil)
         }
-        .modifier(CYNativeButtonChrome(style: style, size: size))
+        .modifier(CYNativeButtonChrome(style: style, size: size, compact: compact))
     }
 
     @ViewBuilder
@@ -92,27 +92,26 @@ struct CYPillButton: View {
     }
 }
 
-/// Native r2: the system button style only. No tint, foreground, shape or height of our own;
-/// the system draws press, disabled, Dynamic Type and Light/Dark.
+extension CYPillStyle {
+    /// The design-system kind this pill style draws as.
+    var kind: CYButtonVariant {
+        switch self {
+        case .primary: return .primary
+        case .secondary: return .secondary
+        case .tertiary: return .text
+        }
+    }
+}
+
+/// G11: applies the one design-system button style (the label carries its own width). The name is kept for
+/// call sites.
 struct CYNativeButtonChrome: ViewModifier {
     let style: CYPillStyle
     var size: CYPillSize = .regular
+    var compact: Bool = false
 
     func body(content: Content) -> some View {
-        styled(content)
-            .controlSize(.large)
-    }
-
-    @ViewBuilder
-    private func styled(_ content: Content) -> some View {
-        switch style {
-        case .primary:
-            content.buttonStyle(.borderedProminent)
-        case .secondary:
-            content.buttonStyle(.bordered)
-        case .tertiary:
-            content.buttonStyle(.borderless)
-        }
+        content.buttonStyle(CYDSButtonStyle(kind: style.kind, size: compact ? .m : .l, fullWidth: false))
     }
 }
 
@@ -130,13 +129,13 @@ struct CYPillButtonStyle: ButtonStyle {
     var size: CYPillSize = .regular
 
     func makeBody(configuration: Configuration) -> some View {
-        Button(role: configuration.role, action: {}) {
-            configuration.label
-                .frame(maxWidth: fullWidth ? .infinity : nil)
-        }
-        .modifier(CYNativeButtonChrome(style: style, size: size))
-        .allowsHitTesting(false)
-        .opacity(configuration.isPressed ? 0.75 : 1)
+        CYDSButtonBody(
+            configuration: configuration,
+            kind: style.kind,
+            size: compact ? .m : .l,
+            fullWidth: fullWidth,
+            isLoading: false
+        )
     }
 
     /// The system button label style (`.headline`); follows Dynamic Type.

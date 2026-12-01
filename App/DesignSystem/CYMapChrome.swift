@@ -74,15 +74,9 @@ struct CYGlassLabel: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     private var size: CGFloat { min(scaled, 60) }
-    /// Native r2: an SF Symbol on a plain system-background circle (no material, stroke or fixed black/white).
+    /// G11: the round glass icon artwork (`CYGlassIconLabel`, 44 pt, material).
     var body: some View {
-        Image(systemName: systemImage)
-            .accessibilityHidden(true)
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.tint)
-            .frame(width: size, height: size)
-            .background(Color(uiColor: .systemBackground), in: Circle())
-            .contentShape(Circle())
+        CYGlassIconLabel(systemImage: systemImage)
     }
 }
 

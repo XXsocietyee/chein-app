@@ -1,12 +1,32 @@
 #!/usr/bin/env python3
-"""CB61 design lint. This is a text scan, not a Swift compiler or runtime test.
+"""CB61 design lint + G11 design-system lint. This is a text scan, not a Swift compiler or runtime test.
 
-Fails when an App/*.swift file outside App/DesignSystem and App/Theme contains
+Part 1 (CB61). Fails when an App/*.swift file outside App/DesignSystem and App/Theme contains
 a raw hex color, a fixed font size, or a violet color, unless that file is
 allowlisted with the exact per-kind counts already present on this tree.
 A new hit, including one added to an allowlisted file, fails. DesignSystem
 and Theme keep the literal tokens the views are supposed to call.
+
+Part 2 (G11, docs/design-ref/DESIGN-SYSTEM.md §5; usage guide docs/design-system.md). One design system:
+  system button style   `.buttonStyle(.borderedProminent / .bordered / .borderless)`, `.buttonBorderShape(`,
+                        `.controlSize(` on a button outside App/DesignSystem -> `CYButton` (3 sizes, 4 kinds)
+                        or `.buttonStyle(.cy(kind, size))`
+  custom button style   `struct …: ButtonStyle` / `PrimitiveButtonStyle` outside App/DesignSystem
+  light background      a white / light surface or a forced light scheme in a player view (the player app is
+                        always dark): `.background(Color.white…)`, `Color.white.ignoresSafeArea`,
+                        `.presentationBackground(Color.white…)`, `.listRowBackground(Color.white…)`,
+                        `.preferredColorScheme(.light)`, `.environment(\.colorScheme, .light)`,
+                        `.toolbarColorScheme(.light…)`. Merchant files (path contains "Merchant") and DEBUG
+                        fixtures (App/DesignFixtures/, App/NativeGallery/) are not player views.
+The violations already on the tree are listed per file in tools/design_lint_baseline.json. A count above a
+file's baseline fails; a count below it passes, and `--update` lowers the baseline (it never raises a count).
+Migration lanes burn their files down to zero.
+
+  python3 tools/check_design_lint.py                    # check (both parts, then the typography ratchet)
+  python3 tools/check_design_lint.py --report App/Roam  # G11 hits, with lines, for files under a path prefix
+  python3 tools/check_design_lint.py --update           # lower the G11 baseline to the current tree
 """
+import json
 import re
 import sys
 import tempfile
@@ -336,9 +356,250 @@ def main():
     return 0
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Part 2: G11 design-system rules with a per-file baseline.
+
+G11_BASELINE = ROOT / 'tools' / 'design_lint_baseline.json'
+SYSTEM_BUTTON = 'system button style'
+CUSTOM_BUTTON = 'custom button style'
+LIGHT_BACKGROUND = 'light background'
+G11_KINDS = (SYSTEM_BUTTON, CUSTOM_BUTTON, LIGHT_BACKGROUND)
+NOT_PLAYER_PREFIXES = ('App/DesignFixtures/', 'App/NativeGallery/')
+
+SYSTEM_BUTTON_PATTERNS = (
+    re.compile(r'\.buttonStyle\s*\(\s*\.(?:borderedProminent|bordered|borderless)\b'),
+    re.compile(r'\b(?:BorderedProminentButtonStyle|BorderedButtonStyle|BorderlessButtonStyle)\s*\('),
+    re.compile(r'\.buttonBorderShape\s*\('),
+)
+# `.controlSize(` sizes a system button. A spinner's size (`ProgressView().controlSize(.small)`) is not a button.
+CONTROL_SIZE_PATTERN = re.compile(r'\.controlSize\s*\(')
+CUSTOM_BUTTON_PATTERN = re.compile(r'\bstruct\s+\w+\s*(?:<[^>]*>)?\s*:\s*[^{]*\b(?:Primitive)?ButtonStyle\b')
+WHITE = r'(?:Color\.white|\.white|Color\(\s*\.white\s*\)|Color\(\s*uiColor:\s*\.white\s*\)|Color\(\s*white:\s*(?:1(?:\.0+)?|0?\.9\d*)\s*\))'
+LIGHT_BACKGROUND_PATTERNS = (
+    re.compile(r'\.(?:background|presentationBackground|listRowBackground|toolbarBackground)\s*\(\s*' + WHITE + r'(?!\s*\.opacity)'),
+    re.compile(r'Color\.white\s*\.ignoresSafeArea\b'),
+    re.compile(r'\.preferredColorScheme\s*\(\s*\.light\s*\)'),
+    re.compile(r'\.environment\s*\(\s*\\\.colorScheme\s*,\s*\.light\s*\)'),
+    re.compile(r'\.toolbarColorScheme\s*\(\s*\.light\b'),
+)
+
+
+def is_player_view(relative):
+    """Merchant files and DEBUG fixtures are not player views. Everything else in App/ is."""
+    return 'Merchant' not in relative and not relative.startswith(NOT_PLAYER_PREFIXES)
+
+
+def g11_findings_in(relative, text):
+    found = []
+    previous = ''
+    for number, raw in enumerate(text.split('\n'), 1):
+        line = raw.strip()
+        if not line or line.startswith('//') or '#Preview' in line:
+            continue
+        code = line.split(' // ')[0]
+        for pattern in SYSTEM_BUTTON_PATTERNS:
+            for _ in pattern.finditer(code):
+                found.append(Finding(number, SYSTEM_BUTTON, line[:180]))
+        if CONTROL_SIZE_PATTERN.search(code) and 'ProgressView' not in code and 'ProgressView' not in previous:
+            found.append(Finding(number, SYSTEM_BUTTON, line[:180]))
+        previous = code
+        if CUSTOM_BUTTON_PATTERN.search(code):
+            found.append(Finding(number, CUSTOM_BUTTON, line[:180]))
+        if is_player_view(relative):
+            for pattern in LIGHT_BACKGROUND_PATTERNS:
+                for _ in pattern.finditer(code):
+                    found.append(Finding(number, LIGHT_BACKGROUND, line[:180]))
+    return found
+
+
+def g11_scan(root):
+    result = {}
+    for relative, path in swift_files(root):
+        items = g11_findings_in(relative, path.read_text(encoding='utf-8'))
+        if items:
+            result[relative] = items
+    return result
+
+
+def g11_counts(actual):
+    return {path: counts_of(items) for path, items in sorted(actual.items())}
+
+
+def g11_read_baseline(path=None):
+    path = path or G11_BASELINE
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding='utf-8'))
+    files = data.get('files', {})
+    for relative, counts in files.items():
+        if not relative.startswith('App/') or relative.startswith(EXCLUDED_PREFIXES) or not relative.endswith('.swift'):
+            raise SystemExit('invalid G11 design-lint baseline path: ' + relative)
+        for kind, count in counts.items():
+            if kind not in G11_KINDS or type(count) is not int or count < 1:
+                raise SystemExit('invalid G11 design-lint baseline count: ' + relative)
+    return files
+
+
+def g11_write_baseline(files, path=None):
+    """One file per line, sorted, so two lanes that clean different files do not conflict."""
+    path = path or G11_BASELINE
+    lines = ['{', '  "note": "G11 design-system lint baseline: violations per file on this tree. Only lower it (python3 tools/check_design_lint.py --update). Target: empty.",']
+    totals = {kind: 0 for kind in G11_KINDS}
+    for counts in files.values():
+        for kind, count in counts.items():
+            totals[kind] += count
+    lines.append('  "totals": ' + json.dumps(totals, ensure_ascii=False) + ',')
+    lines.append('  "files": {')
+    rows = ['    ' + json.dumps(relative) + ': ' + json.dumps(files[relative], ensure_ascii=False, sort_keys=True) for relative in sorted(files)]
+    lines.append(',\n'.join(rows))
+    lines.append('  }')
+    lines.append('}')
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def g11_problems(actual_counts, baseline):
+    """A kind above its file's baseline (0 when the file is not listed) is a problem."""
+    issues = []
+    for relative in sorted(actual_counts):
+        for kind in G11_KINDS:
+            got = actual_counts[relative].get(kind, 0)
+            allowed = baseline.get(relative, {}).get(kind, 0)
+            if got > allowed:
+                issues.append((relative, kind, allowed, got))
+    return issues
+
+
+def g11_lowered(actual_counts, baseline):
+    """The baseline after a ratchet: never above the old value, never above the tree."""
+    lowered = {}
+    for relative, counts in baseline.items():
+        kept = {}
+        for kind, allowed in counts.items():
+            now = min(allowed, actual_counts.get(relative, {}).get(kind, 0))
+            if now > 0:
+                kept[kind] = now
+        if kept:
+            lowered[relative] = kept
+    return lowered
+
+
+def g11_check_rules():
+    def kinds(sample, relative='App/Home.swift'):
+        return sorted({item.kind for item in g11_findings_in(relative, sample)})
+
+    expected = {
+        'Button("Go") {}.buttonStyle(.borderedProminent)': [SYSTEM_BUTTON],
+        '.buttonStyle(.bordered)': [SYSTEM_BUTTON],
+        '.buttonStyle(.borderless)': [SYSTEM_BUTTON],
+        '.controlSize(.large)': [SYSTEM_BUTTON],
+        'ProgressView().controlSize(.small)': [],
+        'ProgressView()\n    .controlSize(.small)': [],
+        '.buttonBorderShape(.capsule)': [SYSTEM_BUTTON],
+        '.buttonStyle(.plain)': [],
+        '.buttonStyle(.cy(.secondary, .m))': [],
+        '.buttonStyle(CYDSButtonStyle(kind: .primary, size: .l))': [],
+        'CYButton("Go", variant: .primary, size: .l) {}': [],
+        'struct MyStyle: ButtonStyle {': [CUSTOM_BUTTON],
+        'private struct Press<T>: PrimitiveButtonStyle {': [CUSTOM_BUTTON],
+        'extension ButtonStyle where Self == CYDSButtonStyle {': [],
+        '.background(Color.white)': [LIGHT_BACKGROUND],
+        '.background(.white, in: Capsule())': [LIGHT_BACKGROUND],
+        '.background(Color.white.opacity(0.08))': [],
+        'Color.white.ignoresSafeArea()': [LIGHT_BACKGROUND],
+        '.preferredColorScheme(.light)': [LIGHT_BACKGROUND],
+        '.environment(\\.colorScheme, .light)': [LIGHT_BACKGROUND],
+        '.preferredColorScheme(.dark)': [],
+        '.foregroundStyle(Color.white)': [],
+        '// .buttonStyle(.bordered) was here': [],
+        '#Preview { V().preferredColorScheme(.light) }': [],
+    }
+    for sample, want in expected.items():
+        got = kinds(sample)
+        if got != want:
+            raise SystemExit(f'G11 design-lint rule mismatch for {sample!r}: {got} != {want}')
+    if kinds('.background(Color.white)', 'App/MerchantHomeView.swift') or kinds('.preferredColorScheme(.light)', 'App/DesignFixtures/A.swift'):
+        raise SystemExit('G11 design-lint treated a merchant file or a fixture as a player view')
+    if kinds('.buttonStyle(.bordered)', 'App/MerchantHomeView.swift') != [SYSTEM_BUTTON]:
+        raise SystemExit('G11 design-lint skipped a button in a merchant file')
+    one = {'App/A.swift': {SYSTEM_BUTTON: 2}}
+    if g11_problems(one, {'App/A.swift': {SYSTEM_BUTTON: 2}}) or g11_problems({}, one):
+        raise SystemExit('G11 design-lint rejected a tree at or below its baseline')
+    if not g11_problems(one, {'App/A.swift': {SYSTEM_BUTTON: 1}}) or not g11_problems(one, {}):
+        raise SystemExit('G11 design-lint allowed a new violation')
+    if g11_lowered({'App/A.swift': {SYSTEM_BUTTON: 1}}, {'App/A.swift': {SYSTEM_BUTTON: 2, LIGHT_BACKGROUND: 1}, 'App/B.swift': {CUSTOM_BUTTON: 1}}) != {'App/A.swift': {SYSTEM_BUTTON: 1}}:
+        raise SystemExit('G11 design-lint ratchet did not lower the baseline')
+    if g11_lowered({'App/A.swift': {SYSTEM_BUTTON: 5}}, {'App/A.swift': {SYSTEM_BUTTON: 2}}) != {'App/A.swift': {SYSTEM_BUTTON: 2}}:
+        raise SystemExit('G11 design-lint ratchet raised a count')
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / 'App' / 'DesignSystem').mkdir(parents=True)
+        (root / 'App' / 'DesignSystem' / 'Kit.swift').write_text('struct S: ButtonStyle {}\n', encoding='utf-8')
+        (root / 'App' / 'Page.swift').write_text('x.buttonStyle(.bordered)\n.background(Color.white)\n', encoding='utf-8')
+        found = g11_counts(g11_scan(root))
+        if found != {'App/Page.swift': {SYSTEM_BUTTON: 1, LIGHT_BACKGROUND: 1}}:
+            raise SystemExit('G11 design-lint scanned DesignSystem or miscounted: ' + repr(found))
+        target = root / 'baseline.json'
+        g11_write_baseline(found, target)
+        if g11_read_baseline(target) != found:
+            raise SystemExit('G11 design-lint baseline does not round-trip')
+
+
+def g11_main(arguments):
+    g11_check_rules()
+    actual = g11_scan(ROOT)
+    actual_counts = g11_counts(actual)
+    baseline = g11_read_baseline()
+    if '--report' in arguments:
+        prefixes = tuple(a for a in arguments if not a.startswith('--')) or ('App/',)
+        total = 0
+        for relative, items in sorted(actual.items()):
+            if not relative.startswith(prefixes):
+                continue
+            for item in items:
+                total += 1
+                print(f'{relative}:{item.line}: {item.kind}: {item.text}')
+        print(f'G11 design lint report: {total} hit(s) under {", ".join(prefixes)}')
+        return 0
+    if '--update' in arguments:
+        if '--init' in arguments:
+            lowered = actual_counts
+        else:
+            lowered = g11_lowered(actual_counts, baseline)
+        g11_write_baseline(lowered, G11_BASELINE)
+        baseline = lowered
+        print(f'G11 design lint baseline written: {len(lowered)} file(s)')
+    issues = g11_problems(actual_counts, baseline)
+    if issues:
+        for relative, kind, allowed, got in issues:
+            for item in actual[relative]:
+                if item.kind == kind:
+                    print(f'{relative}:{item.line}: {kind}: {item.text}')
+            print(f'{relative}: {kind} {got} > baseline {allowed}')
+        print(f'FAIL G11 design lint: {len(issues)} new violation group(s). Use CYButton / .buttonStyle(.cy(kind, size)) and the '
+              'dark player tokens (docs/design-system.md); tools/design_lint_baseline.json may only go down.')
+        return 1
+    remaining = {kind: 0 for kind in G11_KINDS}
+    for counts in actual_counts.values():
+        for kind, count in counts.items():
+            remaining[kind] += count
+    below = 0
+    for relative, counts in baseline.items():
+        for kind, allowed in counts.items():
+            if actual_counts.get(relative, {}).get(kind, 0) < allowed:
+                below += 1
+    summary = ', '.join(f'{kind} {remaining[kind]}' for kind in G11_KINDS)
+    print(f'PASS G11 design lint: {summary} remaining in {len(actual_counts)} file(s); '
+          f'{below} count(s) below baseline (run --update to ratchet down)')
+    return 0
+
+
 def main_with_typography():
     """consist-1: the typography / back-button / title ratchet runs in the same gate."""
+    arguments = sys.argv[1:]
+    if '--report' in arguments:
+        return g11_main(arguments)
     status = main()
+    status = g11_main(arguments) or status
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import check_typography_lint
     return status or check_typography_lint.run()

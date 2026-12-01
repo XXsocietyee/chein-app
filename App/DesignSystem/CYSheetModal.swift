@@ -16,8 +16,8 @@ public enum CYSheetDetent: Sendable, Hashable {
     }
 }
 
-/// Sheet content container (native iOS restyle r1): system drag indicator and system sheet corners, domain
-/// sheet surface, optional title row with a system-style close button (44pt target).
+/// Sheet content container, pre-G11 name. It draws the same grab bar, title row, ✕ and pop-up surface as
+/// `CYSheet`; new code uses `CYSheet` (pinned footer buttons, hug or detents).
 public struct CYSheetContainer<Content: View>: View {
     private let title: String?
     private let closeIdentifier: String?
@@ -41,9 +41,12 @@ public struct CYSheetContainer<Content: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            // Native restyle r1: the system drag indicator replaces the drawn grabber.
-            Color.clear
-                .frame(height: CYSpacing.xl)
+            // G11: the grab bar is drawn by the sheet (same artwork as `CYSheet`).
+            Capsule()
+                .fill(palette.textPrimary.opacity(0.3))
+                .frame(width: CYDS.Size.grabWidth, height: CYDS.Size.grabHeight)
+                .padding(.top, CYDS.Space.x2)
+                .padding(.bottom, CYDS.Space.x2)
                 .accessibilityHidden(true)
 
             if title != nil || onClose != nil {
@@ -57,17 +60,8 @@ public struct CYSheetContainer<Content: View>: View {
                     }
                     Spacer(minLength: CYSpacing.sm)
                     if let onClose {
-                        Button(action: onClose) {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.title2)
-                                .symbolRenderingMode(.hierarchical)
-                                .foregroundStyle(palette.textSecondary)
-                                .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("action.close"))
-                        .modifier(CYOptionalAccessibilityIdentifier(identifier: closeIdentifier))
+                        CYPopCloseButton(action: onClose)
+                            .modifier(CYOptionalAccessibilityIdentifier(identifier: closeIdentifier))
                         .pageTemplateControl(label: Text("action.close"), traits: .isButton)
                         .pageTemplateReadingOrder(1)
                     }
@@ -81,8 +75,8 @@ public struct CYSheetContainer<Content: View>: View {
                 .padding(.bottom, CYSpacing.lg)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(palette.sheetGlass.ignoresSafeArea(edges: .bottom))
-        .presentationDragIndicator(.visible)
+        .background(CYPopSurface(shape: Rectangle()).ignoresSafeArea(edges: .bottom))
+        .presentationDragIndicator(.hidden)
     }
 }
 
@@ -467,8 +461,8 @@ public struct CYModal: View {
         }
         .padding(CYSpacing.xl)
         .frame(maxWidth: 320, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(modalTokens.panel))
-        .shadow(color: modalTokens.shadow, radius: 20, x: 0, y: 10)
+        // G11: the one pop-up surface (scheme card, or the route look's pop-up inside theme play).
+        .cyPopSurface()
     }
 
     @ViewBuilder private func identified<V: View>(_ identifier: String?, @ViewBuilder content: () -> V) -> some View {

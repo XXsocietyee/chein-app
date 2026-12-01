@@ -400,6 +400,9 @@
     },
     "App/DesignSystem/CYDSButton.swift": {
       "tracking": "G11: the one button takes the route look letter spacing inside theme play (look.js --lk-ls); 0 outside a look"
+    },
+    "App/DesignSystem/CYDesignComponents.swift": {
+      "all caps": "G11 owner spec (DESIGN-SYSTEM.md §2): section headers are small grey caps; one place, CYSectionHeader"
     }
   },
   "baseline": {

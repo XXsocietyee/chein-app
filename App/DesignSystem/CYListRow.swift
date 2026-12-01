@@ -57,7 +57,7 @@ struct CYListRowButtonStyle: ButtonStyle {
     }
 }
 
-/// Row: leading icon or avatar, title, meta line, trailing value/chevron.
+/// Row (G11 name: `CYRow`): leading icon or avatar, title, meta line, trailing value/chevron.
 /// Spec dimensions: 1-line minHeight 48pt, 2-line minHeight 64pt, 12pt horizontal item gap, 4pt title/meta gap.
 /// Supports `standard` / `danger` tone, `disabled`, pressed surface highlight, and optional 0.5pt bottom hairline.
 /// `card: true` wraps it in the 16pt-radius card surface; otherwise it is a plain row for use inside a List/card.
@@ -169,6 +169,8 @@ struct CYListRow<Leading: View>: View {
         }
         .foregroundStyle(tone == .danger ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.primary))
         .opacity(effectiveDisabled ? 0.4 : 1)
+        // G11 row: at least 52 pt tall.
+        .frame(minHeight: CYDS.Size.row)
         .contentShape(Rectangle())
         // One VoiceOver stop per row: "title, meta, value".
         .accessibilityElement(children: .combine)

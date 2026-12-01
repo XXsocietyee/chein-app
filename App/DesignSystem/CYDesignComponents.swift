@@ -43,15 +43,18 @@ public struct CYCardSurfaceModifier: ViewModifier {
         Self.backgroundColor(for: variant)
     }
 
-    /// Native r2: the system grouped secondary background (the inset-grouped cell colour, Light/Dark aware) in the
-    /// one card radius (`CYRadius.card`). No shadow, no tint, no border; `variant` and `radius` are kept for call
-    /// sites only. Increase Contrast adds the system separator edge.
+    @Environment(\.cyThemeLook) private var look
+
+    /// G11 card: the card colour of the scheme (`#1C1C1E` player, white merchant) in the one 16 pt radius; inside
+    /// theme play the look's card colour, radius and cut. No shadow, no tint; `variant` and `radius` are kept for
+    /// call sites only. Increase Contrast adds a separator edge.
     public func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+        let surface = CYDSSurface(look: look)
+        let shape = surface.cardShape
         content
             .padding(padding)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
-            .modifier(CYIncreaseContrastEdge(radius: CYRadius.card))
+            .background(surface.card, in: shape)
+            .modifier(CYIncreaseContrastEdge(radius: look?.cardRadius ?? CYDS.Radius.card))
     }
 }
 
@@ -161,8 +164,8 @@ public struct CYSectionHeader: View {
         self.action = action
     }
 
-    /// Native r2: plain section header text (`.headline`, `.isHeader`), a `.secondary` footnote subtitle, and a
-    /// borderless trailing action ("See All" style). No custom colours or heights.
+    /// G11 section header: small grey caps title (`.isHeader`), a grey footnote subtitle, and a text-only S
+    /// trailing action ("See All" style).
     public var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
@@ -186,17 +189,19 @@ public struct CYSectionHeader: View {
                     Text(title)
                 }
             }
-            .font(.headline)
+            .cyText(.caption, weight: .semibold)
+            .textCase(.uppercase)
+            .foregroundStyle(CYDS.Tone.text2)
             .accessibilityAddTraits(.isHeader)
 
             if let verbatimSubtitle {
                 Text(verbatim: verbatimSubtitle)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
             } else if let subtitle {
                 Text(subtitle)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
             }
         }
     }
@@ -206,7 +211,7 @@ public struct CYSectionHeader: View {
             Button(action: action) {
                 Text(actionTitle)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(CYDSButtonStyle(kind: .text, size: .s, fullWidth: false))
         }
     }
 }

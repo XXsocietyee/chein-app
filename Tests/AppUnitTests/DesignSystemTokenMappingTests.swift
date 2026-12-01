@@ -126,7 +126,8 @@ final class DesignSystemTokenMappingTests: XCTestCase {
         XCTAssertFalse(merchant.isDarkDomain)
         XCTAssertEqual(merchant.resolvedSurfaceDomain, .merchant)
 
-        // Native iOS r2: player follows the system appearance; only the play stage is forced dark.
+        // G11: the palette still resolves from the Light/Dark trait; the role root forces that trait for the window
+        // (player dark, merchant light). Only the play stage palette is pinned dark by itself.
         XCTAssertNil(ThemeDomain.player.forcedColorScheme)
         XCTAssertNil(ThemeDomain.merchant.forcedColorScheme)
         XCTAssertEqual(ThemeDomain.game.forcedColorScheme, .dark)
@@ -145,9 +146,9 @@ final class DesignSystemTokenMappingTests: XCTestCase {
         assertColor(merchant.bgPage, matchesHex: 0xF2F2F7, scheme: .light, "merchant.bgPage")
         assertColor(merchant.bgSurface, matchesHex: 0xFFFFFF, scheme: .light, "merchant.bgSurface")
         assertColor(merchant.bgElevated, matchesHex: 0xFFFFFF, scheme: .light, "merchant.bgElevated")
-        // Native iOS r2 (82bcf2c2d): the primary action is the system accent with a white label.
-        XCTAssertEqual(merchant.actionPrimaryBg, CYDomainPalette.systemAccent, "merchant.actionPrimaryBg")
-        XCTAssertEqual(merchant.actionPrimaryFg, .white, "merchant.actionPrimaryFg")
+        // G11: the accent is neutral. The merchant primary action is black with a white label.
+        assertColor(merchant.actionPrimaryBg, matchesHex: 0x000000, scheme: .light, "merchant.actionPrimaryBg")
+        assertColor(merchant.actionPrimaryFg, matchesHex: 0xFFFFFF, scheme: .light, "merchant.actionPrimaryFg")
         assertColor(merchant.textPrimary, matchesHex: 0x000000, scheme: .light, "merchant.textPrimary")
         assertSameColor(merchant.textDisabled, Color(uiColor: .quaternaryLabel), scheme: .light, "merchant.textDisabled")
         assertColor(merchant.danger, matchesHex: 0xD0323B, scheme: .light, "merchant.danger")
@@ -159,9 +160,9 @@ final class DesignSystemTokenMappingTests: XCTestCase {
         assertColor(player.bgPage, matchesHex: 0x000000, scheme: .dark, "player.bgPage")
         assertColor(player.bgSurface, matchesHex: 0x1C1C1E, scheme: .dark, "player.bgSurface")
         assertSameColor(player.bgSurface, Color(uiColor: .secondarySystemGroupedBackground), scheme: .dark, "player.bgSurface")
-        // Native iOS r2: no white-on-black player CTA; the primary action is the system accent with a white label.
-        XCTAssertEqual(player.actionPrimaryBg, CYDomainPalette.systemAccent, "player.actionPrimaryBg")
-        XCTAssertEqual(player.actionPrimaryFg, .white, "player.actionPrimaryFg")
+        // G11: the player primary action is the white pill with a near-black label.
+        assertColor(player.actionPrimaryBg, matchesHex: 0xF8F8F8, scheme: .dark, "player.actionPrimaryBg")
+        assertColor(player.actionPrimaryFg, matchesHex: 0x0A0A0A, scheme: .dark, "player.actionPrimaryFg")
         // Native restyle: text follows the system label colours (label / quaternaryLabel) in the domain appearance.
         assertSameColor(player.textPrimary, Color(uiColor: .label), scheme: .dark, "player.textPrimary")
         assertColor(player.textPrimary, matchesHex: 0xFFFFFF, scheme: .dark, "player.textPrimary")
@@ -332,8 +333,8 @@ final class DesignSystemTokenMappingTests: XCTestCase {
             let scheme = domain.colorScheme
 
             // The ONLY allowed #7A5CFF roles: avatarRing and resultSpinner.
-            // Native iOS r2 (82bcf2c2d): the selected tab is the system accent, like Apple's tab bars (was PL-01 primary ink).
-            XCTAssertEqual(palette.tabSelectedTint, CYDomainPalette.systemAccent, "\(domain) tabSelectedTint is the system accent")
+            // G11: the selected tab is the neutral primary ink (white on the player, black on the merchant).
+            assertColor(palette.tabSelectedTint, matchesHex: domain == .player ? 0xF8F8F8 : 0x000000, scheme: scheme, "\(domain) tabSelectedTint is the primary ink")
             assertNotPurple(palette.tabSelectedTint, scheme: scheme, "\(domain) tabSelectedTint")
             assertColor(palette.avatarRing, matchesHex: 0x7A5CFF, scheme: scheme, "\(domain) avatarRing")
             assertColor(palette.resultSpinner, matchesHex: 0x7A5CFF, scheme: scheme, "\(domain) resultSpinner")
@@ -483,13 +484,13 @@ final class DesignSystemTokenMappingTests: XCTestCase {
 
         // CYFilterChip selected swaps to actionPrimaryBg/actionPrimaryFg; unselected uses bgElevated/textSecondary
         let chipSelMerchant = CYFilterChip.tokens(isSelected: true, in: merchant)
-        XCTAssertEqual(chipSelMerchant.background, CYDomainPalette.systemAccent, "merchant selected chip bg")
-        XCTAssertEqual(chipSelMerchant.foreground, .white, "merchant selected chip fg")
+        assertColor(chipSelMerchant.background, matchesHex: 0x000000, scheme: .light, "merchant selected chip bg")
+        assertColor(chipSelMerchant.foreground, matchesHex: 0xFFFFFF, scheme: .light, "merchant selected chip fg")
 
         let chipSelPlayer = CYFilterChip.tokens(isSelected: true, in: player)
-        // Native iOS r2: the selected chip is the accent primary action (no forced-dark white chip on the player).
-        XCTAssertEqual(chipSelPlayer.background, CYDomainPalette.systemAccent, "player selected chip bg")
-        XCTAssertEqual(chipSelPlayer.foreground, .white, "player selected chip fg")
+        // G11: the selected chip is the neutral primary action (white chip on the dark player).
+        assertColor(chipSelPlayer.background, matchesHex: 0xF8F8F8, scheme: .dark, "player selected chip bg")
+        assertColor(chipSelPlayer.foreground, matchesHex: 0x0A0A0A, scheme: .dark, "player selected chip fg")
 
         // CYTabs underline & segmented indicators use neutral textPrimary (never violet)
         let underlineSelected = CYTabsTokens.resolve(variant: .underline, isSelected: true, in: player)

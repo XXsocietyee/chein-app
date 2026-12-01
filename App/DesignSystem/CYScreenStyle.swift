@@ -250,20 +250,8 @@ struct CYHeroBackButton: View {
         Button {
             if let action { action() } else { dismiss() }
         } label: {
-            Image(systemName: "chevron.backward")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.white)
-                .frame(width: 32, height: 32)
-                .background {
-                    if reduceTransparency {
-                        Circle().fill(CYDomainPalette(.player).bgElevated)
-                    } else {
-                        Circle().fill(.ultraThinMaterial)
-                            .overlay(Circle().fill(CYDomainPalette(.player).bgGlass.opacity(0.45)))
-                    }
-                }
-                .frame(minWidth: Theme.MiniProgramChrome.minHit, minHeight: Theme.MiniProgramChrome.minHit)
-                .contentShape(Circle())
+            // G11: the 44 pt round glass icon artwork, shared with `CYGlassIconButton`.
+            CYGlassIconLabel(systemImage: "chevron.backward")
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
