@@ -32,7 +32,7 @@ struct EditorToast: View {
             if let onUndo {
                 Button(action: onUndo) { undoTitle ?? EditorKitText.text("editorKit.undo") }
                     .fontWeight(.semibold)
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .editorHitTarget()
                     .accessibilityHidden(true)
                     .accessibilityIdentifier("editorKit.toast.undo")
@@ -141,9 +141,9 @@ struct EditorToolChip: View {
     var body: some View {
         Group {
             if state == .added {
-                chipButton.buttonStyle(.cy(.primary, .s, fullWidth: false))
+                chipButton.buttonStyle(.cy(.primary, fullWidth: false))
             } else {
-                chipButton.buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                chipButton.buttonStyle(.cy(.secondary, fullWidth: false))
             }
         }
         .accessibilityValue(EditorKitText.text("editorKit.tool." + stateKey))

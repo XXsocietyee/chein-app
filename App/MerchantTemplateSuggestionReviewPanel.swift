@@ -30,15 +30,15 @@ import SwiftUI
                     HStack {
                         if suggestion.state == .applied {
                             Button("merchant.assist.diff.undo") { change(action, .undo) }
-                                .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(!canChange(action, .undo))
+                                .buttonStyle(.cy(.text, fullWidth: false)).disabled(!canChange(action, .undo))
                                 .accessibilityIdentifier("merchant.assist.diff.undo." + suggestion.field.rawValue)
                         } else {
                             Button("merchant.assist.diff.accept") { change(action, .accept) }
-                                .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(!canChange(action, .accept))
+                                .buttonStyle(.cy(.text, fullWidth: false)).disabled(!canChange(action, .accept))
                                 .accessibilityIdentifier("merchant.assist.diff.accept." + suggestion.field.rawValue)
                         }
                         Button("merchant.assist.diff.reject") { reject(action) }
-                            .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(!canReject(action))
+                            .buttonStyle(.cy(.text, fullWidth: false)).disabled(!canReject(action))
                             .accessibilityIdentifier("merchant.assist.diff.reject." + suggestion.field.rawValue)
                     }
                     if MerchantTemplateSuggestionEdit.supports(suggestion.field), suggestion.state == .pending || suggestion.state == .undone {

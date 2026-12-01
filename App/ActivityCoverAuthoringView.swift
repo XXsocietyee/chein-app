@@ -204,7 +204,7 @@ import UIKit
                     .accessibilityIdentifier("activityCover.open")
                 HStack(spacing: 16) {
                     Button(action: owner.previewAction()) { label("preview") }
-                        .buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("activityCover.preview")
+                        .buttonStyle(.cy(.text, fullWidth: false)).accessibilityIdentifier("activityCover.preview")
                     Button(role: .destructive, action: owner.clearAction()) { label("remove") }
                         .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                         .accessibilityIdentifier("activityCover.remove")
@@ -234,7 +234,7 @@ import UIKit
                         .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("activityCover.apply")
                 }
                 Button(action: owner.closeAction()) { label("cancel") }
-                    .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(owner.busy).accessibilityIdentifier("activityCover.cancel")
+                    .buttonStyle(.cy(.text, fullWidth: false)).disabled(owner.busy).accessibilityIdentifier("activityCover.cancel")
             }
         }.buttonStyle(.plain)
     }

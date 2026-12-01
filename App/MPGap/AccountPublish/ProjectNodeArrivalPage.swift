@@ -235,7 +235,7 @@ enum ProjectNodeArrivalRefusal: Equatable {
             VStack(alignment: .leading, spacing: 8) {
                 Text("projectNodeArrival.matrixFailed", tableName: ProjectNodeArrivalCopy.table)
                 Button("mpPublish.rules.mode.retry", action: retry)
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
             }
         } else if guideBlocked {
             Text("projectNodeArrival.refuse.guide", tableName: ProjectNodeArrivalCopy.table)

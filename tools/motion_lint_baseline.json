@@ -1,8 +1,7 @@
 {
   "note": "G11 motion lint baseline: raw curves and durations per file outside App/DesignSystem. Only lower it (python3 tools/check_design_lint.py --update). Target: empty.",
-  "totals": {"raw animation curve": 6, "raw animation duration": 9},
+  "totals": {"raw animation curve": 0, "raw animation duration": 4},
   "files": {
-    "App/ChapterStoryView.swift": {"raw animation curve": 6, "raw animation duration": 5},
     "App/PlayKitSpatialRevealView.swift": {"raw animation duration": 4}
   }
 }

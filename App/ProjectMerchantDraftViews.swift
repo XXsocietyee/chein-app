@@ -9,7 +9,7 @@ import SwiftUI
         let original = controller.review
         VStack(alignment: .leading, spacing: 8) {
             Button(text(.choose)) { controller.open() }
-                .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(!controller.available).accessibilityIdentifier("projectMerchantDraft.choose")
+                .buttonStyle(.cy(.text, fullWidth: false)).disabled(!controller.available).accessibilityIdentifier("projectMerchantDraft.choose")
             Text(text(controller.available ? .localReferenceOnly : .unconfigured)).cyText(.meta)
         }.cySheet(item: controller.presentation(original)) { original in
             Group {

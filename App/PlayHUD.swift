@@ -211,29 +211,6 @@ struct PlayHUDNextStopCard: View {
 
 // MARK: - Helper row
 
-/// The 44 pt glass circle of the play bar (队伍, 背包). Applied as a style so it also dresses a button whose label
-/// another file owns (the in-game channel entry), with a full 44 pt hit target.
-struct PlayHUDCircleButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-    @QuestifyReduceMotion private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 44
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .cyText(.bodyMedium)
-            .foregroundStyle(Color.white)
-            .frame(width: min(side, 56), height: min(side, 56))
-            .background(reduceTransparency ? AnyShapeStyle(Color.black) : AnyShapeStyle(.ultraThinMaterial), in: Circle())
-            .overlay(Circle().strokeBorder(Color.white.opacity(contrast == .increased ? 0.5 : 0.14), lineWidth: contrast == .increased ? 1.5 : 1))
-            .contentShape(Circle())
-            // PLAY-11: white glyphs need the dark material on light map tiles.
-            .environment(\.colorScheme, .dark)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? CYMotion.Scale.press : 1)
-            .animation(configuration.isPressed ? CYMotion.press : CYMotion.snappy, value: configuration.isPressed)
-    }
-}
-
 /// 提示 (Secondary, fills the row) + 队伍 + 背包. A circle whose destination does not exist in this run is left out;
 /// 提示 is always there while a stop is current.
 struct PlayHUDBar<Team: View>: View {

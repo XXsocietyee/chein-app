@@ -181,7 +181,7 @@ import QuestifyCore
         Button(action: manage) {
             text("manage").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.cy(.text, .s, fullWidth: false))
+        .buttonStyle(.cy(.text, fullWidth: false))
         .accessibilityIdentifier("projectInitialState.binding.manage")
     }
 }

@@ -36,7 +36,7 @@ import SwiftUI
         }
         Section {
             Button(String(localized: LocalizedStringResource("topicReview.sources.capture", defaultValue: "Check selected sources and prepare review", table: "ApprovedMerchantReviewSources", locale: locale))) { model.captureSources(presentation) }
-                .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(!model.flow.canCaptureSources(presentation)).accessibilityIdentifier("topicReview.sources.capture")
+                .buttonStyle(.cy(.text, fullWidth: false)).disabled(!model.flow.canCaptureSources(presentation)).accessibilityIdentifier("topicReview.sources.capture")
         }
     }
 }

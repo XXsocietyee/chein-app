@@ -137,7 +137,7 @@ import SwiftUI
                                     let replacement = usesRealMediaChapter ? storyImages.capture(chapterID: chapterID, replacing: block.id) : nil
                                     Button(imageText("projectStoryImage.replace", "Choose a replacement image")) {
                                         guard let replacement, exists else { return }; openImage(replacement)
-                                    }.buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(replacement == nil).accessibilityIdentifier("projectStoryImage.replace." + block.id)
+                                    }.buttonStyle(.cy(.text, fullWidth: false)).disabled(replacement == nil).accessibilityIdentifier("projectStoryImage.replace." + block.id)
                                 }
                                 if block.kind == .audio {
                                     if chapterOverride == nil && mediaScope == nil && starterLease == nil && !block.url.isEmpty {
@@ -155,7 +155,7 @@ import SwiftUI
                                     Button(imageText("projectStoryAudio.open", "Choose or replace an audio file")) {
                                         guard let opening, exists, storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
                                         audioPreview.retire(); storyAudios.open(opening)
-                                    }.buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(opening == nil).accessibilityIdentifier("projectStoryAudio.open." + block.id)
+                                    }.buttonStyle(.cy(.text, fullWidth: false)).disabled(opening == nil).accessibilityIdentifier("projectStoryAudio.open." + block.id)
                                     Button(imageText("projectStoryAudio.remove", "Remove this audio block"), role: .destructive) {
                                         guard let local, exists, storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
                                         audioPreview.retire(); storyAudios.remove(local)

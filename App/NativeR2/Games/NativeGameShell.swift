@@ -542,18 +542,7 @@ struct NativeGameErrorShake: ViewModifier {
     let trigger: Int
 
     func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: CGFloat(0), trigger: trigger) { view, offset in
-            view.offset(x: offset)
-        } keyframes: { _ in
-            KeyframeTrack(\.self) {
-                LinearKeyframe(8, duration: 0.05)
-                LinearKeyframe(-8, duration: 0.08)
-                LinearKeyframe(6, duration: 0.07)
-                LinearKeyframe(-6, duration: 0.07)
-                LinearKeyframe(4, duration: 0.06)
-                LinearKeyframe(0, duration: 0.06)
-            }
-        }
+        content.cyErrorShake(trigger: trigger)
     }
 }
 

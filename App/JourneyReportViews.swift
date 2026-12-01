@@ -319,7 +319,7 @@ struct JourneyRankBoardView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, CYSpacing.md)
         .onAppear {
-            withAnimation(CYMotion.resolve(CYMotion.seal.delay(0.12), reduceMotion: reduceMotion)) { heroOn = true }
+            withAnimation(CYMotion.resolve(CYMotion.seal.delay(CYMotion.Delay.afterEnter), reduceMotion: reduceMotion)) { heroOn = true }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: heroOn) { _, on in on && !reduceMotion }
     }

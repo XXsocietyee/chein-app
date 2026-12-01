@@ -25,7 +25,7 @@ import SwiftUI
                             Button { controller.open(target) } label: {
                                 Text("projectPending.edit").frame(minHeight: CYSpacing.minTouchTarget)
                             }
-                            .buttonStyle(.cy(.text, .s, fullWidth: false))
+                            .buttonStyle(.cy(.text, fullWidth: false))
                                 .accessibilityIdentifier("projectPending.edit." + material.id)
                             if !model.draft.chapters.isEmpty {
                                 Menu {
@@ -121,7 +121,7 @@ import SwiftUI
                             return AnyView(VStack(alignment: .leading) {
                                 if controller.saveUnconfirmed { Text("projectPending.saveUnconfirmed") }
                                 Button("projectPending.insertHere") { controller.insert(slot) }
-                                    .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(!controller.canInsert(original))
+                                    .buttonStyle(.cy(.text, fullWidth: false)).disabled(!controller.canInsert(original))
                                     .accessibilityIdentifier("projectPending.insert." + (before ?? "end"))
                             })
                         }, pendingMaterialName: controller.candidate.name)

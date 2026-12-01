@@ -675,7 +675,7 @@ extension QuickPublishingView {
         return Button(action: action) {
             Label("publishModes.clear", systemImage: "xmark.circle.fill").labelStyle(.iconOnly).foregroundStyle(.tertiary)
                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.cy(.text, .s, fullWidth: false))
+        }.buttonStyle(.cy(.text, fullWidth: false))
             .disabled(!mayClear || !localClear.canClear(field, draft: draft, account: account, draftID: draftID))
             .accessibilityIdentifier("publishModes.activity.clear." + field.id)
     }

@@ -79,7 +79,7 @@ import QuestifyCore
                         model.toggleSort()
                     }
                     .cyText(.meta)
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                 }
             }
 
@@ -185,7 +185,7 @@ import QuestifyCore
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.cy(.text, .s, fullWidth: false))
+                    .buttonStyle(.cy(.text, fullWidth: false))
                 }
             }
             .padding(10)

@@ -200,15 +200,15 @@ import SwiftUI
             if ProcessInfo.processInfo.arguments.contains("--project-edit-starter-probe") {
                 Button("projectStarter.inspectFixture") { context.inspect() }
                     .accessibilityIdentifier("projectStarter.fixtureSnapshot").accessibilityValue(context.inspection)
-                    .buttonStyle(.cy(.text, .s, fullWidth: false)).font(.caption).dynamicTypeSize(.large)
+                    .buttonStyle(.cy(.text, fullWidth: false)).font(.caption).dynamicTypeSize(.large)
             }
             if ProcessInfo.processInfo.arguments.contains("--project-release-receipt-write-failure") || ProcessInfo.processInfo.arguments.contains("--project-review-receipt-write-failure") {
                 Button("approvedRelease.fixture.restoreStorage") { context.restoreStorageAccess() }
-                    .accessibilityIdentifier("approvedRelease.fixture.restoreStorage").buttonStyle(.cy(.text, .s, fullWidth: false)).font(.caption).dynamicTypeSize(.large)
+                    .accessibilityIdentifier("approvedRelease.fixture.restoreStorage").buttonStyle(.cy(.text, fullWidth: false)).font(.caption).dynamicTypeSize(.large)
             }
             if ProcessInfo.processInfo.arguments.contains("--project-review-current") {
                 Button("Test-only: observed task becomes approved") { context.simulateCurrentReviewApproval() }
-                    .accessibilityIdentifier("topicReview.fixture.simulateApproval").buttonStyle(.cy(.text, .s, fullWidth: false)).font(.caption).dynamicTypeSize(.large)
+                    .accessibilityIdentifier("topicReview.fixture.simulateApproval").buttonStyle(.cy(.text, fullWidth: false)).font(.caption).dynamicTypeSize(.large)
             }
             if ProcessInfo.processInfo.arguments.contains("--project-owned-cover") {
                 Text("Test-only generated cover and in-memory server; no Photos or network")

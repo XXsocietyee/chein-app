@@ -332,7 +332,7 @@ import QuestifyCore
                         .submitLabel(.done)
                         .onSubmit { Task { _ = await add(kind) } }
                         Button("mpPublish.keys.addAction") { Task { _ = await add(kind) } }
-                            .buttonStyle(.cy(.text, .s, fullWidth: false))
+                            .buttonStyle(.cy(.text, fullWidth: false))
                             .disabled(addName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || issue != nil || store.saving)
                     }
                 } else {

@@ -221,7 +221,7 @@ import SwiftUI
                 .buttonStyle(.cy(.primary, .l))
                 .disabled(!flow.canUpload(review)).accessibilityIdentifier("projectThemeAudio.uploadFile")
             Button(role: .cancel) { model.cancel(review) } label: { Text("projectStoryAudio.cancelLocal") }
-                .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(flow.busy)
+                .buttonStyle(.cy(.text, fullWidth: false)).disabled(flow.busy)
         }
     }
     private func receiptSection(_ flow: ProjectStoryAudioFlow, _ receipt: ProjectStoryUploadedAudio) -> some View {
