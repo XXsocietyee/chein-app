@@ -90,6 +90,7 @@ S = {
     'merchant.content.reconcile': ('Refresh result', '刷新结果'),
     'merchant.content.retryOriginal': ('Retry', '重试'),
     # merchant/ledger/batch-detail empty title (index.wxml)
+    'merchant.content.noTaskGuide': ('No task guide yet', '暂无任务向导'),
     'merchant.gate.batch.notVisible': ('Settlement batch not visible', '结算批次不可见'),
     # merchant/aftercare/detail step-1 button
     'merchant.business.aftercare.continue': ('Continue', '继续'),
@@ -105,6 +106,8 @@ S = {
 O = {
     # publish/fabu bottom bar (pages/publish/fabu/index.wxml:925) — ProjectCloudDraftReceipt table
     'action.saveCloud': ('Save draft', '保存草稿'),
+    # publish/fabu: a server draft also reads 下一步 (index.wxml:928) and opens the publish preview first
+    'action.submitDraft': ('Next', '下一步'),
     # DesignR1Merchant table: merchant/apply step-4 button (index.wxml:297)
     'r1merchant.onboarding.submit': ('Submit application', '提交申请'),
     # MerchantCoopCenter table (coop-center/index.wxml)

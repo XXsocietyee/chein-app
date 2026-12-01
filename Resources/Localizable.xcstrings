@@ -384290,6 +384290,23 @@
           }
         }
       }
+    },
+    "merchant.content.noTaskGuide": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No task guide yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无任务向导"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

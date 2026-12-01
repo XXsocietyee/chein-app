@@ -182,13 +182,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit draft for review"
+            "value": "Next"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交云草稿审核"
+            "value": "下一步"
           }
         }
       }
