@@ -70,7 +70,7 @@ struct CYSquareShareSheet: View {
                 UIPasteboard.general.setItems(
                     [["public.utf8-plain-text": url.absoluteString]],
                     options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
-                withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { copied = true }
+                withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { copied = true }
             } label: {
                 Label { Text(LocalizedStringKey(copied ? "share.copied" : "share.copy"), tableName: "SocialParity") } icon: { Image(systemName: copied ? "checkmark" : "link") }
                     .font(CYTypography.bodyMedium)

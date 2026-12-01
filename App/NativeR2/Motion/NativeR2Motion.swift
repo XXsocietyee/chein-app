@@ -91,7 +91,7 @@ struct NativeR2RollingNumber: ViewModifier {
         if NativeR2Flags.motion && !reduceMotion {
             content
                 .contentTransition(.numericText(value: value))
-                .animation(.smooth, value: value)
+                .animation(CYMotion.smooth, value: value)
         } else {
             content
         }

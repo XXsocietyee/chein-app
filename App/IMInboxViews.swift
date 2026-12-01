@@ -318,7 +318,7 @@ struct IMSendGhost: View {
             .transition(leaving)
     }
     private var leaving: AnyTransition {
-        .asymmetric(insertion: .identity, removal: AnyTransition.opacity.animation(.easeOut(duration: CYMotion.Duration.instant)))
+        .asymmetric(insertion: .identity, removal: AnyTransition.opacity.animation(CYMotion.exit))
     }
 }
 

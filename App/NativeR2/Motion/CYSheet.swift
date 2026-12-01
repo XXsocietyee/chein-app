@@ -42,7 +42,7 @@ final class PresentationBackdrop {
 
     /// Close to UIKit's sheet presentation spring; nil under Reduce Motion (the backdrop is set at once).
     private static var animation: Animation? {
-        UIAccessibility.isReduceMotionEnabled ? nil : .spring(response: 0.5, dampingFraction: 1)
+        UIAccessibility.isReduceMotionEnabled ? nil : CYMotion.smooth
     }
 }
 

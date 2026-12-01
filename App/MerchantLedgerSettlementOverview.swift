@@ -184,7 +184,7 @@ import UIKit
             }
             }
         }
-        .animation(.easeOut(duration: 0.18), value: ledgerView)
+        .animation(CYMotion.smooth, value: ledgerView)
         .refreshable { model.loadAll(); await redemptions.reload() }
         }
         }

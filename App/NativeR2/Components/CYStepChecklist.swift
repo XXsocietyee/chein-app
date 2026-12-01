@@ -74,7 +74,7 @@ struct CYStepChecklist<Result: View>: View {
                 .accessibilityLabel(Text("comp.steps.reset"))
             }
         }
-        .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.8), value: steps)
+        .animation(reduceMotion ? nil : CYMotion.smooth, value: steps)
         .accessibilityElement(children: .contain)
     }
 
@@ -321,7 +321,7 @@ struct CYStepProgressHeader: View {
                 ringCenter
             }
         }
-        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.2), value: done)
+        .animation(reduceMotion ? nil : CYMotion.smooth, value: done)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(Text("comp.steps.progress \(done) \(total)"))

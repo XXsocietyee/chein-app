@@ -7,7 +7,7 @@ import SwiftUI
 // 44 pt glass circles, 队伍 (the team channel, with its unread badge) and 背包.
 //
 // Motion (xrefs-1, PAT row 3): the timer and the distance are live counters, so they are plain tabular digits that
-// never roll. The arrow turns on `CYMotion.standard` only when its 15° step changes; Reduce Motion snaps it.
+// never roll. The arrow turns on `CYMotion.smooth` only when its 15° step changes; Reduce Motion snaps it.
 
 // MARK: - Geometry
 
@@ -175,7 +175,7 @@ struct PlayHUDNextStopCard: View {
         .onChange(of: stop.arrowDegrees) { _, degrees in
             guard let degrees else { return }
             let target = PlayHUDGeometry.unwrapped(from: shownDegrees, to: degrees)
-            if reduceMotion { shownDegrees = target } else { withAnimation(CYMotion.standard) { shownDegrees = target } }
+            if reduceMotion { shownDegrees = target } else { withAnimation(CYMotion.smooth) { shownDegrees = target } }
         }
     }
 
@@ -229,7 +229,7 @@ struct PlayHUDCircleButtonStyle: ButtonStyle {
             // PLAY-11: white glyphs need the dark material on light map tiles.
             .environment(\.colorScheme, .dark)
             .scaleEffect(configuration.isPressed && !reduceMotion ? CYMotion.Scale.press : 1)
-            .animation(configuration.isPressed ? CYMotion.press : CYMotion.release, value: configuration.isPressed)
+            .animation(configuration.isPressed ? CYMotion.press : CYMotion.snappy, value: configuration.isPressed)
     }
 }
 
@@ -509,7 +509,7 @@ extension EnvironmentValues {
                     HStack(spacing: 4) {
                         Image(systemName: stop.arrowDegrees == nil ? "location.north.circle" : "location.north.fill")
                             .rotationEffect(.degrees(stop.arrowDegrees ?? 0))
-                            .animation(reduceMotion ? nil : CYMotion.standard, value: stop.arrowDegrees)
+                            .animation(reduceMotion ? nil : CYMotion.smooth, value: stop.arrowDegrees)
                             .accessibilityHidden(true)
                         Text(verbatim: distance).monospacedDigit()
                     }
@@ -545,7 +545,7 @@ struct PlayCorridorCueOverlay: ViewModifier {
         content
             .overlay(alignment: .top) {
                 if let cue {
-                    Button { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { self.cue = nil } } label: {
+                    Button { withAnimation(reduceMotion ? nil : CYMotion.exit) { self.cue = nil } } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             if !cue.speaker.isEmpty {
                                 Text(verbatim: cue.speaker).font(.caption.bold()).foregroundStyle(.secondary)
@@ -569,13 +569,13 @@ struct PlayCorridorCueOverlay: ViewModifier {
             .onChange(of: PlayCorridorCueFix(latitude: latitude, longitude: longitude)) { _, fix in
                 guard let hit = sync.update(latitude: fix.latitude, longitude: fix.longitude, progress: progress,
                                             now: Date().timeIntervalSince1970), !hit.text.isEmpty else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { cue = hit }
+                withAnimation(reduceMotion ? nil : CYMotion.enter) { cue = hit }
                 AccessibilityNotification.Announcement(hit.speaker.isEmpty ? hit.text : hit.speaker + ", " + hit.text).post()
                 cueToken += 1
                 let token = cueToken
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(7))
-                    if cueToken == token { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { cue = nil } }
+                    if cueToken == token { withAnimation(reduceMotion ? nil : CYMotion.exit) { cue = nil } }
                 }
             }
     }

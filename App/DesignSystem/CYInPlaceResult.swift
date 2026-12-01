@@ -12,12 +12,12 @@ enum CYResultPhase: Equatable, Sendable {
 
 /// `Player/Button` with its Loading and Done states in the same capsule.
 ///
-/// - Press: dip to 0.97 (`CYMotion.press`), release `CYMotion.release` (from `CYPillButtonStyle`).
+/// - Press: dip to 0.97 (`CYMotion.press`), release `CYMotion.snappy` (from `CYPillButtonStyle`).
 /// - Loading: a spinner and the 正在… label replace the idle label inside the capsule; a second tap is ignored.
 /// - Done: a check enters (scale 0.25 → 1, opacity, blur 4 → 0, 300 ms) with the 已… label; one success haptic;
 ///   VoiceOver announces the done label. The caller dismisses its sheet after `CYMotion.Delay.sheetDismiss`.
 /// - Failure: the caller sets `.idle` again (spring `release`) and shows one inline error line.
-/// - The width follows the label on `CYMotion.standard`; Reduce Motion cross-fades in 200 ms and keeps the width.
+/// - The width follows the label on `CYMotion.smooth`; Reduce Motion cross-fades in 200 ms and keeps the width.
 struct CYResultButton: View {
     private let titles: [CYResultPhase: Text]
     private let spoken: [CYResultPhase: String]
@@ -72,7 +72,7 @@ struct CYResultButton: View {
             }
         }
         .buttonStyle(CYPillButtonStyle(style: style, fullWidth: fullWidth, size: size))
-        .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: phase)
+        .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: phase)
         .cyHaptic(.success, trigger: phase, where: Self.becameDone)
         .onChange(of: phase) { _, new in
             guard new == .done, let text = spoken[.done] else { return }
@@ -119,7 +119,7 @@ struct CYResultToastState: Equatable, Sendable {
 }
 
 /// `Player/Toast` Progress / Done. Origin: the leading icon. The icon swaps in place, the title cross-fades (200 ms),
-/// the trailing action enters last (+300 ms, blurReplace). The capsule width grows once on `CYMotion.standard`.
+/// the trailing action enters last (+300 ms, blurReplace). The capsule width grows once on `CYMotion.smooth`.
 struct CYResultToast: View {
     let state: CYResultToastState
     private static func becameDone(_ old: CYResultToastState.Phase, _ new: CYResultToastState.Phase) -> Bool { new == .done }
@@ -155,8 +155,8 @@ struct CYResultToast: View {
         .background(Capsule(style: .continuous).fill(palette.bgElevated))
         .overlay(Capsule(style: .continuous).strokeBorder(palette.borderStrong, lineWidth: 0.5))
         .shadow(color: CYColor.floatShadowColor, radius: 16, x: 0, y: 8)
-        .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: state)
-        .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: showsAction)
+        .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: state)
+        .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: showsAction)
         .task(id: state) {
             guard state.phase == .done, state.actionTitle != nil else { showsAction = false; return }
             try? await Task.sleep(for: .seconds(CYMotion.Delay.toastAction))
@@ -230,19 +230,19 @@ private struct CYResultToastModifier: ViewModifier {
                     .padding(.bottom, CYSpacing.xxl)
                     .transition(reduceMotion ? .opacity : .asymmetric(
                         insertion: .move(edge: .bottom).combined(with: .opacity),
-                        removal: .move(edge: .bottom).combined(with: .opacity).animation(CYMotion.hide)))
+                        removal: .move(edge: .bottom).combined(with: .opacity).animation(CYMotion.exit)))
                     .task(id: current) {
                         // Progress waits for its answer; a result dwells, longer when it carries an action.
                         guard current.phase != .progress else { return }
                         let seconds = current.actionTitle == nil ? dwell : dwell + 1
                         try? await Task.sleep(for: .seconds(seconds))
                         guard !Task.isCancelled else { return }
-                        withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.hide) { state = nil }
+                        withAnimation(reduceMotion ? CYMotion.fade : CYMotion.exit) { state = nil }
                     }
             }
         }
         // Enter on the sheet spring; the same capsule retargets when the phase changes (it never leaves to show it).
-        .animation(reduceMotion ? CYMotion.reduced : CYMotion.sheet, value: state != nil)
+        .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: state != nil)
     }
 }
 
@@ -303,7 +303,7 @@ struct CYDeltaNumber: View {
             guard !holdsDelta else { chipVisible = true; return }
             try? await Task.sleep(for: .seconds(CYMotion.Duration.numericRoll + CYMotion.Duration.hide))
             guard !Task.isCancelled else { return }
-            withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.hide) { chipVisible = false }
+            withAnimation(reduceMotion ? CYMotion.fade : CYMotion.exit) { chipVisible = false }
         }
         .accessibilityElement(children: .combine)
     }
@@ -480,7 +480,7 @@ struct CYStreakRow: View {
 // MARK: - Moment seal
 
 /// `Moment/Art` Seal at 96 pt (skill-r2 SR2-07 / SR2-11): the one playful object of a result moment (结算, 俱乐部已创建).
-/// Lands from 1.6× and −24° to 1× and −8° on `CYMotion.seal`, with one heavy impact. Reduce Motion: it fades in place.
+/// Lands from 1.6× and −24° to 1× and −8° on `CYMotion.celebrate`, with one heavy impact. Reduce Motion: it fades in place.
 struct CYMomentSeal: View {
     let text: Text
     let landed: Bool
@@ -509,7 +509,7 @@ struct CYMomentSeal: View {
         .scaleEffect(landed || reduceMotion ? 1 : 1.6)
         .opacity(landed ? 1 : 0)
         .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
-        .animation(reduceMotion ? CYMotion.reduced : CYMotion.seal, value: landed)
+        .animation(reduceMotion ? CYMotion.fade : CYMotion.celebrate, value: landed)
         .cyHaptic(.impactHeavy, trigger: landed, where: Self.didLand)
         .accessibilityHidden(true)
     }

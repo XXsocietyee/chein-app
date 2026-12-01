@@ -83,12 +83,12 @@ enum OnboardingReducer {
 // MARK: - Motion tokens
 
 enum OBMotion {
-    static let page = Animation.spring(response: 0.48, dampingFraction: 0.86)
-    static let copyOut = Animation.easeIn(duration: 0.14)
-    static let copyIn = CYMotion.entrance.delay(0.10)
-    static let demoSuccess = Animation.spring(response: 0.32, dampingFraction: 0.55)
-    static let tilt = Animation.interactiveSpring(response: 0.25, dampingFraction: 0.78)
-    static let idle = Animation.easeInOut(duration: 2.6).repeatForever(autoreverses: true)
+    static let page = CYMotion.smooth
+    static let copyOut = CYMotion.exit
+    static let copyIn = CYMotion.enter.delay(0.10)
+    static let demoSuccess = CYMotion.snappy
+    static let tilt = CYMotion.track
+    static let idle = CYMotion.breathe
 }
 
 /// Disc fill shared by the pager and the hero, so the frame and the drawn circle match.
@@ -139,13 +139,13 @@ struct OnboardingFlow: View {
     private func registerTapped() {
         send(.tapPrimary)
         guard !reduceMotion else { return }
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { registered = true }
+        withAnimation(CYMotion.morph) { registered = true }
         CYHaptics.selection.play()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             CYHaptics.success.play()
             try? await Task.sleep(for: .milliseconds(700))
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { registered = false }
+            withAnimation(CYMotion.morph) { registered = false }
         }
     }
 
@@ -414,7 +414,7 @@ struct OnboardingHero: View {
                         tilt = CGSize(width: max(-1, min(1, v.translation.width / 120)), height: max(-1, min(1, v.translation.height / 120)))
                     }
                 }
-                .onEnded { _ in withAnimation(CYMotion.release) { tilt = .zero } })
+                .onEnded { _ in withAnimation(CYMotion.snappy) { tilt = .zero } })
             .onAppear {
                 if !reduceMotion { withAnimation(OBMotion.idle) { breathing = true } }
                 gyro.start(reduceMotion: reduceMotion)
@@ -498,18 +498,18 @@ struct FogWindow: View {
                 .frame(width: inner, height: inner)
                 .scaleEffect(revealed ? 1.5 : 1)
                 .opacity(revealed ? 0 : 1)
-                .animation(reduceMotion ? CYMotion.reduced : .easeOut(duration: 0.9), value: revealed)
+                .animation(reduceMotion ? CYMotion.fade : CYMotion.reveal, value: revealed)
                 .clipShape(Circle())
             OBLanternWindows(size: inner, dragTilt: reduceMotion ? .zero : tilt, tilt: gyro, entrance: entrance, dim: revealed)
             if revealed && !reduceMotion {
                 Circle().strokeBorder(CYNight.lantern.opacity(ring ? 0 : 0.7), lineWidth: 2)
                     .frame(width: inner, height: inner)
                     .scaleEffect(ring ? 1.25 : 0.35)
-                    .onAppear { withAnimation(.easeOut(duration: 0.8)) { ring = true } }
+                    .onAppear { withAnimation(CYMotion.reveal) { ring = true } }
             }
             if wordmark { OBWordmarkBloom(fontSize: min(52, max(28, size * 0.2)), delay: 1.4, intensity: 1) }
         }
-        .animation(reduceMotion ? CYMotion.reduced : .easeOut(duration: 0.9), value: revealed)
+        .animation(reduceMotion ? CYMotion.fade : CYMotion.reveal, value: revealed)
     }
 }
 
@@ -604,7 +604,7 @@ struct StampSeal: View {
     }
 
     private func settle(animated: Bool) {
-        withAnimation(animated ? CYMotion.reduced : nil) {
+        withAnimation(animated ? CYMotion.fade : nil) {
             scale = 1; lift = 0; inked = true; titleIn = true; count = 1; ring = 0
         }
     }
@@ -618,17 +618,17 @@ struct StampSeal: View {
             guard await wait(120) else { return }
             CYHaptics.impactHeavy.play()                                                         // 120 impact
             withAnimation(.spring(response: 0.16, dampingFraction: 0.55)) { scale = 0.92; lift = 6; inked = true }
-            withAnimation(.easeOut(duration: 0.3)) { ring = 1 }                                  // 120-420 ink ring
+            withAnimation(CYMotion.enter) { ring = 1 }                                          // 120-420 ink ring
             wave += 1
             guard await wait(130) else { return }
             CYHaptics.success.play()                                                             // 250 success
-            withAnimation(CYMotion.release) { scale = 1; lift = 0 }
+            withAnimation(CYMotion.snappy) { scale = 1; lift = 0 }
             guard await wait(50) else { return }
             burst += 1                                                                           // 300 burst
             guard await wait(50) else { return }
-            withAnimation(CYMotion.entrance) { titleIn = true }                                  // 350 title
+            withAnimation(CYMotion.enter) { titleIn = true }                                  // 350 title
             guard await wait(250) else { return }
-            withAnimation(CYMotion.standard) { count = 1 }                                       // 600 count rolls
+            withAnimation(CYMotion.smooth) { count = 1 }                                       // 600 count rolls
         }
     }
 }
@@ -663,7 +663,7 @@ struct AvatarOrbit: View {
             }
             .frame(width: size, height: size)
         }
-        .animation(reduceMotion ? CYMotion.reduced : OBMotion.demoSuccess, value: count)
+        .animation(reduceMotion ? CYMotion.fade : OBMotion.demoSuccess, value: count)
     }
 }
 
@@ -740,7 +740,7 @@ private struct DemoRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.opacity)
         }
-        .animation(reduceMotion ? CYMotion.reduced : OBMotion.demoSuccess, value: done)
+        .animation(reduceMotion ? CYMotion.fade : OBMotion.demoSuccess, value: done)
         .cyHaptic(haptic, trigger: done, where: CYHapticTransition.turnedOn)
         .task {
             guard autoplay, !done else { return }
@@ -769,7 +769,7 @@ private struct GOHoldDemo: View {
                     Circle().stroke(CYColor.textPrimary.opacity(0.35), lineWidth: 1.5)
                         .frame(width: 56, height: 56)
                         .scaleEffect(done ? 1.5 : 1).opacity(done ? 0 : 0.0)
-                        .animation(reduceMotion ? CYMotion.reduced : .easeOut(duration: 0.9).delay(Double(i) * 0.15), value: done)
+                        .animation(reduceMotion ? CYMotion.fade : CYMotion.reveal.delay(Double(i) * 0.15), value: done)
                 }
                 Circle().fill(CYColor.textPrimary).frame(width: 52, height: 52)
                     .overlay(Text(verbatim: "GO").cyText(.cardTitle, weight: .heavy).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(CYColor.textInverse))
@@ -782,7 +782,7 @@ private struct GOHoldDemo: View {
             .onLongPressGesture(minimumDuration: 0.9, perform: {
                 progress = 0; onComplete()
             }, onPressingChanged: { pressing in
-                withAnimation(pressing ? .linear(duration: 0.9) : CYMotion.release) { progress = pressing && !reduceMotion ? 1 : 0 }
+                withAnimation(pressing ? CYMotion.progress(0.9) : CYMotion.snappy) { progress = pressing && !reduceMotion ? 1 : 0 }
                 ticks?.cancel()
                 if pressing { ticks = tickHaptics() }
             })
@@ -809,14 +809,14 @@ private struct GOHoldDemo: View {
         .padding(.trailing, CYSpacing.xl)
         .padding(.vertical, CYSpacing.xs)
         .obGlassCapsule()
-        .animation(.easeInOut(duration: 0.2), value: done)
+        .animation(CYMotion.fade, value: done)
         .cyHaptic(.impactHeavy, trigger: done, where: CYHapticTransition.turnedOn)
         .task {
             // Fixture capture: hold 900 ms (ticks at 200 / 400 ms), then commit.
             guard autoplay, !done else { return }
             try? await Task.sleep(for: .milliseconds(1000))
             guard !Task.isCancelled else { return }
-            if !reduceMotion { withAnimation(.linear(duration: 0.9)) { progress = 1 } }
+            if !reduceMotion { withAnimation(CYMotion.progress(0.9)) { progress = 1 } }
             ticks = tickHaptics()
             try? await Task.sleep(for: .milliseconds(900))
             guard !Task.isCancelled else { return }

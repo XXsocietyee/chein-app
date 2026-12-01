@@ -185,7 +185,7 @@ struct MotionR2ConfirmPill: View {
         MotionR2.announce(String.LocalizationValue(stringLiteral: titleKey))
         guard NativeR2Flags.motion2 else { return }
         try? await Task.sleep(for: .milliseconds(900))
-        let animation: Animation = reduceMotion ? .easeInOut(duration: 0.25) : MotionR2.spring
+        let animation: Animation = CYMotion.token(.morph, reduceMotion: reduceMotion)
         withAnimation(animation) { collapsed = true }
     }
 
@@ -328,7 +328,7 @@ struct MotionR2CaptureMenu: View {
             }
             toggle
         }
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : MotionR2.spring, value: expanded)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: expanded)
         .sensoryFeedback(.selection, trigger: expanded)
         .accessibilityIdentifier("motion2.capture")
     }

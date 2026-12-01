@@ -107,7 +107,7 @@ struct CYCelebrationMoment: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .opacity(landed || reduceMotion ? 1 : 0)
                 .offset(y: landed || reduceMotion ? 0 : 14)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.4).delay(0.35), value: landed)
+                .animation(reduceMotion ? nil : CYMotion.enter.delay(CYMotion.Delay.afterEnter), value: landed)
                 Spacer(minLength: CYSpacing.lg)
                 CYPillButton(primaryTitle, action: onPrimary)
             }
@@ -118,7 +118,7 @@ struct CYCelebrationMoment: View {
         .cyHaptic(.success, trigger: landed, where: CYHapticTransition.isOn)
         .onAppear {
             if reduceMotion { landed = true; return }
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.58)) { landed = true }
+            withAnimation(CYMotion.celebrate) { landed = true }
             burst += 1
         }
     }
@@ -177,7 +177,7 @@ private struct CYStampSlam: ViewModifier {
     }
     private func settle() {
         guard active, !done else { return }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.55)) { done = true }
+        withAnimation(reduceMotion ? nil : CYMotion.celebrate) { done = true }
     }
 }
 
@@ -205,7 +205,7 @@ struct CYCountRing: View {
                 .foregroundStyle(CYColor.textPrimary).minimumScaleFactor(0.6)
         }
         .frame(width: ringSize, height: ringSize)
-        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.9)) { shown = true } }
+        .onAppear { withAnimation(reduceMotion ? nil : CYMotion.reveal) { shown = true } }
         .accessibilityHidden(true)
     }
 }

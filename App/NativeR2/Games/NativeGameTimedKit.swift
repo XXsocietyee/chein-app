@@ -330,7 +330,7 @@ import SwiftUI
                 .padding(.vertical, 28).padding(.horizontal, 20)
                 // MP: the colour is the rule — red while waiting / idle, green to tap, dark after a false start, navy when done.
                 .background(CYReactionPalette.stage(reactionStageTone), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .animation(reduceMotion ? nil : .linear(duration: 0.12), value: reactionStageTone)
+                .animation(reduceMotion ? nil : CYMotion.fade, value: reactionStageTone)
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(.plain)
@@ -797,7 +797,7 @@ private extension NativeGameTimedKit {
                         Spacer(minLength: 0)
                         CYCountdownPalette.oil.frame(height: geometry.size.height * level)
                     }
-                    .animation(reduceMotion ? nil : .linear(duration: 1), value: level)
+                    .animation(reduceMotion ? nil : CYMotion.second, value: level)
                 }
                 VStack(spacing: 12) {
                     if let kicker { Text(verbatim: kicker).font(.subheadline.weight(.semibold)) }

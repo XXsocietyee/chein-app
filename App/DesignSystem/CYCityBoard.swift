@@ -32,7 +32,7 @@ struct CYCityTurnHUD: View {
         }
         .padding(CYSpacing.lg)
         .background(nightGlass)
-        .cyAnimation(CYMotion.standard, value: actionsRemaining)
+        .cyAnimation(CYMotion.smooth, value: actionsRemaining)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("cityGame.hud")
     }
@@ -85,8 +85,8 @@ struct CYCityDie: View {
         .rotation3DEffect(.degrees(rolling && !reduceMotion ? (spin ? 360 : 0) : 0), axis: (x: 1, y: 1, z: 0))
         .rotationEffect(.degrees(rolling && !reduceMotion ? (spin ? 20 : -20) : 0))
         .opacity(rolling && reduceMotion ? 0.55 : 1)
-        .animation(rolling && !reduceMotion ? .linear(duration: 0.7).repeatForever(autoreverses: false) : CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion), value: spin)
-        .animation(CYMotion.resolve(CYMotion.entrance, reduceMotion: reduceMotion), value: face)
+        .animation(rolling && !reduceMotion ? .linear(duration: 0.7).repeatForever(autoreverses: false) : CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion), value: spin)
+        .animation(CYMotion.resolve(CYMotion.enter, reduceMotion: reduceMotion), value: face)
         .onChange(of: rolling) { _, isRolling in spin = isRolling }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("cityGame.dice.label", tableName: "CityGame"))
@@ -150,7 +150,7 @@ struct CYCityBoardRing: View {
                 }
             }
             .frame(width: size.width, height: size.height)
-            .animation(CYMotion.resolve(CYMotion.entrance, reduceMotion: reduceMotion), value: selection)
+            .animation(CYMotion.resolve(CYMotion.enter, reduceMotion: reduceMotion), value: selection)
         }
         .aspectRatio(1.0, contentMode: .fit)
         .accessibilityElement(children: .contain)
@@ -265,7 +265,7 @@ struct CYCityVerdict: View {
             Circle().fill(CYNight.glow(radius: 90)).frame(width: 220, height: 220).offset(y: -40).opacity(held > 0 ? 1 : 0)
         }.clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)))
         .scaleEffect(shown || reduceMotion ? 1 : 0.96).opacity(shown ? 1 : 0)
-        .onAppear { withAnimation(CYMotion.resolve(CYMotion.entrance, reduceMotion: reduceMotion)) { shown = true } }
+        .onAppear { withAnimation(CYMotion.resolve(CYMotion.enter, reduceMotion: reduceMotion)) { shown = true } }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("cityGame.verdict")
     }

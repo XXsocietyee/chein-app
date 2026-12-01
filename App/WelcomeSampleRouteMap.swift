@@ -52,6 +52,6 @@ struct WelcomeSampleRouteMap: View {
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
         }
-        .task { await draw.run(duration: 2.0, reduceMotion: reduceMotion) }
+        .task { await draw.run(duration: CYMotion.Duration.routeDraw, reduceMotion: reduceMotion) }
     }
 }

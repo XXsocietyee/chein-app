@@ -99,7 +99,7 @@ struct CYGoHoldPill: View {
         guard enabled, !holding, !committed else { return }
         holding = true
         progress = 0
-        withAnimation(.linear(duration: Self.holdDuration)) { progress = 1 }
+        withAnimation(CYMotion.progress(Self.holdDuration)) { progress = 1 }
         holdTask?.cancel()
         holdTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(200))
@@ -126,7 +126,7 @@ struct CYGoHoldPill: View {
         holdTask?.cancel()
         guard holding else { return }
         holding = false
-        if !committed { withAnimation(.easeOut(duration: 0.2)) { progress = 0 } }
+        if !committed { withAnimation(CYMotion.press) { progress = 0 } }
     }
 
     private func commit() {

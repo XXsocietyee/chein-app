@@ -204,7 +204,7 @@ struct CYMedalDeck: View {
                     .onChanged { value in if !reduceMotion { drag = value.translation.width } }
                     .onEnded { value in
                         if abs(value.translation.width) > 60 { next() }
-                        withAnimation(CYMotion.release) { drag = 0 }
+                        withAnimation(CYMotion.snappy) { drag = 0 }
                     })
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(items.count > 1 ? .isButton : [])
@@ -222,7 +222,7 @@ struct CYMedalDeck: View {
         guard items.count > 1 else { return }
         UIKitHapticsDriver.ensureInstalled()
         HapticsService.shared.play(.medalCycle)
-        withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { order.advance() }
+        withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { order.advance() }
     }
 }
 
@@ -315,7 +315,7 @@ struct CYMedalScreen: View {
             if reduceMotion { on = true; counted = 1 }
             else {
                 let wait = 0.5 + Double(min(items.count, 4)) * 0.3
-                withAnimation(CYMotion.entrance.delay(wait)) { on = true }
+                withAnimation(CYMotion.enter.delay(wait)) { on = true }
             }
         }
         .task {
@@ -367,7 +367,7 @@ struct CYMedalScreen: View {
             .onChanged { value in if !reduceMotion { drag = value.translation.width } }
             .onEnded { value in
                 if abs(value.translation.width) > 60 { next() }
-                withAnimation(CYMotion.release) { drag = 0 }
+                withAnimation(CYMotion.snappy) { drag = 0 }
             })
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: order.front.flatMap { items.indices.contains($0) ? items[$0].name : nil } ?? ""))
@@ -448,7 +448,7 @@ struct CYMedalScreen: View {
         guard items.count > 1 else { return }
         UIKitHapticsDriver.ensureInstalled()
         HapticsService.shared.play(.medalCycle)
-        withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { order.advance() }
+        withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { order.advance() }
     }
 }
 

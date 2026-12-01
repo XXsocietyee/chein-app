@@ -28,12 +28,12 @@ enum CityTokens {
     static let fogEdge = Color.white.opacity(0.16)
 
     // Motion: aliases of the one token set in `CYMotion` (xrefs-1 B.0). Every row has a Reduce Motion fade of 200 ms.
-    static let pressSpring = CYMotion.release
-    static let sheetSpring = CYMotion.sheet
-    static let deedSpring = CYMotion.moment
-    static let sealSpring = CYMotion.seal
-    static let heroSpring = CYMotion.hero
-    static let reducedFade = CYMotion.reduced
+    static let pressSpring = CYMotion.snappy
+    static let sheetSpring = CYMotion.smooth
+    static let deedSpring = CYMotion.morph
+    static let sealSpring = CYMotion.celebrate
+    static let heroSpring = CYMotion.morph
+    static let reducedFade = CYMotion.fade
     /// The property sheet's compact detent (Q3).
     static let propertyDetent: CGFloat = 420
 }

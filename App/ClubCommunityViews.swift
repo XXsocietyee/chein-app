@@ -490,7 +490,7 @@ struct ClubCommunityFeedView: View {
             guard !didFocusPost, let focusPostID, let ids,
                   let target = model.snapshot?.feedItems.first(where: { $0.post.id == focusPostID }), ids.contains(target.id) else { return }
             didFocusPost = true
-            withAnimation { proxy.scrollTo(target.id, anchor: .top) }
+            withAnimation(CYMotion.smooth) { proxy.scrollTo(target.id, anchor: .top) }
         }
         }
         .modifier(ClubCommunityPushedTitle(title: clubID == nil || leading != nil ? nil : LocalizedStringKey("club.community.posts")))

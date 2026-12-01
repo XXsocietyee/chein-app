@@ -114,10 +114,10 @@ import WebKit
                 }
             }
         }
-        .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion), value: pendingRemoval)
-        .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion), value: store.installedGames.map(\.manifest.id))
+        .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion), value: pendingRemoval)
+        .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion), value: store.installedGames.map(\.manifest.id))
         .editorToast($undoCenter.toast)
-        // CF-62: a confirmed install lands as a new row (slides in on `CYMotion.standard`) with one success tap.
+        // CF-62: a confirmed install lands as a new row (slides in on `CYMotion.smooth`) with one success tap.
         .sensoryFeedback(.success, trigger: store.installedGames.count, condition: CYHapticTransition.increased)
         .onAppear { undoCenter.attach(undoManager) }
         .onDisappear { for id in Array(pendingRemoval.keys) { commitRemoval(id, token: pendingRemoval[id]) } }

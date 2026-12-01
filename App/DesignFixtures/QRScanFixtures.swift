@@ -60,7 +60,7 @@ struct QRScanFixture: View {
 
     private func apply(_ event: CYScanEvent, online: Bool = true) {
         machine.send(event, online: online)
-        withAnimation { shown = machine.state }
+        withAnimation(CYMotion.smooth) { shown = machine.state }
     }
 
     private func play() async {

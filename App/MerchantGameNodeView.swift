@@ -97,7 +97,7 @@ enum MerchantGameNodeCopy {
                 set: { if $0 == nil { c.clearToast() } }
             ),
             tone: .info,
-            duration: 2.0
+            duration: CYMotion.Duration.toast
         )
         .cyDomainScreen(.merchant)
     }

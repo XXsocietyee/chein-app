@@ -21,9 +21,9 @@ struct QuestifyReduceMotion: DynamicProperty {
 
 /// Small, interruptible feedback. Navigation and reads never wait for an animation.
 enum QuestifyMotion {
-    static let press = Animation.easeOut(duration: 0.12)
-    static let release = Animation.spring(duration: 0.24, bounce: 0.08)
-    static let content = Animation.easeOut(duration: 0.18)
+    static let press = CYMotion.press
+    static let release = CYMotion.snappy
+    static let content = CYMotion.fade
 }
 
 /// Native Button/NavigationLink semantics are preserved, including cancellation while scrolling.

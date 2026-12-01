@@ -104,7 +104,7 @@ struct MotionR2ScratchTiles: View {
 
     private func open(_ index: Int) {
         guard enabled, !opened.contains(index) else { return }
-        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth) { _ = opened.insert(index) }
+        withAnimation(CYMotion.token(.smooth, reduceMotion: reduceMotion)) { _ = opened.insert(index) }
         if prizes.indices.contains(index) { MotionR2.announce(verbatim: prizes[index]) }
         if opened.count == prizes.count { onComplete?() }
     }

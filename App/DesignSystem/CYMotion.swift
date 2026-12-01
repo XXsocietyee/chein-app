@@ -89,20 +89,52 @@ enum CYHapticTransition {
 
 // MARK: - Tokens
 
-/// THE motion token set (xrefs-1 B.0, Figma Library › Motion `402:647` "Motion tokens · one set"). Eight springs, the
-/// durations, delays and staggers, all in one place. `CityTokens` only aliases these; no screen defines its own spring.
+/// THE motion token set (docs/design-ref/DESIGN-MOTION-SPEC.md §6.2; table in docs/parity-g11/motion.md). Pages use
+/// only these: no `.spring(` / `.easeOut(` / duration number outside `App/DesignSystem` (tools/check_design_lint.py).
 ///
-/// | token | response / damping | use |
-/// | `press` | 0.12 / 0.90 | touch-down, scale 1 → 0.97 |
-/// | `release` | 0.25 / 0.70 | touch-up, chip and pin select (pin 1 → 1.15) |
-/// | `standard` | 0.30 / 0.85 | change in place: insert, delete, button fill, wizard step, capsule width |
-/// | `entrance` | 0.35 / 0.80 | one entrance per container: empty state, seat arrival, toast enter |
-/// | `sheet` | 0.38 / 0.86 | sheets and toasts |
-/// | `moment` | 0.42 / 0.80 | result beats inside a moment: deed band, headline, chips |
-/// | `seal` | 0.40 / 0.55 | the one playful spring: seal, medal, die landing |
-/// | `hero` | 0.45 / 0.86 | continuity: claim photo → deed, Mini → sheet, die across stages |
-/// | `reduced` | easeInOut 0.20 s | the Reduce Motion fallback of every row (haptics stay) |
+/// | token | SwiftUI | use | Reduce Motion |
+/// | `press` | spring 0.20, bounce 0 | touch-down, toggle, small indicator | 0.10 s dim, no scale |
+/// | `snappy` | snappy 0.26, extra bounce 0.04 | icon swap, selection highlight | 0.15 s cross-fade |
+/// | `smooth` | smooth 0.35, bounce 0 | panel, height, progress, layout move, number landing | 0.20 s cross-fade |
+/// | `morph` | spring 0.42, bounce 0.12 | shared element, shape change (tab bar, card → detail) | 0.20 s cross-fade |
+/// | `enter` | cubic (0.16, 1, 0.3, 1) 0.30 | something arrives | 0.20 s fade in |
+/// | `exit` | cubic (0.7, 0, 0.84, 0) 0.18 | something leaves (always shorter than `enter`) | 0.15 s fade out |
+/// | `celebrate` | spring 0.50, bounce 0.35 | celebration only: medal, finish, confetti | 0.20 s cross-fade |
+///
+/// Each token carries its own fallback (`CYMotion.Token.reduced`). `cyMotion(_:value:)`, `CYMotion.animate(_:reduceMotion:_:)`
+/// and `CYMotion.token(_:reduceMotion:)` pick it; the catalogue in `CYMotionCatalog.swift` also drops the movement.
 enum CYMotion {
+    /// The seven curves as values, so a component can take "which token" as a parameter.
+    enum Token: String, CaseIterable, Sendable {
+        case press, snappy, smooth, morph, enter, exit, celebrate
+
+        var animation: Animation {
+            switch self {
+            case .press: return CYMotion.press
+            case .snappy: return CYMotion.snappy
+            case .smooth: return CYMotion.smooth
+            case .morph: return CYMotion.morph
+            case .enter: return CYMotion.enter
+            case .exit: return CYMotion.exit
+            case .celebrate: return CYMotion.celebrate
+            }
+        }
+
+        /// The Reduce Motion version of this token: a short fade, never a spring, never an overshoot.
+        var reduced: Animation {
+            switch self {
+            case .press: return Animation.linear(duration: CYMotion.Duration.reducedPress)
+            case .snappy, .exit: return Animation.easeOut(duration: CYMotion.Duration.reducedExit)
+            case .smooth, .morph, .enter, .celebrate: return CYMotion.fade
+            }
+        }
+
+        /// Reports a state (toggle, progress, height, landing number): must not overshoot (§6.1 rule 4).
+        var overshoots: Bool { self == .morph || self == .celebrate || self == .snappy }
+
+        func resolved(reduceMotion: Bool) -> Animation { reduceMotion ? reduced : animation }
+    }
+
     enum Duration {
         static let instant: Double = 0.12    // press-down, chip tick, toggle
         static let quick: Double = 0.20      // fades, reveals, cross-fades, skeleton to content, tab swap
@@ -120,6 +152,55 @@ enum CYMotion {
         static let successWave: Double = 0.45
         /// Rent arriving: 0 → total in three steps.
         static let countUp: Double = 0.80
+        /// §6.2 token lengths.
+        static let press: Double = 0.20
+        static let snappy: Double = 0.26
+        static let smooth: Double = 0.35
+        static let morph: Double = 0.42
+        static let enter: Double = 0.30
+        static let exit: Double = 0.18
+        static let celebrate: Double = 0.50
+        /// Reduce Motion fallbacks.
+        static let reducedPress: Double = 0.10
+        static let reducedExit: Double = 0.15
+        /// A value that follows a sensor or a clock tick (compass needle, level band, timer ring).
+        static let track: Double = 0.16
+        /// A ring redrawn on every clock frame (timed challenge): short enough not to lag the clock.
+        static let clock: Double = 0.05
+        /// A keyframe that jumps to its value at once (the first frame of a flash).
+        static let jump: Double = 0.001
+        /// The lifetime of one particle burst (dust, confetti).
+        static let burst: Double = 1.2
+        /// Chance games: the coin or wheel spin, and a dice tumble or deck advance.
+        static let spin: Double = 2.2
+        static let tumble: Double = 0.9
+        /// A sample route drawing itself on a map.
+        static let routeDraw: Double = 2.0
+        /// One turn of an idle 3D turntable (badge wall).
+        static let turntable: Double = 12
+        /// A once-per-second countdown bar: one linear second per tick.
+        static let second: Double = 1.0
+        /// A long reveal of a result number or a drawn route (count-up, score, fog report).
+        static let reveal: Double = 1.0
+        /// One sweep of the shimmer over an in-progress label.
+        static let shimmer: Double = 1.4
+        /// One half of a live ambient loop (breathing presence, drifting gradient).
+        static let breathe: Double = 2.4
+        /// One expanding ring of a live pulse (my location, waiting on a peer).
+        static let pulse: Double = 1.8
+        /// The edge glow: in, hold, out.
+        static let glowIn: Double = 0.20
+        static let glowHold: Double = 0.60
+        static let glowOut: Double = 0.35
+        /// A toast stays this long (with undo: `toastUndo`).
+        static let toast: Double = 2.5
+        static let toastUndo: Double = 4.0
+        /// The submit button shows ✓ this long before it settles.
+        static let doneHold: Double = 0.60
+        /// Theme chapter transition (look.js `tx`): cover 0.46, swap, uncover 0.56; Reduce Motion: 0.2 cross-fade.
+        static let themeCover: Double = 0.46
+        static let themeUncover: Double = 0.56
+        static let themeReduced: Double = 0.20
     }
     /// Delays measured from the cause (seconds).
     enum Delay {
@@ -138,9 +219,22 @@ enum CYMotion {
         static let toastAction: Double = 0.30
         /// The dice total rolls 400 ms after the die lands.
         static let totalRoll: Double = 0.40
+        /// The second beat of one choreographed entrance (content after its container, ripple after the landing).
+        static let beat: Double = 0.12
+        /// Content that waits for its container to finish arriving (sheet body, history list after the hero).
+        static let afterEnter: Double = 0.25
+        /// The settle glow fades in 400 ms after the result lands.
+        static let glow: Double = 0.40
+        /// Onboarding copy: one line every 80 ms (§6.3).
+        static let line: Double = 0.08
     }
-    /// Non-uniform staggers (seconds). Never `index × constant` for a short group.
+    /// Staggers (seconds). `item` / `char` are the §6.2 tokens; the lists are the non-uniform short groups.
     enum Stagger {
+        /// List entrance: 35 ms per item, the whole list inside 0.4 s.
+        static let item: Double = 0.035
+        static let itemCap: Double = 0.40
+        /// Story title: 16 ms per character.
+        static let char: Double = 0.016
         /// Moment chips: 0 / 50 / 90 ms.
         static let chips: [Double] = [0, 0.05, 0.09]
         /// Per digit, from the cause side; the whole number lands inside 300 ms.
@@ -152,49 +246,186 @@ enum CYMotion {
             guard let last = list.last else { return 0 }
             return index < list.count ? list[max(0, index)] : last
         }
+        /// `stagger.item` for row `index`, capped so a long list never waits past `itemCap`.
+        static func itemDelay(_ index: Int) -> Double { min(itemCap, Double(max(0, index)) * item) }
+        /// `stagger.char` for character `index`.
+        static func charDelay(_ index: Int) -> Double { Double(max(0, index)) * char }
     }
     enum Scale {
         /// Press dip. Never below 0.95.
         static let press: CGFloat = 0.97
+        /// A centred modal enters from / leaves to this scale.
+        static let modal: CGFloat = 0.96
         /// A selected map pin.
         static let pinSelected: CGFloat = 1.15
     }
-    /// Touch-down. 120 ms.
-    static let press = Animation.spring(response: 0.12, dampingFraction: 0.9)
-    /// Touch-up. Slight overshoot, lands in about 0.25 s. Also chip and pin select.
-    static let release = Animation.spring(response: 0.25, dampingFraction: 0.7)
-    /// Default content motion: change in place (insert, delete, reorder, button fill, wizard step, capsule width).
-    static let standard = Animation.spring(response: 0.3, dampingFraction: 0.85)
-    /// Entrances (one per container: empty state, seat arrival, toast enter).
-    static let entrance = Animation.spring(response: 0.35, dampingFraction: 0.8)
-    /// Sheets and toasts (was `CityTokens.sheetSpring`).
-    static let sheet = Animation.spring(response: 0.38, dampingFraction: 0.86)
-    /// Result beats inside a moment: deed band, headline, chips (was `CityTokens.deedSpring`).
-    static let moment = Animation.spring(response: 0.42, dampingFraction: 0.80)
-    /// The one playful spring: seal, medal, die landing (was `CityTokens.sealSpring`).
-    static let seal = Animation.spring(response: 0.40, dampingFraction: 0.55)
-    /// Continuity: claim photo → deed, Mini → sheet, die across stages (was `CityTokens.heroSpring`).
-    static let hero = Animation.spring(response: 0.45, dampingFraction: 0.86)
-    /// A number rolling to a new value (`numericText`), 300 ms.
-    static let numericRoll = Animation.snappy(duration: Duration.numericRoll)
-    /// Exits and hides (200 ms, shorter than the entrance).
-    static let hide = Animation.easeOut(duration: Duration.hide)
-    /// Reduce Motion replacement: a short cross-fade.
-    static let reduced = Animation.easeInOut(duration: Duration.quick)
+    /// Blur radii for a content cross-switch (pt).
+    enum Blur {
+        static let subtle: CGFloat = 2
+        static let soft: CGFloat = 4
+        static let text: CGFloat = 8
+    }
+    /// Travel distances (pt): text swap, page slide, text rise.
+    enum Distance {
+        static let micro: CGFloat = 4
+        static let base: CGFloat = 8
+        static let medium: CGFloat = 12
+    }
 
-    /// `animation` normally, the cross-fade when Reduce Motion is on.
-    static func resolve(_ animation: Animation, reduceMotion: Bool) -> Animation { reduceMotion ? reduced : animation }
+    // The seven tokens.
+
+    /// Touch-down, toggle, small indicator. No bounce.
+    static let press = Animation.spring(duration: Duration.press, bounce: 0)
+    /// Icon swap, selection highlight.
+    static let snappy = Animation.snappy(duration: Duration.snappy, extraBounce: 0.04)
+    /// Panels, height, progress, layout moves, numbers landing. No bounce: it reports a state.
+    static let smooth = Animation.smooth(duration: Duration.smooth)
+    /// Shared element and shape change (tab bar expanding, card into detail).
+    static let morph = Animation.spring(duration: Duration.morph, bounce: 0.12)
+    /// Something arrives.
+    static let enter = Animation.timingCurve(0.16, 1, 0.3, 1, duration: Duration.enter)
+    /// Something leaves. Always shorter than `enter`.
+    static let exit = Animation.timingCurve(0.7, 0, 0.84, 0, duration: Duration.exit)
+    /// Celebration only: medal, finish, confetti. The one curve that bounces.
+    static let celebrate = Animation.spring(duration: Duration.celebrate, bounce: 0.35)
+
+    // Named helpers for what the seven curves do not cover (opacity only, live values, loops).
+
+    /// Opacity or colour only, 0.20 s: a tone change, a dim, a plain cross-fade. Also the Reduce Motion fallback.
+    static let fade = Animation.easeInOut(duration: Duration.quick)
+    /// A value that follows a sensor or a clock tick (compass, level band, timer ring): linear, 0.16 s.
+    static let track = Animation.linear(duration: Duration.track)
+    /// A ring redrawn on every clock frame: linear, 0.05 s.
+    static let clock = Animation.linear(duration: Duration.clock)
+    /// A countdown bar that loses one step per second: linear, 1 s.
+    static let second = Animation.linear(duration: Duration.second)
+    /// A long reveal: count-up, score, drawn route, fog report. No bounce.
+    static let reveal = Animation.smooth(duration: Duration.reveal)
+    /// Live ambient loop (breathing presence, drifting gradient). Live state only; never start it under Reduce Motion.
+    static let breathe = Animation.easeInOut(duration: Duration.breathe).repeatForever(autoreverses: true)
+    /// Live pulse ring (my location, waiting on a peer). Live state only; never start it under Reduce Motion.
+    static let pulse = Animation.easeOut(duration: Duration.pulse).repeatForever(autoreverses: false)
+    /// The light that sweeps an in-progress label. Linear, loops.
+    static let shimmer = Animation.linear(duration: Duration.shimmer).repeatForever(autoreverses: false)
+
+    /// One pass of a light around or across a surface (edge glow comet, foil sheen): ease in-out, 0.45 s.
+    static let sweep = Animation.easeInOut(duration: Duration.successWave)
+
+    /// Linear progress over a time the caller owns (hold ring, audio position, a timed bar).
+    static func progress(_ seconds: Double) -> Animation { Animation.linear(duration: max(0, seconds)) }
+    /// A long move that decelerates into its resting place over a time the caller owns (wheel, slot, route camera).
+    static func settle(_ seconds: Double) -> Animation { Animation.timingCurve(0.2, 0.62, 0.14, 1, duration: max(0, seconds)) }
+    /// A move that accelerates away over a time the caller owns (the first half of a flip).
+    static func accelerate(_ seconds: Double) -> Animation { Animation.easeIn(duration: max(0, seconds)) }
+    /// `breathe` for item `index` of a group, each on its own period so the group never moves in step.
+    static func breathe(index: Int) -> Animation {
+        let slower = Double(abs(index) % 3) * 0.15
+        return breathe.speed(1 - slower)
+    }
+    /// `reveal` over a time the caller owns (a replay leg, a score that scales with its size).
+    static func revealOver(_ seconds: Double) -> Animation { Animation.smooth(duration: max(0, seconds)) }
+
+    /// A dragged row settling with the gesture's release velocity handed over (interruptible, no jump on reverse).
+    /// `relativeVelocity` is the release velocity divided by the distance still to travel.
+    static func handoff(relativeVelocity: Double) -> Animation {
+        let clamped = min(max(relativeVelocity, -20), 20)
+        return Animation.interpolatingSpring(mass: 1, stiffness: 300, damping: 26, initialVelocity: clamped)
+    }
+
+    // Old names. They compile and point at the token that now does their job.
+
+    @available(*, deprecated, renamed: "snappy")
+    static var release: Animation { snappy }
+    @available(*, deprecated, renamed: "smooth")
+    static var standard: Animation { smooth }
+    @available(*, deprecated, renamed: "enter")
+    static var entrance: Animation { enter }
+    @available(*, deprecated, renamed: "smooth")
+    static var sheet: Animation { smooth }
+    @available(*, deprecated, renamed: "morph")
+    static var moment: Animation { morph }
+    @available(*, deprecated, renamed: "celebrate")
+    static var seal: Animation { celebrate }
+    @available(*, deprecated, renamed: "morph")
+    static var hero: Animation { morph }
+    @available(*, deprecated, renamed: "smooth")
+    static var numericRoll: Animation { smooth }
+    @available(*, deprecated, renamed: "exit")
+    static var hide: Animation { exit }
+    @available(*, deprecated, renamed: "fade")
+    static var reduced: Animation { fade }
+
+    /// `animation` normally, the cross-fade when Reduce Motion is on. Prefer the token form below.
+    static func resolve(_ animation: Animation, reduceMotion: Bool) -> Animation { reduceMotion ? fade : animation }
+    /// The token, or its own Reduce Motion fallback. (Not an overload of `resolve`: `.smooth` would be ambiguous.)
+    static func token(_ token: Token, reduceMotion: Bool) -> Animation { token.resolved(reduceMotion: reduceMotion) }
+
+    /// `withAnimation` with a token and its fallback.
+    static func animate(_ token: Token, reduceMotion: Bool, _ body: () -> Void) {
+        withAnimation(token.resolved(reduceMotion: reduceMotion), body)
+    }
+    /// `animate` after a delay from the cause (`CYMotion.Delay`).
+    static func animate(_ token: Token, delay: Double, reduceMotion: Bool, _ body: () -> Void) {
+        let animation = token.resolved(reduceMotion: reduceMotion)
+        withAnimation(reduceMotion ? animation : animation.delay(delay), body)
+    }
+}
+
+// MARK: - Token transitions
+
+extension AnyTransition {
+    /// Arrives with `enter` from `distance` below (fade only under Reduce Motion), leaves with `exit` as a fade.
+    static func cyEnter(distance: CGFloat = CYMotion.Distance.base, reduceMotion: Bool) -> AnyTransition {
+        let fadeIn = AnyTransition.opacity.animation(CYMotion.Token.enter.resolved(reduceMotion: reduceMotion))
+        let fadeOut = AnyTransition.opacity.animation(CYMotion.Token.exit.resolved(reduceMotion: reduceMotion))
+        if reduceMotion { return .asymmetric(insertion: fadeIn, removal: fadeOut) }
+        let rise = AnyTransition.offset(y: distance).combined(with: .opacity)
+        return .asymmetric(insertion: rise.animation(CYMotion.enter), removal: fadeOut)
+    }
+
+    /// A centred modal: scale from `Scale.modal` with a fade; fade only under Reduce Motion.
+    static func cyModal(reduceMotion: Bool) -> AnyTransition {
+        let fadeIn = AnyTransition.opacity.animation(CYMotion.Token.enter.resolved(reduceMotion: reduceMotion))
+        let fadeOut = AnyTransition.opacity.animation(CYMotion.Token.exit.resolved(reduceMotion: reduceMotion))
+        if reduceMotion { return .asymmetric(insertion: fadeIn, removal: fadeOut) }
+        let pop = AnyTransition.scale(scale: CYMotion.Scale.modal).combined(with: .opacity)
+        return .asymmetric(insertion: pop.animation(CYMotion.enter), removal: pop.animation(CYMotion.exit))
+    }
 }
 
 extension View {
     /// A number that rolls in fixed-width digits when `value` really changes (xrefs-1 Adopt 3): `.monospacedDigit()`,
-    /// `.contentTransition(.numericText(value:))` and `CYMotion.numericRoll`. Reduce Motion: the digits cross-fade.
+    /// `.contentTransition(.numericText(value:))` and `CYMotion.smooth`. Reduce Motion: the digits cross-fade.
     /// Never use it on a live counter (HUD timer, distance): those are plain tabular digits.
     func cyNumericRoll(_ value: Double) -> some View { modifier(CYNumericRoll(value: value)) }
 
     /// `.animation(_, value:)` that degrades to a cross-fade under Reduce Motion.
-    func cyAnimation<V: Equatable>(_ animation: Animation = CYMotion.standard, value: V) -> some View {
+    func cyAnimation<V: Equatable>(_ animation: Animation = CYMotion.smooth, value: V) -> some View {
         modifier(CYAnimationModifier(animation: animation, value: value))
+    }
+
+    /// `.animation(token, value:)` with the token's own Reduce Motion fallback. The page form of every token.
+    func cyMotion<V: Equatable>(_ token: CYMotion.Token, value: V) -> some View {
+        modifier(CYMotionTokenModifier(token: token, delay: 0, value: value))
+    }
+
+    /// `cyMotion` delayed from its cause (`CYMotion.Delay`, `CYMotion.Stagger`). Reduce Motion: no delay.
+    func cyMotion<V: Equatable>(_ token: CYMotion.Token, delay: Double, value: V) -> some View {
+        modifier(CYMotionTokenModifier(token: token, delay: delay, value: value))
+    }
+}
+
+private struct CYMotionTokenModifier<V: Equatable>: ViewModifier {
+    let token: CYMotion.Token
+    let delay: Double
+    let value: V
+    @QuestifyReduceMotion private var reduceMotion
+    private var animation: Animation {
+        let base = token.resolved(reduceMotion: reduceMotion)
+        return reduceMotion || delay <= 0 ? base : base.delay(delay)
+    }
+    func body(content: Content) -> some View {
+        content.animation(animation, value: value)
     }
 }
 
@@ -205,7 +436,7 @@ private struct CYNumericRoll: ViewModifier {
         content
             .monospacedDigit()
             .contentTransition(reduceMotion ? .opacity : .numericText(value: value))
-            .animation(CYMotion.resolve(CYMotion.numericRoll, reduceMotion: reduceMotion), value: value)
+            .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion), value: value)
     }
 }
 
@@ -257,7 +488,7 @@ extension View {
         self
             .scaleEffect(pressed && !reduceMotion ? scale : 1)
             .opacity(pressed && reduceMotion ? 0.7 : 1)
-            .animation(reduceMotion ? CYMotion.reduced : (pressed ? CYMotion.press : CYMotion.release), value: pressed)
+            .animation(CYMotion.token(.press, reduceMotion: reduceMotion), value: pressed)
     }
 
     /// Press feedback for kit views (`CYImageCard`, `CYListRow`, ...). Gesture-free: it reads the pressed state that an
@@ -405,7 +636,7 @@ private struct CYScrollReveal: ViewModifier {
         if reduceMotion {
             content
         } else {
-            content.scrollTransition(.animated(.easeOut(duration: CYMotion.Duration.quick)).threshold(.visible(0.15))) { view, phase in
+            content.scrollTransition(.animated(CYMotion.fade).threshold(.visible(0.15))) { view, phase in
                 view
                     .opacity(phase.isIdentity ? 1 : 0.6)
                     .scaleEffect(phase.isIdentity ? 1 : 0.96)
@@ -433,7 +664,7 @@ private struct CYStickyHeader<Header: View>: ViewModifier {
                         .overlay(alignment: .bottom) { Divider().opacity(scrolled ? 1 : 0) }
                         .ignoresSafeArea(edges: .top)
                     }
-                    .cyAnimation(.easeOut(duration: CYMotion.Duration.quick), value: scrolled)
+                    .cyAnimation(CYMotion.fade, value: scrolled)
             }
     }
 
@@ -483,7 +714,7 @@ private struct CYStaggeredAppear: ViewModifier {
             .onAppear {
                 guard !visible else { return }
                 gate.shown.insert(index)
-                withAnimation(CYMotion.entrance.delay(Double(index) * 0.05)) { visible = true }
+                withAnimation(CYMotion.enter.delay(CYMotion.Stagger.itemDelay(index))) { visible = true }
             }
     }
 }
@@ -495,7 +726,7 @@ private struct CYRowTransition: ViewModifier {
     }
 }
 
-/// Skeleton to content cross-fade (`quick`, 0.20 s). Under Reduce Motion the swap is instant.
+/// Skeleton to content: a cross-blur of 2 pt on `smooth` (§6.3 "加载 → 内容"). Under Reduce Motion the swap is instant.
 struct CYContentSwap<Skeleton: View, Content: View>: View {
     let isLoading: Bool
     @ViewBuilder var skeleton: () -> Skeleton
@@ -505,12 +736,12 @@ struct CYContentSwap<Skeleton: View, Content: View>: View {
     var body: some View {
         ZStack {
             if isLoading {
-                skeleton().transition(.opacity)
+                skeleton().transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else {
-                content().transition(.opacity)
+                content().transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: CYMotion.Duration.quick), value: isLoading)
+        .animation(reduceMotion ? nil : CYMotion.smooth, value: isLoading)
     }
 }
 
@@ -549,7 +780,7 @@ private struct CYEntrance: ViewModifier {
             .offset(y: shown || reduceMotion ? 0 : 10)
             .onAppear {
                 guard !shown else { return }
-                withAnimation(CYMotion.entrance.delay(delay)) { shown = true }
+                withAnimation(CYMotion.enter.delay(delay)) { shown = true }
             }
     }
 }
@@ -623,7 +854,7 @@ private struct CYHeroFallbackEntrance: ViewModifier {
                 .offset(y: shown ? 0 : 28)
                 .onAppear {
                     guard !shown else { return }
-                    withAnimation(CYMotion.entrance) { shown = true }
+                    withAnimation(CYMotion.enter) { shown = true }
                 }
         }
     }
@@ -639,7 +870,7 @@ private struct CYHeroTitleRise: ViewModifier {
             .opacity(settled || reduceMotion ? 1 : 0.5)
             .onAppear {
                 guard !settled else { return }
-                withAnimation(CYMotion.entrance.delay(delay)) { settled = true }
+                withAnimation(CYMotion.enter.delay(delay)) { settled = true }
             }
     }
 }
@@ -664,7 +895,7 @@ private struct CYHeroZoomPageBackground: ViewModifier {
             .background(palette.bgPage.ignoresSafeArea().opacity(zooms && !settled ? 0 : 1))
             .onAppear {
                 guard zooms, !settled else { return }
-                withAnimation(.easeOut(duration: 0.2).delay(0.3)) { settled = true }
+                withAnimation(CYMotion.fade.delay(CYMotion.Duration.enter)) { settled = true }
             }
     }
 }

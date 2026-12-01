@@ -73,7 +73,7 @@ struct CYPressScaleStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
             .opacity(configuration.isPressed && reduceMotion ? 0.7 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.62), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : CYMotion.press, value: configuration.isPressed)
             .cyHaptic(.selection, trigger: configuration.isPressed, where: CYHapticTransition.turnedOn)
     }
 }
@@ -98,7 +98,7 @@ private struct CYGoPressBody: View {
     var body: some View {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.9 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.5), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : CYMotion.press, value: configuration.isPressed)
             .background {
                 ZStack {
                     CYRingPulse(trigger: burst, idle: !walking)
@@ -134,12 +134,12 @@ struct CYRingPulse: View {
         }
         .onAppear {
             guard idle, !reduceMotion else { return }
-            withAnimation(.easeOut(duration: 2.2).repeatForever(autoreverses: false)) { breathe = true }
+            withAnimation(CYMotion.pulse) { breathe = true }
         }
         .onChange(of: trigger) { _, _ in
             guard !reduceMotion else { return }
             burstProgress = 0
-            withAnimation(.easeOut(duration: 0.6)) { burstProgress = 1 }
+            withAnimation(CYMotion.settle(CYMotion.Duration.slow)) { burstProgress = 1 }
         }
         .accessibilityHidden(true)
     }
@@ -158,7 +158,7 @@ private struct CYStaggerAppear: ViewModifier {
             .onAppear {
                 guard !shown else { return }
                 if reduceMotion { shown = true; return }
-                withAnimation(.spring(response: 0.55, dampingFraction: 0.82).delay(0.08 * Double(index))) { shown = true }
+                withAnimation(CYMotion.enter.delay(CYMotion.Stagger.itemDelay(index))) { shown = true }
             }
     }
 }

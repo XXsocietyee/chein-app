@@ -64,7 +64,7 @@ struct CYMorphButton<DoneAccessory: View>: View {
     /// The stable test identifier lives on the Button itself, never on a container.
     func identifier(_ value: String) -> Self { var copy = self; copy.identifierValue = value; return copy }
 
-    private var morph: Animation { rm ? CYMotion.reduced : .spring(response: 0.35, dampingFraction: 0.82) }
+    private var morph: Animation { CYMotion.token(.smooth, reduceMotion: rm) }
 
     var body: some View {
         let shape = Capsule(style: .continuous)
@@ -182,10 +182,10 @@ struct CYClubJoinStage: View {
             guard state == .done else { flown = false; settled = false; return }
             try? await Task.sleep(for: .milliseconds(300))
             if Task.isCancelled { return }
-            withAnimation(rm ? CYMotion.reduced : CYMotion.entrance) { flown = true }
+            withAnimation(rm ? CYMotion.fade : CYMotion.enter) { flown = true }
             try? await Task.sleep(for: .milliseconds(600))
             if Task.isCancelled { return }
-            withAnimation(CYMotion.reduced) { settled = true }
+            withAnimation(CYMotion.fade) { settled = true }
         }
     }
 

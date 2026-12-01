@@ -77,8 +77,8 @@ struct CYSquarePostDraftsSheet: View {
         .background(CYDomainPalette(.player).sheetGlass.ignoresSafeArea())
         .presentationDetents([.large])
         .cyPlayerSheetGlass()
-        .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion), value: visible)
-        .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion), value: undoID)
+        .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion), value: visible)
+        .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion), value: undoID)
         .onDisappear { commitPending() }
         .accessibilityIdentifier("square.drafts")
     }

@@ -62,7 +62,7 @@ import UIKit
                     privacyControls
                 } actions: {
                     actionsSection
-                        .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: machine.state)
+                        .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: machine.state)
                 }
                 RoamShareLinkRow(record: record, includeRoute: includeRoute, routeName: record.meaningfulZone)
                 RoamShareRevokeEntry()

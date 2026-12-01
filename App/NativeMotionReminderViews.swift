@@ -43,7 +43,7 @@ import SwiftUI
                         }
                     }
                     .frame(height: 5)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: percent)
+                    .animation(reduceMotion ? nil : CYMotion.smooth, value: percent)
                     Text("playkit.walk.progress \(todaySteps.formatted()) \(goal.formatted()) \(percent)")
                         .font(.caption).monospacedDigit().foregroundStyle(CYWalkPalette.hint)
                 }

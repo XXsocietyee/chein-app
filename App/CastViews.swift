@@ -274,7 +274,7 @@ struct CastRememberedLines: View {
         .frame(maxWidth: 560).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
-        .animation(reduceMotion ? nil : .easeOut(duration: CYMotion.Duration.quick), value: askingIdentity)
+        .animation(reduceMotion ? nil : CYMotion.smooth, value: askingIdentity)
         .onAppear { if name.isEmpty { name = suggestedName } }
         .accessibilityIdentifier("cast.start")
     }

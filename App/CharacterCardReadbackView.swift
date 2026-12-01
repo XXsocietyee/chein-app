@@ -68,7 +68,7 @@ import SwiftUI
                 }
             }
         }
-        .cyAnimation(CYMotion.standard, value: page.phase)
+        .cyAnimation(CYMotion.smooth, value: page.phase)
         .cyPageTitle("characterCard.title")
         .sheet(isPresented: $login, onDismiss: { Task { await model.load() } }) {
             LoginView(intent: .player).environmentObject(session)

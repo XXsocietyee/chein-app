@@ -118,7 +118,7 @@ struct OBLanternWindows: View {
             .frame(width: size, height: size)
         }
         .opacity(dim ? 0.3 : 1)
-        .animation(CYMotion.resolve(.easeInOut(duration: 0.6), reduceMotion: reduceMotion), value: dim)
+        .animation(CYMotion.resolve(CYMotion.reveal, reduceMotion: reduceMotion), value: dim)
         .onAppear { appeared = true }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -142,7 +142,7 @@ struct OBLanternWindows: View {
         }
         .opacity(show ? flicker : 0)
         .offset(y: show ? 0 : 14)
-        .animation(reduceMotion ? CYMotion.reduced : .easeOut(duration: 0.7).delay(delay), value: show)
+        .animation(reduceMotion ? CYMotion.fade : CYMotion.enter.delay(delay), value: show)
         .position(x: size * s.x + driftX + px, y: size * s.y + driftY + py)
     }
 }
@@ -180,16 +180,16 @@ struct OBWordmarkBloom: View {
         .task {
             if reduceMotion {
                 try? await Task.sleep(for: .milliseconds(200))
-                withAnimation(CYMotion.reduced) { land = true; glow = 0.55 }
+                withAnimation(CYMotion.fade) { land = true; glow = 0.55 }
                 return
             }
             try? await Task.sleep(for: .milliseconds(Int(delay * 1000)))
             guard !Task.isCancelled else { return }
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.58)) { land = true }
-            withAnimation(.easeOut(duration: 0.5)) { glow = 1 }
+            withAnimation(CYMotion.enter) { land = true }
+            withAnimation(CYMotion.smooth) { glow = 1 }
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.9)) { glow = 0.55 }
+            withAnimation(CYMotion.reveal) { glow = 0.55 }
         }
         .accessibilityHidden(true)
     }
@@ -331,7 +331,7 @@ struct OBMorphPill: View {
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.cyPressable)
-        .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.7), value: showCheck)
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: showCheck)
         .accessibilityLabel(Text(titleKey))
         .accessibilityValue(showCheck ? Text("onboarding.createAccount.done") : Text(verbatim: ""))
     }
@@ -441,7 +441,7 @@ struct OBNightMap: View {
                 drawAvenues(ctx, size: size, shift: shift)
             }
             .opacity(lit ? 0.85 : 0.50)
-            .animation(reduceMotion ? CYMotion.reduced : .easeOut(duration: 0.9), value: lit)
+            .animation(reduceMotion ? CYMotion.fade : CYMotion.reveal, value: lit)
             // Lens falloff. Stays put while the streets shift, so the rim does not slide off the disc.
             Canvas { ctx, size in
                 ctx.fill(

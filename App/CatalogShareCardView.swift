@@ -59,7 +59,7 @@ import UIKit
                         }
                     } actions: {
                         actionsSection
-                            .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: machine.state)
+                            .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: machine.state)
                     }
                 }
                 .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.xxxl)

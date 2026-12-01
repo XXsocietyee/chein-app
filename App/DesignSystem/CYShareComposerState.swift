@@ -134,7 +134,7 @@ struct CYSharePrepareButton: View {
                         .accessibilityHidden(true)
                 }
             }
-            .animation(.easeInOut(duration: CYMotion.Duration.quick), value: showsSpinner)
+            .animation(CYMotion.fade, value: showsSpinner)
             .accessibilityIdentifier(identifier)
             .task(id: state.isRendering) {
                 showsSpinner = false

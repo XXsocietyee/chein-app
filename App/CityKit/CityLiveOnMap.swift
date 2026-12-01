@@ -116,7 +116,7 @@ struct CityLiveMapControls: View {
         // The stats pill follows the pill by one beat (one lead, its follower; xrefs-1).
         .task {
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 120))
-            withAnimation(reduceMotion ? CityTokens.reducedFade : CYMotion.entrance) { showsStats = true }
+            withAnimation(reduceMotion ? CityTokens.reducedFade : CYMotion.enter) { showsStats = true }
         }
         .task(id: owner.phase) { await pulseWhileActive() }
         .onChange(of: scenePhase) { _, value in owner.setForeground(value == .active) }
@@ -195,7 +195,7 @@ struct CityLiveMapControls: View {
         VStack(spacing: 2) {
             Text(verbatim: value).cyText(.cardTitle, monospacedDigit: true).foregroundStyle(palette.textPrimary)
                 .contentTransition(.numericText())
-                .animation(reduceMotion ? nil : CYMotion.numericRoll, value: value)
+                .animation(reduceMotion ? nil : CYMotion.smooth, value: value)
             Text(verbatim: label).cyText(.caption).foregroundStyle(palette.textSecondary)
         }
         .frame(maxWidth: .infinity)

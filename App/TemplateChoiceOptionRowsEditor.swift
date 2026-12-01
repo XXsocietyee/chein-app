@@ -189,7 +189,7 @@ import SwiftUI
         switch action {
         case .moveUp, .moveDown:
             guard let destination = EditorReorder.destination(for: action, index: index, count: editor.letters.count) else { return }
-            withAnimation {
+            withAnimation(CYMotion.smooth) {
                 editor.action(.move(from: index, to: destination))()
             }
         case .delete:
@@ -205,7 +205,7 @@ import SwiftUI
     private func remove(_ letter: Letter) {
         let previous = model.draft
         if expandedLetter == letter { expandedLetter = nil }
-        withAnimation { editor.action(.remove(letter))() }
+        withAnimation(CYMotion.smooth) { editor.action(.remove(letter))() }
         guard model.draft != previous, let undoCenter else { return }
         let name = ConfigR4Text.string("config.option.short", locale: locale) + " " + letter.rawValue
         let owner = model, rows = editor
@@ -227,7 +227,7 @@ import SwiftUI
     private func add() {
         guard editor.rows.canAdd else { return }
         let next = editor.letters.count
-        withAnimation { editor.action(.add)() }
+        withAnimation(CYMotion.smooth) { editor.action(.add)() }
         if Letter.allCases.indices.contains(next) { focused = Letter.allCases[next] }
     }
 

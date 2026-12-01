@@ -112,7 +112,7 @@ struct HomeHeroHeaderSectionView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(5500))
                 if Task.isCancelled { break }
-                withAnimation(.easeInOut(duration: 0.45)) { currentBannerID = nextBannerID() }
+                withAnimation(CYMotion.smooth) { currentBannerID = nextBannerID() }
             }
         }
     }

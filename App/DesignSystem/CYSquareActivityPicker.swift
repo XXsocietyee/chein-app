@@ -37,7 +37,7 @@ struct CYSquareActivityPicker: View {
         .background(CYDomainPalette(.player).sheetGlass.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .cyPlayerSheetGlass()
-        .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion), value: phase)
+        .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion), value: phase)
         .task(id: attempt) { await load() }
         .accessibilityIdentifier("square.activityPicker")
     }

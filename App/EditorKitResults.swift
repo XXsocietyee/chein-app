@@ -67,7 +67,7 @@ struct EditorResultContent: View {
         .padding(.top, CYSpacing.xxl)
         .padding(.bottom, CYSpacing.lg)
         .frame(maxWidth: .infinity)
-        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.revealSeconds)) { appeared = true } }
+        .onAppear { withAnimation(reduceMotion ? nil : CYMotion.enter) { appeared = true } }
         .sensoryFeedback(state == .failed ? SensoryFeedback.error : SensoryFeedback.success, trigger: appeared && state != .unknown, condition: CYHapticTransition.turnedOn)
         .interactiveDismissDisabled(false)
     }
@@ -252,7 +252,7 @@ struct EditorGameplayPickerGrid: View {
                 }
             }
             .editorCardSurface(padding: CYSpacing.md)
-            .animation(reduceMotion ? nil : .easeInOut(duration: EditorMotionSpec.collapseSeconds), value: shownCategory)
+            .animation(reduceMotion ? nil : CYMotion.smooth, value: shownCategory)
             .accessibilityIdentifier("editorKit.gameplay.list")
             footer
         }

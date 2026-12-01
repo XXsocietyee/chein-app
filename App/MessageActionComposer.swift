@@ -176,7 +176,7 @@ struct MessageComposerSubmission: Equatable {
                         MessageComposerFieldSlot(flight: flight ?? idleFlight, fieldIsEmpty: model.draft.isEmpty,
                             showsReceipt: model.state.isAcknowledged && !typing, fill: Theme.Color.bgRaised(in:domain))
                     }
-                    .cyAnimation(.easeInOut(duration:CYMotion.Duration.quick),value:model.state == .sending)
+                    .cyAnimation(CYMotion.fade,value:model.state == .sending)
                     let draftIsEmpty = model.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
                     Button {
                         typing=false
@@ -210,8 +210,8 @@ struct MessageComposerSubmission: Equatable {
                         // Quiet grey while there is nothing to send; the accent fills in with text and holds while sending.
                         .background(filled ? CYChat.sent : Color.secondary.opacity(0.25),in:Circle())
                         .frame(minWidth:44,minHeight:44).contentShape(Rectangle())
-                        .animation(.snappy(duration:0.2),value:live)
-                        .cyAnimation(CYMotion.standard,value:sending)
+                        .animation(CYMotion.press,value:live)
+                        .cyAnimation(CYMotion.smooth,value:sending)
                     }
                     // The arrow is transparent while sending, so the button names itself rather than reading its label.
                     .accessibilityLabel(Text("message.send.button"))
@@ -301,9 +301,9 @@ private struct MessageComposerReceipt: View {
             .allowsHitTesting(false)
             .accessibilityIdentifier("message.send.receipt")
             .transition(.asymmetric(insertion: .identity,
-                                    removal: AnyTransition.opacity.animation(.easeOut(duration: CYMotion.Duration.instant))))
+                                    removal: AnyTransition.opacity.animation(CYMotion.exit)))
             .onAppear {
-                withAnimation(.easeOut(duration: CYMotion.Duration.quick).delay(CYMotion.Duration.standard * 0.5)) { wordsIn = true }
+                withAnimation(CYMotion.enter.delay(CYMotion.Duration.standard * 0.5)) { wordsIn = true }
             }
     }
 }

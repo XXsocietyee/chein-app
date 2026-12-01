@@ -678,7 +678,7 @@ private struct CYModalOverlayModifier<ModalContent: View>: ViewModifier {
                     modalContent()
                 }
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isPresented)
+            .animation(reduceMotion ? nil : CYMotion.fade, value: isPresented)
     }
 }
 

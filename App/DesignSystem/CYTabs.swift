@@ -86,10 +86,10 @@ enum CYTabsMotion {
     /// Labels cross over (weight and colour) while the indicator is mid-way.
     static let labels = Animation.easeInOut(duration: 0.28).delay(0.06)
     /// Reduce Motion: the indicator jumps with a fade.
-    static let reducedFade = Animation.easeInOut(duration: 0.15)
+    static let reducedFade = CYMotion.Token.snappy.reduced
     /// Content: the old view leaves in the first ~30%, the new one enters after ~45% of the move.
-    static let contentOut = Animation.easeIn(duration: 0.12)
-    static let contentIn = Animation.easeOut(duration: 0.24).delay(0.18)
+    static let contentOut = CYMotion.exit
+    static let contentIn = CYMotion.enter.delay(CYMotion.Duration.exit)
     static let contentOffset: CGFloat = CYSpacing.lg
 }
 

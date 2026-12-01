@@ -636,7 +636,7 @@ public struct ClubChannelMessagingView: View {
                     }
                     .onChange(of: viewportState.pendingNewMessageCount) { _, _ in
                         if viewportState.isNearBottom, let lastID = burstGroups.last?.items.last?.id {
-                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                            withAnimation(reduceMotion ? nil : CYMotion.smooth) {
                                 proxy.scrollTo(lastID, anchor: .bottom)
                             }
                         }

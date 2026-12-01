@@ -153,7 +153,7 @@ struct CityChallengeSheet: View {
                     .accessibilityIdentifier("city.challenge.start")
                 }
                 // When the last check passes the button fills in place (surface-3 → cta) and the reason fades.
-                .cyAnimation(CYMotion.standard, value: canStart)
+                .cyAnimation(CYMotion.smooth, value: canStart)
                 .cyHaptic(.selection, trigger: canStart, where: CYHapticTransition.isOn)
                 Text(verbatim: copy("没掷够，挑战费的 30% 给守方，其余销毁。", "If you miss, 30% of the fee goes to the holder and the rest is burned."))
                     .cyText(.caption).foregroundStyle(palette.textTertiary).frame(maxWidth: .infinity)
@@ -215,12 +215,12 @@ struct CityShieldSheet: View {
                 Task {
                     phase = .loading
                     if let result = await store.shield(place) {
-                        withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { until = result }
+                        withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { until = result }
                         phase = .done
                         try? await Task.sleep(for: .seconds(CYMotion.Delay.sheetDismiss))
                         onClose()
                     } else {
-                        withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { phase = .idle }
+                        withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { phase = .idle }
                     }
                 }
             }
@@ -276,7 +276,7 @@ struct CityUpgradeSheet: View {
                                 try? await Task.sleep(for: .seconds(CYMotion.Delay.sheetDismiss))
                                 onMoment(.upgraded(store.place(id: place.id) ?? place, fromLevel: from))
                             } else {
-                                withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { phase = .idle }
+                                withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { phase = .idle }
                             }
                         }
                     }
@@ -330,7 +330,7 @@ struct CityMomentHost: View {
 }
 
 /// 圈下了 N22: photo → deed → seal → text (SR2-49 rows 圈下了 1–4; xrefs-1 C1, section 照片 → 地契 K0–K3).
-/// K0: the photo sits in the claim sheet's 64 pt thumbnail. K1: it flies into the deed's photo slot on `CYMotion.hero`
+/// K0: the photo sits in the claim sheet's 64 pt thumbnail. K1: it flies into the deed's photo slot on `CYMotion.morph`
 /// (the lead, 0 → 450 ms) while the moment's ground fades in (200 ms). K2: the deed band and body rise around it from
 /// +250 ms. K3: seal +600 (contact ≈ 780 ms: heavy impact, success 150 ms later), headline +950, chips 0 / 50 / 90 ms,
 /// actions +1 250. Tap jumps to K3. Reduce Motion: a 200 ms cross-fade with the photo already in its slot.
@@ -381,7 +381,7 @@ struct CityClaimedMoment: View {
                     await Task.yield()
                     sourceReady = true
                     try? await Task.sleep(for: .milliseconds(16))
-                    withAnimation(CYMotion.hero) { flown = true }
+                    withAnimation(CYMotion.morph) { flown = true }
                 }
             }
             Task { @MainActor in

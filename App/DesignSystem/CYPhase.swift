@@ -101,7 +101,7 @@ struct CYPhaseView<Value, Failure, Content: View>: View {
                 phaseBody
             }
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: CYMotion.Duration.quick), value: rendered)
+        .animation(reduceMotion ? nil : CYMotion.fade, value: rendered)
         .cySkeletonTiming(isLoading: phase.isLoading, visible: $skeletonVisible)
         .onChange(of: phase.kind) { _, new in
             defer { previous = new }

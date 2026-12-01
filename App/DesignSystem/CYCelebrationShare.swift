@@ -172,12 +172,12 @@ struct CYRouteDraw: View {
 
     private func draw() async {
         if reduceMotion {
-            withAnimation(CYMotion.reduced) { progress = 1 }
+            withAnimation(CYMotion.fade) { progress = 1 }
             return
         }
         // Numbers: 0.10 s stagger + 0.60 s roll. Start the route when they are done.
         try? await Task.sleep(for: .seconds(0.7))
         guard !Task.isCancelled else { return }
-        withAnimation(.easeInOut(duration: CYMotion.Duration.slow)) { progress = 1 }
+        withAnimation(CYMotion.revealOver(CYMotion.Duration.slow)) { progress = 1 }
     }
 }

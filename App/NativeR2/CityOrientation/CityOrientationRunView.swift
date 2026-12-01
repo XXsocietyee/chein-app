@@ -259,7 +259,7 @@ extension EnvironmentValues {
         guard let last = team.points.last else { return }
         let center = CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude)
         guard CYMapRegion.isValid(center) else { return }
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+        withAnimation(reduceMotion ? nil : CYMotion.smooth) {
             camera = .region(CYMapRegion.region(center: center, span: 0.01))
         }
     }
@@ -828,7 +828,7 @@ private struct CityOrientationMapSkeleton: ViewModifier {
             }
             .task {
                 try? await Task.sleep(for: .milliseconds(1400))
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) { tilesShown = true }
+                withAnimation(reduceMotion ? nil : CYMotion.fade) { tilesShown = true }
             }
     }
 }

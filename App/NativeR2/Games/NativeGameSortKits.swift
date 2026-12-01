@@ -772,7 +772,7 @@ extension PlayKitScreen {
         .background(shape.fill(CYSortKitPalette.bingoEdge).offset(y: filled ? 1 : 4))
         .offset(y: filled ? 3 : 0)
         .padding(.bottom, 4)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.14), value: filled)
+        .animation(reduceMotion ? nil : CYMotion.press, value: filled)
         .contentShape(Rectangle())
     }
 }

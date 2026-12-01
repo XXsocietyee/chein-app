@@ -470,7 +470,7 @@ struct JourneyDuoView: View {
                 }
             }
             .background { if seatNo != nil { Circle().fill(CYNight.lantern).frame(width: 72, height: 72) } }
-            .cyAnimation(.spring(response: 0.4, dampingFraction: 0.55), value: seatNo)
+            .cyAnimation(CYMotion.morph, value: seatNo)
         }
         .padding(.horizontal, CYSpacing.xl)
         .accessibilityHidden(true)

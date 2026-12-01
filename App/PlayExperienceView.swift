@@ -276,7 +276,7 @@ struct PlayThemeMusicKey: Equatable {
         .cySheet(isPresented: $showChapterPicker) {
             if let snapshot = model.snapshot {
                 PlayChapterPickerSheet(rows: PlayChapterPickRow.rows(snapshot), current: chapterFilter) { picked in
-                    withAnimation(CYMotion.standard) { chapterFilter = picked }
+                    withAnimation(CYMotion.smooth) { chapterFilter = picked }
                     // G8 tools_popups #32 (MP index.js:2856-2877 `onPickChapter`): picking a chapter also opens its story,
                     // unless the captain still holds it.
                     if let picked, nr2ReadableChapters(snapshot).contains(picked), !model.leadHolds(chapterID: picked) {
@@ -452,7 +452,7 @@ struct PlayThemeMusicKey: Equatable {
                                modeKey: model.gameplayMode == .freeExploration ? "playFree.title" : "mpd.mode.cityOrientation",
                                aiGenerated: themeFacts?.aiGenerated == true, coverURL: themeFacts?.coverURL) {
                 PlayThemeTitleCardMemory.markSeen(topicID)
-                withAnimation(CYMotion.standard) { titleCardTopic = nil }
+                withAnimation(CYMotion.smooth) { titleCardTopic = nil }
             }
             .cyThemeLook(themeFacts?.look)
             .transition(.opacity)
@@ -500,7 +500,7 @@ struct PlayThemeMusicKey: Equatable {
                     let title = chapterTitle(chapter.name)
                     if !title.isEmpty { Text(verbatim: "· " + title).cyWrapText() }
                     Spacer()
-                    Button("mpd.chapters.all") { withAnimation(CYMotion.standard) { self.chapterFilter = nil } }
+                    Button("mpd.chapters.all") { withAnimation(CYMotion.smooth) { self.chapterFilter = nil } }
                         .font(CYTypography.meta).textCase(nil)
                         .accessibilityIdentifier("play.chapterPick.clear")
                 }
@@ -2758,12 +2758,12 @@ private struct PlayNightHintOverlay: ViewModifier {
                 guard PlayNightWarning.isOn(value) else { return }
                 token += 1
                 let current = token
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { shown = true }
+                withAnimation(reduceMotion ? nil : CYMotion.enter) { shown = true }
                 AccessibilityNotification.Announcement(appLocalized("playx.nightHint", locale: .current)).post()
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(PlayNightWarning.displaySeconds))
                     guard current == token else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { shown = false }
+                    withAnimation(reduceMotion ? nil : CYMotion.exit) { shown = false }
                 }
             }
     }
@@ -2802,12 +2802,12 @@ struct PlayFlyScoreOverlay: ViewModifier {
                 guard let gained = PlayFlyScore.points(value) else { return }
                 token += 1
                 let current = token
-                withAnimation(reduceMotion ? nil : .spring(duration: 0.35)) { points = gained }
+                withAnimation(reduceMotion ? nil : CYMotion.enter) { points = gained }
                 if announces { AccessibilityNotification.Announcement(appLocalized("playx.flyScore \(gained)", locale: .current)).post() }
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(PlayFlyScore.displaySeconds))
                     guard current == token else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { points = nil }
+                    withAnimation(reduceMotion ? nil : CYMotion.exit) { points = nil }
                 }
             }
     }
@@ -2868,12 +2868,12 @@ private struct PlayCouponToastOverlay: ViewModifier {
                 guard PlayCouponToast.shows(receipt: value, snapshot: snapshot) else { return }
                 token += 1
                 let current = token
-                withAnimation(reduceMotion ? nil : .spring(duration: 0.35)) { shown = true }
+                withAnimation(reduceMotion ? nil : CYMotion.enter) { shown = true }
                 AccessibilityNotification.Announcement(appLocalized("playx.coupon.title", locale: .current)).post()
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(PlayCouponToast.displaySeconds))
                     guard current == token else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { shown = false }
+                    withAnimation(reduceMotion ? nil : CYMotion.exit) { shown = false }
                 }
             }
     }

@@ -62,7 +62,7 @@ private struct CYThemeEdgeModifier: ViewModifier {
         }
         .onAppear {
             guard !reduceMotion, level > 0 else { return }
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { pulse = true }
+            withAnimation(CYMotion.breathe) { pulse = true }
         }
         .onChange(of: reduceMotion) { _, reduced in
             if reduced { pulse = false }

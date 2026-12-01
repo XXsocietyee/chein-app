@@ -104,6 +104,6 @@ extension View {
                 .accessibilitySortPriority(100)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: reachability.isOffline)
+        .animation(CYMotion.fade, value: reachability.isOffline)
     }
 }

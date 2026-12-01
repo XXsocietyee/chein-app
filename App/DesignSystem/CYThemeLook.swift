@@ -55,6 +55,8 @@ struct CYThemeLook: Equatable, Hashable {
     }
     init(style: Style, palette: Palette = .black, neon: Neon = .yellowCyan) {
         self.style = style; self.palette = palette; self.neon = neon
+        // A look built in code (fixtures, previews) takes the motion signature of its style (CYThemeMotion, §6.4).
+        self.transition = CYThemeMotion.transition(for: style).rawValue
     }
 
     /// Mini-program 外观目录 label, e.g. 星尘 · 黑.

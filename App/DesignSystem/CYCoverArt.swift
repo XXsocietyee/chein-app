@@ -21,7 +21,7 @@ struct CYProgressRing<Center: View>: View {
             center()
         }
         .padding(lineWidth / 2)
-        .onAppear { withAnimation(.spring(response: 0.9, dampingFraction: 0.85)) { shown = true } }
+        .onAppear { withAnimation(CYMotion.reveal) { shown = true } }
     }
 }
 

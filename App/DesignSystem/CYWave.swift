@@ -64,7 +64,7 @@ extension View {
     fileprivate func cancel(reduceMotion: Bool) {
         guard tracking else { return }
         tracking = false
-        withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { pressed = false }
+        withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { pressed = false }
     }
 
     /// Finger lifted inside the slop: spring 1.02 → 1.0 and, unless the wave is off, start the ripple.
@@ -74,12 +74,12 @@ extension View {
         origin = point
         CYHaptics.impactMedium.play()
         if reduceMotion {
-            withAnimation(CYMotion.reduced) { pressed = false }
+            withAnimation(CYMotion.fade) { pressed = false }
         } else {
-            withAnimation(CYMotion.release) { pressed = false; bump = true }
+            withAnimation(CYMotion.snappy) { pressed = false; bump = true }
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(120))
-                withAnimation(CYMotion.release) { self?.bump = false }
+                withAnimation(CYMotion.snappy) { self?.bump = false }
             }
         }
         if waveOn {

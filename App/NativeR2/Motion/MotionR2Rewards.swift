@@ -111,7 +111,7 @@ struct MotionR2StampPress: View {
         try? await Task.sleep(for: .milliseconds(220))
         thump += 1
         MotionR2.announce("motion2.stamp.pressed")
-        withAnimation(.easeInOut(duration: 1.2)) { drawn = 1 }
+        withAnimation(CYMotion.reveal) { drawn = 1 }
     }
 }
 
@@ -206,8 +206,8 @@ struct MotionR2RewardReveal: View {
     private func reveal() {
         guard !revealed else { return }
         if live {
-            withAnimation(.smooth(duration: 0.45)) { spin = spin >= 0 ? 360 : -360 }
-            withAnimation(MotionR2.spring.delay(0.3)) { revealed = true }
+            withAnimation(CYMotion.morph) { spin = spin >= 0 ? 360 : -360 }
+            withAnimation(CYMotion.morph.delay(CYMotion.Delay.toastAction)) { revealed = true }
         } else {
             revealed = true
         }
@@ -269,10 +269,10 @@ struct MotionR2GiftBox: View {
                 content.rotationEffect(.degrees(angle))
             } keyframes: { _ in
                 KeyframeTrack {
-                    SpringKeyframe(-8, duration: 0.12)
-                    SpringKeyframe(8, duration: 0.12)
-                    SpringKeyframe(-5, duration: 0.12)
-                    SpringKeyframe(0, duration: 0.2)
+                    SpringKeyframe(-8, duration: CYMotion.Duration.instant)
+                    SpringKeyframe(8, duration: CYMotion.Duration.instant)
+                    SpringKeyframe(-5, duration: CYMotion.Duration.instant)
+                    SpringKeyframe(0, duration: CYMotion.Duration.quick)
                 }
             }
         } else {

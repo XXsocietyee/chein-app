@@ -190,8 +190,8 @@ private struct CYPassTilt: ViewModifier {
             .rotation3DEffect(.degrees(-Double(t.height) * maxDegrees), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
             .rotation3DEffect(.degrees(Double(t.width) * maxDegrees), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
             .scaleEffect(grabbed && !reduceMotion ? 1.02 : 1)
-            .animation(reduceMotion ? CYMotion.reduced : (grabbed ? CYMotion.press : CYMotion.release), value: t)
-            .animation(reduceMotion ? CYMotion.reduced : CYMotion.release, value: grabbed)
+            .animation(reduceMotion ? CYMotion.fade : (grabbed ? CYMotion.press : CYMotion.snappy), value: t)
+            .animation(reduceMotion ? CYMotion.fade : CYMotion.snappy, value: grabbed)
             .gesture(
                 LongPressGesture(minimumDuration: 0.14, maximumDistance: 12)
                     .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
@@ -255,10 +255,10 @@ private struct CYTicketFoilSheen<T: Equatable>: ViewModifier {
 
     private func sweep() {
         if reduceMotion {
-            withAnimation(.easeOut(duration: CYMotion.Duration.quick)) { glow = 0.22 }
+            withAnimation(CYMotion.fade) { glow = 0.22 }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(180))
-                withAnimation(.easeIn(duration: CYMotion.Duration.quick)) { glow = 0 }
+                withAnimation(CYMotion.fade) { glow = 0 }
             }
         } else {
             phase = -1
@@ -425,7 +425,7 @@ private struct CYCodeReveal: ViewModifier {
             .blur(radius: shown || reduceMotion ? 0 : 10)
             .onAppear {
                 guard !shown else { return }
-                withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.entrance) { shown = true }
+                withAnimation(reduceMotion ? CYMotion.fade : CYMotion.enter) { shown = true }
                 guard !reduceMotion else { return }
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(380))

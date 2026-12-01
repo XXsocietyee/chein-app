@@ -11,7 +11,7 @@ struct RoamStampRevealCelebration: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay {
             if collected {
-                CYBurst(origin: .center, count: 42, duration: 1.2, style: .dust, reach: 140)
+                CYBurst(origin: .center, count: 42, duration: CYMotion.Duration.burst, style: .dust, reach: 140)
             }
         }
     }

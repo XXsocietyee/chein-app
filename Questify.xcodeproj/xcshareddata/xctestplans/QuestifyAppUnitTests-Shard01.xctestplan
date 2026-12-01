@@ -179,6 +179,7 @@
         "FreeExploreBundleReservationTransportTests",
         "G10PolishTests",
         "G10StoryLookTests",
+        "G11MotionTokenTests",
         "G2LaunchGuestBrowseTests",
         "G5JourneyProjectionTests",
         "G6AccessibilityCopyTests",

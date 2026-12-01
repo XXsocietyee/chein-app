@@ -109,7 +109,7 @@ struct E3ClubDetailFixture: View {
             .ignoresSafeArea(edges: .top)
             .background(CYColor.bgPage.ignoresSafeArea())
             .safeAreaInset(edge: .bottom) {
-                Button { withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.65)) { joined.toggle() } } label: {
+                Button { withAnimation(reduceMotion ? nil : CYMotion.snappy) { joined.toggle() } } label: {
                     Label(joined ? t("已加入", "Joined") : t("加入俱乐部", "Join club"), systemImage: joined ? "checkmark.circle.fill" : "plus")
                         .cyText(.cardTitle).symbolEffect(.bounce, value: joined)
                         .frame(maxWidth: .infinity, minHeight: 52)
@@ -491,7 +491,7 @@ struct E3PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : CYMotion.press, value: configuration.isPressed)
     }
 }
 #endif

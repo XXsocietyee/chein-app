@@ -40,7 +40,7 @@ struct MotionR2MoodGradient: View {
         .accessibilityHidden(true)
         .onAppear {
             guard MotionR2.live(reduceMotion: reduceMotion) else { return }
-            withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true)) { drift = true }
+            withAnimation(CYMotion.breathe) { drift = true }
         }
     }
 
@@ -80,7 +80,7 @@ struct MotionR2MoodHero: View {
                 .lineLimit(1)
                 .foregroundStyle(.white)
                 .contentTransition(.numericText(value: numericValue))
-                .animation(MotionR2.live(reduceMotion: reduceMotion) ? .smooth(duration: 1.0) : nil, value: numericValue)
+                .animation(MotionR2.live(reduceMotion: reduceMotion) ? CYMotion.reveal : nil, value: numericValue)
         }
         .frame(maxWidth: .infinity, minHeight: 150, alignment: .bottomLeading)
         .padding(20)
@@ -158,7 +158,7 @@ struct MotionR2FillGauge: View {
 
     private func update(_ value: Double) {
         if MotionR2.live(reduceMotion: reduceMotion) {
-            withAnimation(.smooth(duration: 1.2)) { shown = value }
+            withAnimation(CYMotion.reveal) { shown = value }
         } else {
             shown = value
         }
@@ -192,7 +192,7 @@ struct MotionR2RankText: View {
             direction = new < old ? -1 : 1
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1.5))
-                withAnimation { direction = 0 }
+                withAnimation(CYMotion.smooth) { direction = 0 }
             }
         }
     }
@@ -227,7 +227,7 @@ private struct MotionR2LoadIn: ViewModifier {
             content
                 .redacted(reason: loading ? .placeholder : [])
                 .opacity(loading ? 0.6 : 1)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: loading)
+                .animation(reduceMotion ? nil : CYMotion.smooth, value: loading)
         } else {
             content
         }
@@ -261,7 +261,7 @@ struct MotionR2PlanSymbol: View {
         }
         .font(.title)
         .foregroundStyle(tint)
-        .animation(.smooth, value: index)
+        .animation(CYMotion.smooth, value: index)
         .accessibilityHidden(true)
         .accessibilityIdentifier("motion2.planSymbol")
     }

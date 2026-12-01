@@ -381,8 +381,8 @@ extension View {
 
 // MARK: - Map scaffold (real screens)
 
-/// Spring every map sheet / panel snaps with (response 0.42, damping 0.82: one soft settle, no wobble).
-let cyRoamSheetSnap = Animation.spring(response: 0.42, dampingFraction: 0.82)
+/// Curve every map sheet / panel snaps with (`CYMotion.smooth`: one soft settle, no wobble).
+let cyRoamSheetSnap = CYMotion.smooth
 
 /// Fill of the map panel; content inside the panel stays clear so header and list share one surface.
 /// ds-consistency r3 (sweep 283dd3b52 `d2-roam`): the elevated system surface, so the panel follows the system

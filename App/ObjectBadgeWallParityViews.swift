@@ -300,7 +300,7 @@ enum ObjectBadgeShowroomMode: Equatable {
         }
         view.allowsCameraControl = true
         if !reduceMotion, let node = scene.rootNode.childNode(withName: "badgeTurntable", recursively: false), node.action(forKey: "idleSpin") == nil {
-            let spin = SCNAction.repeatForever(SCNAction.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 12))
+            let spin = SCNAction.repeatForever(SCNAction.rotateBy(x: 0, y: .pi * 2, z: 0, duration: CYMotion.Duration.turntable))
             node.runAction(spin, forKey: "idleSpin")
         } else if reduceMotion, let node = scene.rootNode.childNode(withName: "badgeTurntable", recursively: false) {
             node.removeAction(forKey: "idleSpin")

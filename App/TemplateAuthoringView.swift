@@ -309,12 +309,12 @@ extension EnvironmentValues {
             advancedOpen = true
             Task { @MainActor in
                 await Task.yield()
-                withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { proxy.scrollTo(section.anchor, anchor: .top) }
+                withAnimation(reduceMotion ? nil : CYMotion.smooth) { proxy.scrollTo(section.anchor, anchor: .top) }
             }
             return
         }
         // a11y-dt r3: Reduce Motion jumps to the section without the scroll animation.
-        withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { proxy.scrollTo(section.anchor, anchor: .top) }
+        withAnimation(reduceMotion ? nil : CYMotion.smooth) { proxy.scrollTo(section.anchor, anchor: .top) }
     }
     private func jumpToFirstError(_ proxy: ScrollViewProxy) {
         errorJumps += 1
@@ -326,7 +326,7 @@ extension EnvironmentValues {
             advancedOpen = true
             Task { @MainActor in
                 if opening { await Task.yield() }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) {
+                withAnimation(reduceMotion ? nil : CYMotion.smooth) {
                     proxy.scrollTo(TemplateAuthoringAdvancedHintFields.anchor, anchor: .top)
                 }
             }
@@ -1095,7 +1095,7 @@ struct TemplateAuthoringAdvancedGroupHeader: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Button {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { isExpanded.toggle() }
+            withAnimation(reduceMotion ? nil : CYMotion.smooth) { isExpanded.toggle() }
         } label: {
             HStack {
                 Text("templateAuthor.advancedGroup").foregroundStyle(.primary)

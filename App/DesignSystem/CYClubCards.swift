@@ -61,7 +61,7 @@ struct CYClubMemberStrip: View {
                 // One line, never hyphen-wrapped ("12 / mem- / bers"): the parent stacks the strip above a wide pill instead.
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .fixedSize(horizontal: true, vertical: true)
-                .animation(reduceMotion ? CYMotion.reduced : CYMotion.entrance, value: text)
+                .animation(reduceMotion ? CYMotion.fade : CYMotion.enter, value: text)
         }
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .combine)
@@ -144,7 +144,7 @@ struct CYClubCardTrailing: View {
             }
             .transition(.opacity)
         }
-        .animation(CYMotion.reduced, value: action)
+        .animation(CYMotion.fade, value: action)
     }
 
     @ViewBuilder private var widthAnchor: some View {
@@ -263,24 +263,24 @@ private struct CYClubCardMotion<Content: View>: View {
         shown = from
         task?.cancel()
         if reduceMotion {
-            withAnimation(CYMotion.reduced) {
+            withAnimation(CYMotion.fade) {
                 flight = .landed
                 bumped = canBump
                 shown = to
             }
             return
         }
-        withAnimation(CYMotion.entrance) { flight = .traveling }
+        withAnimation(CYMotion.enter) { flight = .traveling }
         task = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled, token == generation else { return }
-            withAnimation(CYMotion.entrance) {
+            withAnimation(CYMotion.enter) {
                 flight = .landed
                 bumped = canBump
             }
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled, token == generation else { return }
-            withAnimation(CYMotion.reduced) { shown = to }
+            withAnimation(CYMotion.fade) { shown = to }
         }
     }
 

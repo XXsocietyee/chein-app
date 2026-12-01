@@ -50,8 +50,8 @@ struct CYJoinReward: View {
                 .scaleEffect(showChip ? 1 : 0.92)
         }
         .frame(maxWidth: .infinity, minHeight: showMotion && phase != .chip ? 148 : 44)
-        .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: phase)
-        .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: plays)
+        .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: phase)
+        .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: plays)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(kind.title))
         .onAppear(perform: expandRing)
@@ -60,7 +60,7 @@ struct CYJoinReward: View {
 
     private func expandRing() {
         guard showMotion, phase == .burst, ring == 0 else { return }
-        withAnimation(.easeOut(duration: 0.42)) { ring = 1 }
+        withAnimation(CYMotion.enter) { ring = 1 }
     }
 
     /// Rings stay on the landing spot. The face drops onto them.

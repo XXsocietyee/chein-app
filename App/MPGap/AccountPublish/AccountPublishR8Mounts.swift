@@ -918,7 +918,7 @@ struct TemplateIntroFloatingCover: ViewModifier {
             .rotationEffect(.degrees(reduceMotion ? 0 : (lifted ? 0.8 : -0.8) * (index.isMultiple(of: 2) ? 1 : -1)))
             .onAppear {
                 guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 2.6 + Double(index % 3) * 0.7).repeatForever(autoreverses: true)) { lifted = true }
+                withAnimation(CYMotion.breathe(index: index)) { lifted = true }
             }
             .onChange(of: reduceMotion) { _, reduced in if reduced { lifted = false } }
     }

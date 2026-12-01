@@ -78,7 +78,7 @@ struct FogViewportLayer: View {
                     .position(FogWindowGeometry.point(latitude: player.latitude, longitude: player.longitude, in: viewport, pointSize: size))
             }
         }
-        .animation(reduceMotion ? .easeOut(duration: RevealChoreographer.crossfadeDuration) : nil, value: resolved.mask.revision)
+        .animation(reduceMotion ? CYMotion.fade : nil, value: resolved.mask.revision)
     }
 }
 
@@ -177,7 +177,7 @@ struct FogPlayerDot: View {
         }
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true }
+            withAnimation(CYMotion.pulse) { pulse = true }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

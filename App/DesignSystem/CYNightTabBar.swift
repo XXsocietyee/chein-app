@@ -48,14 +48,14 @@ struct CYNightTabBar: View {
                     task?.cancel()
                     task = Task { @MainActor in
                         anchor = right ? .leading : .trailing
-                        withAnimation(.easeOut(duration: CYMotion.Duration.instant)) { stretch = 1.35 }
+                        withAnimation(CYMotion.press) { stretch = 1.35 }
                         try? await Task.sleep(for: .milliseconds(120))
                         if Task.isCancelled { return }
-                        withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) { landed = new }
+                        withAnimation(CYMotion.morph) { landed = new }
                         try? await Task.sleep(for: .milliseconds(70))
                         if Task.isCancelled { return }
                         anchor = right ? .trailing : .leading
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.62)) { stretch = 1 }
+                        withAnimation(CYMotion.morph) { stretch = 1 }
                     }
                 }
             }
@@ -89,7 +89,7 @@ struct CYNightTabBar: View {
                 .padding(.horizontal, inset)
                 .frame(width: g.size.width)
                 .position(x: g.size.width / 2, y: y)
-                .animation(rm ? CYMotion.reduced : nil, value: selection)
+                .animation(rm ? CYMotion.fade : nil, value: selection)
             }
         }
     }

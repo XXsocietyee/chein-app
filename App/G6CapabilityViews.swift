@@ -445,7 +445,7 @@ struct G6RoamNPCPromptModifier: ViewModifier {
                         .accessibilityIdentifier("g6.roam.npcFinishLine")
                 }
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.bubble)
+            .animation(reduceMotion ? nil : CYMotion.enter, value: model.bubble)
             .task { await model.attach(g6, walking: walking, sessionID: sessionID, analytics: analytics, journal: journal) }
             .onChange(of: sessionID) { _, id in model.setAnalyticsSessionID(id) }
             .onChange(of: walking) { _, now in if now { model.dispatch(.sessionStarted) } }

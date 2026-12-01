@@ -19,10 +19,10 @@ enum MotionR2 {
     /// Animated version allowed: the flag is on and Reduce Motion is off.
     static func live(reduceMotion: Bool) -> Bool { NativeR2Flags.motion2 && !reduceMotion }
 
-    /// The system spring used by every moment (close to UIKit's default sheet spring).
-    static let spring = Animation.spring(response: 0.42, dampingFraction: 0.78)
-    /// The press spring (stamp ink press, reward pop).
-    static let press = Animation.spring(response: 0.28, dampingFraction: 0.55)
+    /// Old name of `CYMotion.morph` (the spring every moment used). Kept so callers compile.
+    static let spring = CYMotion.morph
+    /// Old name of `CYMotion.celebrate` (stamp ink press, reward pop). Kept so callers compile.
+    static let press = CYMotion.celebrate
 
     /// Approximate display corner radius for the edge glow (iPhones with Face ID are 39–55 pt; 0 on Home-button phones).
     @MainActor static var displayCornerRadius: CGFloat {
@@ -135,10 +135,10 @@ struct MotionR2EdgeGlow: ViewModifier {
     private func fire() {
         guard MotionR2.live(reduceMotion: reduceMotion), !fired || !fireOnAppear else { return }
         fired = true
-        withAnimation(.easeOut(duration: 0.2)) { glowing = true }
+        withAnimation(CYMotion.enter) { glowing = true }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(600))
-            withAnimation(.easeIn(duration: 0.35)) { glowing = false }
+            try? await Task.sleep(for: .seconds(CYMotion.Duration.glowHold))
+            withAnimation(CYMotion.exit) { glowing = false }
         }
     }
 }

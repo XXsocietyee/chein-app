@@ -13,7 +13,7 @@ private struct NativeChannelScreenPresentation: ViewModifier {
             .transaction { transaction in
                 // Kit press springs stay inside the components. Anything else degrades to a cross-fade.
                 if reduceMotion, transaction.animation != nil {
-                    transaction.animation = CYMotion.reduced
+                    transaction.animation = CYMotion.fade
                 }
             }
     }

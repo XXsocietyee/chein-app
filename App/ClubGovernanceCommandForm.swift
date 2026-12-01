@@ -895,7 +895,7 @@ import SwiftUI
         .accessibilityIdentifier("club.player.apply.next")
     }
     private func setApplyStep(_ next: Int) {
-        if reduceMotion { applyStep = next } else { withAnimation(.easeInOut(duration: 0.2)) { applyStep = next } }
+        if reduceMotion { applyStep = next } else { withAnimation(CYMotion.smooth) { applyStep = next } }
     }
     /// CLB-apply-07 (MP apply wxml:63-113): a persistent label on each input (the optional labels already read （选填）)
     /// and the MP placeholder inside it; the MP `*` became the step footer's required note (nat-apply-03). Choice fields keep `fieldRow`.

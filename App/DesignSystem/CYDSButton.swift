@@ -105,7 +105,7 @@ struct CYDSButtonBody: View {
             .opacity(isEnabled ? 1 : 0.4)
             .opacity(pressed ? 0.7 : 1)
             .scaleEffect(pressed && !reduceMotion ? 0.98 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: pressed)
+            .animation(reduceMotion ? nil : CYMotion.press, value: pressed)
     }
 
     private func label(colors: CYDSButtonColors) -> some View {

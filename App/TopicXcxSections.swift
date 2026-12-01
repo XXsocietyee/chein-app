@@ -56,7 +56,7 @@ struct TopicXcxTabs: View {
         .labelsHidden()
             .accessibilityIdentifier("topic.tabs")
             .onChange(of: selection.wrappedValue) { _, tab in
-                withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) {
+                withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) {
                     proxy.scrollTo(tab.anchor, anchor: .top)
                 }
             }

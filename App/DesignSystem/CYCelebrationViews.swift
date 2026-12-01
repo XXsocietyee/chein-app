@@ -178,7 +178,7 @@ struct CYStampOverlayHost: ViewModifier {
                         .transition(.opacity)
                 }
             }
-            .animation(CYMotion.reduced, value: stamp?.0.id)
+            .animation(CYMotion.fade, value: stamp?.0.id)
     }
 }
 
@@ -349,7 +349,7 @@ struct CYStampSlamView: View {
                 .opacity(p.opacity)
         }
         .frame(width: Self.sealBox, height: Self.sealBox)
-        .animation(CYMotion.reduced, value: reduceMotion)
+        .animation(CYMotion.fade, value: reduceMotion)
     }
 
     /// A brass seal impression: serrated edge, inner ring, glyph engraved (dark cut with a light lower lip).
@@ -446,7 +446,7 @@ struct CYStampSlamView: View {
         start = .now
         try? await clock.sleep(until: t0 + .milliseconds(600))
         guard !Task.isCancelled else { return }
-        withAnimation(.easeOut(duration: CYMotion.Duration.quick)) { countShown = true }
+        withAnimation(CYMotion.smooth) { countShown = true }
         try? await clock.sleep(until: t0 + .seconds(Self.hold))
         guard !Task.isCancelled else { return }
         finished = true
@@ -589,7 +589,7 @@ struct CYBadgeUnlockCover: View {
 
     private func play() async {
         if reduceMotion {
-            withAnimation(.easeInOut(duration: CYMotion.Duration.quick)) { shown = true }
+            withAnimation(CYMotion.fade) { shown = true }
             return
         }
         start = .now
@@ -765,7 +765,7 @@ struct CYRollingStat: View {
         try? await Task.sleep(for: .seconds(delay))
         guard !Task.isCancelled else { return }
         started = true
-        withAnimation(.easeOut(duration: CYMotion.Duration.slow)) { shown = known }
+        withAnimation(CYMotion.revealOver(CYMotion.Duration.slow)) { shown = known }
     }
 }
 

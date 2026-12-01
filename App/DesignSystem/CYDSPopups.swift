@@ -622,6 +622,8 @@ private struct CYModalPresenter<ModalContent: View>: ViewModifier {
                                 // cy-modal: at most 60 % of the screen height.
                                 .frame(maxHeight: proxy.size.height * CYDS.Size.modalMaxHeightFraction)
                                 .padding(.horizontal, CYDS.Space.x8)
+                                // §6.4: the panel enters with the signature of its look.
+                                .cyThemePopEntry()
                                 .accessibilityElement(children: .contain)
                                 .accessibilityAddTraits(.isModal)
                                 .accessibilityAction(.escape, onDismiss)

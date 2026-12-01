@@ -36,7 +36,7 @@ struct ProjectEditLookPreview: View {
         .cyThemeLook(look)
         .background(colors.bg.swiftUIColor, in: RoundedRectangle(cornerRadius: look.cardRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: look.cardRadius, style: .continuous).strokeBorder(colors.a.swiftUIColor.opacity(0.5), lineWidth: 1))
-        .animation(.default, value: look)
+        .animation(CYMotion.smooth, value: look)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("projectEdit.look.preview")
     }
