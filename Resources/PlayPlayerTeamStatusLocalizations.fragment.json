@@ -194,13 +194,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Completed through fallback"
+            "value": "Completed with the fallback"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已通过兜底完成"
+            "value": "已保底完成"
           }
         }
       }

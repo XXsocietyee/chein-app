@@ -434,6 +434,26 @@ public struct PlayCompanionLeaderboard: Equatable {
         } else if me.rank != nil { throw PlayExperienceError.malformed }
     }
 }
+/// MP pages/play/utils/lead-chapter-hold.js (P-08 / P-35). The real gate stays on the server; this only says it first.
+public enum PlayLeadChapterHold {
+    /// A running led team (status 2) whose released chapter is earlier than `chapterID` in the route's chapter order.
+    public static func holds(lead: PlayLeadProgress?, chapterID: Int?, chapterOrder: [Int]) -> Bool {
+        guard let lead, lead.exists, lead.status == 2, let current = lead.currentChapterID, let chapterID,
+              current != chapterID, let mine = chapterOrder.firstIndex(of: chapterID),
+              let released = chapterOrder.firstIndex(of: current) else { return false }
+        return mine > released
+    }
+
+    /// 队长放行了「name」 / 队长放行了下一章 when the released chapter changed between two reads. A first read is not a release.
+    public static func releaseCue(previous: PlayLeadProgress?, next: PlayLeadProgress?) -> String? {
+        guard let previous, let next, previous.exists, next.exists, let before = previous.currentChapterID,
+              let after = next.currentChapterID, before != after else { return nil }
+        let name = (next.chapterName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? W8Text.t("队长放行了下一章", "The captain opened the next chapter")
+                            : W8Text.t("队长放行了「\(name)」", "The captain opened “\(name)”")
+    }
+}
+
 public struct PlayLeadProgress: Equatable {
     public struct Member: Equatable, Identifiable {
         public let id: Int; public let name: String?; public let done: Int?; public let arrived: Bool; public let isLeader: Bool
@@ -675,6 +695,71 @@ public struct PlayPuzzleSummary: Equatable {
         let fromReceipt = receipt?["puzzlePersonalBest"].tolerantInteger
         let value = fromReceipt ?? result?.puzzlePersonalBest ?? 0
         return value > 0 ? value : nil
+    }
+}
+
+public struct PlayWonNodeMedal: Equatable, Sendable {
+    public let nodeID: Int
+    public let name: String?
+    public let imageURL: String?
+    public let rank: Int
+}
+
+/// MP `pages/play/utils/play-milestone.js` `buildMilestone(count)`: the finish 城市探索 rail over the player's cumulative
+/// completed topics. Tiers 1 / 5 / 10 / 30 / 100. Nil count (no read) means no rail, never a pretend 0.
+public struct PlayMilestone: Equatable {
+    public enum TierState: Equatable { case past, current, future }
+    public struct Tier: Equatable { public let value: Int; public let state: TierState }
+    public struct Next: Equatable { public let value: Int; public let remaining: Int }
+    public static let tierValues = [1, 5, 10, 30, 100]
+    public let count: Int
+    public let tiers: [Tier]
+    public let next: Next?
+    /// 0…100: where the fill stops on an evenly spaced rail.
+    public let progress: Int
+
+    public init?(count: Int?) {
+        guard let count, count >= 0 else { return nil }
+        let values = Self.tierValues
+        let currentIndex = values.lastIndex(where: { count >= $0 }) ?? -1
+        self.count = count
+        tiers = values.enumerated().map { index, value in
+            Tier(value: value, state: index < currentIndex ? .past : (index == currentIndex ? .current : .future))
+        }
+        let nextValue = values.first(where: { $0 > count })
+        next = nextValue.map { Next(value: $0, remaining: $0 - count) }
+        if currentIndex < 0 {
+            progress = 0
+        } else {
+            let lower = Double(values[currentIndex])
+            let interval = nextValue.map { (Double(count) - lower) / max(1, Double($0) - lower) } ?? 1
+            let raw = (Double(currentIndex) + interval) / Double(max(1, values.count - 1)) * 100
+            progress = min(100, max(0, Int(raw.rounded())))
+        }
+    }
+
+    /// 你已完成第 N 个主题 / 第一个主题还没完成 (play-milestone.js:42).
+    public var title: String {
+        count > 0 ? W8Text.t("你已完成第 \(count) 个主题", "You have finished \(count) themes")
+                  : W8Text.t("第一个主题还没完成", "Your first theme isn't finished yet")
+    }
+
+    /// pages/play/index.wxml:1464-1465: 下一档 N 个主题 / 再完成 N 个到 M 个 / 已到达当前最高里程碑.
+    public var nextText: String {
+        guard let next else { return W8Text.t("已到达当前最高里程碑", "You've reached the top milestone") }
+        return next.remaining == next.value
+            ? W8Text.t("下一档 \(next.value) 个主题", "Next tier: \(next.value) themes")
+            : W8Text.t("再完成 \(next.remaining) 个到 \(next.value) 个", "\(next.remaining) more to reach \(next.value)")
+    }
+
+    /// MP `loadMilestone`: distinct `topicId`s from `/api/play/my-completed`, plus this run's topic when the server
+    /// has just judged it complete. A malformed read is nil.
+    public static func completedTopicCount(_ rows: PlayWireValue, currentTopicID: Int?, currentCompleted: Bool) -> Int? {
+        guard let list = rows.array else { return nil }
+        var ids = Set(list.compactMap { $0["topicId"].tolerantInteger.map(String.init) ?? $0["topicId"].text })
+        ids.remove("")
+        if currentCompleted, let topic = currentTopicID, topic > 0 { ids.insert(String(topic)) }
+        return ids.count
     }
 }
 

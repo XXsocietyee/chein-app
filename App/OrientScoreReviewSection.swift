@@ -45,7 +45,6 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.locale) private var locale
     private let canDispute: Bool
-    private let disputeDeadline: String?
     @State private var sheet: OrientScoreReviewSheetTarget?
     /// Filled by the sheet's 提交; validated into the confirm step once the sheet is gone.
     @State private var pendingReview: (kind: OrientScoreReviewModel.Kind, reason: String)?
@@ -55,7 +54,6 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
         self.entries = entries
         // PLY-25-5: status 1 or 2, a deadline, and no dispute still in status 0. Sync and settle stay off.
         canDispute = score.canDispute
-        disputeDeadline = score.disputeWindowDeadline
         _selection = StateObject(wrappedValue: selection)
         let built = OrientScoreReviewFactory.makeSubmitter(OrientScoreReviewContext(
             session: session, score: score, entryID: { selection.entryID }, nodeID: { selection.nodeID }))
@@ -97,12 +95,6 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
                 .buttonStyle(.bordered)
                 .disabled(busy)
                 .accessibilityIdentifier("orientScore.review.missing")
-                if let disputeDeadline, !disputeDeadline.isEmpty {
-                    Text("orientScore.disputeDeadline \(LocaleDisplay.civil(disputeDeadline, locale: locale))")
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.textSecondary)
-                        .accessibilityIdentifier("orientScore.review.deadline")
-                }
                 if canDispute {
                     Button { sheet = OrientScoreReviewSheetTarget(kind: .dispute, entryID: nil) } label: {
                         Text("orientScore.review.disputeEntry").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)

@@ -138,6 +138,8 @@ struct CastRememberedLines: View {
     @State private var audio: PlatformAudioPlayback?
     @State private var unavailable = false
     @State private var loading = false
+    /// MP cast-play.js toast copy for a failed voice read or playback; clears itself.
+    @State private var failure: String?
     private var recording: String? { line.audioURL.flatMap { $0.hasPrefix("https://") ? $0 : nil } }
     private var possible: Bool {
         guard makeAudio != nil, !unavailable else { return false }
@@ -157,14 +159,35 @@ struct CastRememberedLines: View {
             .accessibilityLabel(Text("cast.voice.play"))
             .accessibilityIdentifier(compact ? "cast.voice.inline" : "cast.voice.card")
             .onDisappear { audio?.dispose(); audio = nil }
+            .onChange(of: audio?.state) { _, state in
+                if state == .failed { failure = appLocalized("cast.voice.playFailed", locale: .current) }
+            }
+            if let failure {
+                Text(verbatim: failure).font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("cast.voice.failure")
+                    .task(id: failure) {
+                        try? await Task.sleep(nanoseconds: 2_500_000_000)
+                        if self.failure == failure { self.failure = nil }
+                    }
+            }
         }
     }
     private func play() async {
         if let audio, audio.state == .playing || audio.state == .paused { audio.toggle(); return }
         loading = true
         defer { loading = false }
+        failure = nil
         var url = recording
-        if url == nil, let key = line.blockKey { url = await cast?.voiceURL(chapterID: chapterID, blockKey: key) }
+        if url == nil, let key = line.blockKey, let cast {
+            switch await cast.voice(chapterID: chapterID, blockKey: key) {
+            case .url(let value): url = value
+            case .hidden: unavailable = true; return
+            case .failed(let message): failure = message; AccessibilityNotification.Announcement(message).post(); return
+            case .offline:
+                let message = appLocalized("cast.voice.offline", locale: .current)
+                failure = message; AccessibilityNotification.Announcement(message).post(); return
+            }
+        }
         guard let url, let source = URL(string: url), let makeAudio else { unavailable = true; return }
         let player = audio ?? makeAudio()
         audio = player

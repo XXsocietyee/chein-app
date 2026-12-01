@@ -32,12 +32,17 @@ import SwiftUI
     private var canCompose: Bool {
         showsConversation && coordinator.grants.textAllowed && !sending && !recording && coordinator.pending == nil
     }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotionFigure
     var body: some View {
         let _ = revision
         VStack(spacing: 0) {
             // The identity/disclosure stays visible when the transcript scrolls.
             VStack(alignment: .leading, spacing: 4) {
                 if showsConversation {
+                    // MP npc-figure.js: the shop avatar stands on a small stage above its name.
+                    CYNPCFigure(reduceMotion: reduceMotionFigure)
+                        .frame(height: 180).frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("shopNPC.figure")
                     HStack(spacing: CYSpacing.md) {
                         AINPCPresenceAvatar(name: name, active: sending || voice.speakingID != nil)
                         VStack(alignment: .leading, spacing: 4) {

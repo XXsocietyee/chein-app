@@ -35,6 +35,24 @@ import UIKit
     @State private var resumeTried = false
     @State private var zoomedImage: ChapterStoryZoomedImage?
     @State private var castCard: ChapterStoryCastCard?
+    /// MP story-narration.js: one narrator per open reader; read lines are remembered for this visit.
+    @State private var narrator: PlayStoryNarrator?
+    /// MP look-transition: how much of the reader the chapter transition covers (0 = none).
+    @State private var transitionCoverage: Double = 0
+    @Environment(\.playThemePresentationReader) private var themeReader
+    /// MP theme-look.js `storyFont` for the story paragraphs; nil when the route has no look (legacy app font).
+    private var storyFont: String? {
+        themeLook?.storyFont
+    }
+    private var lookTransition: String {
+        themeLook?.transition ?? "IRIS"
+    }
+    /// The play page's own 减少动态效果 switch (MP motion-preference.js).
+    @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
+    @State private var viewportHeight: CGFloat = 0
+    private var sound: PlaySoundSettings { PlaySoundSettings.shared }
+    /// MP story-kit-card.js `storyTasks.show`: the 延伸任务 half sheet.
+    @State private var showsStoryTasks = false
     /// Reading rhythm (mini-program reading-motion.js): fade, then settle. Tap shows the rest at once.
     @State private var revealSettled = false
     /// VIDEO-r11-1: the chapter film shown once when the chapter opens.
@@ -69,8 +87,42 @@ import UIKit
     /// Position of this chapter in the run (1-based) and the run's chapter count.
     private var chapterPosition: (number: Int, total: Int, name: String?, next: String?)? {
         guard let chapters = model.snapshot?.result.chapters, let index = chapters.firstIndex(where: { $0.id == chapterID }) else { return nil }
-        let next = chapters.indices.contains(index + 1) ? chapters[index + 1].name : nil
+        // MP chapter-flip-data.js:43: 下一站 is the next chapter's first stop not yet done (its name), not the chapter name.
+        var next: String?
+        if chapters.indices.contains(index + 1), let snapshot = model.snapshot {
+            let nextID = chapters[index + 1].id
+            next = snapshot.visibleNodes.first(where: { $0.chapterID == nextID && !snapshot.isDone($0) })?.name
+                .flatMap { $0.isEmpty ? nil : $0 }
+        }
         return (index + 1, chapters.count, chapters[index].name, next)
+    }
+    /// MP chapter-flip-data.js:46-57 rows: 用时 (the run clock, hidden when unread), 本章得分 (only when this chapter has
+    /// scored puzzles: the sum of done stops' puzzleScore held to 0…100), and the D-82 chapter reward.
+    private var chapterEndFacts: (elapsed: String?, puzzleScore: Int?, reward: String?) {
+        let seconds = model.clock.elapsedSeconds
+        let elapsed = seconds > 0 ? PlayRunElapsedText.format(seconds) : nil
+        var score = 0, count = 0
+        if let snapshot = model.snapshot {
+            for node in snapshot.visibleNodes where node.chapterID == chapterID && snapshot.isDone(node) {
+                guard let value = node.puzzleScore else { continue }
+                score += min(max(value, 0), 100); count += 1
+            }
+        }
+        let reward = model.snapshot?.result.chapters.first(where: { $0.id == chapterID })?.rewardText
+        return (elapsed, count > 0 ? score : nil, reward)
+    }
+    /// MP chapter-flip-data.js:62-71: 站 (stop count), 距离 (`totalMileage` km), 预计 (`totalTime`, minutes).
+    private var chapterOpeningStats: [CYStoryStat] {
+        guard let snapshot = model.snapshot else { return [] }
+        let stops = snapshot.visibleNodes.filter { $0.chapterID == chapterID }.count
+        let info = snapshot.result.chapters.first { $0.id == chapterID }
+        let km = info?.totalMileage.map { $0.formatted(.number.precision(.fractionLength(0...1))) + " km" }
+        let minutes = info?.totalTimeSeconds.map { appLocalized("chapterFlip.minutes \(Int(($0 + 30) / 60))", locale: .current) }
+        return [
+            CYStoryStat(key: "chapterFlip.stat.stops", value: stops > 0 ? String(stops) : nil),
+            CYStoryStat(key: "chapterFlip.stat.distance", value: km),
+            CYStoryStat(key: "chapterFlip.stat.eta", value: minutes),
+        ]
     }
     /// Stops of this chapter that the player can see, and how many of them are done.
     private var chapterProgress: (done: Int, total: Int)? {
@@ -127,7 +179,11 @@ import UIKit
     }
     var body: some View {
         // Split so the type checker does not infer one chapter column plus its modifier chain.
-        chapterStoryWatched
+        // MP look-tokens: the route's look (STARDUST / PAPER / SURVIVAL / CYBER × palette) paints the story surface too.
+        chapterStoryWatched.cyThemeLook(themeLook)
+    }
+    private var themeLook: CYThemeLook? {
+        model.snapshot?.result.topicID.flatMap { themeReader?.facts(topicID: $0)?.look }
     }
 
     private var chapterStoryWatched: some View {
@@ -141,7 +197,16 @@ import UIKit
             .onChange(of: chapterID) { _, _ in audioPresentationID = UUID(); audioURL = nil; resumeTried = false; readingSegmentID = nil; zoomedImage = nil }
             .onChange(of: nodeID) { _, _ in audioPresentationID = UUID(); audioURL = nil; zoomedImage = nil }
             .onChange(of: model.identity) { _, _ in audioPresentationID = UUID(); advancedVariables = [:]; dirtyNodes = []; activeInlineNodeID = nil; audioURL = nil; resumeTried = false; readingSegmentID = nil; zoomedImage = nil }
+            .onChange(of: narrator?.playbackState) { _, state in narrator?.playbackChanged(state) }
+            .onChange(of: chapterID) { _, _ in narrator?.stop(); runLookTransition(fromCovered: false) }
+            .onAppear { runLookTransition(fromCovered: true) }
+            .onDisappear { narrator?.dispose(); narrator = nil }
+            .onChange(of: sound.voiceOn) { _, on in narrator?.setOn(on) }
             .onChange(of: scenePhase) { _, phase in
+                // MP wave2 story-narration.js: the background pauses narration and keeps its queue; coming back within
+                // 60 s with the flow uncovered resumes the same line (index.js:889-893).
+                if phase == .background { narrator?.pause() }
+                else if phase == .active { narrator?.resume(covered: showGate || zoomedImage != nil) }
                 // P-083: native r2 narration continues in the background (the mini player owns that rule); r1 stops it.
                 if NativeR2Flags.storyFlow { if phase != .active { zoomedImage = nil }; return }
                 audioPresentationID = UUID(); if phase != .active { audioURL = nil; zoomedImage = nil }
@@ -151,10 +216,51 @@ import UIKit
             .cyDomainScreen(NativeR2Flags.storyFlow ? hostDomain : .player)
     }
 
+    /// MP index.js:1917-1922: a voiced paragraph inside the viewport (below the top band, above the bottom edge) counts as
+    /// read and is narrated, unless the chapter gate covers the flow. The cap opening voice goes with the first paragraph.
+    private func revealNarration(_ offsets: [String: CGFloat]) {
+        guard let narrator, visible, !showGate, viewportHeight > 0 else { return }
+        let lower = viewportHeight - 40
+        for (index, segment) in segments.enumerated() {
+            guard let top = offsets[segment.id], top < lower, top > -viewportHeight else { continue }
+            if let voice = segment.voice { narrator.reveal(voice, order: index) }
+        }
+    }
+
+    /// MP look-transition `run`: cover (≈140 ms) → swap → reveal (≈170 ms). Opening the reader starts covered and only
+    /// reveals. Reduce Motion (system or play setting) swaps with no layer.
+    private func runLookTransition(fromCovered: Bool) {
+        guard !(reduceMotion || playReducedMotion) else { transitionCoverage = 0; return }
+        if fromCovered {
+            transitionCoverage = 1
+        } else {
+            withAnimation(.easeIn(duration: 0.14)) { transitionCoverage = 1 }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: fromCovered ? 30_000_000 : 175_000_000)
+            withAnimation(.easeOut(duration: 0.17)) { transitionCoverage = 0 }
+        }
+    }
+
+    private func mountNarrator() {
+        sound.sync(member: model.soundMember)
+        guard narrator == nil, let makeAudio else { return }
+        narrator = PlayStoryNarrator(on: sound.voiceOn, scope: mediaScope, makeAudio: makeAudio)
+    }
+
+    /// MP story-resume.js `gates`: the opening gate shows once per chapter per run, also across re-entry.
+    private func openGateOnce() {
+        gateSeen = true
+        let seenBefore = readingStore.gateSeen(readingKey)
+        showGate = !NativeR2Flags.storyFlow && !seenBefore
+        if showGate { readingStore.markGateSeen(readingKey) }
+    }
+
     private var chapterStoryLifecycle: some View {
         chapterStoryChrome
             .onAppear {
-                audioMounted = true; if !gateSeen && visible && chapter != nil { gateSeen = true; showGate = !NativeR2Flags.storyFlow }
+                mountNarrator()
+                audioMounted = true; if !gateSeen && visible && chapter != nil { openGateOnce() }
                 if !showGate { presentChapterVideoIfNeeded() }
             }
             .onChange(of: showGate) { _, shown in if !shown { presentChapterVideoIfNeeded() } }
@@ -171,7 +277,7 @@ import UIKit
             }
             .onChange(of: visible) { _, now in
                 if !now { zoomedImage = nil }
-                if now && !gateSeen && chapter != nil { gateSeen = true; showGate = !NativeR2Flags.storyFlow }
+                if now && !gateSeen && chapter != nil { openGateOnce() }
             }
             .privacySensitive().accessibilityIdentifier("chapterStory.body")
             .interactiveDismissDisabled(!dirtyNodes.isEmpty)
@@ -192,6 +298,9 @@ import UIKit
             // Unsaved answers: the one exit guard (system-look back + confirm), swipe back blocked while dirty.
             .cyGuardedBack(when: !dirtyNodes.isEmpty, onBack: leave)
             .overlay { chapterGateOverlay }
+            .overlay {
+                if transitionCoverage > 0 { CYLookTransition(kind: lookTransition, coverage: transitionCoverage).ignoresSafeArea() }
+            }
             .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
     }
 
@@ -199,7 +308,7 @@ import UIKit
         if showGate {
             let position = chapterPosition
             CYChapterGate(number: position?.number ?? 1, total: position?.total ?? 1,
-                          title: chapter?.title ?? position?.name, subtitle: chapter?.openingLine ?? chapter?.description) {
+                          title: chapter?.title ?? position?.name, subtitle: chapter?.description) {
                 withAnimation(CYMotion.reduced) { showGate = false }
             }
             .transition(.opacity)
@@ -232,19 +341,36 @@ import UIKit
         if NativeR2Flags.storyFlow, visible, audioMounted, makeAudio != nil, !orderedAudioURLs.isEmpty {
             NR2MiniAudioPlayer(title: chapter?.title ?? chapterPosition?.name, urls: orderedAudioURLs,
                                selected: audioURL.flatMap { currentAudioURLs.contains($0) ? $0 : nil },
-                               scope: mediaScope, makeAudio: makeAudio, select: scopedAudioSelection())
+                               scope: mediaScope, makeAudio: makeAudio, select: scopedAudioSelection(),
+                               ducked: narrator?.ducked ?? false)
                 .id(audioPresentationID)
         }
     }
 
     @ViewBuilder private var chapterStoryBackground: some View {
-        if NativeR2Flags.storyFlow {
-            Color(uiColor: .systemBackground).ignoresSafeArea()
-        } else if visible, let atmosphere = chapter?.atmosphere {
-            ChapterAtmosphereFill(atmosphere).ignoresSafeArea()
-        } else {
-            CYColor.bgPage.ignoresSafeArea()
+        Group {
+            if let themeLook {
+                themeLook.colors.bg.swiftUIColor.ignoresSafeArea()
+            } else if NativeR2Flags.storyFlow {
+                Color(uiColor: .systemBackground).ignoresSafeArea()
+            } else if visible, let atmosphere = chapter?.atmosphere {
+                ChapterAtmosphereFill(atmosphere).ignoresSafeArea()
+            } else {
+                CYColor.bgPage.ignoresSafeArea()
+            }
         }
+        .overlay {
+            // MP story-scene.js: particles follow the paragraph being read (a dream block switches to 苏醒).
+            if visible { NR2StorySceneLayer(scene: storyScene, reduceMotion: reduceMotion || playReducedMotion).ignoresSafeArea() }
+        }
+    }
+
+    /// The scene for the paragraph at the top of the reader: the chapter atmosphere, or `awake` inside a dream block.
+    private var storyScene: PlayStoryScene {
+        let reading = segments.first { $0.id == readingSegmentID }
+        var inDream = false
+        if let reading, case .dream = reading.content { inDream = true }
+        return PlayStoryScene.scene(for: chapter?.atmosphere, inDream: inDream)
     }
 
     private var chapterScroll: some View {
@@ -255,7 +381,13 @@ import UIKit
                     .simultaneousGesture(TapGesture().onEnded { revealSettled = true })
             }
             .coordinateSpace(.named(Self.scrollSpace))
+            .background(GeometryReader { proxy in
+                Color.clear
+                    .onAppear { viewportHeight = proxy.size.height }
+                    .onChange(of: proxy.size.height) { _, height in viewportHeight = height }
+            })
             .onPreferenceChange(ChapterSegmentOffsetKey.self) { offsets in
+                revealNarration(offsets)
                 // The last segment whose top has reached the upper band is where the reader is.
                 let order = segments.map(\.id)
                 let reached = order.last { (offsets[$0] ?? .infinity) <= 120 } ?? order.first
@@ -278,7 +410,9 @@ import UIKit
     /// Same column (leading, 28 pt). Each child is its own expression; empty pieces add no row.
     private var chapterColumn: some View {
         VStack(alignment: .leading, spacing: 28) {
-            if visible, let chapter {
+            if visible, chapter != nil, model.leadHolds(chapterID: chapterID) {
+                chapterLeadHold
+            } else if visible, let chapter {
                 chapterFlowOpener(chapter)
                 chapterFlowEmpty
                 chapterSegments
@@ -290,6 +424,7 @@ import UIKit
                 chapterNarrationOrSelection
                 chapterAudioGated
                 chapterInlineAudio
+                chapterStoryTasks
                 chapterEnding(chapter)
             } else {
                 chapterMissing
@@ -297,11 +432,93 @@ import UIKit
         }
     }
 
+    /// MP story-kit-card.js:41-80 (V3-15): this chapter's unfinished extension stops (sortId ≥ 100), or the several
+    /// small stops of a chapter without a block flow, other than the stop being played.
+    private var storyTaskNodes: [PlayNode] {
+        guard let snapshot = model.snapshot, model.snapshot?.availability == .active else { return [] }
+        let legacy = segments.isEmpty
+        let nodes = snapshot.visibleNodes.enumerated().filter { index, node in
+            node.chapterID == chapterID && !snapshot.isDone(node) && node.done != true
+                && ((node.sortID ?? index + 1) >= 100 || legacy) && node.id != activeInlineNodeID
+        }.map(\.element)
+        let show = nodes.contains { ($0.sortID ?? 0) >= 100 } || nodes.count > 1
+        return show ? nodes : []
+    }
+
+    /// One row at the end of the flow, 延伸任务 · N; opens a half sheet listing each stop; a row opens that stop.
+    @ViewBuilder private var chapterStoryTasks: some View {
+        let tasks = storyTaskNodes
+        if !tasks.isEmpty {
+            Button { showsStoryTasks = true } label: {
+                HStack(spacing: CYSpacing.sm) {
+                    Image(systemName: "flag").foregroundStyle(CYColor.brand).accessibilityHidden(true)
+                    Text("storyTasks.title").cyText(.bodyMedium)
+                    Spacer()
+                    Text(verbatim: String(tasks.count)).monospacedDigit().foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
+                .frame(minHeight: CYSpacing.minTouchTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("storyTasks.a11y \(tasks.count)"))
+            .accessibilityIdentifier("chapterStory.storyTasks")
+            .sheet(isPresented: $showsStoryTasks) {
+                NavigationStack {
+                    List(Array(tasks.enumerated()), id: \.element.id) { index, node in
+                        NavigationLink { nodeDestination(node.id) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: "\(index + 1) · " + (node.name ?? "")).cyText(.bodyMedium)
+                                if let address = node.address, !address.isEmpty, node.addressHidden != true {
+                                    Text(verbatim: address).cyText(.caption).foregroundStyle(.secondary)
+                                }
+                                if let desc = node.description, !desc.isEmpty {
+                                    Text(verbatim: String(desc.prefix(80))).cyText(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("chapterStory.storyTask.\(node.id)")
+                    }
+                    .navigationTitle(Text("storyTasks.title"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("action.done") { showsStoryTasks = false } }
+                    }
+                }
+                .presentationDetents([.medium, .large])
+            }
+        }
+    }
+
+    /// MP pages/play/index.wxml:556-561 (P-08): the captain has not released this chapter — 等待放行, three breathing dots
+    /// (still under Reduce Motion) and 返回地图. When the release lands the chapter opens in place.
+    private var chapterLeadHold: some View {
+        VStack(spacing: CYSpacing.lg) {
+            Text("chapterHold.title").cyText(.sectionTitle).accessibilityAddTraits(.isHeader)
+            Image(systemName: "ellipsis")
+                .font(.title)
+                .foregroundStyle(.secondary)
+                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
+                .accessibilityHidden(true)
+            Text("chapterHold.detail").cyText(.body).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
+            Button { leave() } label: { Text("chapterHold.backToMap").frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("chapterHold.back")
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, CYSpacing.xl)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chapterHold")
+    }
+
     @ViewBuilder private func chapterFlowOpener(_ chapter: ChapterStoryDocument) -> some View {
         if NativeR2Flags.storyFlow {
             let position = chapterPosition
             NR2ChapterOpener(number: position?.number, total: position?.total,
-                             title: chapter.title ?? position?.name, opening: chapter.openingLine ?? chapter.description)
+                             // Content-render item 1: caps now lead the flow; the opener keeps the chapter description.
+                             title: chapter.title ?? position?.name, opening: chapter.description,
+                             stats: chapterOpeningStats)
         } else if let title = chapter.title {
             CYHeroHeader(verbatim: title)
         }
@@ -400,8 +617,11 @@ import UIKit
     @ViewBuilder private func chapterEnding(_ chapter: ChapterStoryDocument) -> some View {
         if NativeR2Flags.storyFlow, let progress = chapterProgress, progress.done == progress.total {
             let position = chapterPosition
-            NR2ChapterFooter(closing: chapter.closingLine, done: progress.done, total: progress.total,
-                             nextTitle: position?.next, onContinue: { leave() })
+            let facts = chapterEndFacts
+            // Content-render item 1: the closing cap is now the last paragraph of the flow, not a footer line.
+            NR2ChapterFooter(closing: nil, done: progress.done, total: progress.total,
+                             nextTitle: position?.next, elapsed: facts.elapsed, puzzleScore: facts.puzzleScore,
+                             reward: facts.reward, onContinue: { leave() })
         } else if NativeR2Flags.storyFlow {
             VStack(alignment: .leading, spacing: 28) {
                 Text("chapterStory.end").font(.footnote).foregroundStyle(.secondary)
@@ -411,19 +631,17 @@ import UIKit
             }
         } else if let progress = chapterProgress, progress.done == progress.total {
             VStack(alignment: .leading, spacing: 28) {
-                if let closing = chapter.closingLine {
-                    Text(verbatim: closing).cyText(.body).italic().foregroundStyle(CYColor.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("chapterStory.closingLine")
-                }
                 // Mini-program chapter-flip end card: the chapter is complete, the next stop is named.
                 let position = chapterPosition
+                let facts = chapterEndFacts
+                // MP chapter-flip-data.js:51-55 order: 用时 · 本章得分 · 站; a fact the run can't read is left out.
                 CYChapterEndCard(number: position?.number ?? 1, title: position?.name ?? chapter.title,
                     stats: [
+                        CYStoryStat(key: "chapterFlip.stat.time", value: facts.elapsed),
+                        CYStoryStat(key: "chapterFlip.stat.chapterScore", value: facts.puzzleScore.map(String.init)),
                         CYStoryStat(key: "chapterFlip.stat.stops", value: "\(progress.done)/\(progress.total)"),
-                        CYStoryStat(key: "chapterFlip.stat.chapter", value: position.map { "\($0.number)/\($0.total)" }),
-                    ],
-                    nextTitle: position?.next, onContinue: { leave() })
+                    ].filter { $0.value != nil },
+                    nextTitle: position?.next, reward: facts.reward, onContinue: { leave() })
             }
         } else {
             VStack(alignment: .leading, spacing: 28) {
@@ -463,8 +681,10 @@ import UIKit
 
     @ViewBuilder private func segmentBody(_ segment: ChapterStorySegment) -> some View {
         switch segment.content {
-        case .text(let text) where NativeR2Flags.storyFlow: NR2NarrationText(text: text)
-        case .text(let text): Text(verbatim: text).cyText(.body).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        case .text(let text) where NativeR2Flags.storyFlow: NR2NarrationText(text: text, hand: segment.hand, storyFont: storyFont)
+        case .text(let text): Text(verbatim: text).cyText(.body)
+            .font(segment.hand || storyFont != nil ? CYStoryFont.font(storyFont: storyFont, hand: segment.hand) : nil)
+            .foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
         case .image(let url):
             ChapterStoryArtwork(url: url, alt: segment.alt, reader: imageReader) { image in zoomedImage = .init(image: image, alt: segment.alt) }
                 .id(mediaScope)
@@ -532,11 +752,12 @@ import UIKit
             let member = marginMember(line)
             VStack(alignment: .leading, spacing: 6) {
                 NR2RoleLineRow(name: marginName(line), text: line.text, member: member,
-                               openCard: member.map { picked in { castCard = ChapterStoryCastCard(memberID: picked.id, line: line) } })
+                               openCard: member.map { picked in { castCard = ChapterStoryCastCard(memberID: picked.id, line: line) } },
+                               hand: segment.hand, storyFont: storyFont)
                 if member != nil || line.audioURL != nil || line.blockKey != nil {
                     CastVoiceButton(line: line, member: member, chapterID: chapterID, cast: castModel,
                                     mediaScope: mediaScope, makeAudio: makeAudio, compact: true)
-                        .padding(.leading, member == nil ? 0 : 44)
+                        .padding(.leading, marginName(line) == nil ? 0 : 72)
                 }
                 CastRememberedLines(members: (castModel?.config).map { config in
                     line.rememberedBy.compactMap { config.member($0) }

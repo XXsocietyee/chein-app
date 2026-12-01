@@ -76,7 +76,9 @@ final class RpgGameplayParityTests: XCTestCase {
             nodes: [PlayThemeRouteNodeRef(nodeId: 10, name: "钟楼密室")]
         )
         XCTAssertEqual(rows.count, 1)
-        XCTAssertEqual(rows[0].title, "钟楼密室")
+        // MP theme-gameplay.js:91: `quest.title || nodeName(quest.nodeId)` — the quest's own title wins.
+        XCTAssertEqual(rows[0].title, "开启密室")
+        XCTAssertEqual(rows[0].actionLabel, "开始任务")
         XCTAssertEqual(rows[0].operation, "QUEST_START")
         XCTAssertTrue(rows[0].enabled)
         XCTAssertEqual(rows[0].costOptions.count, 2)
@@ -90,20 +92,20 @@ final class RpgGameplayParityTests: XCTestCase {
                 .object(["id": .string("herb"), "name": .string("止血草")])
             ])
         ])
+        // MP theme-gameplay.js:136-146: only what a real quest settlement actually took (gains are not listed).
         let receipt: PlayWireValue = .object([
             "settlement": .object([
-                "questResult": .object([
-                    "questKey": .string("q_1"),
-                    "completed": .bool(true),
-                    "statDeltas": .object(["HP": .int(-2)]),
-                    "grantedItems": .array([
-                        .object(["itemId": .string("herb"), "quantity": .int(3)])
-                    ])
-                ])
+                "settled": .bool(true),
+                "settlementKey": .string("quest:q_1"),
+                "statDeltas": .object(["HP": .int(-2), "LUCK": .int(1)]),
+                "resourceCosts": .object(["herb": .int(3)])
             ])
         ])
         let text = PlayThemeGameplayRules.questReceiptText(receipt, view: view)
-        XCTAssertEqual(text, "支线已结算 · 体力 -2 · 止血草 ×3")
+        XCTAssertEqual(text, "任务已结算，本次实际扣除：体力 2 · 止血草 ×3")
+        XCTAssertEqual(PlayThemeGameplayRules.questReceiptText(.object(["cancelledQuest": .string("q_1")]), view: view), "任务已取消，未扣除任何费用")
+        let blocked: PlayWireValue = .object(["settled": .bool(false), "settlementKey": .string("quest:q_1"), "statDeltas": .object(["HP": .int(-2)])])
+        XCTAssertEqual(PlayThemeGameplayRules.questReceiptText(blocked, view: view), "")
     }
 
     // MARK: - PlayThemeTradeRules (`pages/play/utils/theme-trade.js`)

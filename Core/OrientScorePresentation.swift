@@ -16,6 +16,13 @@ public enum OrientScoreFormat {
         if value < 0 { return "-" + body }
         return signed && value != 0 ? "+" + body : body
     }
+
+    /// MP orient-score-view.js:16-21: every displayed score ends with 「 分」; an unknown value stays a bare em dash.
+    public static func withUnit(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard let last = trimmed.last, last.isNumber else { return text }
+        return W8Text.t("\(trimmed) 分", "\(trimmed) pts")
+    }
 }
 
 public struct OrientScoreDimensionRow: Equatable, Identifiable, Sendable {
@@ -79,10 +86,9 @@ public struct OrientScoreSummary: Equatable, Sendable {
     public let canDispute: Bool
     /// Server `recoveries`, in order. Empty when the score has none.
     public let recoveries: [OrientScoreRecoveryRow]
-    public var settlementNotice: String {
-        settlement == nil
-            ? W8Text.t("本局尚未结算，暂不能确认积分或探索值到账。", "This round is not settled yet, so points and explore XP are not confirmed.")
-            : W8Text.t("结算后冲正只影响展示分，不追发或追扣本局奖励。", "Corrections after settlement only change the displayed score; they do not grant or claw back this round's rewards.")
+    /// MP orient-score/index.wxml:42: 「本局还没结算」 while unsettled; a settled round shows only its result.
+    public var settlementNotice: String? {
+        settlement == nil ? W8Text.t("本局还没结算", "This round is not settled yet") : nil
     }
 }
 

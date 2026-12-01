@@ -14,6 +14,8 @@ import SwiftUI
     let close: () -> Void
     @State private var confirmLevel: Int?
     @State private var confirmSkip = false
+    /// MP wave2: a free hint charges first (shake or tap the orb), then is used.
+    @State private var charge: PlayHintCharge?
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.locale) private var locale
@@ -30,6 +32,10 @@ import SwiftUI
                     }
                 } else {
                     Section { EmptyView() } header: { freeLeftFooter.textCase(nil) }
+                }
+                // MP wave2 play-help.wxml:27-36: the charge sits right under the layer rows.
+                if charge != nil {
+                    Section { PlayHintChargeSection(charge: $charge) { use($0) } }
                 }
                 if let teamPool, teamPool.isVisible {
                     Section { TeamPoolHintSection(model: teamPool) }
@@ -48,7 +54,7 @@ import SwiftUI
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle(Text("hint.sheet.title", tableName: "DesignR1"))
+            .navigationTitle(Text("playHelp.title")) // MP play-help.wxml:8
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -67,7 +73,7 @@ import SwiftUI
             } message: {
                 Text(verbatim: confirmMessage)
             }
-            .confirmationDialog(Text("playHelp.skip"), isPresented: $confirmSkip, titleVisibility: .visible) {
+            .confirmationDialog(Text("playHelp.skip.title"), isPresented: $confirmSkip, titleVisibility: .visible) {
                 Button("playHelp.skip.confirm", role: .destructive) {
                     confirmSkip = false
                     PlayStageAnalytics.track(analytics, .stageSkip, nodeID: analyticsNodeID, kit: analyticsKit)
@@ -106,12 +112,9 @@ import SwiftUI
     }
 
     @ViewBuilder private var freeLeftFooter: some View {
-        if let left = model.freeLeft {
-            if left > 0 {
-                Text("playHelp.freeLeft \(left)").accessibilityIdentifier("playHelp.freeLeft")
-            }
-        } else {
-            Text("hint.freeLeft.unknown", tableName: "DesignR1").accessibilityIdentifier("playHelp.freeLeft")
+        // MP play-help-panel.js:7: no count from the server shows nothing (unknown is not 0).
+        if let left = model.freeLeft, left > 0 {
+            Text("playHelp.freeLeft \(left)").accessibilityIdentifier("playHelp.freeLeft")
         }
     }
 
@@ -228,6 +231,8 @@ import SwiftUI
 
     private func tap(_ row: PlayHelpRow) {
         guard row.tappable, !model.busy else { return }
+        // MP wave2 play-help-panel.js:274-281: a free first unlock charges first; a paid one confirms its cost.
+        if row.state == .free, !row.pending { charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge); return }
         if row.needsConfirmation { confirmLevel = row.level } else { Task { await model.use(row.level) } }
     }
 

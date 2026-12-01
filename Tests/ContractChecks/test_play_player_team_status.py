@@ -23,7 +23,7 @@ class PlayPlayerTeamStatusContract(unittest.TestCase):
     def test_all_seven_source_statuses_have_distinct_bilingual_labels(self):
         expected = {'joined': '待分配', 'assigned': '待确认身份', 'confirmed': '身份已确认',
                     'in_progress': '行动中', 'submitted': '等待核验', 'completed': '已完成',
-                    'fallback_completed': '已通过兜底完成'}
+                    'fallback_completed': '已保底完成'}
         data = json.loads((ROOT / 'Resources/PlayPlayerTeamStatusLocalizations.fragment.json').read_text())
         for status, label in expected.items():
             self.assertIn('"' + status.upper() + '"', self.core)

@@ -9,12 +9,25 @@ import SwiftUI
     let total: Int?
     let title: String?
     let opening: String?
+    /// MP chapter-flip-data.js:62-71 opening stats: 站 / 距离 / 预计, each only when the run has it.
+    var stats: [CYStoryStat] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let number, let total {
                 Text("play.nr2.reader.chapter \(number) \(total)")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .monospacedDigit()
+            }
+            if !stats.isEmpty {
+                HStack(spacing: CYSpacing.lg) {
+                    ForEach(stats.filter { $0.value != nil }) { stat in
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: stat.value ?? "").font(.headline).monospacedDigit()
+                            Text(LocalizedStringKey(stat.key)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
             }
             if let title, !title.isEmpty {
                 Text(verbatim: title).font(.largeTitle.bold())
@@ -35,44 +48,45 @@ import SwiftUI
 /// Narration paragraph: body text, readable line spacing, selectable.
 @MainActor struct NR2NarrationText: View {
     let text: String
+    /// MP story-font.js: a 「[手写]」 paragraph (the marker itself is never shown).
+    var hand = false
+    /// The route's `look_json.storyFont`; nil keeps the app body font.
+    var storyFont: String? = nil
     var body: some View {
         Text(verbatim: text)
             .cyText(.body)
+            .font(hand || storyFont != nil ? CYStoryFont.font(storyFont: storyFont, hand: hand) : nil)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Role line: 32 pt avatar (button to the cast card), the speaker's name, then the line.
+/// Role line (MP cast-play.js contract: no bubbles, no avatars in the text). The speaker's name sits small and light in
+/// the left margin, level with the first line, and opens the cast card only for a cast member; the card keeps the avatar.
 @MainActor struct NR2RoleLineRow: View {
     let name: String?
     let text: String
     let member: CastMember?
     var openCard: (() -> Void)? = nil
+    var hand = false
+    var storyFont: String? = nil
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            if let member {
-                Button { openCard?() } label: { NR2CastAvatar(member: member, size: 32) }
-                    .buttonStyle(.plain)
-                    .disabled(openCard == nil)
-                    .accessibilityRepresentation { Text(verbatim: member.name) }
-                    .accessibilityHidden(!(name ?? "").isEmpty)
-            } else if name != nil {
-                Image(systemName: "person.crop.circle")
-                    .font(.title2).foregroundStyle(.secondary)
-                    .frame(width: 32, height: 32)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Group {
                 if let name, !name.isEmpty {
-                    Text(verbatim: name).font(.subheadline.bold())
+                    if member != nil, let openCard {
+                        Button(action: openCard) { marginName(name) }
+                            .buttonStyle(.plain)
+                            .accessibilityRepresentation { Text(verbatim: name) }
+                    } else { marginName(name) }
                 }
-                Text(verbatim: text).font(.body)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(width: (name ?? "").isEmpty ? 0 : 72, alignment: .leading)
+            Text(verbatim: text).font(hand || storyFont != nil ? CYStoryFont.font(storyFont: storyFont, hand: hand) : .body)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
         .accessibilityActions {
@@ -85,6 +99,10 @@ import SwiftUI
                 Button("play.nr2.reader.viewRole", systemImage: "person.text.rectangle", action: openCard)
             }
         }
+    }
+    private func marginName(_ name: String) -> some View {
+        Text(verbatim: name).font(.caption).foregroundStyle(.secondary).opacity(0.84)
+            .lineLimit(2).padding(.trailing, 8)
     }
 }
 
@@ -110,6 +128,10 @@ import SwiftUI
     let done: Int
     let total: Int
     let nextTitle: String?
+    /// MP chapter-flip-data.js:51-57: 用时, 本章得分 (scored chapters only) and the chapter reward; nil hides each row.
+    var elapsed: String? = nil
+    var puzzleScore: Int? = nil
+    var reward: String? = nil
     let onContinue: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -119,8 +141,14 @@ import SwiftUI
                     .accessibilityIdentifier("chapterStory.closingLine")
             }
             Divider()
+            if let elapsed { LabeledContent("chapterFlip.stat.time") { Text(verbatim: elapsed).monospacedDigit() } }
+            if let puzzleScore { LabeledContent("chapterFlip.stat.chapterScore") { Text(verbatim: String(puzzleScore)).monospacedDigit() } }
             LabeledContent("play.nr2.reader.stopsDone") {
                 Text("play.nr2.route.progressValue \(done) \(total)").monospacedDigit()
+            }
+            if let reward, !reward.isEmpty {
+                LabeledContent("chapterFlip.rewardLabel") { Text(verbatim: reward).multilineTextAlignment(.trailing) }
+                    .accessibilityIdentifier("chapterFlip.end.reward")
             }
             if let nextTitle, !nextTitle.isEmpty {
                 LabeledContent {
@@ -162,6 +190,8 @@ import SwiftUI
     let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
     /// The reader's guarded selection (identity / presentation checks live there).
     let select: (String) -> Void
+    /// MP `CLIP_VOLUME`: the chapter music clip drops to 0.3 while story narration speaks (never paused).
+    var ducked = false
     @State private var model: PlatformAudioPlayback?
     @State private var review = false
     @State private var playAfterSelect = false
@@ -185,6 +215,10 @@ import SwiftUI
 
     var body: some View {
         VStack(spacing: 0) {
+            Color.clear.frame(width: 0, height: 0)
+                .onChange(of: ducked) { _, now in model?.setVolume(now ? 0.3 : 1) }
+                .onChange(of: state) { _, now in if now == .playing { model?.setVolume(ducked ? 0.3 : 1) } }
+                .accessibilityHidden(true)
             NR2StoryAudioProgress(isActive: isLoaded)
                 .opacity(isLoaded ? 1 : 0)
             HStack(spacing: 12) {

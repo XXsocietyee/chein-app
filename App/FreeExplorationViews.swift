@@ -45,10 +45,11 @@ import UIKit
                                     .clipShape(RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
                                     .accessibilityHidden(true)
                             }
+                            .modifier(CYPackLiveDetail(active: !reduceMotion && !tearing))
                             .rotationEffect(.degrees(tearing && !reduceMotion ? -2.5 : 0))
                             .scaleEffect(tearing && !reduceMotion ? 1.06 : 1)
                             .opacity(tearing ? 0 : 1)
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(CYPackSquashButtonStyle(enabled: !reduceMotion))
                     .accessibilityLabel(Text("playFree.pack.open"))
                     .accessibilityIdentifier("playFree.pack.open")
                     .sensoryFeedback(.impact(weight: .heavy), trigger: tearing)
@@ -251,6 +252,8 @@ struct FreeExplorationStoreName: View {
     @State private var showPlayTools = false
     /// mp-journey r3: MP 终章结局信 (`.ending`) opens as its own page once the ending is read.
     @State private var endingShown = false
+    /// MP index.js:7574-7580 (mode 2 碎片翻卡): the finished place's story fragment, flipped open once after completion.
+    @State private var fragment: FreeExplorationFragment?
     @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
     @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var playNarrationOn = PlatformNarrationAutoplayPreference.defaultValue
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
@@ -343,10 +346,19 @@ struct FreeExplorationStoreName: View {
             }
         }
         .cySheet(isPresented: $showEmergencyHelp) { PlayEmergencyHelpSheet() }
+        .onChange(of: model.reward) { _, receipt in
+            guard let id = receipt?["nodeId"].tolerantInteger, let snapshot = model.snapshot,
+                  let next = FreeExplorationFragment.make(nodeID: id, snapshot: snapshot) else { return }
+            fragment = next
+        }
+        .sheet(item: $fragment) { item in
+            FreeExplorationFragmentCard(fragment: item) { fragment = nil }
+                .presentationDetents([.medium])
+        }
         .sheet(isPresented: $showPlayTools) {
             PlayToolsAndLeadSheetView(
-                bgmEnabled: $playBGMOn,
-                narrationAutoplay: $playNarrationOn,
+                bgmEnabled: PlaySoundSettings.shared.musicBinding,
+                narrationAutoplay: PlaySoundSettings.shared.voiceBinding,
                 reduceMotionOverride: freeReducedMotionBinding,
                 onClose: { showPlayTools = false },
                 showsContentRows: false,
@@ -531,7 +543,67 @@ struct FreeExplorationStoreName: View {
             } else {
                 Text("playFree.story.unlock.gps \(node.visitRadius ?? PlayArrivalPolicy.visitDefaultRadiusMeters)")
             }
-            if let arrival { PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context) }
+            if let arrival {
+                PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context)
+                FreeExplorationScanUnlock(arrival: arrival, node: node, context: context)
+            }
+        }
+    }
+}
+
+/// MP fe-story-gate.js:34, :62-86: 扫码解锁 on a SCAN place; 改用扫码 on a GPS place once location failed or the
+/// server asked for a scan. The camera returns one code; an empty read says 没有识别到码 and sends nothing.
+@MainActor struct FreeExplorationScanUnlock: View {
+    @Bindable var arrival: PlayArrivalService
+    let node: PlayNode
+    let context: PlayInteractionContext?
+    @State private var scanning = false
+    @State private var noCode = false
+
+    private var isScanPlace: Bool { node.visitCheck == .scan || node.visitCheck == .online }
+    private var fallbackOffered: Bool {
+        guard arrival.nodeID == node.id else { return false }
+        switch arrival.phase {
+        case .locationUnavailable: return true
+        case .rejected(let rejection): return rejection.reason == .scanRequired
+        default: return false
+        }
+    }
+
+    var body: some View {
+        if arrival.scanOffer(for: node.id), isScanPlace || fallbackOffered {
+            VStack(alignment: .leading, spacing: 8) {
+                // A SCAN place has no 我已到达 control, so its result shows here.
+                if arrival.offer(for: node.id) == nil, arrival.nodeID == node.id {
+                    switch arrival.phase {
+                    case .submitting: ProgressView("playArrival.submitting")
+                    case .succeeded: Text("playArrival.succeeded").font(.body)
+                    case .unknown:
+                        Text("playFree.scan.unknown").font(.subheadline)
+                        Button("playArrival.reread") { Task { await arrival.reread() } }
+                    case .unavailable: Text("playFree.scan.retry").font(.subheadline)
+                    case .rejected(let rejection):
+                        if let message = rejection.message, !message.isEmpty { Text(verbatim: message).font(.body) }
+                        else { Text(LocalizedStringKey(rejection.reason.localizationKey)).font(.body) }
+                    default: EmptyView()
+                    }
+                }
+                if noCode { Text("playFree.scan.noCode").font(.subheadline).foregroundStyle(CYColor.dangerText) }
+                CYPillButton(LocalizedStringKey(isScanPlace ? "playFree.story.scanUnlock" : "playFree.scan.useScan"), systemImage: "qrcode.viewfinder") {
+                    noCode = false
+                    scanning = true
+                }
+                .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
+                .accessibilityIdentifier("playFree.scanUnlock.\(node.id)")
+            }
+            .sheet(isPresented: $scanning) {
+                NativeQRScanner { code in
+                    scanning = false
+                    let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !trimmed.isEmpty else { noCode = true; return }
+                    Task { await arrival.scanVisit(nodeID: node.id, code: trimmed, context: context) }
+                }
+            }
         }
     }
 }
@@ -550,7 +622,7 @@ struct FreeExplorationStoreName: View {
                 VStack(alignment: .leading, spacing: 8) {
                     FreeExplorationStoreName(name: place.name).font(.headline)
                     if let time = place.visitTimeText {
-                        Text("playFree.story.visitedOn \(LocaleDisplay.civil(time, locale: locale))").font(.subheadline).foregroundStyle(.secondary)
+                        Text("playFree.story.visitedOn \(FreeExplorationVisitDate.dayText(time, chinese: locale.language.languageCode?.identifier == "zh") ?? LocaleDisplay.civil(time, locale: locale))").font(.subheadline).foregroundStyle(.secondary)
                     }
                     ForEach(Array(place.paragraphs.enumerated()), id: \.offset) { _, paragraph in
                         Text(verbatim: paragraph).font(.body)
@@ -579,6 +651,9 @@ struct FreeExplorationStoreName: View {
     @Bindable var arrival: PlayArrivalService
     let nodeID: Int
     let context: PlayInteractionContext?
+    /// MP fe-story-gate.js:15, :38-46: the first free-exploration visit on this page explains the one location read.
+    @State private var askingPurpose = false
+    @AppStorage("play.freeVisit.purposeShown") private var purposeShown = false
     var body: some View {
         if let kind = arrival.offer(for: nodeID) {
             VStack(alignment: .leading, spacing: 8) {
@@ -604,7 +679,15 @@ struct FreeExplorationStoreName: View {
                 case .idle: EmptyView()
                 }
                 CYPillButton("playArrival.action", systemImage: "location.fill") {
+                    if kind == .freeVisit, !purposeShown { askingPurpose = true; return }
                     Task { await arrival.arrive(nodeID: nodeID, context: context) }
+                }
+                .alert(Text("playFree.visit.purposeTitle"), isPresented: $askingPurpose) {
+                    Button("playFree.visit.purposeConfirm") {
+                        purposeShown = true
+                        Task { await arrival.arrive(nodeID: nodeID, context: context) }
+                    }
+                    Button("action.cancel", role: .cancel) {}
                 }
                 .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
                 .accessibilityIdentifier("playArrival.action")
@@ -754,5 +837,62 @@ struct FreeExplorationHeroPerkAndGame: View {
         return text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
+    }
+}
+
+/// MP pages/play/components/fragment + fe-story-visit.js:48 `fragmentTitle`.
+struct FreeExplorationFragment: Identifiable, Equatable {
+    let id: Int
+    let step: String
+    let text: String
+    /// 「第 N 个到访 · 店名」 with story locks (N = places visited), else 「我的第 N 步 · 店名」 (N = places done).
+    static func make(nodeID: Int, snapshot: PlaySnapshot) -> FreeExplorationFragment? {
+        guard snapshot.result.mode == PlayGameplayMode.freeExploration.rawValue,
+              let node = snapshot.visibleNodes.first(where: { $0.id == nodeID }),
+              let text = node.fragmentText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        let nodes = snapshot.visibleNodes
+        let storyGate = nodes.contains { $0.storyLocked != nil }
+        let lead: String
+        if storyGate {
+            let visited = max(1, nodes.filter { snapshot.isVisited($0) || $0.id == nodeID }.count)
+            lead = W8Text.t("第 \(visited) 个到访", "Visit no. \(visited)")
+        } else {
+            let done = max(1, nodes.filter { snapshot.isDone($0) || $0.gameDone == true || $0.id == nodeID }.count)
+            lead = W8Text.t("我的第 \(done) 步", "My step \(done)")
+        }
+        return FreeExplorationFragment(id: nodeID, step: lead + " · " + (node.name ?? ""), text: text)
+    }
+}
+
+/// 故事碎片 · {step}, the fragment text and 轻触收下. Flips in once; under Reduce Motion it simply appears.
+struct FreeExplorationFragmentCard: View {
+    let fragment: FreeExplorationFragment
+    let onDone: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var flipped = false
+    var body: some View {
+        Button(action: onDone) {
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
+                Text("playFree.fragment.step \(fragment.step)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                Text(verbatim: fragment.text).cyText(.body).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("playFree.fragment.take").cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+            .padding(CYSpacing.xl)
+            .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(CYColor.bgRaised))
+            .rotation3DEffect(.degrees(flipped || reduceMotion ? 0 : 90), axis: (x: 0, y: 1, z: 0))
+            .opacity(flipped || reduceMotion ? 1 : 0)
+        }
+        .buttonStyle(.plain)
+        .padding(CYSpacing.pageHorizontal)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text("playFree.fragment.take"))
+        .accessibilityIdentifier("playFree.fragment")
+        .onAppear {
+            guard !reduceMotion else { flipped = true; return }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { flipped = true }
+        }
+        .sensoryFeedback(.success, trigger: flipped)
     }
 }

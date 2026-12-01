@@ -81,6 +81,30 @@ import Observation
         }
     }
 
+    /// MP cast-play.js:463-492 `_castPlay`: a URL plays; voice off / none hides the control with no error;
+    /// a refused read says the server message or 配音暂时生成不了，请稍后再试; a network failure says 网络不太好，请再试一次.
+    public enum VoiceResult: Equatable { case url(String), hidden, failed(String), offline }
+    public func voice(chapterID: Int, blockKey: String) async -> VoiceResult {
+        guard config != nil, let topicID, topicID > 0, let session = bound, session == currentSession() else { return .hidden }
+        do {
+            guard let url = try await service.castVoice(topicID: topicID, chapterID: chapterID, blockKey: blockKey, runID: runID, token: session.token)
+            else { return .hidden }
+            return .url(url)
+        } catch let error as PlayExperienceError {
+            switch error {
+            case .rejected(_, let message):
+                let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return .failed(text.isEmpty ? W8Text.t("配音暂时生成不了，请稍后再试", "Voice can't be generated right now. Try again later.") : text)
+            case .unknownResult: return .offline
+            default: return .hidden
+            }
+        } catch is URLError {
+            return .offline
+        } catch {
+            return .hidden
+        }
+    }
+
     /// Nil means no voice. The caller hides the control and shows no error.
     public func voiceURL(chapterID: Int, blockKey: String) async -> String? {
         guard config != nil, let topicID, topicID > 0, let session = bound, session == currentSession() else { return nil }

@@ -209,3 +209,24 @@ import XCTest
 private extension PlayWireValue {
     subscript(_ index: Int) -> PlayWireValue { array?[index] ?? .null }
 }
+
+/// MP wave2 play-help-panel.js:42-72, 204-266 (hint charge ritual).
+final class PlayHintChargeTests: XCTestCase {
+    private func wire(_ s: String) throws -> PlayWireValue { try JSONDecoder().decode(PlayWireValue.self, from: Data(s.utf8)) }
+    func testChallengeDecodeAndChargeRule() throws {
+        let view = try wire(#"{"enabled":true,"hintChallenge":{"enabled":true,"kind":"SHAKE","target":20,"prompt":"摇亮它"},"layers":[{"level":1,"type":"TEXT","usable":true,"free":true},{"level":2,"type":"TEXT","usable":true,"free":true,"hintChallenge":{"targetTaps":3}}]}"#)
+        let projection = PlayHelpProjection.project(view)
+        XCTAssertEqual(projection.hintChallenge, PlayHintChallenge(targetTaps: 12, prompt: "摇亮它"))   // capped at 12
+        XCTAssertEqual(projection.rows[0].hintChallenge?.targetTaps, 12)
+        XCTAssertEqual(projection.rows[1].hintChallenge, PlayHintChallenge(targetTaps: 3, prompt: nil))
+        XCTAssertNil(PlayHintChallenge(raw: .null))
+        XCTAssertEqual(try XCTUnwrap(PlayHintChallenge(raw: wire(#"{"target":0}"#))).targetTaps, 6)
+        var charge = PlayHintCharge(row: projection.rows[1], challenge: projection.rows[1].hintChallenge)
+        XCTAssertFalse(charge.tap()); XCTAssertEqual(charge.progress, 33)
+        XCTAssertFalse(charge.tap()); XCTAssertTrue(charge.tap()); XCTAssertEqual(charge.progress, 100)
+        XCTAssertEqual(PlayHintCharge(row: projection.rows[0], challenge: nil).targetTaps, 6)
+        XCTAssertTrue(PlayHintCharge.acceptsShake(x: 1.5, y: 1.2, z: 0, now: 1.0, last: nil))
+        XCTAssertFalse(PlayHintCharge.acceptsShake(x: 1.5, y: 1.2, z: 0, now: 1.1, last: 1.0))
+        XCTAssertFalse(PlayHintCharge.acceptsShake(x: 1, y: 0, z: 0, now: 5, last: nil))
+    }
+}

@@ -153,3 +153,72 @@ final class PlayJournalTests: XCTestCase {
         return try PlaySnapshot(scope: .topic(9), result: wire.decoded())
     }
 }
+
+/// MP pages/play/utils/play-milestone.js `buildMilestone`.
+final class PlayMilestoneTests: XCTestCase {
+    func testTiersProgressAndCopyMirrorMiniProgram() throws {
+        XCTAssertNil(PlayMilestone(count: nil))
+        XCTAssertNil(PlayMilestone(count: -1))
+        let none = try XCTUnwrap(PlayMilestone(count: 0))
+        XCTAssertEqual(none.progress, 0)
+        XCTAssertEqual(none.tiers.map(\.state), [.future, .future, .future, .future, .future])
+        XCTAssertEqual(none.next, .init(value: 1, remaining: 1))
+        XCTAssertEqual(none.title, "第一个主题还没完成")
+        XCTAssertEqual(none.nextText, "下一档 1 个主题")
+        let seven = try XCTUnwrap(PlayMilestone(count: 7))
+        XCTAssertEqual(seven.tiers.map(\.state), [.past, .current, .future, .future, .future])
+        XCTAssertEqual(seven.progress, 35) // (1 + 2/5) / 4 = 35%
+        XCTAssertEqual(seven.title, "你已完成第 7 个主题")
+        XCTAssertEqual(seven.nextText, "再完成 3 个到 10 个")
+        let top = try XCTUnwrap(PlayMilestone(count: 120))
+        XCTAssertNil(top.next); XCTAssertEqual(top.progress, 100)
+        XCTAssertEqual(top.nextText, "已到达当前最高里程碑")
+    }
+
+    func testCompletedTopicCountDedupesAndAddsThisRun() throws {
+        let rows = try JSONDecoder().decode(PlayWireValue.self, from: Data(#"[{"topicId":3},{"topicId":"3"},{"topicId":5},{"name":"x"}]"#.utf8))
+        XCTAssertEqual(PlayMilestone.completedTopicCount(rows, currentTopicID: 9, currentCompleted: false), 2)
+        XCTAssertEqual(PlayMilestone.completedTopicCount(rows, currentTopicID: 9, currentCompleted: true), 3)
+        XCTAssertNil(PlayMilestone.completedTopicCount(.null, currentTopicID: 9, currentCompleted: true))
+    }
+}
+
+/// MP pages/play/utils/lead-chapter-hold.js.
+final class PlayLeadChapterHoldTests: XCTestCase {
+    private func lead(_ json: String) throws -> PlayLeadProgress {
+        try PlayLeadProgress(JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)))
+    }
+    func testHoldOnlyForLaterChapterOfRunningTeam() throws {
+        let running = try lead(#"{"exists":true,"status":2,"currentChapterId":2}"#)
+        XCTAssertTrue(PlayLeadChapterHold.holds(lead: running, chapterID: 3, chapterOrder: [1, 2, 3]))
+        XCTAssertFalse(PlayLeadChapterHold.holds(lead: running, chapterID: 2, chapterOrder: [1, 2, 3]))
+        XCTAssertFalse(PlayLeadChapterHold.holds(lead: running, chapterID: 1, chapterOrder: [1, 2, 3]))
+        XCTAssertFalse(PlayLeadChapterHold.holds(lead: running, chapterID: 9, chapterOrder: [1, 2, 3]))
+        let gathering = try lead(#"{"exists":true,"status":1,"currentChapterId":2}"#)
+        XCTAssertFalse(PlayLeadChapterHold.holds(lead: gathering, chapterID: 3, chapterOrder: [1, 2, 3]))
+        XCTAssertFalse(PlayLeadChapterHold.holds(lead: nil, chapterID: 3, chapterOrder: [1, 2, 3]))
+    }
+    func testReleaseCueOnlyWhenTheReleasedChapterChanges() throws {
+        let one = try lead(#"{"exists":true,"status":2,"currentChapterId":1}"#)
+        let two = try lead(#"{"exists":true,"status":2,"currentChapterId":2,"chapterName":"码头"}"#)
+        let twoUnnamed = try lead(#"{"exists":true,"status":2,"currentChapterId":2}"#)
+        XCTAssertEqual(PlayLeadChapterHold.releaseCue(previous: one, next: two), "队长放行了「码头」")
+        XCTAssertEqual(PlayLeadChapterHold.releaseCue(previous: one, next: twoUnnamed), "队长放行了下一章")
+        XCTAssertNil(PlayLeadChapterHold.releaseCue(previous: two, next: two))
+        XCTAssertNil(PlayLeadChapterHold.releaseCue(previous: nil, next: two))
+    }
+}
+
+/// MP pages/play/utils/play-open-state.js `resolveOpenState`.
+final class PlayOpenStateTests: XCTestCase {
+    func testServerStatusWinsThenHoursThenNothing() {
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: "即将打烊", businessTime: "09:00-22:00", nowMinutes: 600), .soon("即将打烊"))
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: "营业中", businessTime: nil), .open("营业中"))
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: "已打烊", businessTime: nil), .off("已打烊"))
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: nil, businessTime: "09:00-22:00", nowMinutes: 600), .open("营业中"))
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: nil, businessTime: "09:00-22:00", nowMinutes: 23 * 60), .off("已打烊"))
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: nil, businessTime: "20:00-02:00", nowMinutes: 60), .open("营业中"))
+        XCTAssertNil(PlayOpenState.resolve(openStatus: nil, businessTime: "00:00-24:00", nowMinutes: 60))
+        XCTAssertNil(PlayOpenState.resolve(openStatus: nil, businessTime: "全天", nowMinutes: 60))
+    }
+}

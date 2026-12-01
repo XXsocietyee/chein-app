@@ -11621,7 +11621,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "站点"
+            "value": "站"
           }
         }
       }
@@ -87610,13 +87610,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Received"
+            "value": "Claimed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已到手"
+            "value": "已领"
           }
         }
       }
@@ -143874,13 +143874,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Blue"
+            "value": "Green"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "蓝"
+            "value": "绿"
           }
         }
       }
@@ -164316,13 +164316,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a reason of 1 to 500 characters"
+            "value": "Enter a reason of 1–500 characters"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写 1 到 500 字的理由"
+            "value": "请填写 1–500 字的理由"
           }
         }
       }
@@ -170766,13 +170766,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location is not accurate enough. Try again in an open spot."
+            "value": "Location is not accurate. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位不准，到空旷处再试一次。"
+            "value": "定位不准，再试一次"
           }
         }
       }
@@ -170782,13 +170782,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No location was received. Allow location and try again."
+            "value": "No location was received"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有取到位置。请允许定位后再试。"
+            "value": "没有取到定位"
           }
         }
       }
@@ -170814,13 +170814,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This place unlocks by scanning its code."
+            "value": "This place needs a scan"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里需要扫码解锁。"
+            "value": "这里需要扫码"
           }
         }
       }
@@ -172135,7 +172135,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 到访"
+            "value": "%@到访"
           }
         }
       }
@@ -172788,13 +172788,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Details unavailable"
+            "value": "Details to follow"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂无明细"
+            "value": "明细待补"
           }
         }
       }
@@ -173060,13 +173060,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip this question"
+            "value": "Skip and continue the story"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过本题"
+            "value": "跳过，继续剧情"
           }
         }
       }
@@ -173094,13 +173094,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This question scores 0 and is marked as assisted."
+            "value": "This stage scores 0."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本题记 0 分并标辅助完成"
+            "value": "这一关记 0 分"
           }
         }
       }
@@ -173145,13 +173145,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This device can't save the request, so nothing was sent"
+            "value": "This device's storage is unavailable, so nothing was sent"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法保存原请求，暂不提交"
+            "value": "本机存储不可用，暂不提交"
           }
         }
       }
@@ -173281,13 +173281,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip this question"
+            "value": "Skip and continue the story"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过本题"
+            "value": "跳过，继续剧情"
           }
         }
       }
@@ -174839,13 +174839,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autoplay narration"
+            "value": "Narration"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "旁白自动播放"
+            "value": "旁白"
           }
         }
       }
@@ -177979,13 +177979,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Completed through fallback"
+            "value": "Completed with the fallback"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已通过兜底完成"
+            "value": "已保底完成"
           }
         }
       }
@@ -180856,13 +180856,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Material was replaced"
+            "value": "The on-site material was changed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "现场材料被替换了"
+            "value": "现场换了材料"
           }
         }
       }
@@ -180924,13 +180924,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thanks, the problem was recorded."
+            "value": "Recorded"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已记录，谢谢反馈。"
+            "value": "已记录"
           }
         }
       }
@@ -187450,13 +187450,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This run has ended. You can still claim pending rewards."
+            "value": "This run has ended. Only pending rewards can be claimed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本局已结束，仍可领取待领奖励。"
+            "value": "本局已结束，仅可领取待领奖励"
           }
         }
       }
@@ -189792,13 +189792,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location isn't precise · scan the code to finish"
+            "value": "Location accuracy too low · you can scan instead"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位不够精确 · 扫码也能完成"
+            "value": "定位精度不足 · 可扫码完成"
           }
         }
       }
@@ -291152,13 +291152,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The cost to settle isn't met yet"
+            "value": "Cost not met, awaiting a verdict"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算所需费用尚未满足"
+            "value": "费用不足，待判定"
           }
         }
       }
@@ -315933,13 +315933,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dispute until %@"
+            "value": "Dispute deadline: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "争议截止 %@"
+            "value": "争议提交截止时间：%@"
           }
         }
       }
@@ -383794,6 +383794,873 @@
           "stringUnit": {
             "state": "translated",
             "value": "本场活动已暂停，恢复前以主办通知为准。"
+          }
+        }
+      }
+    },
+    "orientScore.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh score"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新计分"
+          }
+        }
+      }
+    },
+    "playHelp.skip.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip this stage"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过这一关"
+          }
+        }
+      }
+    },
+    "journey.record.casebookFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The case book didn't load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "案件册暂时没有读到"
+          }
+        }
+      }
+    },
+    "journey.record.backpackFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewards didn't load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "奖励暂时没有读到"
+          }
+        }
+      }
+    },
+    "journey.record.reward.claimable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to claim"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待领取"
+          }
+        }
+      }
+    },
+    "journey.record.reward.afterFinish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claimable after finishing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成后可领"
+          }
+        }
+      }
+    },
+    "playBoard.reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reached the ending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已到达结局"
+          }
+        }
+      }
+    },
+    "playBoard.notReached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not at the ending yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未到达结局"
+          }
+        }
+      }
+    },
+    "sharedPlan.noneConfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No confirmations yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚无确认"
+          }
+        }
+      }
+    },
+    "sharedPlan.missingClues %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still missing clues: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还缺线索：%@"
+          }
+        }
+      }
+    },
+    "playFree.scan.useScan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan instead"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改用扫码"
+          }
+        }
+      }
+    },
+    "playFree.scan.noCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No code was recognised"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有识别到码"
+          }
+        }
+      }
+    },
+    "playFree.scan.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Result pending, checking now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结果待确认，正在核对"
+          }
+        }
+      }
+    },
+    "playFree.scan.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This didn't unlock. You can try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次没有解锁，可以再试一次"
+          }
+        }
+      }
+    },
+    "chapterFlip.stat.time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用时"
+          }
+        }
+      }
+    },
+    "chapterFlip.stat.chapterScore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter score"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本章得分"
+          }
+        }
+      }
+    },
+    "chapterFlip.reward %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reward: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "奖励：%@"
+          }
+        }
+      }
+    },
+    "chapterFlip.rewardLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reward"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "奖励"
+          }
+        }
+      }
+    },
+    "finish.result.chapterDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter complete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本章完成"
+          }
+        }
+      }
+    },
+    "finishMedals.sub.theme": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished · Theme badge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通关 · 主题徽章"
+          }
+        }
+      }
+    },
+    "finishMedals.sub.themeMedal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme medal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题勋章"
+          }
+        }
+      }
+    },
+    "finishMedals.sub.allVisited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every place visited"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部到访"
+          }
+        }
+      }
+    },
+    "finishMedals.swipeHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", tap or drag to switch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "，点或拖动切换"
+          }
+        }
+      }
+    },
+    "medalScreen.shopComplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Store visits complete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "探店完成"
+          }
+        }
+      }
+    },
+    "playMilestone.section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City exploration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "城市探索"
+          }
+        }
+      }
+    },
+    "orientScore.choose.phase.prepared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not started"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待开始"
+          }
+        }
+      }
+    },
+    "orientScore.choose.phase.running": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进行中"
+          }
+        }
+      }
+    },
+    "orientScore.choose.phase.finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
+          }
+        }
+      }
+    },
+    "orientScore.choose.phase.abandoned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandoned"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已放弃"
+          }
+        }
+      }
+    },
+    "chapterHold.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for release"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待放行"
+          }
+        }
+      }
+    },
+    "chapterHold.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This chapter has not opened yet. Wait for the captain to release it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本章还没开启，等队长放行"
+          }
+        }
+      }
+    },
+    "chapterHold.backToMap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to map"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回地图"
+          }
+        }
+      }
+    },
+    "sharedPlanR5.result.undecided": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awaiting a verdict"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待判定"
+          }
+        }
+      }
+    },
+    "medalScreen.shareFallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come to Chein and explore the city"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来城瘾，走一段城市探索"
+          }
+        }
+      }
+    },
+    "storyTasks.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extension tasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "延伸任务"
+          }
+        }
+      }
+    },
+    "storyTasks.a11y %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extension tasks, %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "延伸任务，%lld 个"
+          }
+        }
+      }
+    },
+    "cast.voice.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The network is weak. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络不太好，请再试一次"
+          }
+        }
+      }
+    },
+    "cast.voice.playFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This line can't play right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这句暂时放不了"
+          }
+        }
+      }
+    },
+    "playFree.visit.purposeTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use your location once to confirm you are here"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用一次位置确认你到了这里"
+          }
+        }
+      }
+    },
+    "playFree.visit.purposeConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm location"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认位置"
+          }
+        }
+      }
+    },
+    "finishMedals.exclusive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exclusive badge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专属徽章"
+          }
+        }
+      }
+    },
+    "finishMedals.sub.node %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. %lld · Station medal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %lld 名 · 节点奖牌"
+          }
+        }
+      }
+    },
+    "playFree.fragment.step %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Story fragment · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "故事碎片 · %@"
+          }
+        }
+      }
+    },
+    "playFree.fragment.take": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to keep"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻触收下"
+          }
+        }
+      }
+    },
+    "chapterFlip.stat.distance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "距离"
+          }
+        }
+      }
+    },
+    "chapterFlip.stat.eta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预计"
+          }
+        }
+      }
+    },
+    "chapterFlip.minutes %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 分"
+          }
+        }
+      }
+    },
+    "playHelp.charge.title %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Charge to unlock · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "充能解锁提示 · %@"
+          }
+        }
+      }
+    },
+    "playHelp.charge.orb %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the signal orb to charge, now %lld%%"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点信号球充能，当前进度 %lld%%"
+          }
+        }
+      }
+    },
+    "playHelp.charge.prompt %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shake the phone or tap the orb %lld times to charge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摇一摇手机或轻点光球 %lld 次充能"
+          }
+        }
+      }
+    },
+    "playHelp.charge.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消"
           }
         }
       }

@@ -92,6 +92,9 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
     public let storyLocked: Bool?
     public let visitedByTeam: Bool?
     public let fragmentText: String?
+    /// MP `node.medalName` / `node.medalImg`: the station's rank-medal art (only awarded with a receipt `medalRank`).
+    public let medalName: String?
+    public let medalImage: String?
     public let cardHookLong: String?
     /// When true the server hid the address; do not show `address` even if a stale value arrived.
     public let addressHidden: Bool?
@@ -110,7 +113,7 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         case players, photoRequireDesc, photoDesc, businessTime, openStatus, crowded, inStoreLoad, serviceCapacity, expectedWaitMinutes, quantityUnavailable, routeNodeState, lockReason, weatherLocked
         case unlockAfterNodeId, chapterId, xp, puzzleScore, completionMode, sensorType, advancedConfigJson, externalGame
         case imgUrl, imgHidden, storyImg, visited, visitTime, visitCheck, visitRadius, storyLocked, visitedByTeam
-        case fragmentText, cardHookLong, addressHidden, perk, feedbackText, picUrl, couponId
+        case fragmentText, medalName, medalImg, cardHookLong, addressHidden, perk, feedbackText, picUrl, couponId
     }
     private enum ServiceCapacityKeys: String, CodingKey { case perHour }
     public init(from decoder: Decoder) throws {
@@ -180,6 +183,8 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         storyLocked = (try? c.decodeIfPresent(Bool.self, forKey: .storyLocked)) ?? nil
         visitedByTeam = (try? c.decodeIfPresent(Bool.self, forKey: .visitedByTeam)) ?? nil
         fragmentText = (try? c.decodeIfPresent(String.self, forKey: .fragmentText)) ?? nil
+        medalName = ((try? c.decodeIfPresent(String.self, forKey: .medalName)) ?? nil).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        medalImage = ((try? c.decodeIfPresent(String.self, forKey: .medalImg)) ?? nil).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         cardHookLong = (try? c.decodeIfPresent(String.self, forKey: .cardHookLong)) ?? nil
         addressHidden = (try? c.decodeIfPresent(Bool.self, forKey: .addressHidden)) ?? nil
         perk = (try? c.decodeIfPresent(PlayNodePerk.self, forKey: .perk)) ?? nil
@@ -237,7 +242,12 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
     /// VIDEO-r11-1: chapter film and its poster (MP pages/play/index.js:4911). Raw; the player gates the host.
     public let videoURL: String?
     public let videoPosterURL: String?
-    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl }
+    /// D-82 chapter reward (MP pages/play/index.js:4988 `reward: c.rewardText`), shown on the chapter end card. Nil hides the row.
+    public let rewardText: String?
+    /// MP index.js:4984-4985: `totalMileage` (km) and `totalTime` (seconds) for the chapter opening card. Nil hides each.
+    public let totalMileage: Double?
+    public let totalTimeSeconds: Int?
+    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl, rewardText, totalMileage, totalTime }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = try c.playInt(.chapterId), id > 0 else { throw APIError.malformedResponse }
@@ -249,6 +259,12 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
         images = PlayStationImageResolver.list((try? c.decodeIfPresent(PlayWireValue.self, forKey: .imgArr)) ?? nil)
         videoURL = (try? c.decodeIfPresent(String.self, forKey: .videoUrl)) ?? nil
         videoPosterURL = (try? c.decodeIfPresent(String.self, forKey: .videoPosterUrl)) ?? nil
+        rewardText = ((try? c.decodeIfPresent(String.self, forKey: .rewardText)) ?? nil)
+            .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        let mileage = ((try? c.decodeIfPresent(Double.self, forKey: .totalMileage)) ?? nil)
+            ?? ((try? c.decodeIfPresent(String.self, forKey: .totalMileage)) ?? nil).flatMap(Double.init)
+        totalMileage = mileage.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
+        totalTimeSeconds = ((try? c.playInt(.totalTime)) ?? nil).flatMap { $0 > 0 ? $0 : nil }
     }
 }
 

@@ -65,7 +65,10 @@ class PlayGameplayModeSeparationContracts(unittest.TestCase):
         # to the original 27. Each still needs en and zh-Hans.
         # mp-journey r3: +16 for the MP fx-pass meta lines, 探索节点, the tile chapter label and the fx-hero sections (本店权益, 本站游戏, 小瘾说).
         # mp-journey r3: +2 for the MP 终章结局信 sheet (你的城市故事 title, 第 N 步 · name).
-        self.assertEqual(len(keys),66)
+        # parity/g1-play-story: +4 for the MP fe-story-gate scan unlock (改用扫码, 没有识别到码, 结果待确认，正在核对, 这次没有解锁，可以再试一次).
+        # parity/g1-play-story r3: +2 for the fe-story-gate purpose prompt (用一次位置确认你到了这里, 确认位置).
+        # parity/g1-play-story r3: +2 for the mode-2 fragment card (故事碎片 · %@, 轻触收下).
+        self.assertEqual(len(keys),74)
         for key in keys:
             # en-layout r3: English count strings carry plural variations ("1 shop" / "2 shops"); read the `other` form.
             for language in ['en','zh-Hans']:
