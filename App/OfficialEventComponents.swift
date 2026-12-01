@@ -318,10 +318,17 @@ struct OfficialEventTimeValue: View {
         case .text(let text): Text(verbatim: text)
         case .milliseconds:
             if let date = value?.displayDate {
-                Text(date, format: .dateTime.year().month().day().hour().minute())
+                // KG-10: MP official-detail formats with chinaParts (UTC+8), never the phone's zone.
+                Text(date, format: Self.beijingStyle)
             } else { Text("official.notAnnounced") }
         case nil: Text("official.notAnnounced")
         }
+    }
+    /// Asia/Shanghai wall time, same fields as before; the locale still comes from the environment.
+    static var beijingStyle: Date.FormatStyle {
+        var style = Date.FormatStyle.dateTime.year().month().day().hour().minute()
+        style.timeZone = BeijingServerTime.beijing
+        return style
     }
 }
 

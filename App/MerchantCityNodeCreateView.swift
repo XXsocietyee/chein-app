@@ -231,6 +231,11 @@ import MapKit
             }.buttonStyle(.bordered)
                 .disabled(!handoff.active || handoffFactory == nil || !templateBinding.canOpen() || handoff.busy || handoff.opening != nil)
                 .accessibilityIdentifier("cityNodeCreate.template.configure")
+            // KG-11: a configure button that can never open says why, instead of staying silently grey.
+            if handoffFactory == nil || !templateBinding.canOpen() {
+                MerchantCityNodeCopy.text("merchantCityNode.create.templateUnavailable").cyText(.meta).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityNodeCreate.template.unavailable")
+            }
             if handoff.busy && handoff.opening == nil { ProgressView() }
             if handoff.recoveryNeeded, handoff.opening == nil, c.snapshot == nil {
                 Button { let permit = handoff.generation; Task { await handoff.recoverParent(binding: templateBinding, permit: permit) } } label: {
@@ -301,6 +306,11 @@ import MapKit
                 MerchantCityNodeCopy.text("merchantCityNode.create.noCoordinate").cyText(.bodyCompact).foregroundStyle(.secondary)
                 Button(action: choose) { MerchantCityNodeCopy.text("merchantCityNode.create.markOnMap") }
                     .buttonStyle(.bordered).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.mark")
+            }
+            // KG-11: map search is unavailable; what was entered stays.
+            if !canChoose {
+                MerchantCityNodeCopy.text("merchantCityNode.create.mapUnavailable").cyText(.meta).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityNodeCreate.address.mapUnavailable")
             }
         }.padding().frame(maxWidth: .infinity, alignment: .leading).background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
             .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeCreate.address")

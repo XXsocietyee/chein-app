@@ -286199,13 +286199,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Destination saved on this phone."
+            "value": "Destination saved on this phone. No route or trip history is saved."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "目的地已保存在本机。"
+            "value": "目的地已保存在本机，不会保存路线或行程记录。"
           }
         }
       }
