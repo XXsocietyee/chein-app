@@ -269,6 +269,25 @@ struct PlayerJourneySignInSheet: ViewModifier {
         Task { await invite() }
     }
 
+    /// wave2 (MP seats index.js:251-275 `onShareAppMessage`, `_freeSeatsRemain`, `_dropSharedInvite`): a seat link
+    /// that went out is spent. While free seats remain (`canInvite && openCount > 0`) it is dropped and the next seat's
+    /// invitation is requested, so the next share carries a new token. With no free seat left the INVITED seat keeps it.
+    func inviteShared() {
+        guard var content = phase.content, PlayerJourneyProjection.freeSeatsRemain(content) else { return }
+        heldInvite = nil
+        inviteURL = nil
+        content.inviteShareURL = nil
+        phase = .ready(content)
+        requestInvite()
+    }
+
+    /// wave2 (MP seats `onShow`): seats may have been claimed meanwhile and the nickname edited; re-read both.
+    func reloadOnShow() {
+        meStale = true
+        load()
+    }
+    @ObservationIgnored private var meStale = false
+
     /// JSEAT-r8-1b, MP subpackageJourney/pages/seats/index.js:169-179: netFail / `fail` / 5xx → 结果还没确认;
     /// a finished non-OK → `res.msg || 转赠失败`; OK → close and re-read (the sheet's `onDone` calls `load()`).
     var transferSeat: ((Int, String, String) async -> JourneySeatTransferOutcome)? {
@@ -331,6 +350,13 @@ struct PlayerJourneySignInSheet: ViewModifier {
                 extrasRead = true
                 await loadExtras(facts, session: session)
                 render(actionError: phase.content?.actionError)
+            } else if extrasRead, meStale {
+                // MP onShow `_loadMe` after the extras were read once.
+                meStale = false
+                if let profile = try? await source.playerProfile(token: session) {
+                    me = PlayerJourneyProjection.person(profile)
+                    render(actionError: phase.content?.actionError)
+                }
             }
         } catch JourneyRefusal.invalidRequest {
             phase = .missing
@@ -769,12 +795,17 @@ struct PlayerJourneySignInSheet: ViewModifier {
         if rank.scope != rankBefore { loadRank() }
         await loadFinishOffer(topicID: report.topicID ?? scope.topicID, session: session)
         // JSETTLE-3: a link without `topicName` reads it, so the overview and card do not fall back to 本局.
-        if topicName == nil, let topic = report.topicID ?? scope.topicID, JourneyLoopSource.isID(topic),
-           let info = try? await source.topicInfo(id: topic, token: session),
-           let name = PlayerJourneyProjection.topicHead(info)?.name, topicName == nil {
-            topicName = name
+        // wave2 `_fillTopicName`: the same one read also fills a missing 3D medal image / name (once per page).
+        let needsMedal = report.medalImageURL == nil || report.medalName == nil
+        if (topicName == nil || needsMedal), !topicInfoAsked, let topic = report.topicID ?? scope.topicID, JourneyLoopSource.isID(topic) {
+            topicInfoAsked = true
+            if let info = try? await source.topicInfo(id: topic, token: session), let head = PlayerJourneyProjection.topicHead(info) {
+                if topicName == nil { topicName = head.name }
+                if case .ready(let current) = phase { phase = .ready(PlayerJourneyProjection.fillMedal(current, from: head)) }
+            }
         }
     }
+    @ObservationIgnored private var topicInfoAsked = false
 
     /// JSETTLE-r7-1: GET `/api/platform-pass` + GET `/api/marketing/product/list` (both read-only), resolved by Core
     /// `JourneyFinishOfferResolver`. A merchant viewer asks nothing; a failed read counts as "none" (MP `facts`).
@@ -1124,6 +1155,9 @@ enum PlayerJourneyProjection {
         return string(object["token"])
     }
 
+    /// MP seats `_freeSeatsRemain`: `lobby.canInvite && openCount > 0`.
+    static func freeSeatsRemain(_ content: JourneySeatsContent) -> Bool { content.canInvite && content.openCount > 0 }
+
     /// JSEAT-r7-1: each seat row's `invitationId` + upper-case `state`, for `JourneyHeldSeatInviteRule.afterRead`.
     static func heldSeatRows(_ envelope: JourneyEnvelope) -> [JourneyHeldSeatInviteRule.Seat] {
         guard envelope.ok, let object = jsonObject(envelope.dataJSON) else { return [] }
@@ -1137,13 +1171,26 @@ enum PlayerJourneyProjection {
     struct TopicHead: Equatable {
         let name: String
         let coverURL: String?
+        /// wave2 settle `_fillTopicName`: `finishMedalImg || medalImg` (https only) and `finishMedalName || medalName`.
+        var medalImageURL: String? = nil
+        var medalName: String? = nil
     }
 
     static func topicHead(_ envelope: JourneyEnvelope) -> TopicHead? {
         guard envelope.ok, let object = jsonObject(envelope.dataJSON), let name = string(object["name"]) else { return nil }
         let first = (string(object["imgUrl"]) ?? string(object["imgArr"]))?
             .split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) }
-        return TopicHead(name: name, coverURL: url(first)?.absoluteString)
+        return TopicHead(name: name, coverURL: url(first)?.absoluteString,
+                         medalImageURL: (url(string(object["finishMedalImg"])) ?? url(string(object["medalImg"])))?.absoluteString,
+                         medalName: string(object["finishMedalName"]) ?? string(object["medalName"]))
+    }
+
+    /// wave2 settle `_fillTopicName`: the report's own medal wins; the topic fills only what the report lacks.
+    static func fillMedal(_ report: JourneyReport, from head: TopicHead) -> JourneyReport {
+        var next = report
+        if next.medalImageURL == nil { next.medalImageURL = head.medalImageURL }
+        if next.medalName == nil { next.medalName = head.medalName }
+        return next
     }
 
     /// JSEAT-1 / JSEAT-2: port of `journey-view.seatsView` + `lobby-view.lobbyView`. Seat states arrive upper-case.
@@ -1249,7 +1296,9 @@ enum PlayerJourneyProjection {
                                                      score: node.score, photoURL: node.photoURL)
                                   },
                                   finished: fact.finished, inProgress: fact.inProgress,
-                                  assistedCount: fact.assistedCount, startModeText: fact.startModeText)
+                                  assistedCount: fact.assistedCount, startModeText: fact.startModeText,
+                                  medalImageURL: fact.finishMedalImg, medalName: fact.finishMedalName,
+                                  endingQuote: fact.endingQuote)
         return .ready(value)
     }
 
