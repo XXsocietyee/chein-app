@@ -236,7 +236,7 @@ struct JourneyCheckDCTrack: View {
         .padding(.vertical, CYSpacing.xs)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("journey.track \(total) \(dc)"))
-        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: CYMotion.Duration.slow)) { filled = true } }
+        .onAppear { withAnimation(reduceMotion ? nil : CYMotion.standard) { filled = true } }
     }
 }
 

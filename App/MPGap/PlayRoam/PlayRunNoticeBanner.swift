@@ -21,7 +21,7 @@ struct PlayRunNoticeBanner: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(.regularMaterial)
+            .cyGlass(in: Rectangle())
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("playx.routeNotice")
     }

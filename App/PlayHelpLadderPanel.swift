@@ -417,7 +417,7 @@ import CoreMotion
                                                  center: .center, startRadius: 0, endRadius: 34))
                             .frame(width: 68, height: 68)
                             .scaleEffect(0.35 + 0.65 * Double(current.progress) / 100)
-                            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6), value: current.progress)
+                            .animation(reduceMotion ? nil : CYMotion.standard, value: current.progress)
                         Text(verbatim: "\(current.progress)%").cyText(.label).monospacedDigit().foregroundStyle(CYColor.textPrimary)
                     }
                     .frame(minWidth: 88, minHeight: 88)

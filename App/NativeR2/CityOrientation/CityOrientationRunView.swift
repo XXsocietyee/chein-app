@@ -212,7 +212,7 @@ extension EnvironmentValues {
                             .font(.caption.bold())
                             .minimumScaleFactor(0.6)
                             .frame(width: min(teammateMarkerSize, 44), height: min(teammateMarkerSize, 44))
-                            .background(Circle().fill(.regularMaterial))
+                            .cyGlass(in: Circle())
                             .accessibilityLabel(Text(verbatim: team.name))
                             .accessibilityIdentifier("nativeR2.city.teammate.\(team.id)")
                     }
@@ -260,7 +260,7 @@ extension EnvironmentValues {
         guard let last = team.points.last else { return }
         let center = CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude)
         guard CYMapRegion.isValid(center) else { return }
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+        withAnimation(reduceMotion ? nil : CYMotion.hero) {
             camera = .region(CYMapRegion.region(center: center, span: 0.01))
         }
     }
@@ -363,7 +363,7 @@ extension EnvironmentValues {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -789,7 +789,7 @@ struct CityOrientationTeamStack: View {
         }
         .padding(.horizontal, CYSpacing.sm)
         .padding(.vertical, 6)
-        .background(.regularMaterial, in: Capsule())
+        .cyGlass(in: Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("nativeR2.city.teamStack")
     }
@@ -816,7 +816,7 @@ private struct CityOrientationMapSkeleton: ViewModifier {
             }
             .task {
                 try? await Task.sleep(for: .milliseconds(1400))
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) { tilesShown = true }
+                withAnimation(reduceMotion ? nil : CYMotion.entrance) { tilesShown = true }
             }
     }
 }

@@ -17,7 +17,7 @@ struct PlayLeadBar: View {
                     .font(.footnote.weight(.medium))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16).padding(.vertical, 6)
-                    .background(.regularMaterial)
+                    .cyGlass(in: Rectangle())
                     .transition(.opacity)
                     .accessibilityIdentifier("playx.leadBar.releaseCue")
             }
@@ -47,7 +47,7 @@ struct PlayLeadBar: View {
             .buttonStyle(.plain)
             .padding(.horizontal, 16)
             .padding(.vertical, 2)
-            .background(.regularMaterial)
+            .cyGlass(in: Rectangle())
             .accessibilityIdentifier("playx.leadBar.retry")
         } else if let lead = model.lead, lead.showsLeadBar {
             bar(lead)
@@ -81,7 +81,7 @@ struct PlayLeadBar: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(.regularMaterial)
+        .cyGlass(in: Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("playx.leadBar")
     }

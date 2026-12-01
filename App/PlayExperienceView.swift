@@ -310,7 +310,6 @@ struct PlayThemeMusicKey: Equatable {
                             Button { stageSettlement = nil } label: { Text("playx.stage.continue").frame(maxWidth: .infinity) }
                                 .buttonStyle(.cyPrimary(fullWidth: true))
                                 .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.md)
-                                .background(.bar)
                                 .accessibilityIdentifier("playx.stage.continue")
                         }
                 }
@@ -1293,7 +1292,7 @@ struct PlayThemeMusicKey: Equatable {
                         .accessibilityIdentifier("playx.run.clock")
                 } icon: { Image(systemName: "timer").accessibilityHidden(true) }
                 .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.sm)
-                .background(.regularMaterial, in: Capsule())
+                .cyGlass(in: Capsule())
                 Spacer(minLength: CYSpacing.sm)
                 if !model.unresolved, model.interactionContext != nil, let snapshot = model.snapshot,
                    PlayRouteMapPresentation(snapshot: snapshot) != nil {
@@ -2771,7 +2770,7 @@ private struct PlayNightHintOverlay: ViewModifier {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .background(.regularMaterial, in: .capsule)
+                        .cyGlass(in: Capsule())
                         .padding(.top, 12)
                         .transition(.opacity)
                         .allowsHitTesting(false)
@@ -2782,12 +2781,12 @@ private struct PlayNightHintOverlay: ViewModifier {
                 guard PlayNightWarning.isOn(value) else { return }
                 token += 1
                 let current = token
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { shown = true }
+                withAnimation(reduceMotion ? nil : CYMotion.entrance) { shown = true }
                 AccessibilityNotification.Announcement(appLocalized("playx.nightHint", locale: .current)).post()
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(PlayNightWarning.displaySeconds))
                     guard current == token else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { shown = false }
+                    withAnimation(reduceMotion ? nil : CYMotion.hide) { shown = false }
                 }
             }
     }
@@ -2826,12 +2825,12 @@ struct PlayFlyScoreOverlay: ViewModifier {
                 guard let gained = PlayFlyScore.points(value) else { return }
                 token += 1
                 let current = token
-                withAnimation(reduceMotion ? nil : .spring(duration: 0.35)) { points = gained }
+                withAnimation(reduceMotion ? nil : CYMotion.standard) { points = gained }
                 if announces { AccessibilityNotification.Announcement(appLocalized("playx.flyScore \(gained)", locale: .current)).post() }
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(PlayFlyScore.displaySeconds))
                     guard current == token else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { points = nil }
+                    withAnimation(reduceMotion ? nil : CYMotion.hide) { points = nil }
                 }
             }
     }
@@ -2872,7 +2871,7 @@ private struct PlayCouponToastOverlay: ViewModifier {
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -2892,12 +2891,12 @@ private struct PlayCouponToastOverlay: ViewModifier {
                 guard PlayCouponToast.shows(receipt: value, snapshot: snapshot) else { return }
                 token += 1
                 let current = token
-                withAnimation(reduceMotion ? nil : .spring(duration: 0.35)) { shown = true }
+                withAnimation(reduceMotion ? nil : CYMotion.standard) { shown = true }
                 AccessibilityNotification.Announcement(appLocalized("playx.coupon.title", locale: .current)).post()
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(PlayCouponToast.displaySeconds))
                     guard current == token else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { shown = false }
+                    withAnimation(reduceMotion ? nil : CYMotion.hide) { shown = false }
                 }
             }
     }

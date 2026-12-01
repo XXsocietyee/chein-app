@@ -80,7 +80,7 @@ struct CYEmptyState: View {
 
     @ViewBuilder private func actionButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(title, tableName: tableName) }
-            .buttonStyle(CYDSButtonStyle(kind: actionStyle.kind, size: .m, fullWidth: false))
+            .buttonStyle(CYDSButtonStyle(kind: actionStyle.kind, fullWidth: false))
             .cyIdentifier(actionIdentifier)
     }
 }

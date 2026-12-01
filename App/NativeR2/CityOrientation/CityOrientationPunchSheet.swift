@@ -200,7 +200,7 @@ import SwiftUI
                     coverTag(snapshot: snapshot, node: node)
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xxs)
-                        .background(.regularMaterial, in: Capsule())
+                        .cyGlass(in: Capsule())
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                         .padding(CYSpacing.sm)
                 }
@@ -233,7 +233,7 @@ import SwiftUI
                             Label { Text("nativeR2.city.punch.photos \(stationPhotos.count)") } icon: { Image(systemName: "photo.on.rectangle") }
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xs)
-                                .background(.regularMaterial, in: Capsule())
+                                .cyGlass(in: Capsule())
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
                         }
@@ -557,7 +557,6 @@ import SwiftUI
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .background(.bar)
     }
 
     /// MP 导航 (index.wxml:1187, 1203): only for a station with coordinates, through the existing maps chooser.

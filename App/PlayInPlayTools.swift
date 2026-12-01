@@ -865,10 +865,10 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
         }
     }
 
-    /// G11: the role card is a `CYSheet`: grab bar, 你的身份 as the title with ✕, the role in the body and the
+    /// G11: the role card is a `CYSheet` (the native sheet, no ✕): 你的身份 as the title, the role in the body and the
     /// actions pinned at the bottom (M buttons). Same copy, order and identifiers as before.
     var body: some View {
-        CYSheet("play.roleCard.tag", onClose: close) {
+        CYSheet("play.roleCard.tag") {
             roleBody
         } footer: {
             actions

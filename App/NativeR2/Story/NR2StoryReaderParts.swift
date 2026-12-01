@@ -330,8 +330,7 @@ import SwiftUI
             .padding(.horizontal)
             .padding(.vertical, 8)
         }
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
+        .cyGlass(in: Rectangle())
         .sensoryFeedback(.impact(weight: .light), trigger: state == .playing)
         .confirmationDialog("play.nr2.audio.consent.title", isPresented: $review, titleVisibility: .visible) {
             Button("play.nr2.audio.consent.allow") { consented = true; model?.approveSelectedMedia(); model?.toggle() }
