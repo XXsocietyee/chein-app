@@ -56,6 +56,9 @@ struct PlayThemeMusicKey: Equatable {
     /// MP wave2 三十秒留白仪式: the chapter whose ritual is up, and the chapters that already showed it.
     @State private var ritualChapter: Int?
     @State private var ritualShown: Set<Int> = []
+    /// MP wave2 walking-sync: the route's corridor beats and the caption on screen.
+    @State private var walkingSync = PlayWalkingSync(beats: [])
+    @State private var corridorCue: (speaker: String, text: String, id: String)?
     /// 背包 on the play HUD: the theme (or team) backpack pushed over the play map.
     @State private var showBackpack = false
     /// PLAY-1: MP 章节结算 half sheet (journey/stage-end) when a chapter's last place is done; 底部 = 继续.
@@ -385,6 +388,14 @@ struct PlayThemeMusicKey: Equatable {
                            openBackpack: (backpackModel != nil || teamBackpackModel != nil) ? { showBackpack = true } : nil)
         }
         .cyToast(verbatimMessage: $dockToast)
+        .overlay(alignment: .top) {
+            if let cue = corridorCue {
+                PlayCorridorCuePill(speaker: cue.speaker, text: cue.text) { corridorCue = nil }
+                    .padding(.top, CYSpacing.sm)
+                    .transition(.opacity)
+            }
+        }
+        .task(id: model.snapshot?.result.corridorBeats.map(\.id) ?? []) { await runWalkingSync() }
         .fullScreenCover(isPresented: Binding(get: { ritualChapter != nil }, set: { if !$0 { ritualChapter = nil } })) {
             if let id = ritualChapter, let ritual = model.snapshot?.result.chapters.first(where: { $0.id == id })?.faceDownRitual {
                 PlayFaceDownRitualView(ritual: ritual) { ritualChapter = nil }
@@ -1278,6 +1289,32 @@ struct PlayThemeMusicKey: Equatable {
             return chapter.id
         })
     }
+    /// MP `_initWalkingSync` / `_onWalkingLocation`: every fix (here the play session's own hold, read every two
+    /// seconds) goes to the beats with route progress done/total; a hit shows its caption for seven seconds.
+    /// Beat audio is not played here (no ducking of the theme music yet).
+    private func runWalkingSync() async {
+        guard let beats = model.snapshot?.result.corridorBeats, !beats.isEmpty, model.gameplayMode == .cityOrientation else { return }
+        walkingSync = PlayWalkingSync(beats: beats)
+        while !Task.isCancelled {
+            if let snapshot = model.snapshot {
+                let here = PlayHUDReading.gcj02(SessionBackgroundLocationTracker.shared.freshFix(maxAge: 10))
+                let total = max(1, snapshot.visibleNodes.count)
+                let done = snapshot.visibleNodes.filter(snapshot.isDone).count
+                let heading = SessionBackgroundLocationTracker.shared.freshFix(maxAge: 10).flatMap { $0.course >= 0 ? $0.course : nil }
+                if let hit = walkingSync.update(latitude: here?.latitude, longitude: here?.longitude, heading: heading,
+                                                progress: Double(done) / Double(total), now: Date()), !hit.text.isEmpty {
+                    withAnimation(reduceMotionForCue ? nil : CYMotion.standard) { corridorCue = (hit.speaker, hit.text, hit.id) }
+                    let shown = hit.id
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(7))
+                        if corridorCue?.id == shown { corridorCue = nil }
+                    }
+                }
+            }
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotionForCue
     /// MP `openChapterFull`: once per chapter, not when reading a finished chapter back (read-only).
     private func offerRitual(_ chapterID: Int) {
         guard !ritualShown.contains(chapterID), let snapshot = model.snapshot,

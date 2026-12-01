@@ -153,6 +153,7 @@ S = {
     'playRitual.continue.a11y': ('Continue the story', '继续故事'),
     'playRitual.skip': ('Not now', '先收起'),
     'playRitual.skip.a11y': ('Skip the ritual', '跳过仪式'),
+    'playCorridor.dismiss.a11y': ('Close the walking caption', '关闭走廊字幕'),
 }
 
 

@@ -78,3 +78,27 @@ extension View {
                                             trigger: trigger))
     }
 }
+
+/// MP wave2 `.corridor-cue`: the walking-sync caption pill under the navigation bar — speaker, then the line. A tap
+/// dismisses it; the page hides it after seven seconds.
+struct PlayCorridorCuePill: View {
+    let speaker: String
+    let text: String
+    let onDismiss: () -> Void
+    var body: some View {
+        Button(action: onDismiss) {
+            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                if !speaker.isEmpty { Text(verbatim: speaker).cyText(.label).foregroundStyle(CYColor.brand) }
+                Text(verbatim: text).cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, CYSpacing.lg)
+            .padding(.vertical, CYSpacing.sm)
+            .background(.regularMaterial, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, CYSpacing.lg)
+        .accessibilityHint(Text("playCorridor.dismiss.a11y"))
+        .accessibilityIdentifier("playCorridor.cue")
+    }
+}

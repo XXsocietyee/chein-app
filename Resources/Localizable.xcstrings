@@ -385888,6 +385888,23 @@
           }
         }
       }
+    },
+    "playCorridor.dismiss.a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close the walking caption"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭走廊字幕"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
