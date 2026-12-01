@@ -80,7 +80,7 @@ struct CYListChoreography<Item: Identifiable, Failure, Row: View>: View {
                         .cyStaggeredAppear(index: index, gate: gate)
                 }
             }
-            .cyAnimation(CYMotion.standard, value: items.map(\.id))
+            .cyAnimation(CYMotion.smooth, value: items.map(\.id))
         }
     }
 }
@@ -145,7 +145,7 @@ struct CYStatNumber: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .contentTransition(reduceMotion ? .opacity : .numericText())
-            .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: shown)
+            .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: shown)
             .accessibilityLabel(Text(verbatim: text))
             .onAppear { armed = true }
     }

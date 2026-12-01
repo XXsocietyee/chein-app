@@ -25,6 +25,17 @@ Migration lanes burn their files down to zero.
   python3 tools/check_design_lint.py                    # check (both parts, then the typography ratchet)
   python3 tools/check_design_lint.py --report App/Roam  # G11 hits, with lines, for files under a path prefix
   python3 tools/check_design_lint.py --update           # lower the G11 baseline to the current tree
+
+Part 3 (G11 motion, docs/design-ref/DESIGN-MOTION-SPEC.md §6.2; docs/parity-g11/motion.md). One motion system:
+  raw animation curve     `.spring(` / `.easeOut(` / `.easeIn(` / `.easeInOut(` / `.linear(` / `.snappy(` / `.smooth(` /
+                          `.bouncy(` / `.timingCurve(` / `.interactiveSpring(` / `.interpolatingSpring(`, a bare system
+                          curve (`withAnimation(.smooth)`, `.animation(.default, value:)`) or `withAnimation { }`
+                          outside App/DesignSystem -> a `CYMotion` token
+  raw animation duration  `duration:` / `withDuration:` / `response:` / `.delay(` with a number literal outside
+                          App/DesignSystem -> `CYMotion.Duration` / `Delay` / `Stagger`
+Per-file baseline in tools/motion_lint_baseline.json, same ratchet (`--update` lowers it; a new hit fails).
+
+  python3 tools/check_design_lint.py --report-motion App/Roam   # motion hits, with lines
 """
 import json
 import re
@@ -593,13 +604,209 @@ def g11_main(arguments):
     return 0
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Part 3: G11 motion rules (docs/design-ref/DESIGN-MOTION-SPEC.md §6.2; docs/parity-g11/motion.md).
+
+MOTION_BASELINE = ROOT / 'tools' / 'motion_lint_baseline.json'
+RAW_CURVE = 'raw animation curve'
+RAW_DURATION = 'raw animation duration'
+MOTION_KINDS = (RAW_CURVE, RAW_DURATION)
+CURVE_NAMES = r'(?:spring|easeIn|easeOut|easeInOut|linear|interactiveSpring|interpolatingSpring|snappy|smooth|bouncy|timingCurve)'
+RAW_CURVE_PATTERNS = (
+    # `.spring(response: …)`, `.easeOut(duration: …)`, `Animation.timingCurve(…)`
+    re.compile(r'(?<![\w)\]])(?:Animation)?\.' + CURVE_NAMES + r'\s*\('),
+    # a bare system curve handed to an animation call: `withAnimation(.smooth)`, `.animation(.default, value:)`
+    re.compile(r'(?:\banimation|\bwithAnimation|\banimated|\bcyAnimation)\s*\(\s*(?:Animation)?\.(?:default|' + CURVE_NAMES + r')\s*[,)]'),
+    # `withAnimation { … }` uses the system default curve
+    re.compile(r'\bwithAnimation\s*(?:\(\s*\))?\s*\{'),
+)
+RAW_DURATION_PATTERNS = (
+    re.compile(r'\b(?:duration|withDuration|response)\s*:\s*-?(?:\d+\.?\d*|\.\d+)(?![\w.])'),
+    re.compile(r'\.delay\s*\(\s*(?:\d+\.?\d*|\.\d+)(?![\w.])'),
+)
+
+
+def motion_findings_in(relative, text):
+    found = []
+    for number, raw in enumerate(text.split('\n'), 1):
+        line = raw.strip()
+        if not line or line.startswith('//') or '#Preview' in line:
+            continue
+        code = line.split(' // ')[0]
+        for pattern in RAW_CURVE_PATTERNS:
+            for _ in pattern.finditer(code):
+                found.append(Finding(number, RAW_CURVE, line[:180]))
+        for pattern in RAW_DURATION_PATTERNS:
+            for _ in pattern.finditer(code):
+                found.append(Finding(number, RAW_DURATION, line[:180]))
+    return found
+
+
+def motion_scan(root):
+    result = {}
+    for relative, path in swift_files(root):
+        items = motion_findings_in(relative, path.read_text(encoding='utf-8'))
+        if items:
+            result[relative] = items
+    return result
+
+
+def motion_read_baseline(path=None):
+    path = path or MOTION_BASELINE
+    if not path.is_file():
+        return {}
+    files = json.loads(path.read_text(encoding='utf-8')).get('files', {})
+    for relative, counts in files.items():
+        if not relative.startswith('App/') or relative.startswith(EXCLUDED_PREFIXES) or not relative.endswith('.swift'):
+            raise SystemExit('invalid motion-lint baseline path: ' + relative)
+        for kind, count in counts.items():
+            if kind not in MOTION_KINDS or type(count) is not int or count < 1:
+                raise SystemExit('invalid motion-lint baseline count: ' + relative)
+    return files
+
+
+def motion_write_baseline(files, path=None):
+    path = path or MOTION_BASELINE
+    lines = ['{', '  "note": "G11 motion lint baseline: raw curves and durations per file outside App/DesignSystem. Only lower it (python3 tools/check_design_lint.py --update). Target: empty.",']
+    totals = {kind: 0 for kind in MOTION_KINDS}
+    for counts in files.values():
+        for kind, count in counts.items():
+            totals[kind] += count
+    lines.append('  "totals": ' + json.dumps(totals, ensure_ascii=False) + ',')
+    lines.append('  "files": {')
+    rows = ['    ' + json.dumps(relative) + ': ' + json.dumps(files[relative], ensure_ascii=False, sort_keys=True) for relative in sorted(files)]
+    lines.append(',\n'.join(rows))
+    lines.append('  }')
+    lines.append('}')
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def motion_problems(actual_counts, baseline):
+    issues = []
+    for relative in sorted(actual_counts):
+        for kind in MOTION_KINDS:
+            got = actual_counts[relative].get(kind, 0)
+            allowed = baseline.get(relative, {}).get(kind, 0)
+            if got > allowed:
+                issues.append((relative, kind, allowed, got))
+    return issues
+
+
+def motion_check_rules():
+    def kinds(sample, relative='App/Home.swift'):
+        return sorted({item.kind for item in motion_findings_in(relative, sample)})
+
+    both = [RAW_CURVE, RAW_DURATION]
+    expected = {
+        'withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { on = true }': both,
+        '.animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: shown)': both,
+        '.animation(.easeOut(duration: EditorMotionSpec.revealSeconds), value: shown)': [RAW_CURVE],
+        'let a = Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.18)': both,
+        '.animation(.default, value: look)': [RAW_CURVE],
+        'withAnimation(.smooth) { rate = value }': [RAW_CURVE],
+        '.animation(.snappy, value: value)': [RAW_CURVE],
+        'withAnimation { open.toggle() }': [RAW_CURVE],
+        'withAnimation(CYMotion.enter.delay(0.1)) { shown = true }': [RAW_DURATION],
+        'SpringKeyframe(-8, duration: 0.12)': [RAW_DURATION],
+        'UIView.animate(withDuration: 0.3) { }': [RAW_DURATION],
+        'withAnimation(CYMotion.smooth) { on = true }': [],
+        '.cyMotion(.smooth, value: step)': [],
+        'CYMotion.animate(.enter, reduceMotion: reduceMotion) { shown = true }': [],
+        'withAnimation(CYMotion.enter.delay(CYMotion.Delay.beat)) { shown = true }': [],
+        'withAnimation(CYMotion.progress(seconds)) { progress = 1 }': [],
+        '.animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: on)': [],
+        'await draw.run(duration: seconds, reduceMotion: reduceMotion)': [],
+        'ProgressView().progressViewStyle(.linear)': [],
+        '// withAnimation(.easeOut(duration: 0.2)) was here': [],
+        'let style = LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)': [],
+    }
+    for sample, want in expected.items():
+        got = kinds(sample)
+        if got != want:
+            raise SystemExit(f'motion-lint rule mismatch for {sample!r}: {got} != {want}')
+    one = {'App/A.swift': {RAW_CURVE: 2}}
+    if motion_problems(one, {'App/A.swift': {RAW_CURVE: 2}}) or motion_problems({}, one):
+        raise SystemExit('motion lint rejected a tree at or below its baseline')
+    if not motion_problems(one, {'App/A.swift': {RAW_CURVE: 1}}) or not motion_problems(one, {}):
+        raise SystemExit('motion lint allowed a new raw curve')
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / 'App' / 'DesignSystem').mkdir(parents=True)
+        (root / 'App' / 'DesignSystem' / 'CYMotion.swift').write_text('static let press = Animation.spring(duration: 0.2, bounce: 0)\n', encoding='utf-8')
+        (root / 'App' / 'Page.swift').write_text('withAnimation(.easeOut(duration: 0.2)) { on = true }\n', encoding='utf-8')
+        found = g11_counts(motion_scan(root))
+        if found != {'App/Page.swift': {RAW_CURVE: 1, RAW_DURATION: 1}}:
+            raise SystemExit('motion lint scanned DesignSystem or miscounted: ' + repr(found))
+        target = root / 'baseline.json'
+        motion_write_baseline(found, target)
+        if motion_read_baseline(target) != found:
+            raise SystemExit('motion-lint baseline does not round-trip')
+
+
+def motion_lowered(actual_counts, baseline):
+    lowered = {}
+    for relative, counts in baseline.items():
+        kept = {}
+        for kind, allowed in counts.items():
+            now = min(allowed, actual_counts.get(relative, {}).get(kind, 0))
+            if now > 0:
+                kept[kind] = now
+        if kept:
+            lowered[relative] = kept
+    return lowered
+
+
+def motion_main(arguments):
+    motion_check_rules()
+    actual = motion_scan(ROOT)
+    actual_counts = g11_counts(actual)
+    baseline = motion_read_baseline()
+    if '--report-motion' in arguments:
+        prefixes = tuple(a for a in arguments if not a.startswith('--')) or ('App/',)
+        total = 0
+        for relative, items in sorted(actual.items()):
+            if not relative.startswith(prefixes):
+                continue
+            for item in items:
+                total += 1
+                print(f'{relative}:{item.line}: {item.kind}: {item.text}')
+        print(f'G11 motion lint report: {total} hit(s) under {", ".join(prefixes)}')
+        return 0
+    if '--update' in arguments:
+        lowered = actual_counts if '--init-motion' in arguments else motion_lowered(actual_counts, baseline)
+        motion_write_baseline(lowered, MOTION_BASELINE)
+        baseline = lowered
+        print(f'G11 motion lint baseline written: {len(lowered)} file(s)')
+    issues = motion_problems(actual_counts, baseline)
+    if issues:
+        for relative, kind, allowed, got in issues:
+            for item in actual[relative]:
+                if item.kind == kind:
+                    print(f'{relative}:{item.line}: {kind}: {item.text}')
+            print(f'{relative}: {kind} {got} > baseline {allowed}')
+        print(f'FAIL G11 motion lint: {len(issues)} new violation group(s). Use the CYMotion tokens (cyMotion(_:value:), '
+              'CYMotion.animate, CYMotion.Duration / Delay / Stagger; docs/parity-g11/motion.md); '
+              'tools/motion_lint_baseline.json may only go down.')
+        return 1
+    remaining = {kind: 0 for kind in MOTION_KINDS}
+    for counts in actual_counts.values():
+        for kind, count in counts.items():
+            remaining[kind] += count
+    summary = ', '.join(f'{kind} {remaining[kind]}' for kind in MOTION_KINDS)
+    print(f'PASS G11 motion lint: {summary} remaining in {len(actual_counts)} file(s) outside App/DesignSystem')
+    return 0
+
+
 def main_with_typography():
     """consist-1: the typography / back-button / title ratchet runs in the same gate."""
     arguments = sys.argv[1:]
     if '--report' in arguments:
         return g11_main(arguments)
+    if '--report-motion' in arguments:
+        return motion_main(arguments)
     status = main()
     status = g11_main(arguments) or status
+    status = motion_main(arguments) or status
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import check_typography_lint
     return status or check_typography_lint.run()

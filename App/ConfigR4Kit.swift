@@ -40,7 +40,7 @@ enum EditorDragReorderMotion {
 
     /// `initialVelocity` of `interpolatingSpring` is relative to the distance still to travel.
     static func settle(residual: CGFloat, releaseVelocity: CGFloat, reduceMotion: Bool) -> Animation {
-        if reduceMotion { return CYMotion.reduced }
+        if reduceMotion { return CYMotion.fade }
         let relative: Double = abs(residual) < 1 ? 0 : Double(-releaseVelocity / residual)
         return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping,
                                     initialVelocity: min(max(relative, -20), 20))
@@ -68,7 +68,7 @@ enum EditorDragReorderMotion {
 
 /// Drag-to-reorder for list editors that are not `List` rows (option rows, rule steps, cards in a page).
 /// Long-press a row (180 ms) to lift it (1.03, float shadow, `.impact(.medium)`); neighbours slide out of the way on
-/// `CYMotion.standard` and a 2 pt line marks the slot (`.selection` per slot change); on release the row settles into
+/// `CYMotion.smooth` and a 2 pt line marks the slot (`.selection` per slot change); on release the row settles into
 /// its slot on the CF-60 spring **starting at the finger's release velocity**, so a flick lands with momentum and a
 /// slow drop lands softly (`.impact(.light)`). A new drag retargets a row that is still settling. The "⋯" menu and
 /// the VoiceOver rotor actions stay the non-drag way to reorder. Offsets are kept per position, so rows whose ids are
@@ -98,7 +98,7 @@ struct EditorDragReorderStack<Item: Identifiable, Row: View>: View {
         let enumerated: [(offset: Int, element: Item)] = Array(items.enumerated())
         let lifts: (Int?, Int?) -> Bool = { old, new in old == nil && new != nil }
         let moves: (Int?, Int?) -> Bool = { old, new in old != nil && new != nil }
-        let motion: Animation = CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)
+        let motion: Animation = CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)
         return VStack(alignment: .leading, spacing: spacing) {
             ForEach(enumerated, id: \.element.id) { pair in
                 reorderRow(pair.element, pair.offset)

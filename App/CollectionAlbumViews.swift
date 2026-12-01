@@ -92,7 +92,7 @@ struct CollectionAlbumHead: View {
                 guard picked != active else { return }
                 let order = CollectionAlbumSegment.allCases
                 forward = (order.firstIndex(of: picked) ?? 0) > (order.firstIndex(of: active) ?? 0)
-                if reduceMotion { active = picked } else { withAnimation(CYMotion.standard) { active = picked } }
+                if reduceMotion { active = picked } else { withAnimation(CYMotion.smooth) { active = picked } }
             }
             ZStack {
                 if let content = destination(active) {

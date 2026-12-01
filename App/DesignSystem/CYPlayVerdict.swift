@@ -105,10 +105,10 @@ struct CYPlayVerdictOverlay: View {
         .onAppear {
             if reduceMotion {
                 risen = true
-                withAnimation(CYMotion.reduced) { landed = true }
+                withAnimation(CYMotion.fade) { landed = true }
             } else {
                 withAnimation(.easeOut(duration: CYMotion.Duration.slow)) { risen = true }
-                withAnimation(CYMotion.entrance.delay(CYMotion.Duration.quick)) { landed = true }
+                withAnimation(CYMotion.enter.delay(CYMotion.Duration.quick)) { landed = true }
                 if verdict.kind == .fail {
                     flash = true
                     withAnimation(.easeOut(duration: CYMotion.Duration.slow).delay(0.06)) { flash = false }

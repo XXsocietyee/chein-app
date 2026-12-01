@@ -1056,7 +1056,7 @@ struct JourneySettleView: View {
             if value == .thanks && step == .rate {
                 // Motion r3: the rating landed (MP 谢谢 pop) — one success tap.
                 HapticsService.shared.play(.success)
-                withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { thanksPop = true }
+                withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { thanksPop = true }
             }
         }
     }
@@ -1136,7 +1136,7 @@ struct JourneySettleView: View {
                     }
                     .opacity(overviewOn ? 1 : 0)
                     .scaleEffect(overviewOn || reduceMotion ? 1 : 0.6)
-                    .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion).delay(0.4), value: overviewOn)
+                    .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion).delay(0.4), value: overviewOn)
                 }
                 // P30: the seal bounces once with the success haptic; Reduce Motion keeps it still.
                 .symbolEffect(.bounce, value: reduceMotion ? false : sealSuccess)
@@ -1235,7 +1235,7 @@ struct JourneySettleView: View {
         }
         .cyHaptic(.success, trigger: sealSuccess, where: CYHapticTransition.isOn)
         .onAppear {
-            // The seal owns its spring (`CYMotion.seal`) and its heavy impact at contact.
+            // The seal owns its spring (`CYMotion.celebrate`) and its heavy impact at contact.
             overviewOn = true
         }
         .task {
@@ -1422,7 +1422,7 @@ struct JourneySettleView: View {
     }
 
     private func go(_ next: Step) {
-        withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) {
+        withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) {
             step = next
             thanksPop = false
         }
@@ -1431,7 +1431,7 @@ struct JourneySettleView: View {
     private func submit() {
         // MP submitRate: an already rated run only shows the 谢谢 pop again.
         if rate == .thanks {
-            withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { thanksPop = true }
+            withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { thanksPop = true }
             return
         }
         guard stars > 0 else { localError = "mp.settle.rate.needStars"; HapticsService.shared.play(.warning); return }
@@ -1531,11 +1531,11 @@ struct JourneySettleView: View {
 }
 
 private extension View {
-    /// 结算 text beats: headline offset 12 → 0 with opacity on `CYMotion.moment` from +950 ms, the following lines
+    /// 结算 text beats: headline offset 12 → 0 with opacity on `CYMotion.morph` from +950 ms, the following lines
     /// 0 / 50 / 90 ms after it. Reduce Motion: opacity only (200 ms). A skip lands them at once.
     func settleRise(_ on: Bool, _ index: Int, skipped: Bool, reduceMotion: Bool) -> some View {
         let delay = CYMotion.Delay.momentText + CYMotion.Stagger.delay(index)
-        let animation: Animation? = skipped ? nil : (reduceMotion ? CYMotion.reduced.delay(delay) : CYMotion.moment.delay(delay))
+        let animation: Animation? = skipped ? nil : (reduceMotion ? CYMotion.fade.delay(delay) : CYMotion.morph.delay(delay))
         return opacity(on || skipped ? 1 : 0).offset(y: on || skipped || reduceMotion ? 0 : 12)
             .animation(animation, value: on)
             .animation(nil, value: skipped)

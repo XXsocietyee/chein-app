@@ -310,7 +310,7 @@ struct CYScanMark: View {
         ring = 0; stroke = 0; bloom = 0.82
         withAnimation(.easeOut(duration: 0.35)) { ring = 1 }
         withAnimation(.easeInOut(duration: 0.4).delay(0.2)) { stroke = 1 }
-        withAnimation(CYMotion.entrance) { bloom = 1 }
+        withAnimation(CYMotion.enter) { bloom = 1 }
     }
 }
 
@@ -475,12 +475,12 @@ struct CYScanResultCard: View {
         try? await Task.sleep(for: .milliseconds(200)); guard !Task.isCancelled else { return }
         orbit = true
         try? await Task.sleep(for: .milliseconds(100)); guard !Task.isCancelled else { return }
-        withAnimation(CYMotion.entrance) { titleIn = true }
+        withAnimation(CYMotion.enter) { titleIn = true }
         titleFocused = true
         try? await Task.sleep(for: .milliseconds(100)); guard !Task.isCancelled else { return }
         countIn = true
         try? await Task.sleep(for: .milliseconds(800)); guard !Task.isCancelled else { return }
-        withAnimation(CYMotion.entrance) { ctaIn = true }
+        withAnimation(CYMotion.enter) { ctaIn = true }
     }
 }
 
@@ -568,7 +568,7 @@ struct CYScanStage<Preview: View>: View {
     @QuestifyReduceMotion private var reduceMotion
 
     var body: some View {
-        let animation: Animation = reduceMotion ? CYMotion.reduced : .spring(response: 0.42, dampingFraction: 0.86)
+        let animation: Animation = reduceMotion ? CYMotion.fade : .spring(response: 0.42, dampingFraction: 0.86)
         let key = state.phaseKey
         let animated = stageContent.animation(animation, value: state.showsCard)
         return hapticStage(animated, key: key)

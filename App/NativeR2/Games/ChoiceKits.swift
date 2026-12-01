@@ -226,12 +226,12 @@ import UIKit
             .onEnded { value in
                 guard !torn, !printing else { return }
                 if value.translation.height >= Self.tearDistance { tear() }
-                else { withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { pull = .zero } }
+                else { withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { pull = .zero } }
             }
     }
     private func tear() {
         guard !torn else { return }
-        withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) {
+        withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) {
             torn = true
             pull = .zero
         }
@@ -324,7 +324,7 @@ import UIKit
                     coverColor: CYChanceKitPalette.slipCover,  // MP `cy-scratch cover-color` (slipCover)
                     threshold: 0.55,  // MP playkit-dailysign passes no threshold → cy-scratch default 0.55
                     revealed: isRevealed,
-                    onReveal: { _ in withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { stage = max(stage, 1) } }
+                    onReveal: { _ in withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { stage = max(stage, 1) } }
                 ) { poem }
             } else {
                 poem

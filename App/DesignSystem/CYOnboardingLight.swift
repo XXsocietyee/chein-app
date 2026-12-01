@@ -142,7 +142,7 @@ struct OBLanternWindows: View {
         }
         .opacity(show ? flicker : 0)
         .offset(y: show ? 0 : 14)
-        .animation(reduceMotion ? CYMotion.reduced : .easeOut(duration: 0.7).delay(delay), value: show)
+        .animation(reduceMotion ? CYMotion.fade : .easeOut(duration: 0.7).delay(delay), value: show)
         .position(x: size * s.x + driftX + px, y: size * s.y + driftY + py)
     }
 }
@@ -180,7 +180,7 @@ struct OBWordmarkBloom: View {
         .task {
             if reduceMotion {
                 try? await Task.sleep(for: .milliseconds(200))
-                withAnimation(CYMotion.reduced) { land = true; glow = 0.55 }
+                withAnimation(CYMotion.fade) { land = true; glow = 0.55 }
                 return
             }
             try? await Task.sleep(for: .milliseconds(Int(delay * 1000)))
@@ -441,7 +441,7 @@ struct OBNightMap: View {
                 drawAvenues(ctx, size: size, shift: shift)
             }
             .opacity(lit ? 0.85 : 0.50)
-            .animation(reduceMotion ? CYMotion.reduced : .easeOut(duration: 0.9), value: lit)
+            .animation(reduceMotion ? CYMotion.fade : .easeOut(duration: 0.9), value: lit)
             // Lens falloff. Stays put while the streets shift, so the rim does not slide off the disc.
             Canvas { ctx, size in
                 ctx.fill(

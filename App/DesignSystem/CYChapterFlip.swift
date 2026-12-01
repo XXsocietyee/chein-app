@@ -68,7 +68,7 @@ struct CYChapterGate: View {
         .accessibilityHint(Text("chapterFlip.tapToContinue"))
         .accessibilityAction { finish() }
         .accessibilityIdentifier("chapterFlip.gate")
-        .onAppear { withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.entrance) { entered = true } }
+        .onAppear { withAnimation(reduceMotion ? CYMotion.fade : CYMotion.enter) { entered = true } }
         .task {
             guard let autoAdvanceAfter else { return }
             try? await Task.sleep(for: autoAdvanceAfter)
@@ -78,7 +78,7 @@ struct CYChapterGate: View {
 
     private func finish() {
         guard !leaving else { return }
-        withAnimation(reduceMotion ? CYMotion.reduced : .easeIn(duration: CYMotion.Duration.quick)) { leaving = true }
+        withAnimation(reduceMotion ? CYMotion.fade : .easeIn(duration: CYMotion.Duration.quick)) { leaving = true }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 120 : 220))
             onContinue()
@@ -162,7 +162,7 @@ struct CYChapterEndCard: View {
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chapterFlip.end")
-        .onAppear { withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.entrance.delay(0.1)) { shown = true } }
+        .onAppear { withAnimation(reduceMotion ? CYMotion.fade : CYMotion.enter.delay(0.1)) { shown = true } }
         .cyHaptic(.success, trigger: shown)
     }
 
@@ -478,7 +478,7 @@ enum CYStoryVoiceColor {
         }
         .environment(\.colorScheme, .dark)
         .accessibilityIdentifier("finale")
-        .onAppear { withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.entrance) { shown = true } }
+        .onAppear { withAnimation(reduceMotion ? CYMotion.fade : CYMotion.enter) { shown = true } }
         .cyHaptic(.success, trigger: shown)
         .task { renderCard() }
     }

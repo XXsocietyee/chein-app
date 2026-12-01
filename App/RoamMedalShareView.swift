@@ -46,7 +46,7 @@ import UIKit
                         EmptyView()
                     } actions: {
                         actionsSection
-                            .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: machine.state)
+                            .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: machine.state)
                     }
                 } else {
                     Text("roam.share.photoSaveSourceChanged").foregroundStyle(.secondary)

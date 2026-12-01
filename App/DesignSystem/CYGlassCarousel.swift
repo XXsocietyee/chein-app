@@ -172,7 +172,7 @@ struct CYGlassCarousel: View {
                 onOpen(slide.id)
             } else {
                 state = state.reduce(.tappedSliver(slide.id))
-                withAnimation(reduceMotion ? nil : CYMotion.standard) { selectedID = slide.id }
+                withAnimation(reduceMotion ? nil : CYMotion.smooth) { selectedID = slide.id }
             }
         } label: {
             CYCarouselCard(slide: slide, size: CGSize(width: metrics.cardWidth, height: metrics.cardHeight))
@@ -413,7 +413,7 @@ struct CYScrubHandle: View {
                 let originX = (geo.size.width - track) / 2
                 let fraction = min(max((value.location.x - originX) / max(track, 1), 0), 1)
                 let target = ids[Int((fraction * CGFloat(ids.count - 1)).rounded())]
-                if target != selectedID { withAnimation(reduceMotion ? nil : CYMotion.standard) { selectedID = target } }
+                if target != selectedID { withAnimation(reduceMotion ? nil : CYMotion.smooth) { selectedID = target } }
             })
         }
         .frame(minHeight: 44)

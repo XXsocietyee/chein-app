@@ -276,7 +276,7 @@ struct PlayThemeMusicKey: Equatable {
         .cySheet(isPresented: $showChapterPicker) {
             if let snapshot = model.snapshot {
                 PlayChapterPickerSheet(rows: PlayChapterPickRow.rows(snapshot), current: chapterFilter) { picked in
-                    withAnimation(CYMotion.standard) { chapterFilter = picked }
+                    withAnimation(CYMotion.smooth) { chapterFilter = picked }
                     // G8 tools_popups #32 (MP index.js:2856-2877 `onPickChapter`): picking a chapter also opens its story,
                     // unless the captain still holds it.
                     if let picked, nr2ReadableChapters(snapshot).contains(picked), !model.leadHolds(chapterID: picked) {
@@ -452,7 +452,7 @@ struct PlayThemeMusicKey: Equatable {
                                modeKey: model.gameplayMode == .freeExploration ? "playFree.title" : "mpd.mode.cityOrientation",
                                aiGenerated: themeFacts?.aiGenerated == true, coverURL: themeFacts?.coverURL) {
                 PlayThemeTitleCardMemory.markSeen(topicID)
-                withAnimation(CYMotion.standard) { titleCardTopic = nil }
+                withAnimation(CYMotion.smooth) { titleCardTopic = nil }
             }
             .cyThemeLook(themeFacts?.look)
             .transition(.opacity)
@@ -500,7 +500,7 @@ struct PlayThemeMusicKey: Equatable {
                     let title = chapterTitle(chapter.name)
                     if !title.isEmpty { Text(verbatim: "· " + title).cyWrapText() }
                     Spacer()
-                    Button("mpd.chapters.all") { withAnimation(CYMotion.standard) { self.chapterFilter = nil } }
+                    Button("mpd.chapters.all") { withAnimation(CYMotion.smooth) { self.chapterFilter = nil } }
                         .font(CYTypography.meta).textCase(nil)
                         .accessibilityIdentifier("play.chapterPick.clear")
                 }

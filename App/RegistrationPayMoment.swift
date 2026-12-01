@@ -56,7 +56,7 @@ struct RegistrationPaidTicketMoment: View {
 
     private func land() {
         guard !landed else { return }
-        let animation = CYMotion.resolve(CYMotion.moment.delay(0.12), reduceMotion: reduceMotion)
+        let animation = CYMotion.resolve(CYMotion.morph.delay(0.12), reduceMotion: reduceMotion)
         withAnimation(animation) { landed = true }
     }
 }

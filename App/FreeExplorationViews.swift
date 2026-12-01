@@ -83,7 +83,7 @@ import UIKit
                                             CYStatusChip("playFree.story.visitedByTeam", tone: .info, systemImage: "person.2")
                                         }
                                     }
-                                    .animation(reduceMotion ? nil : CYMotion.reduced, value: snapshot.isStoryLocked(node))
+                                    .animation(reduceMotion ? nil : CYMotion.fade, value: snapshot.isStoryLocked(node))
                                 }.frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
                                     .cyDomainCard(radius: CYRadius.md, padding: CYSpacing.lg)
                             }.buttonStyle(.plain).accessibilityIdentifier("playFree.store.\(node.id)")
@@ -215,11 +215,11 @@ extension FreeExplorationCardBrowser {
             try? await Task.sleep(for: .milliseconds(320))
             guard !Task.isCancelled else { return }
             dealt = 0; dealing = true
-            withAnimation(CYMotion.standard) { packOpen = true }
+            withAnimation(CYMotion.smooth) { packOpen = true }
             for index in 0..<count {
                 try? await Task.sleep(for: .milliseconds(70))
                 guard !Task.isCancelled else { return }
-                withAnimation(CYMotion.entrance) { dealt = index + 1 }
+                withAnimation(CYMotion.enter) { dealt = index + 1 }
             }
             tearing = false; dealing = false
         }
@@ -411,7 +411,7 @@ struct FreeExplorationStoreName: View {
         .cySheet(isPresented: $showChapterPicker) {
             if let snapshot = model.snapshot {
                 PlayChapterPickerSheet(rows: PlayChapterPickRow.rows(snapshot), current: chapterFilter) { picked in
-                    withAnimation(CYMotion.standard) { chapterFilter = picked; packOpen = true }
+                    withAnimation(CYMotion.smooth) { chapterFilter = picked; packOpen = true }
                 }
             }
         }

@@ -541,7 +541,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             }
             Section {
                 Button {
-                    withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { showsMoreInfo.toggle() }
+                    withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { showsMoreInfo.toggle() }
                 } label: {
                     HStack {
                         Text(showsMoreInfo ? "activity.more.hide" : "activity.more.show")

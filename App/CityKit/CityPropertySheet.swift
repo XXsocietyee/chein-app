@@ -220,7 +220,7 @@ struct CityPropertySheet: View {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
                 HStack { Spacer(); closeButton }.padding(.bottom, -CYSpacing.md)
                 CityDeedCard(place: display, size: expanded ? .full : .sheet)
-                    .animation(reduceMotion ? CYMotion.reduced : CityTokens.sheetSpring, value: expanded)
+                    .animation(reduceMotion ? CYMotion.fade : CityTokens.sheetSpring, value: expanded)
                 banner
                 table
                 if let issue = store.issueCode {
@@ -366,7 +366,7 @@ struct CityPropertySheet: View {
 
 /// Pin → property (owner continuity pass item 4): the property opens in a drawer over the SAME live map instead of a
 /// system sheet, so the tapped pin can carry into it. The deed's photo tile grows out of the pin into the deed's photo
-/// slot on `CYMotion.hero` while the drawer rises on `CYMotion.sheet`; the text that exists only at the end fades in
+/// slot on `CYMotion.morph` while the drawer rises on `CYMotion.smooth`; the text that exists only at the end fades in
 /// after half the move. Closing (✕, a drag down, or tapping another pin) runs it backwards to the pin. The grabber
 /// tracks the finger 1:1 and any new touch retargets. Reduce Motion: a 180 ms cross-fade, no movement.
 struct CityPropertyDrawer: View {
@@ -458,17 +458,17 @@ struct CityPropertyDrawer: View {
                 .updating($drag) { value, state, _ in state = value.translation.height }
                 .onEnded { value in
                     let projected = value.translation.height + value.velocity.height * 0.12
-                    let spring = reduceMotion ? CYMotion.reduced : CYMotion.sheet
+                    let spring = reduceMotion ? CYMotion.fade : CYMotion.smooth
                     if projected > 120 && !expanded { close() }
                     else if projected > 80 { withAnimation(spring) { expanded = false } }
                     else if projected < -80 { withAnimation(spring) { expanded = true } }
                 })
-            .onTapGesture { withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.sheet) { expanded.toggle() } }
+            .onTapGesture { withAnimation(reduceMotion ? CYMotion.fade : CYMotion.smooth) { expanded.toggle() } }
             .accessibilityElement()
             .accessibilityLabel(Text(verbatim: CityCopy(locale: locale)("地契", "Deed")))
             .accessibilityValue(Text(verbatim: expanded ? CityCopy(locale: locale)("已展开", "Expanded") : CityCopy(locale: locale)("已收起", "Collapsed")))
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { withAnimation(CYMotion.reduced) { expanded.toggle() } }
+            .accessibilityAction { withAnimation(CYMotion.fade) { expanded.toggle() } }
     }
 
     private func open() {
@@ -477,14 +477,14 @@ struct CityPropertyDrawer: View {
             withAnimation(.easeInOut(duration: 0.18)) { shown = true; contentShown = true }
             landed = true
         } else {
-            withAnimation(CYMotion.sheet) { shown = true }
+            withAnimation(CYMotion.smooth) { shown = true }
             if flies {
                 // Lay the pin's frame out first (the tile is hidden for that turn), then fly.
                 Task { @MainActor in
                     await Task.yield()
                     sourceReady = true
                     try? await Task.sleep(for: .milliseconds(16))
-                    withAnimation(CYMotion.hero) { flown = true }
+                    withAnimation(CYMotion.morph) { flown = true }
                 }
             } else { landed = true }
             // Content that exists only at the end fades in after about half the move.
@@ -504,9 +504,9 @@ struct CityPropertyDrawer: View {
             withAnimation(.easeInOut(duration: 0.18)) { shown = false; contentShown = false }
         } else {
             landed = false
-            withAnimation(CYMotion.hide) { contentShown = false }
-            if flies { withAnimation(CYMotion.hero) { flown = false } }
-            withAnimation(CYMotion.sheet) { shown = false }
+            withAnimation(CYMotion.exit) { contentShown = false }
+            if flies { withAnimation(CYMotion.morph) { flown = false } }
+            withAnimation(CYMotion.smooth) { shown = false }
         }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(reduceMotion ? 0.18 : 0.36))

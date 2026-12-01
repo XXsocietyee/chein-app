@@ -250,7 +250,7 @@ struct E1ActivitySectionTabs: View {
         )
         .accessibilityIdentifier("activity.detail.tabs")
         .onChange(of: selection) { _, anchor in
-            withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) {
+            withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) {
                 proxy.scrollTo(anchor.rawValue, anchor: .top)
             }
         }

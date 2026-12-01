@@ -400,7 +400,7 @@ import UIKit
             let position = chapterPosition
             CYChapterGate(number: position?.number ?? 1, total: position?.total ?? 1,
                           title: chapter?.title ?? position?.name, subtitle: chapter?.description) {
-                withAnimation(CYMotion.reduced) { showGate = false }
+                withAnimation(CYMotion.fade) { showGate = false }
             }
             .transition(.opacity)
         }
@@ -1170,7 +1170,7 @@ struct ChapterStoryZoomedImage: Identifiable {
                 }
             }
             .gesture(MagnifyGesture().onChanged { scale = min(4, max(1, settled * $0.magnification)) }.onEnded { _ in settled = scale })
-            .onTapGesture(count: 2) { withAnimation(CYMotion.reduced) { scale = scale > 1 ? 1 : 2; settled = scale } }
+            .onTapGesture(count: 2) { withAnimation(CYMotion.fade) { scale = scale > 1 ? 1 : 2; settled = scale } }
             .background(CYColor.bgPage.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

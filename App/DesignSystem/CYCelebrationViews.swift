@@ -178,7 +178,7 @@ struct CYStampOverlayHost: ViewModifier {
                         .transition(.opacity)
                 }
             }
-            .animation(CYMotion.reduced, value: stamp?.0.id)
+            .animation(CYMotion.fade, value: stamp?.0.id)
     }
 }
 
@@ -349,7 +349,7 @@ struct CYStampSlamView: View {
                 .opacity(p.opacity)
         }
         .frame(width: Self.sealBox, height: Self.sealBox)
-        .animation(CYMotion.reduced, value: reduceMotion)
+        .animation(CYMotion.fade, value: reduceMotion)
     }
 
     /// A brass seal impression: serrated edge, inner ring, glyph engraved (dark cut with a light lower lip).

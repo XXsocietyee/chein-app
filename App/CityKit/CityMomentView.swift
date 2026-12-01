@@ -117,8 +117,8 @@ struct CityMomentView<Stage: View>: View {
             // Absolute times from the cause (CYMotion.Delay): stage (deed) 350 ms or `stageDelay`, seal 600 ms,
             // text 950 ms, actions 1 250 ms.
             let times: [(CityMomentBeat, Double, Animation)] = [
-                (.stage, stageDelay, CYMotion.moment), (.seal, CYMotion.Delay.momentSeal, CYMotion.seal),
-                (.text, CYMotion.Delay.momentText, CYMotion.moment), (.actions, CYMotion.Delay.momentActions, CYMotion.moment)
+                (.stage, stageDelay, CYMotion.morph), (.seal, CYMotion.Delay.momentSeal, CYMotion.celebrate),
+                (.text, CYMotion.Delay.momentText, CYMotion.morph), (.actions, CYMotion.Delay.momentActions, CYMotion.morph)
             ]
             var elapsed = 0.0
             let schedule: [(CityMomentBeat, UInt64, Animation)] = times.map { beat, at, animation in

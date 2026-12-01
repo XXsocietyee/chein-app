@@ -52,7 +52,7 @@ import SwiftUI
             // The venue scanned this pass while it is on screen: the code tile steps back and the check-in line appears.
             guard new == .verified, old != .verified else { return }
             glowTick += 1
-            withAnimation(CYMotion.resolve(CYMotion.entrance, reduceMotion: reduceMotion)) { checkedIn = true }
+            withAnimation(CYMotion.resolve(CYMotion.enter, reduceMotion: reduceMotion)) { checkedIn = true }
         }
         .cyHaptic(.impactMedium, trigger: appeared)
         .accessibilityIdentifier("ticketWallet.present")

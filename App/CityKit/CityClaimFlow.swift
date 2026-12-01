@@ -79,7 +79,7 @@ struct CityCheckRow: View {
                 }
             }
             .cyText(.sectionTitle).frame(width: min(glyphSide, 56), height: min(glyphSide, 56)).accessibilityHidden(true)
-            .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: state)
+            .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: state)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: title).cyText(.cardTitle).foregroundStyle(palette.textPrimary)
                 Text(verbatim: detail).cyText(.meta).foregroundStyle(palette.textSecondary).fixedSize(horizontal: false, vertical: true)
@@ -257,7 +257,7 @@ struct CityClaimSheet: View {
                 .identifier("city.claim.confirm")
                 .disabled(phase == .idle && blockingReason != nil)
             }
-            .animation(CYMotion.standard, value: blockingReason)
+            .animation(CYMotion.smooth, value: blockingReason)
         }
     }
 
@@ -330,7 +330,7 @@ struct CityClaimSheet: View {
         let result = await store.confirm(fixes: fixes, photoAssetId: photoRef)
         guard let result, result.kind == .applied || result.kind == .pendingReview else {
             // Failure: back to the label on the release spring; the sheet shows the server's reason above.
-            withAnimation(CYMotion.release) { phase = .idle }
+            withAnimation(CYMotion.snappy) { phase = .idle }
             return
         }
         // The store reloaded the layer after the command, so the claimed place carries its server state.

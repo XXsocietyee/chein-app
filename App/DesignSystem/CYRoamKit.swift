@@ -386,7 +386,7 @@ struct CYRoamNearbySheet<Peek: View, Content: View>: View {
                         let next = CYRoamSheetDetent.allCases.min {
                             abs($0.height(in: total, peekHeight: peekLine) - projected) < abs($1.height(in: total, peekHeight: peekLine) - projected)
                         } ?? detent
-                        withAnimation(reduceMotion ? CYMotion.reduced : cyRoamSheetSnap) { detent = next }
+                        withAnimation(reduceMotion ? CYMotion.fade : cyRoamSheetSnap) { detent = next }
                     })
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
@@ -395,14 +395,14 @@ struct CYRoamNearbySheet<Peek: View, Content: View>: View {
                     let all = CYRoamSheetDetent.allCases
                     guard let i = all.firstIndex(of: detent) else { return }
                     let next = direction == .increment ? min(i + 1, all.count - 1) : max(i - 1, 0)
-                    withAnimation(reduceMotion ? CYMotion.reduced : cyRoamSheetSnap) { detent = all[next] }
+                    withAnimation(reduceMotion ? CYMotion.fade : cyRoamSheetSnap) { detent = all[next] }
                 }
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .opacity(detent == .peek ? 0 : 1)
                     .allowsHitTesting(detent != .peek)
                     .accessibilityHidden(detent == .peek)
-                    .animation(reduceMotion ? nil : CYMotion.standard, value: detent)
+                    .animation(reduceMotion ? nil : CYMotion.smooth, value: detent)
             }
             .frame(height: height, alignment: .top)
             .frame(maxWidth: .infinity)
@@ -453,7 +453,7 @@ struct CYRoamNearbyCard: View {
             .background(selected ? CYColor.brandSoft : CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous)
                 .strokeBorder(selected ? CYColor.brandStrong : Color.clear, lineWidth: selected ? 2 : 0))
-            .animation(reduceMotion ? nil : CYMotion.standard, value: selected)
+            .animation(reduceMotion ? nil : CYMotion.smooth, value: selected)
         }
         .buttonStyle(CYPressableStyle())
         .modifier(CYRoamCardParallax(enabled: !reduceMotion))

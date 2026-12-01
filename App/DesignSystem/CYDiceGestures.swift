@@ -138,7 +138,7 @@ struct CYHoldToRollButton: View {
             .onEnded { _ in
                 guard holding else { return }
                 holding = false; startedAt = nil
-                withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { charge = 0 }
+                withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { charge = 0 }
                 if enabled && !busy { action() }
             }
     }

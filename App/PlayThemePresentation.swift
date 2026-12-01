@@ -143,7 +143,7 @@ enum PlayThemeIntro {
         .foregroundStyle(colors.ink.swiftUIColor)
         .environment(\.colorScheme, look?.colorScheme ?? .dark)
         .onAppear {
-            withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.entrance.delay(0.1)) { shown = true }
+            withAnimation(reduceMotion ? CYMotion.fade : CYMotion.enter.delay(0.1)) { shown = true }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("play.titleCard")

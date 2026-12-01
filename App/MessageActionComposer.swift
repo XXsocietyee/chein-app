@@ -211,7 +211,7 @@ struct MessageComposerSubmission: Equatable {
                         .background(filled ? CYChat.sent : Color.secondary.opacity(0.25),in:Circle())
                         .frame(minWidth:44,minHeight:44).contentShape(Rectangle())
                         .animation(.snappy(duration:0.2),value:live)
-                        .cyAnimation(CYMotion.standard,value:sending)
+                        .cyAnimation(CYMotion.smooth,value:sending)
                     }
                     // The arrow is transparent while sending, so the button names itself rather than reading its label.
                     .accessibilityLabel(Text("message.send.button"))

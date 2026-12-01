@@ -171,7 +171,7 @@ struct CityMapLayer: View {
         let lats = group.members.map(\.coordinate.latitude), lngs = group.members.map(\.coordinate.longitude)
         guard let minLng = lngs.min(), let maxLng = lngs.max(), let minLat = lats.min(), let maxLat = lats.max() else { return }
         let span = max(0.004, (maxLng - minLng) * 2.2, (maxLat - minLat) * 2.2)
-        withAnimation(CYMotion.standard) {
+        withAnimation(CYMotion.smooth) {
             position = .region(MKCoordinateRegion(center: group.center, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)))
         }
     }
@@ -238,7 +238,7 @@ struct CityPin: View {
         .frame(width: 44, height: 44)
         .scaleEffect(selected && !reduceMotion ? CYMotion.Scale.pinSelected : 1)
         .overlay { if selected && reduceMotion { Circle().strokeBorder(Color.white, lineWidth: 2).frame(width: 42, height: 42) } }
-        .animation(reduceMotion ? CityTokens.reducedFade : CYMotion.release, value: selected)
+        .animation(reduceMotion ? CityTokens.reducedFade : CYMotion.snappy, value: selected)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: label))

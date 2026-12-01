@@ -265,7 +265,7 @@ extension PlayKitScreen {
                 }
             }
             .offset(y: selected && !reduceMotion ? -2 : 0)
-            .animation(reduceMotion ? nil : CYMotion.standard, value: selected)
+            .animation(reduceMotion ? nil : CYMotion.smooth, value: selected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

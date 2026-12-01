@@ -246,7 +246,7 @@ import SwiftUI
                 viewModel.setForeground(phase == .active, preservingSnapshot: target != nil)
             }
             .refreshable { await refresh() }
-            .cyAnimation(CYMotion.standard, value: bucket)
+            .cyAnimation(CYMotion.smooth, value: bucket)
             .cyHaptic(.selection, trigger: bucket)
             .onChange(of: model.owner) { _, _ in bucket = .live; keyword = ""; target = nil; viewModel.ownerChanged() }
             // MP `task-search` keyword box, always visible above the tabs: the system search field.

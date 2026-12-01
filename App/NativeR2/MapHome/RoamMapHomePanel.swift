@@ -18,7 +18,7 @@ import SwiftUI
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Detent change: the system spring, or a short ease under Reduce Motion (no overshoot).
-    private var settle: Animation { reduceMotion ? CYMotion.reduced : .snappy }
+    private var settle: Animation { reduceMotion ? CYMotion.fade : .snappy }
 
     private var restingHeight: CGFloat { RoamMapHomePanelMetrics.height(of: detent, available: available, peek: peekHeight) }
     private var currentHeight: CGFloat {

@@ -151,7 +151,7 @@ extension EnvironmentValues {
                         // a11y-dt r3: a live countdown, so VoiceOver re-reads the current seconds.
                         Text("u9cde.coupon.autoRefresh \(model.remainingText)").monospacedDigit()
                             .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
-                            .animation(reduceMotion ? nil : CYMotion.standard, value: model.remainingText)
+                            .animation(reduceMotion ? nil : CYMotion.smooth, value: model.remainingText)
                             .accessibilityAddTraits(.updatesFrequently)
                     }
                 }

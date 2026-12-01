@@ -911,10 +911,10 @@ struct CYLevelUpMoment: View {
 
     private func finish(animated: Bool) {
         if animated {
-            withAnimation(CYMotion.entrance) { shown = true }
+            withAnimation(CYMotion.enter) { shown = true }
             withAnimation(.easeOut(duration: CYMotion.Duration.slow).delay(0.2)) { level = payload.to }
         } else {
-            withAnimation(CYMotion.reduced) { shown = true; level = payload.to }
+            withAnimation(CYMotion.fade) { shown = true; level = payload.to }
         }
     }
 }

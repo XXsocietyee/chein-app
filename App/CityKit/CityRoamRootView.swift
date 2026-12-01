@@ -105,7 +105,7 @@ struct CityRoamRootView: View {
                     .offset(y: drawerAway ? 320 : 0)
                     .opacity(drawerAway ? 0 : 1)
                     .allowsHitTesting(!drawerAway)
-                    .animation(reduceMotion ? CityTokens.reducedFade : CYMotion.sheet, value: drawerAway)
+                    .animation(reduceMotion ? CityTokens.reducedFade : CYMotion.smooth, value: drawerAway)
                     if liveOnMap, let liveSession {
                         CityLiveMapControls(session: liveSession, space: reduceMotion ? nil : liveSpace,
                                             onEnded: { endLive(openLivePage: $0) })
@@ -184,7 +184,7 @@ struct CityRoamRootView: View {
         liveSession = session
         guard session.canRunInPlace(purposeAccepted: livePurposeAccepted) else { path.append(CityRoamPush.live); return }
         route = nil
-        withAnimation(reduceMotion ? CityTokens.reducedFade : CYMotion.hero) { liveOnMap = true }
+        withAnimation(reduceMotion ? CityTokens.reducedFade : CYMotion.morph) { liveOnMap = true }
         let owner = session.controller
         Task {
             await SessionOfflineSyncModel.shared.performWriteOptIn(environmentSession: offlineWriteSession.session,
@@ -204,7 +204,7 @@ struct CityRoamRootView: View {
     /// afterwards only when it has something to show (the finish report, recovery, a denied location).
     private func endLive(openLivePage: Bool) {
         guard liveOnMap else { return }
-        withAnimation(reduceMotion ? CityTokens.reducedFade : CYMotion.hero) { liveOnMap = false }
+        withAnimation(reduceMotion ? CityTokens.reducedFade : CYMotion.morph) { liveOnMap = false }
         guard openLivePage else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 200 : 450))

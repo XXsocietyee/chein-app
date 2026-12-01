@@ -726,12 +726,12 @@ import QuestifyCore
             // Presentation only: a higher tile count than before means new ground; the toast follows it.
             guard let old, let new, new > old else { return }
             revealTick += 1
-            withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.entrance) { revealToastShown = true }
+            withAnimation(reduceMotion ? CYMotion.fade : CYMotion.enter) { revealToastShown = true }
             revealToastTask?.cancel()
             revealToastTask = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2.6))
                 guard !Task.isCancelled else { return }
-                withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { revealToastShown = false }
+                withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { revealToastShown = false }
             }
         }
         .background {

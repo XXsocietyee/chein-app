@@ -110,7 +110,7 @@ import SwiftUI
                         if value.translation.height > dismissDistance || value.predictedEndTranslation.height > dismissDistance * 2.4 {
                             isPresented = false
                         } else {
-                            withAnimation(CYMotion.release) { drag = 0 }
+                            withAnimation(CYMotion.snappy) { drag = 0 }
                         }
                     }
             )
@@ -124,13 +124,13 @@ import SwiftUI
         Task { @MainActor in
             // One layout pass so the pass frame is measured before it travels.
             for _ in 0..<20 where target.width <= 1 { try? await Task.sleep(for: .milliseconds(16)) }
-            withAnimation(reduceMotion ? CYMotion.reduced : grow) { p = 1 }
+            withAnimation(reduceMotion ? CYMotion.fade : grow) { p = 1 }
         }
     }
 
     private func dismiss() {
         guard mounted else { return }
-        withAnimation(reduceMotion ? CYMotion.reduced : grow, completionCriteria: .logicallyComplete) {
+        withAnimation(reduceMotion ? CYMotion.fade : grow, completionCriteria: .logicallyComplete) {
             p = 0; drag = 0
         } completion: { mounted = false }
     }

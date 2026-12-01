@@ -22,7 +22,7 @@ struct CYAnimatedPrice: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .contentTransition(reduceMotion ? .opacity : .numericText())
-            .animation(reduceMotion ? CYMotion.reduced : CYMotion.standard, value: text)
+            .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: text)
     }
 }
 

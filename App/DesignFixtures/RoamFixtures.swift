@@ -162,9 +162,9 @@ private struct RoamFixtureStage: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 percent = 38 + step * 3; tick += 1
-                withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.entrance) { toast = true }
+                withAnimation(reduceMotion ? CYMotion.fade : CYMotion.enter) { toast = true }
                 try? await Task.sleep(for: .seconds(2.6))
-                withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { toast = false }
+                withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { toast = false }
                 try? await Task.sleep(for: .seconds(1.4))
                 step = (step + 1) % 4
             }
@@ -172,7 +172,7 @@ private struct RoamFixtureStage: View {
     }
 
     private func commitGo() {
-        withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.entrance) { phase = .walking }
+        withAnimation(reduceMotion ? CYMotion.fade : CYMotion.enter) { phase = .walking }
         tick += 1
         wave += 1
     }

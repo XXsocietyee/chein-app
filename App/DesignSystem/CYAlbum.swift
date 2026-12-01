@@ -321,7 +321,7 @@ struct CYFlipCard<Front: View, Back: View>: View {
     }
 
     private func toggle() {
-        withAnimation(reduceMotion ? CYMotion.reduced : CYAlbumMotion.flip) { flipped.toggle() }
+        withAnimation(reduceMotion ? CYMotion.fade : CYAlbumMotion.flip) { flipped.toggle() }
     }
 }
 
@@ -379,7 +379,7 @@ struct CYAlbumPager<Item: Identifiable, Page: View>: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-        .cyAnimation(CYMotion.standard, value: current)
+        .cyAnimation(CYMotion.smooth, value: current)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pageLabel(index + 1, items.count))
         .accessibilityAdjustableAction { direction in
@@ -390,7 +390,7 @@ struct CYAlbumPager<Item: Identifiable, Page: View>: View {
             @unknown default: return
             }
             guard items.indices.contains(next) else { return }
-            withAnimation(reduceMotion ? nil : CYMotion.standard) { current = items[next].id }
+            withAnimation(reduceMotion ? nil : CYMotion.smooth) { current = items[next].id }
         }
     }
 }

@@ -89,7 +89,7 @@ struct CYNightTabBar: View {
                 .padding(.horizontal, inset)
                 .frame(width: g.size.width)
                 .position(x: g.size.width / 2, y: y)
-                .animation(rm ? CYMotion.reduced : nil, value: selection)
+                .animation(rm ? CYMotion.fade : nil, value: selection)
             }
         }
     }

@@ -65,7 +65,7 @@ struct CityHomeRail: View {
                     .scrollTargetBehavior(.viewAligned)
                     .scrollClipDisabled()
                     .padding(.horizontal, -CYSpacing.pageHorizontal)
-                    .animation(reduceMotion ? nil : CYMotion.standard, value: store.mine.map(\.id))
+                    .animation(reduceMotion ? nil : CYMotion.smooth, value: store.mine.map(\.id))
                 }
             }
             .accessibilityElement(children: .contain)

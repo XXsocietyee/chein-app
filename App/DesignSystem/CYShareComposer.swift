@@ -24,7 +24,7 @@ struct CYShareComposer<Controls: View, Actions: View>: View {
     @State private var scrolledTemplate: CYShareCardTemplate?
     @FocusState private var captionFocused: Bool
 
-    private var animation: Animation? { reduceMotion ? CYMotion.reduced : CYMotion.standard }
+    private var animation: Animation? { reduceMotion ? CYMotion.fade : CYMotion.smooth }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xl) {
@@ -94,7 +94,7 @@ struct CYShareComposer<Controls: View, Actions: View>: View {
         .animation(animation, value: style.template)
         // Ratio: the artboard frame (640 / 450 / 360 pt scaled) and its siblings reflow with `standard`; tint: the card ground cross-fades `quick`.
         .animation(animation, value: style.ratio)
-        .animation(reduce ? CYMotion.reduced : .easeInOut(duration: CYMotion.Duration.quick), value: style.tint)
+        .animation(reduce ? CYMotion.fade : .easeInOut(duration: CYMotion.Duration.quick), value: style.tint)
         .accessibilityIdentifier(accessibilityPrefix + ".carousel")
     }
 

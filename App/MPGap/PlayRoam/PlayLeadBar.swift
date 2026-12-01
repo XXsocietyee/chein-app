@@ -24,12 +24,12 @@ struct PlayLeadBar: View {
         }
         .onChange(of: model.leadReleaseCueCount) { _, _ in
             guard let cue = model.leadReleaseCue else { return }
-            withAnimation(CYMotion.standard) { releaseCue = cue }
+            withAnimation(CYMotion.smooth) { releaseCue = cue }
             AccessibilityNotification.Announcement(cue).post()
             let shown = model.leadReleaseCueCount
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
-                if model.leadReleaseCueCount == shown { withAnimation(CYMotion.standard) { releaseCue = nil } }
+                if model.leadReleaseCueCount == shown { withAnimation(CYMotion.smooth) { releaseCue = nil } }
             }
         }
     }
