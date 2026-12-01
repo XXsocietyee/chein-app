@@ -67,5 +67,15 @@ final class G2PagesOpsParityTests: XCTestCase {
         XCTAssertNil(MerchantOwnedClubHandover.normalize(nil))
         XCTAssertEqual(MerchantOwnedClubHandover.parse(envelope: ["code": 200, "data": ["role": "club", "ownedClubs": []]])?.count, 0)
     }
+
+    /// MP pages/merchant/customer/index.js:725 — 标签已添加 only after a batch tag.
+    func testBatchTagReceiptFlagsTagsAdded() throws {
+        let batch = try MerchantBusinessReceipt(mutation: .batchTag(customers: [try MerchantCustomerID(5)], name: "常客", color: "#2E6D5A"),
+                                                message: nil, data: .object([:]))
+        XCTAssertTrue(batch.tagsAdded)
+        let single = try MerchantBusinessReceipt(mutation: .removeTag(customer: try MerchantCustomerID(5), tagID: 3),
+                                                 message: nil, data: .object([:]))
+        XCTAssertFalse(single.tagsAdded)
+    }
 }
 #endif

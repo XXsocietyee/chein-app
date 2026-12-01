@@ -96,6 +96,8 @@ S = {
     'merchantPredict.confirm.message': ('Players who chose it get rewards under your rules. A round can be published only once and cannot be changed afterwards.', '选对的人会按你配的规则拿到奖励。这一轮只能公布一次，公布后不能改。'),
     'merchantPredict.confirm.publish': ('Publish and settle', '公布并结算'),
     'merchantPredict.confirm.cancel': ('Not yet', '再想想'),
+    # merchant/customer (index.js:725)
+    'merchant.customers.batchTagAdded': ('Tag added', '标签已添加'),
     'merchant.content.noTaskGuide': ('No task guide yet', '暂无任务向导'),
     'merchant.gate.batch.notVisible': ('Settlement batch not visible', '结算批次不可见'),
     # merchant/aftercare/detail step-1 button

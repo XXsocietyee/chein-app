@@ -384392,6 +384392,23 @@
           }
         }
       }
+    },
+    "merchant.customers.batchTagAdded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag added"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标签已添加"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

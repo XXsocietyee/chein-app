@@ -525,6 +525,7 @@ import SwiftUI
             if let receipt = state.receipt ?? model.teamReturnReceipt {
                 Section("merchant.business.receipt") {
                     Text(reader.isOfflineExample ? "merchant.business.syntheticSaved" : "merchant.business.productionSaved")
+                    if receipt.tagsAdded { Text("merchant.customers.batchTagAdded").accessibilityIdentifier("merchant.customers.batchTagAdded") }
                     if let message = receipt.message { Text(message) }
                     if let invitation = state.operatorInvitation {
                         MerchantOperatorInvitationReceiptView(owner: model, presentationID: invitation.id)
