@@ -574,7 +574,7 @@ struct PlayThemeMusicKey: Equatable {
                             )
                         )
                         Button("referenceTask.open") { selectedNode = id }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m))
                             .accessibilityIdentifier("referenceTask.open")
                     }
                     .listRowBackground(Color.clear)
@@ -597,7 +597,7 @@ struct PlayThemeMusicKey: Equatable {
                     Button { Task { await model.load() } } label: {
                         Label("playx.refresh", systemImage: "arrow.clockwise")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .disabled(model.phase == .submitting)
                     .accessibilityIdentifier("playx.city.retry")
                 }
@@ -1135,7 +1135,7 @@ struct PlayThemeMusicKey: Equatable {
             hintNode = id; selectedNode = id
         }
     }
-    /// Same actions and identifiers as `runPrimary`, drawn with system button styles.
+    /// Same actions and identifiers as `runPrimary`, as design-system M buttons in the metrics row.
     @ViewBuilder private var cityRunPrimary: some View {
         // MP index.wxml:453: the run toggle is gone once every stop is done (`!allDone`).
         if model.snapshot != nil, model.snapshot?.result.allDone != true {
@@ -1143,14 +1143,14 @@ struct PlayThemeMusicKey: Equatable {
                 Button { Task { await model.pauseRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds) } } label: {
                     Label("playx.run.pause", systemImage: "pause.fill")
                 }
-                .buttonStyle(.bordered).controlSize(.large)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .disabled(!model.canManageRun)
                 .accessibilityIdentifier("playx.run.pause")
             } else if model.clock.phase != .ended {
                 Button { model.startRun(now: ProcessInfo.processInfo.systemUptime) } label: {
                     Label(model.clock.elapsedSeconds == 0 ? "playx.run.start" : "playx.run.resume", systemImage: "play.fill")
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary, .m, fullWidth: false))
                 .disabled(!model.canManageRun)
                 .accessibilityIdentifier("playx.run.resume")
             }
@@ -1274,12 +1274,12 @@ struct PlayThemeMusicKey: Equatable {
                 if !model.unresolved, model.interactionContext != nil, let snapshot = model.snapshot,
                    PlayRouteMapPresentation(snapshot: snapshot) != nil {
                     Button { showRouteMap = true } label: { Label("playRoute.open", systemImage: "map").labelStyle(.iconOnly) }
-                        .buttonStyle(.bordered).buttonBorderShape(.circle).controlSize(.large)
+                        .buttonStyle(.cyGlassIcon)
                         .accessibilityIdentifier("playRoute.open")
                 }
                 if model.clock.phase != .ended {
                     Button { confirmEnd = true } label: { Label("playx.run.end", systemImage: "flag.checkered").labelStyle(.iconOnly) }
-                        .buttonStyle(.bordered).buttonBorderShape(.circle).controlSize(.large)
+                        .buttonStyle(.cyGlassIcon)
                         .disabled(!model.canManageRun)
                         .accessibilityIdentifier("playx.run.end")
                 }
@@ -1306,7 +1306,7 @@ struct PlayThemeMusicKey: Equatable {
                     .accessibilityIdentifier("playx.run.resume")
                 }
             }
-            .controlSize(.large).frame(maxWidth: 280).padding(.horizontal, CYSpacing.lg)
+            .frame(maxWidth: 280).padding(.horizontal, CYSpacing.lg)
         }
     }
     /// Chapters the native route page can open: a story document and a stop that is not locked (same rule as r1's list).
@@ -1699,7 +1699,7 @@ struct PlayThemeMusicKey: Equatable {
                             Button(CoreLoopCopy(locale: locale).t("前往盲盒任务", "Open Mystery Task")) {
                                 openNode(dispatched.nodeID)
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m))
                             .accessibilityIdentifier("playx.random.openDispatched")
                         }
                     }
@@ -2312,7 +2312,7 @@ struct PlayExperienceIssueView: View {
                 Text("playx.signInRequired").fixedSize(horizontal: false, vertical: true)
                 if rootSignIn.isAvailable {
                     Button("mp.common.signIn") { rootSignIn() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .accessibilityIdentifier("playx.issue.signIn")
                 }
             } else { Text(LocalizedStringKey(issue == .disabled ? "playx.disabled" : issue == .staleSession ? "playx.session.changed" : issue == .unsupported ? "playx.unsupported" : "playx.error")) }

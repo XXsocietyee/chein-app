@@ -114,8 +114,7 @@ import SwiftUI
         } actions: {
             if rootSignIn.isAvailable {
                 Button("mp.common.signIn") { rootSignIn() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("playBadge.signIn.action")
             }
         }

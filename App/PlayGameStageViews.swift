@@ -102,7 +102,7 @@ extension EnvironmentValues {
     @State private var open = false
     var body: some View {
         Button { open = true } label: { Label("playkit.hangman.howTo", systemImage: "questionmark.circle") }
-            .buttonStyle(.borderless)
+            .buttonStyle(.cy(.text, .s, fullWidth: false))
             .accessibilityIdentifier(identifier)
             .cySheet(isPresented: $open) {
                 NavigationStack {
@@ -131,7 +131,7 @@ extension EnvironmentValues {
     @State private var open = false
     var body: some View {
         Button { open = true } label: { Label(title, systemImage: "photo") }
-            .buttonStyle(.borderless)
+            .buttonStyle(.cy(.text, .s, fullWidth: false))
             .accessibilityIdentifier("playkit.reference.open")
             .cySheet(isPresented: $open) {
                 PlayKitReferenceSheet(source: source, alt: alt, approvedHosts: approvedHosts, nodeID: nodeID, kit: kit)

@@ -35,8 +35,8 @@ struct G01JourneyNotice: View {
 struct G01JourneyActionStyle: ViewModifier {
     var primary = false
     @ViewBuilder func body(content: Content) -> some View {
-        if primary { content.buttonStyle(.borderedProminent).controlSize(.large) }
-        else { content.buttonStyle(.bordered).controlSize(.large) }
+        if primary { content.buttonStyle(.cy(.primary, .l, fullWidth: false)) }
+        else { content.buttonStyle(.cy(.secondary, .l, fullWidth: false)) }
     }
 }
 
@@ -80,13 +80,11 @@ struct PlayIssueView: View {
         } actions: { CYStateActions {
             if issue.isUnauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button(action: signIn) { Text("mp.common.signIn") }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-                    .frame(minHeight: CYSpacing.minTouchTarget)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("play.signIn")
             } else if issue.retryable, let retry {
                 Button("play.retry", action: retry)
-                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                    .frame(minHeight: CYSpacing.minTouchTarget)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("play.retry")
             }
         } }

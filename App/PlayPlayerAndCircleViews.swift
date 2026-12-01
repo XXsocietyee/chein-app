@@ -573,8 +573,7 @@ import SwiftUI
                                 G1TJ.text(LocalizedStringKey("g1tj.circle.keyword." + keyword))
                             }
                         }
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                        .tint(on ? CYColor.brand : Color.secondary)
+                        .buttonStyle(.cy(on ? .primary : .secondary, .s, fullWidth: false))
                         .accessibilityLabel(G1TJ.text("g1tj.circle.keywordFor \(row.name) \(G1TJ.string(String.LocalizationValue("g1tj.circle.keyword." + keyword), locale: locale))"))
                         .accessibilityAddTraits(on ? .isSelected : [])
                         .accessibilityIdentifier("playx.circle.keyword." + row.code + "." + keyword)

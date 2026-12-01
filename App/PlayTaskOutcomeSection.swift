@@ -54,7 +54,7 @@ import Observation
                     Text(verbatim: localized("refresh")).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.secondary, .m))
                     .disabled(ticket == nil || !PlayTaskOutcomeActionGate.canRead(model))
                     .accessibilityIdentifier("playTaskOutcome.refresh")
                 Button {
@@ -64,7 +64,7 @@ import Observation
                     Text(verbatim: localized("back")).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                    .buttonStyle(.borderless).disabled(ticket == nil)
+                    .buttonStyle(.cy(.text, .m)).disabled(ticket == nil)
                     .accessibilityIdentifier("playTaskOutcome.back")
             }
                 .cyText(.body)

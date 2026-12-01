@@ -41,7 +41,7 @@ struct PlayRouteMapCameraControls: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .contain)
                 if preview.canOpen {
                     Button("playRouteCamera.openTask") { onOpen(preview.id) }
-                        .buttonStyle(.bordered).frame(minHeight: 44)
+                        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                         .accessibilityIdentifier("playRouteCamera.openTask")
                 }
             }
@@ -49,7 +49,7 @@ struct PlayRouteMapCameraControls: View {
                 Text(LocalizedStringKey(issue.labelKey)).cyText(.bodyCompact)
                     .accessibilityIdentifier("playRouteCamera.issue")
             }
-        }.buttonStyle(.borderless)
+        }.buttonStyle(.plain)
     }
     private func focusButton(_ action: PlayRouteMapCamera.Action, key: String, symbol: String) -> some View {
         let choice = request(action)

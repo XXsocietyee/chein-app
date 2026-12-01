@@ -252,9 +252,8 @@ import CoreMotion
             }
             .frame(maxWidth: .infinity)
         }
-        // native-r3-b: system bordered button (was a plain button on a hand-drawn raised rectangle).
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        // G11: the design-system destructive M button (sheet action).
+        .buttonStyle(.cy(.destructive, .m))
         .disabled(model.busy)
         .accessibilityIdentifier("playHelp.skip")
     }
