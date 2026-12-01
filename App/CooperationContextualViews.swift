@@ -317,6 +317,7 @@ import SwiftUI
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.coopTopicPublishDestination) private var topicPublishDestination
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var publishingTopic = false
     /// MP coop/invite wxml:51-66 ② 合作条款 lives on the page between ① and ③ (shareMode 0 / 2 + fee).
     @State private var fixedTerms = false
@@ -474,10 +475,14 @@ import SwiftUI
                             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                                 Text(verbatim: candidate.name).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                                 CoopInviteTargetMeta(candidate: candidate, memberCount: model.memberCounts[candidate.id]).cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                                // AX sizes: the chip goes under the name instead of squeezing it into a narrow column.
+                                if dynamicTypeSize.isAccessibilitySize, model.selected.contains(candidate.id) {
+                                    CYStatusChip("context.coop.selected", tone: .neutral, systemImage: "checkmark")
+                                }
                             }
                             Spacer()
                             // Mini `.target-action`: "已选" chip when chosen; a check keeps it native.
-                            if model.selected.contains(candidate.id) {
+                            if !dynamicTypeSize.isAccessibilitySize, model.selected.contains(candidate.id) {
                                 CYStatusChip("context.coop.selected", tone: .neutral, systemImage: "checkmark")
                             }
                         }
