@@ -1,0 +1,12 @@
+LANE G7-routes. Branch: parity/g7-routes, from origin/parity/g1-integration. Doc: docs/parity-g7/routes.md.
+
+Finding (lead, 2026-12-01; extends G2-api-player O1): docs/parity-g7/live-routes-missing-on-backend.txt (on origin/parity/g1-briefs) lists 369 routes that Core/ChinaReviewedRouteCapability.swift marks `.liveInProduction` but NO backend serves. They are absent from XXsocietyee/chengyin master (= production jar 0b535f5d), from feature/wave2-integrated-1130 (the next release, which adds no API families) and from private hengyin main. Path variables are normalised to {}. In production they would 404. Largest families: /api/im (76: chain, appeals, audit-log, ...), /api/merchant (38), /api/friend (32), /api/club (29), /api/city-game (26), /api/reward-pledge (15), /api/topic (14), /api/workshop (13), /api/native (12), /api/play (10), /api/channels (10).
+
+Task:
+1. Verify the list. For each route, grep the backend controllers in the XXsocietyee/chengyin checkout (both master and origin/feature/wave2-integrated-1130, under chengyinhub-admin/src/main/java), including class-level @RequestMapping prefixes and constants. Drop any false positive.
+2. For every confirmed route: change its mark from `.liveInProduction` to the repo's existing non-live mark (read the ChinaReviewedRouteMark enum and use the one that means "not deployed/backend missing"; do not invent a new one unless none fits), and update the pinned counts/tests that assert liveInProductionCount, with a reason.
+3. Find every UI entry point (tab, row, button, deep link) whose screen depends only on unserved routes, and hide it when the route is not live. Use the existing capability/gate mechanism; do not delete the code. Mirror the MP: if the MP has no such entry, the app must not show one. Where a screen mixes served and unserved calls, keep the screen and disable only the unserved actions, with the app's existing honest unavailable state.
+4. Make sure nothing a player reaches on the CN production composition calls an unserved route. Add a unit test that cross-checks: every route a production-admitted screen can call must be `.liveInProduction`.
+5. Doc: family | routes | verified missing | entry points hidden | commit. Add an "Owner: bring back" list (features that need a backend PR to return). STATUS at the end.
+
+Rules: COMMON RULES as in the G2 lanes (`git show origin/parity/g1-briefs:docs/parity-g2/briefs/api-player.md`, the section after 'COMMON RULES'), except for the base branch. Quality bar: docs/parity-g6/ADA-BAR.md. Push every 2-3 fixes. Never merge.
