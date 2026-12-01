@@ -90,6 +90,11 @@ S = {
     'playx.advanced.random.draw': ('Turn one over', '翻开一张'),
     'playx.advanced.random.drawing': ('Turning…', '翻开中…'),
     'playx.finish.saveCard': ('Save the finish card', '保存通关卡'),
+    # components/fragment
+    'playFragment.title %@': ('Story fragment · %@', '故事碎片 · %@'),
+    'playFragment.tap': ('Tap to keep it', '轻触收下'),
+    'playFragment.visit %lld': ('Visit %lld', '第 %lld 个到访'),
+    'playFragment.step %lld': ('My step %lld', '我的第 %lld 步'),
 }
 
 

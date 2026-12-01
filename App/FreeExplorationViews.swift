@@ -395,6 +395,8 @@ struct FreeExplorationStoreName: View {
     @State private var showingReview = false
     @State private var issue: PlayExperienceError?
     @State private var storeToastMessage: String?
+    /// MP mode-2 碎片翻卡 (`cy-fragment`): shown once when this place turns done and has `fragmentText`.
+    @State private var fragment: PlayFragmentCard.Content?
     @Environment(\.locale) private var locale
     private var node: PlayNode? {
         guard model.gameplayMode == .freeExploration else { return nil }
@@ -500,6 +502,12 @@ struct FreeExplorationStoreName: View {
                 }
             }
             .cyToast(verbatimMessage: $storeToastMessage)
+            .onChange(of: node.map { $0.done == true || $0.gameDone == true } ?? false) { was, now in
+                guard !was, now, let node, let snapshot = model.snapshot,
+                      let text = node.fragmentText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+                fragment = PlayFragmentCard.Content(step: PlayFragmentCard.step(node: node, snapshot: snapshot, locale: locale), text: text)
+            }
+            .overlay { if let fragment { PlayFragmentCard(content: fragment) { self.fragment = nil } } }
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: arrivalLocation) } }
             .onDisappear { device?.cancel(); arrival?.cancel(); review = nil; model.cancelReview() }
     }
