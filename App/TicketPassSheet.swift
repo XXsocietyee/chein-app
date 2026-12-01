@@ -217,7 +217,7 @@ enum CYPassCardPick {
                 if openable.count > 1 {
                     Picker(selection: Binding(get: { current(in: snapshot)?.id ?? 0 }, set: { selectedID = $0 })) {
                         ForEach(openable) { t in
-                            Text(verbatim: (t.title?.isEmpty == false ? t.title! : "—")).tag(t.id)
+                            Text(verbatim: t.title.flatMap { $0.isEmpty ? nil : $0 } ?? "—").tag(t.id)
                         }
                     } label: { Text(verbatim: c.t("切换票券", "Switch ticket")) }
                 }
@@ -348,7 +348,7 @@ enum CYPassCardPick {
     }
 
     /// Unknown reads as an em dash, never blank or 0.
-    private func nonEmpty(_ s: String?) -> String { (s?.isEmpty == false) ? s! : "—" }
+    private func nonEmpty(_ s: String?) -> String { s.flatMap { $0.isEmpty ? nil : $0 } ?? "—" }
 
     @ViewBuilder private var tile: some View {
         VStack(spacing: 12) {

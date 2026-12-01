@@ -244,7 +244,7 @@ private struct CouponManagementDetailItem: Identifiable {
             if let row = model.core.rows.first(where: { $0.id == id }) {
                 Section {
                     Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale)).font(.title3.weight(.semibold))
-                    Text(row.description?.isEmpty == false ? row.description! : appLocalized("couponManagement.noDescription", locale: locale))
+                    Text(row.description.flatMap({ $0.isEmpty ? nil : $0 }) ?? appLocalized("couponManagement.noDescription", locale: locale))
                     LabeledContent("couponManagement.status") { Text(LocalizedStringKey(row.state.key)) }
                     LabeledContent("couponManagement.type") { Text(LocalizedStringKey(row.typeKey)) }
                     LabeledContent("couponManagement.start", value: CouponValidityTime.display(row.startTime) ?? "—")

@@ -150,7 +150,7 @@ enum NativeFreeExploreBundleState: Equatable {
 
     /// MP `{{name || '章节'}} · 每人N次` (`次数待确认` when the count is not positive), the same keyed copy as before.
     private func chapterHeader(_ item: FreeExploreLaunchCatalog.Item) -> String {
-        let chapter = item.name?.isEmpty == false ? item.name! : appLocalized("freeBundle.catalog.chapterFallback", locale: locale)
+        let chapter = item.name.flatMap({ $0.isEmpty ? nil : $0 }) ?? appLocalized("freeBundle.catalog.chapterFallback", locale: locale)
         let units = item.unitsPerHolder > 0
             ? appLocalized("freeBundle.catalog.unitsPerHolder \(item.unitsPerHolder)", locale: locale)
             : appLocalized("freeBundle.catalog.unitsUnknown", locale: locale)
