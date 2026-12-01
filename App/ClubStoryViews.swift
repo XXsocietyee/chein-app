@@ -7,6 +7,9 @@ struct ClubStoryTemplateContext {
     var reader: (any MemberTemplateReading)? = nil
     var destination: ((MemberPlayTemplateID) -> AnyView)? = nil
     var imageReader: (any RetainedPublicImageReading)? = nil
+    /// parity/g1-template (MP topic-story index.js:174): the public `POST /api/topic/info-to-user` reply read with no
+    /// token, for a signed-out viewer. Nil keeps the signed-out notice (fixtures, unconfigured hosts).
+    var guestTopicBody: ((Int) async throws -> Data)? = nil
     @MainActor var readerIdentity: ObjectIdentifier? { reader.map { ObjectIdentifier($0) } }
     @MainActor var readerScope: UUID? { reader?.scope }
     @MainActor var isAvailable: Bool {
@@ -27,6 +30,9 @@ extension EnvironmentValues {
         .init(viewerRevision: viewerRevision, reader: playerJourneyReader, destination: { [weak self] id in
             guard let self else { return AnyView(Text("club.story.templateUnavailable")) }
             return AnyView(SessionMemberTemplateDetailView(id: id).environmentObject(self))
+        }, guestTopicBody: { [weak self] id in
+            guard let self else { throw APIError.notConfigured }
+            return try await self.topicReader.topicDetailDocument(id: id).body
         })
     }
 }
@@ -200,13 +206,11 @@ struct ClubStoryChapterHeader: View {
         return layout {
             thumbnail
             VStack(alignment: .leading, spacing: 2) {
-                Group {
-                    if let time = stop.businessTime { Text(verbatim: time) } else { Text("club.story.hoursUnavailable") }
+                // MP topic-story index.js:74-75: blank business time / name stay blank (no invented fallback copy).
+                if let time = stop.businessTime, !time.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(verbatim: time).font(.caption).foregroundStyle(.secondary)
                 }
-                .font(.caption).foregroundStyle(.secondary)
-                Group {
-                    if let name = stop.name { Text(verbatim: name) } else { Text("club.story.unnamedStop") }
-                }
+                Text(verbatim: stop.name ?? "")
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
                 if let address = stop.address, !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -308,8 +312,15 @@ struct ClubStoryChapterHeader: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
         return layout {
-            // MP play-card: no "no answer" chip; an unanswerable play just has no 查看答案 button.
-            methodChip
+            // MP topic-story index.js:91 `badge`: an unanswerable play (method not 1 / 3) reads 「<方式> · 无答案」.
+            if play.isAnswerable {
+                methodChip
+            } else {
+                HStack(spacing: 4) {
+                    methodChip
+                    Text(verbatim: " · ") + Text("club.story.noAnswer")
+                }
+            }
         }
         .font(.caption)
         .foregroundStyle(.secondary)

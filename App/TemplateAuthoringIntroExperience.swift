@@ -96,6 +96,8 @@ import Combine
     @State private var readerRevision: UInt64 = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Cover circle size; grows a little with Dynamic Type.
+    @ScaledMetric(relativeTo: .body) private var circleSide: CGFloat = 64
     private struct LoadKey: Equatable { let scope: TemplateAuthoringIntroController.Scope; let readerRevision: UInt64; let active: Bool }
     init(model: TemplateAuthoringModel, reader: (any DiscoveryReading)?, onContinue: @escaping () -> Void) {
         self.model = model; self.reader = reader; self.onContinue = onContinue
@@ -104,36 +106,28 @@ import Combine
     var body: some View {
         let key = LoadKey(scope:controller.scope(),readerRevision:readerRevision,active:scenePhase == .active)
         let permit = controller.permit(), advance = controller.continueAction(onContinue)
-        // Mini-program publish/template-intro: real featured covers, the two-line value
-        // proposition, then one primary action (开始创建). No captions, no second exit.
-        let cardLayout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        // Mini-program publish/template-intro: real featured covers as circles (the MP canvas `tiField`, up to 14 merged
+        // from 精选 → 热门 → 最新), the two-line value proposition, then one primary action (开始创建). No captions.
+        // Native form: a static grid of circular covers; it never moves, so Reduce Motion needs no fallback.
         VStack(alignment:.leading,spacing:20) {
             if let examples = controller.visibleExamples, !examples.rows.isEmpty {
-                cardLayout {
+                LazyVGrid(columns:[GridItem(.adaptive(minimum:circleSide,maximum:circleSide+16),spacing:10)],alignment:.leading,spacing:10) {
                     ForEach(Array(examples.rows.enumerated()),id:\.offset) { index, item in
-                        VStack(alignment:.leading,spacing:6) {
-                            Group {
-                                // MP: pages/publish/template-intro/index.js:117 `it.imgUrl || templateArt(it)`: no cover of its own →
-                                // the play's interaction-templates art (utils/template-art.js), aspect-filled like the canvas circle.
-                                if (item.imgUrl ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                                   let art = TemplateShelfArt.interactionIcon(item.title) {
-                                    art.resizable().scaledToFill()
-                                        .frame(height: 150).frame(maxWidth: .infinity)
-                                        .clipped()
-                                        .accessibilityHidden(true)
-                                } else {
-                                    DiscoveryArtwork(source:item.imgUrl,height:150)
-                                }
+                        Group {
+                            // MP: pages/publish/template-intro/index.js:117 `it.imgUrl || templateArt(it)`: no cover of its own →
+                            // the play's interaction-templates art (utils/template-art.js), aspect-filled like the canvas circle.
+                            if (item.imgUrl ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                               let art = TemplateShelfArt.interactionIcon(item.title) {
+                                art.resizable().scaledToFill()
+                                    .accessibilityHidden(true)
+                            } else {
+                                DiscoveryArtwork(source:item.imgUrl,height:circleSide)
                             }
-                                .frame(maxWidth:.infinity)
-                                .clipped()
-                                .clipShape(.rect(cornerRadius: CYRadius.card))
                         }
-                        .frame(maxWidth:.infinity,alignment:.leading)
-                        // mp-r3-publish: MP template-intro draws the featured covers only (canvas `tiField`, aria-label
-                        // 精选玩法封面) — no category or title captions under them. VoiceOver still reads the play's name.
+                        .frame(width:circleSide,height:circleSide)
+                        .clipShape(.circle)
+                        .overlay { Circle().strokeBorder(CYColor.borderSubtle, lineWidth: 1) }
+                        // MP canvas aria-label 精选玩法封面; VoiceOver still reads the play's name.
                         .accessibilityElement(children:.ignore)
                         .accessibilityLabel(item.title.isEmpty ? Text("creatorIntro.unnamed",tableName:"CreatorIntroExamples") : Text(verbatim:item.title))
                         .accessibilityAddTraits(.isImage)
@@ -147,7 +141,8 @@ import Combine
                     CYSkeleton(variant:.card,labelText:Text("creatorIntro.loading",tableName:"CreatorIntroExamples"))
                         .accessibilityIdentifier("creatorIntro.loading")
                 case .failed:
-                    CYSectionFailure {
+                    // MP template-intro wxml:25 / js:81-91: sub line 精选示例加载失败，请重试.
+                    CYSectionFailure(detail: Text("creatorIntro.failedSub",tableName:"CreatorIntroExamples")) {
                         Text("creatorIntro.failed",tableName:"CreatorIntroExamples")
                     } actions: {
                         Button(action:{ controller.load(permit) }) { Text("creatorIntro.retry",tableName:"CreatorIntroExamples") }

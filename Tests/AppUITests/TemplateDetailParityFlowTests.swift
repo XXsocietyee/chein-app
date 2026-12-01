@@ -21,6 +21,13 @@ final class TemplateDetailParityFlowTests: XCTestCase {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
         return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
     }
+    /// parity/g1-template: MP opens 节点交互预览 only from the 能力 tab's 节点预览 chip (templatedetail.js:141-150).
+    private func openNodePreview(_ app: XCUIApplication) {
+        let tabs = app.segmentedControls["template.xb.tabs"]
+        XCTAssertTrue(revealFixtureElement(tabs, in: app), app.debugDescription)
+        tabs.buttons.element(boundBy: 1).tap()
+        reveal("template.cap.chip.preview", app).tap()
+    }
     private func reveal(_ id: String, _ app: XCUIApplication) -> XCUIElement {
         let target = element(id, app)
         XCTAssertTrue(revealFixtureElement(target, in: app), app.debugDescription)
@@ -31,7 +38,7 @@ final class TemplateDetailParityFlowTests: XCTestCase {
         let app = app("choice")
         XCTAssertTrue(reveal("discovery.templateDetail.reviews", app).label.contains("3 from real players"))
         XCTAssertTrue(reveal("discovery.templateDetail.publisher", app).label.contains("Creator"))
-        reveal("discovery.templateDetail.previewNode", app).tap()
+        openNodePreview(app)
         XCTAssertTrue(element("discovery.templateDetail.preview", app).waitForExistence(timeout: 5))
         XCTAssertFalse(element("discovery.templateDetail.preview.option.C", app).exists)
         app.buttons["discovery.templateDetail.preview.complete"].tap()
@@ -46,7 +53,7 @@ final class TemplateDetailParityFlowTests: XCTestCase {
         XCTAssertTrue(reveal("discovery.templateDetail.publisher", app).label.contains("官方"))
         XCTAssertTrue(reveal("discovery.templateDetail.notice", app).label.contains("不能直接开团"))
         XCTAssertFalse(element("discovery.templateDetail.reviews", app).exists, "no rating, no 评价 section")
-        reveal("discovery.templateDetail.previewNode", app).tap()
+        openNodePreview(app)
         XCTAssertTrue(app.staticTexts["该玩法验证方式为「Photo」，请报名参与活动后体验。"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["discovery.templateDetail.preview.complete"].exists)
         app.buttons["discovery.templateDetail.preview.close"].tap()
@@ -57,6 +64,6 @@ final class TemplateDetailParityFlowTests: XCTestCase {
         let app = app("topic")
         XCTAssertTrue(reveal("discovery.templateDetail.stat.chapters", app).label.contains("3"))
         XCTAssertTrue(element("discovery.templateDetail.stat.nodes", app).label.contains("6"))
-        XCTAssertFalse(element("discovery.templateDetail.previewNode", app).exists)
+        XCTAssertFalse(element("template.cap.chip.preview", app).exists)
     }
 }

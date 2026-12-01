@@ -6,13 +6,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create gameplay for this node"
+            "value": "Create a game template"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为此节点新建玩法"
+            "value": "创建玩法模板"
           }
         }
       }

@@ -114,6 +114,17 @@ import SwiftUI
         opening = original; rows = []; review = nil; nextPage = nil
         return resolve(id, expected: nil, original: original)
     }
+    /// parity/g1-template (MP fabu index.js:1710 `insertStoryGameAt` → `showTemp`): a story game in the opening chapter can
+    /// also be created on the spot. The real /draft receipt is owner-read before preview and again before apply.
+    @discardableResult func openCreatedStoryGame(_ original: Opening, id: MemberPlayTemplateID) -> Task<Void, Never>? {
+        guard opening == nil, isCurrent(original), case .storyGap = original.target else { return nil }
+        opening = original; rows = []; review = nil; nextPage = nil
+        return resolve(id, expected: nil, original: original)
+    }
+    @discardableResult func refreshCreatedStoryGame(_ original: Opening, id: MemberPlayTemplateID) -> Task<Void, Never>? {
+        guard owns(original), !busy, review == nil, case .storyGap = original.target else { return nil }
+        return resolve(id, expected: nil, original: original)
+    }
     @discardableResult func refreshCreatedNode(_ original: Opening, id: MemberPlayTemplateID) -> Task<Void, Never>? {
         guard owns(original), !busy, review == nil, case .nodeReference = original.target else { return nil }
         return resolve(id, expected: nil, original: original)

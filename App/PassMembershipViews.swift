@@ -453,7 +453,8 @@ struct PassLibraryView: View {
             case .failed(let message):
                 ContentUnavailableView {
                     Label {
-                        if let message { Text(verbatim: message) } else { Text("mp.library.error") }
+                        if message == PassLibraryPhase.networkFailureKey { Text("passLibrary.network") }
+                        else if let message { Text(verbatim: message) } else { Text("mp.library.error") }
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
@@ -531,9 +532,12 @@ struct PassLibraryCardView: View {
                 .clipped()
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                // mp-mine r3: MP library card top row (wxml:17-22) — ¥0 可玩 and the city — sits above the title.
-                if card.freeWithPass || card.city != nil {
+                // mp-mine r3: MP library card top row (wxml:17-22) — the 「城」 mark, ¥0 可玩 and the city — above the title.
+                Group {
                     factsLayout {
+                        // parity/g1-template: MP `photo-card__logo` 城, drawn on every card.
+                        Text("mp.library.cityMark").font(.footnote.weight(.bold)).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                         if card.freeWithPass {
                             Text("mp.library.free").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
                         }
@@ -872,4 +876,9 @@ private extension View {
         opacity(on ? 1 : 0)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: on)
     }
+}
+
+extension PassLibraryPhase {
+    /// Marker for the MP 网络异常，请重试 failure (market/library index.js:78); the view renders the catalog key.
+    static let networkFailureKey = "passLibrary.network"
 }
