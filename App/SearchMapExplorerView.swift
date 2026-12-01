@@ -291,6 +291,7 @@ import SwiftUI
                 !reader.isConfigured ? "mapViewport.unavailable" :
                 ticket == nil ? "mapViewport.move" : "mapViewport.confirm"))
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .cyShimmer(active: loading || refresh.isLoading || pagination.isLoading)
                 .accessibilityIdentifier("mapViewport.status")
             if let ticket {
                 Button("mapViewport.clear") {
@@ -538,6 +539,7 @@ import SwiftUI
             ProgressView("mapRefresh.loading").accessibilityIdentifier("mapRefresh.loading")
             Text("mapRefresh.previousWhileLoading")
                 .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                .cyShimmer(active: true)
                 .accessibilityIdentifier("mapRefresh.previousWhileLoading")
         } else {
             Button { startRefresh() } label: {

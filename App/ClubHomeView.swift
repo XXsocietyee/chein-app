@@ -42,6 +42,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @QuestifyReduceMotion private var reduceMotion
     /// Club cards zoom into the detail they open; `cyHeroSource` ids are the club id.
     @Namespace private var hero
     private var discoveryScope: ClubDiscoveryScope { reader.clubDiscoveryScope }
@@ -84,6 +85,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         } else {
         ClubReadScreen(reader: reader, accessibilityPrefix: "club.home", usesClubTabStates: true, onSignIn: onSignIn,
                        load: { try await loadTab() }) { loaded in
@@ -136,9 +138,12 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 // 我创建的俱乐部 (already the first rows above) and the 俱乐部活动 section left the tab root; 查找俱乐部 is the
                 // toolbar magnifying glass below. Club events stay on each club's detail page.
             }
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: locality.phase(in: discoveryScope))
+        }
+        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         }
         }
-        }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: topTab)
         .navigationDestination(item: $openedClubID) { id in
             ClubDetailView(id: id, reader: reader, onSignIn: onSignIn, actionCoordinator: actionCoordinator, management:management, community:community, publicRoster:publicRoster)
                 .cyHeroDestinationWithFallback(id, in: hero)
@@ -205,6 +210,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 CYSkeleton(variant: .row, label: "club.locality.loading")
                     .accessibilityIdentifier("club.home.locality.loading")
             }
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         case .unavailable:
             Section {
                 ContentUnavailableView {
@@ -215,6 +221,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         .accessibilityIdentifier("club.home.locality.retry")
                 } }
             }
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         case .ready:
             EmptyView()
         }

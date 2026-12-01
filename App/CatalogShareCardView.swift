@@ -15,6 +15,7 @@ import UIKit
     @State private var caption = ""
     @State private var includePlace = false
     @State private var shareTick = 0
+    @State private var linkShareTick = 0
 
     /// Function audit P2-2: the page's https universal link, shared beside the image so the receiver can open it.
     private let link: URL?
@@ -59,7 +60,7 @@ import UIKit
                         }
                     } actions: {
                         actionsSection
-                            .animation(reduceMotion ? CYMotion.fade : CYMotion.smooth, value: machine.state)
+                            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: machine.state)
                     }
                 }
                 .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.xxxl)
@@ -71,9 +72,9 @@ import UIKit
                     CYTextPill("action.done") { dismiss() }.accessibilityIdentifier("share.card.done")
                 }
             }
-            .onChange(of: style) { _, _ in machine.send(.styleChanged) }
-            .onChange(of: caption) { _, _ in machine.send(.captionChanged) }
-            .onChange(of: includePlace) { _, _ in machine.send(.invalidate) }
+            .onChange(of: style) { _, _ in shareTick = 0; linkShareTick = 0; machine.send(.styleChanged) }
+            .onChange(of: caption) { _, _ in shareTick = 0; linkShareTick = 0; machine.send(.captionChanged) }
+            .onChange(of: includePlace) { _, _ in shareTick = 0; linkShareTick = 0; machine.send(.invalidate) }
             .onChange(of: machine.readyTick) { _, _ in CYShareAnnouncer.announce(appLocalized("roam.share.ready", locale: locale)) }
             .cyHaptic(.impactLight, trigger: machine.readyTick)
             .cyHaptic(.impactLight, trigger: shareTick)
@@ -82,15 +83,32 @@ import UIKit
         .cyDomainScreen(.player)
     }
 
+    private enum ShareIcon {
+        case idle, shared
+        var systemName: String {
+            switch self {
+            case .idle: return "square.and.arrow.up"
+            case .shared: return "checkmark"
+            }
+        }
+    }
+
     @ViewBuilder private var actionsSection: some View {
         if let rendered = machine.image {
             CYShareReadyRow(image: rendered, title: "roam.share.ready", hint: "roam.share.readyHint",
                             previewLabel: "roam.share.previewLabel", identifier: "share.card.preview")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             // `ShareLink` has no completion callback, so this confirms the tap; the roam surfaces confirm the outcome.
             ShareLink(item: Image(uiImage: rendered),
                       preview: SharePreview(Text(verbatim: base.title), image: Image(uiImage: rendered))) {
-                Label("share.card.share", systemImage: "square.and.arrow.up")
-                    .frame(maxWidth: .infinity)
+                Label {
+                    Text("share.card.share")
+                        .cyTextSwap(value: shareTick > 0)
+                } icon: {
+                    Image(systemName: (shareTick > 0 ? ShareIcon.shared : .idle).systemName)
+                        .cyIconSwap(value: shareTick > 0)
+                }
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.cy(.primary))
             .simultaneousGesture(TapGesture().onEnded { shareTick += 1 })
@@ -99,8 +117,10 @@ import UIKit
         } else {
             if case .renderFailed = machine.state {
                 Text("roam.share.renderFailed").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
             CYSharePrepareButton(title: "roam.share.prepare", state: machine.state, identifier: "share.card.prepare") { prepare() }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         }
     }
 
@@ -110,10 +130,17 @@ import UIKit
     /// Secondary action: the page link alone (MP share path), for chats where an image has no way back.
     private func shareLinkButton(_ link: URL) -> some View {
         ShareLink(item: link, subject: Text(verbatim: base.title), message: Text(verbatim: base.title)) {
-            Label("share.card.shareLink", systemImage: "link")
-                .frame(maxWidth: .infinity)
+            Label {
+                Text("share.card.shareLink")
+                    .cyTextSwap(value: linkShareTick > 0)
+            } icon: {
+                Image(systemName: linkShareTick > 0 ? "checkmark" : "link")
+                    .cyIconSwap(value: linkShareTick > 0)
+            }
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.cy(.secondary))
+        .simultaneousGesture(TapGesture().onEnded { linkShareTick += 1 })
         .accessibilityIdentifier("share.card.shareLink")
     }
 

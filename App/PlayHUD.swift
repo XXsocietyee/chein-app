@@ -133,7 +133,10 @@ struct PlayHUDNextStopCard: View {
     var body: some View {
         HStack(alignment: .center, spacing: CYSpacing.md) {
             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                Text("playHUD.next").cyText(.meta).foregroundStyle(surface.text2)
+                Text("playHUD.next")
+                    .cyText(.meta)
+                    .foregroundStyle(surface.text2)
+                    .cyShimmer(active: stop.distanceText == nil)
                 Text(verbatim: stop.name)
                     .cyText(.cardTitle)
                     .foregroundStyle(surface.text)

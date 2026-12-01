@@ -376,6 +376,7 @@ struct RoamBrowserView: View {
         HStack(spacing: CYSpacing.sm) {
             Text(entryReader != nil ? "roam.w208.entry.title" : "roam.browse.header")
                 .cyText(.bodyMedium).foregroundStyle(.primary)
+                .cyShimmer(active: loading || loadedKey != requestKey)
             Spacer(minLength: 0)
             Group { if let count { Text(count, format: .number) } else { Text(verbatim: "—").accessibilityLabel(Text("roam.peek.countUnknown")) } }
                 .cyText(.bodyMedium, monospacedDigit: true).foregroundStyle(.primary)
@@ -553,7 +554,10 @@ struct RoamBrowserView: View {
         List {
             // Mini-program order: intro tickets and 附近活动 first, then the nearby map browser.
             if hasStartHeader { Section { startHeader } }
-            Section { controls } header: { Text("roam.browse.header") }
+            Section { controls } header: {
+                Text("roam.browse.header")
+                    .cyShimmer(active: loading || loadedKey != requestKey)
+            }
             if loading || loadedKey != requestKey {
                 CYSkeleton().accessibilityIdentifier("roam.loading")
             } else if let issue {
