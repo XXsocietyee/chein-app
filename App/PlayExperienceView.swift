@@ -1112,7 +1112,7 @@ struct PlayThemeMusicKey: Equatable {
         let title = key.isEmpty ? "" : appLocalized(String.LocalizationValue(key), locale: locale)
         let earned = medals.isEmpty ? nil : appLocalized("medalScreen.earned \(medals.count)", locale: locale)
         CityOrientationFinishSummaryView(
-            model: model, titleKey: key, subtitle: [topic, earned].compactMap { $0 }.joined(separator: " · "),
+            model: model, titleKey: key, subtitle: earned ?? "" /* MP finishHeader: the topic is the title, not repeated */,
             medals: medals, shareText: (topic.map { appLocalized("medalScreen.shareText \($0)", locale: locale) } ?? appLocalized("medalScreen.shareFallback", locale: locale)) /* MP play-menu-share.js:11 */,
             shareURL: Self.finishShareURL(snapshot), walkedMeters: cityLocation.walkedMeters, reportDestination: cityReportDestination,
             scoreDestination: (snapshot?.result.allDone ?? false) || sessionStatsOff ? nil : orientScoreDestination?(),

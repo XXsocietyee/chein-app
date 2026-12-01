@@ -76,16 +76,15 @@ import MapKit
         let name = model.snapshot?.result.topicName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return name.isEmpty ? nil : name
     }
-    /// P16 place: where the run started (first stop's name, MP stop order).
-    private var startPlace: String? {
-        guard let snapshot = model.snapshot else { return nil }
-        let first = snapshot.visibleNodes.min { ($0.sortID ?? Int.max) < ($1.sortID ?? Int.max) }
-        let name = first?.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return name.isEmpty ? nil : name
-    }
+    /// MP index.wxml:26 `finishHeader` eyebrow: the date only (the topic is the title of a finished run).
     private var dateAndPlace: String {
-        let day = finishedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(locale))
-        return [day, startPlace].compactMap { $0 }.joined(separator: " · ")
+        finishedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(locale))
+    }
+    /// MP index.wxml:28 `finsheet__result`: the result word under the title; nil when it is the title already.
+    private var resultWord: String? {
+        guard recordTitle != nil, !titleKey.isEmpty else { return nil }
+        let word = appLocalized(String.LocalizationValue(titleKey), locale: locale)
+        return word.isEmpty || word == recordTitle ? nil : word
     }
     /// 2 columns for 2 or 4 values, otherwise 3; one column at accessibility sizes (P12).
     private func metricColumns(_ count: Int, accessibility: Bool) -> [GridItem] {
@@ -116,13 +115,18 @@ import MapKit
                     }
                 }
                 Section {
+                    // MP index.wxml:25-29 order: date eyebrow → title → result word.
                     VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: dateAndPlace).font(.subheadline).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("nativeR2.city.finish.datePlace")
                         Text(verbatim: recordTitle ?? appLocalized(String.LocalizationValue(titleKey), locale: locale))
                             .font(.title2.bold())
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
-                        Text(verbatim: dateAndPlace).font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("nativeR2.city.finish.datePlace")
+                        if let resultWord {
+                            Text(verbatim: resultWord).font(.headline).foregroundStyle(.tint)
+                                .accessibilityIdentifier("nativeR2.city.finish.result")
+                        }
                         if !subtitle.isEmpty {
                             Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary)
                         }
@@ -160,7 +164,11 @@ import MapKit
                 if !medals.isEmpty {
                     // Design pass roam (P8 rewards are objects you keep): each medal is a tile with its name and the
                     // fact behind it, a share exit on the row, and one link to the whole collection below.
+                    // MP index.wxml:1511-1513: section 「成就」 opens with the stacked deck 「本次获得 · N 枚」.
                     Section("nativeR2.city.finish.medals") {
+                        CYMedalDeck(items: medals)
+                            .padding(.vertical, 4)
+                            .accessibilityIdentifier("nativeR2.city.finish.medalDeck")
                         ForEach(medals) { medal in medalRow(medal) }
                         if let collectionDestination {
                             NavigationLink { collectionDestination } label: {
