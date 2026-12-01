@@ -344,10 +344,13 @@ enum ObjectBadgeShowroomMode: Equatable {
                         .accessibilityLabel(Text(verbatim: parameters.name))
                         .accessibilityIdentifier("objects.badge.turntable")
                     VStack(spacing: CYSpacing.xs) {
-                        // B3D-5: MP name 34rpx bold, sub 23rpx.
-                        Text(verbatim: parameters.name)
-                            .cyText(.cardTitle, weight: .bold)
-                            .foregroundStyle(CYColor.textPrimary)
+                        // B3D-5: MP name 34rpx bold, sub 23rpx. G8-C: MP badge-3d wxml:29 leaves the name out when it is
+                        // only the 徽章 placeholder (the bar title already says it).
+                        if let shownName = ObjectBadgeShowroomView.shownName(parameters.name) {
+                            Text(verbatim: shownName)
+                                .cyText(.cardTitle, weight: .bold)
+                                .foregroundStyle(CYColor.textPrimary)
+                        }
                         if !parameters.subtitle.isEmpty {
                             Text(verbatim: parameters.subtitle)
                                 .cyText(.caption)
@@ -357,11 +360,18 @@ enum ObjectBadgeShowroomMode: Equatable {
                         // B3D-1: a pin badge reads the pin hint (Core `ObjectBadgeTurntable.hintKey`).
                         // G1-collect (MP badge-3d wxml:31-32): 已减少动态效果 under Reduce Motion; the pin keeps its
                         // 点一下转一圈，左右拖动 line; the enamel and glow stages carry no hint once ready.
-                        if reduceMotion || parameters.style == "pin" {
-                            Text(reduceMotion ? "objects.badge3d.hint.reduced" : "objects.badge3d.hint.pin")
+                        // G8-C: MP wxml:31-32 are two lines — 已减少动态效果 (Reduce Motion) and, for the pin, the spin hint.
+                        if reduceMotion {
+                            Text("objects.badge3d.hint.reduced")
                                 .cyText(.meta)
                                 .foregroundStyle(CYColor.textTertiary)
                                 .accessibilityIdentifier("objects.badge3d.hint")
+                        }
+                        if parameters.style == "pin" {
+                            Text("objects.badge3d.hint.pin")
+                                .cyText(.meta)
+                                .foregroundStyle(CYColor.textTertiary)
+                                .accessibilityIdentifier("objects.badge3d.hint.pin")
                         }
                     }
                     .padding(.horizontal, CYSpacing.pageHorizontal)
@@ -386,6 +396,12 @@ enum ObjectBadgeShowroomMode: Equatable {
         .task(id: "\(expectedScope.uuidString):\(parameters.image):\(parameters.name)") {
             await loadShowroom()
         }
+    }
+
+    /// MP badge-3d wxml:29 `name !== '徽章'`: nil for the placeholder name (or a blank one).
+    nonisolated static func shownName(_ name: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed == "徽章" ? nil : trimmed
     }
 
     private func loadShowroom() async {
