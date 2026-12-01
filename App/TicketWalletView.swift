@@ -43,7 +43,7 @@ import SwiftUI
                     TicketWalletIssueView(issue: .login, signIn: onSignIn)
                 } else if !reader.isConfigured { TicketWalletIssueView(issue: .notConfigured) }
                 else if model.isLoading || model.loadedOwner != key {
-                    CYSkeleton(variant: .ticket, label: "ticketWallet.loading") // k60 #19, P42: ticket-shaped rows
+                    CYSkeleton(variant: .ticket, label: "ticketPass.loading") // k60 #19, P42: ticket-shaped rows; G8: MP 正在加载我的票
                         .accessibilityIdentifier("ticketWallet.loading").listRowBackground(Color.clear)
                 }
                 else if let issue = model.issue(owner: key) {
@@ -470,7 +470,7 @@ private struct TicketWalletPerforation: View {
 }
 
 /// MP F13 tag. Upcoming「M月D日开始」(or 即将开始), 退款中, 已通关 / 未通关; nothing otherwise.
-private struct TicketWalletCardTag: View {
+struct TicketWalletCardTag: View {
     let ticket: TicketWalletTicket
     var body: some View {
         if ticket.isUpcoming {
@@ -524,7 +524,7 @@ extension TicketWalletCardTag {
 /// 类型 · 剩 N 天 / 今天过期, then the MP wallet-card facts 已核销 x/y 家 and N 大 M 小同享.
 /// Natural days in Beijing time, as the MP `passDaysLeft`. Upcoming and session tickets
 /// show the type only (their time is on the stub lines). Party is only when a child shares the ticket.
-private struct TicketWalletSubline: View {
+struct TicketWalletSubline: View {
     let ticket: TicketWalletTicket
     let typeKey: String?
     var body: some View {

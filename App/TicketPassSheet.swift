@@ -30,6 +30,8 @@ enum CYPassCardPick {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.ticketWalletPlayProvider) private var playProvider
+    /// G8 wallet-orders: MP 票夹「+」and empty 去探索 are `wx.switchTab('/pages/index/index')` (signup/index.js goExplore).
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var phase: CYPhase<TicketWalletSnapshot, Error> = .idle
     @State private var selectedID: Int?
     @State private var detailID: Int?
@@ -49,6 +51,13 @@ enum CYPassCardPick {
         }
     }
 
+    /// Closes the pass, then selects 首页 (MP switchTab closes the page). Nil outside the root TabView.
+    private var explore: (() -> Void)? {
+        guard rootTabSwitch.isAvailable else { return nil }
+        let close = onClose, select = rootTabSwitch
+        return { close(); select(.home) }
+    }
+
     var body: some View {
         NavigationStack {
             content
@@ -60,6 +69,13 @@ enum CYPassCardPick {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(action: onClose) { Text("action.close") }
                             .accessibilityIdentifier("ticketPass.close")
+                    }
+                    // G8 wallet-orders: MP signup/index.wxml:23 nav「+」去探索主题, beside the overflow.
+                    if let explore {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button(action: explore) { Label { Text("mpfresh.ticketWallet.explore", tableName: "MpFresh") } icon: { Image(systemName: "plus") } }
+                                .accessibilityIdentifier("ticketPass.explore")
+                        }
                     }
                     ToolbarItem(placement: .primaryAction) { overflow }
                 }
@@ -138,7 +154,8 @@ enum CYPassCardPick {
                             .accessibilityIdentifier("ticketPass.play")
                         }
                         if let partial = snapshot.partialFailure {
-                            Text(verbatim: c.t("部分票券没能读取，下拉或在菜单里刷新", "Some tickets didn't load. Pull down to refresh, or use the menu."))
+                            // G8 wallet-orders: the MP lane failure copy (signup/index.js:569,629 路线票加载失败 / 活动票加载失败).
+                            Text(LocalizedStringKey(partial.lane == .route ? "ticketWallet.partial.route" : "ticketWallet.partial.activity"))
                                 .font(.footnote).foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                                 .accessibilityIdentifier("ticketPass.partial.\(partial.lane == .route ? "route" : "activity")")
@@ -157,10 +174,9 @@ enum CYPassCardPick {
             ScrollView {
                 // G-058: system ContentUnavailableView states (Wallet's empty pass list), same copy and identifiers.
                 if !reader.isAuthenticated {
+                    // G8 wallet-orders: MP signup/index.wxml:48 登录后查看票夹 + 登录, no sub line.
                     ContentUnavailableView {
-                        Label { Text(verbatim: c.t("登录后查看票券", "Sign in to see your pass")) } icon: { Image(systemName: "person.crop.circle") }
-                    } description: {
-                        Text(verbatim: c.t("登录后，你买到的票会出现在这里。", "Tickets you buy show up here once you're signed in."))
+                        Label { Text("ticketWallet.issue.login") } icon: { Image(systemName: "person.crop.circle") }
                     } actions: {
                         // mp-states r3: MP 票夹 signed out = global 登录; the toolbar already closes the sheet.
                         if rootSignIn.isAvailable {
@@ -175,10 +191,9 @@ enum CYPassCardPick {
                     }
                     .accessibilityIdentifier("cy.state.empty")
                 } else {
+                    // G8 wallet-orders: MP signup/index.wxml:44 票夹没能打开 + 重试.
                     ContentUnavailableView {
-                        Label("cy.kit.server.title", systemImage: "exclamationmark.circle")
-                    } description: {
-                        Text("cy.kit.server.body")
+                        Label("ticketWallet.parity.error.title", systemImage: "exclamationmark.circle")
                     } actions: {
                         Button("cy.kit.offline.retry") { loadToken += 1 }
                             .buttonStyle(.bordered).controlSize(.large)
@@ -193,11 +208,19 @@ enum CYPassCardPick {
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label { Text(verbatim: c.t("还没有票", "No tickets yet")) } icon: { Image(systemName: "ticket") }
+            Label { Text("ticketWallet.empty") } icon: { Image(systemName: "ticket") }
         } actions: {
-            Button(action: onOpenWallet) { Text(verbatim: c.t("查看全部票券", "All tickets")) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
-                .accessibilityIdentifier("cy.state.empty.action")
+            // G8 wallet-orders: MP signup/index.wxml:51 还没有票 + 去探索 (goExplore → 首页). Outside the root TabView the
+            // pass keeps its own hand-off to the full list instead of a dead button.
+            if let explore {
+                Button(action: explore) { Text("ticketWallet.emptyExplore") }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .accessibilityIdentifier("cy.state.empty.action")
+            } else {
+                Button(action: onOpenWallet) { Text(verbatim: c.t("查看全部票券", "All tickets")) }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .accessibilityIdentifier("cy.state.empty.action")
+            }
         }
         .accessibilityIdentifier("cy.state.empty")
     }
@@ -319,20 +342,12 @@ enum CYPassCardPick {
             VStack(alignment: .leading, spacing: 4) {
                 // PLY-21-5: MP 票夹 cards carry no status (index.wxml:57-58 「卡上不写状态」).
                 title.foregroundStyle(.primary).padding(.bottom, 4)
-                Group {
-                    Label { Text(verbatim: LocaleDisplay.civil(nonEmpty(ticket.participateDate), locale: locale)) } icon: { Image(systemName: "calendar") }
-                    Label { Text(verbatim: nonEmpty(ticket.addressName)).lineLimit(2) } icon: { Image(systemName: "mappin.and.ellipse") }
-                    // PLY-21-5: MP signup walletCard (index.js:777,784) appends ` · 已核销 x/y 家` and ` · N 大 M 小同享`.
-                    if let progress = ticket.exploreProgress {
-                        Label { Text("ticketPass.exploreProgress \(progress.redeemed) \(progress.required)") } icon: { Image(systemName: "checkmark.seal") }
-                            .accessibilityIdentifier("ticketPass.exploreProgress")
-                    }
-                    if let party = ticket.party, party.childCount > 0 {
-                        Label { Text("ticketPass.party \(party.adultCount) \(party.childCount)") } icon: { Image(systemName: "figure.and.child.holdinghands") }
-                            .accessibilityIdentifier("ticketPass.party")
-                    }
-                }
-                .font(.subheadline).foregroundStyle(.secondary)
+                // G8 wallet-orders: MP walletCard face (signup/index.wxml:65, index.js walletCard): one sub line
+                // 类型 · 剩 N 天 / 今天过期 (a session reads M月D日 HH:mm · 地点), then · 已核销 x/y 家 and · N 大 M 小同享,
+                // then the tag M月D日开始 / 退款中 / 已通关 / 未通关. Same views as the full list rows.
+                TicketWalletSubline(ticket: ticket, typeKey: ticket.walletTypeKey)
+                    .accessibilityIdentifier("ticketPass.subline")
+                TicketWalletCardTag(ticket: ticket)
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -359,7 +374,7 @@ enum CYPassCardPick {
             } else {
                 whiteTile
             }
-            Text(verbatim: hint).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if !hint.isEmpty { Text(verbatim: hint).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
         }
         .frame(maxWidth: .infinity)
     }
@@ -388,7 +403,11 @@ enum CYPassCardPick {
 
     private var hint: String {
         switch ticket.status {
-        case .ready: return c.t("到场出示，无需截图。", "Show at the venue. No screenshot needed.")
+        case .ready:
+            // G8 wallet-orders: MP back face (signup/index.wxml:82) writes only wExpiry under the code —
+            // 「N 天内过期」within 7 days,「今天过期」on the last day, otherwise nothing; none once cleared or upcoming.
+            if ticket.clearedFlag == true || ticket.isUpcoming { return "" }
+            return c.tr(TicketExpiryAndOrderStatusRules.passExpiryText(validUntil: ticket.usableUntil ?? ticket.endDate))
         case .pending: return c.t("完成支付后，这张票就可以出示了。", "Once paid, this pass is ready to present.")
         case .verified: return c.t("这张票已核验使用。", "This pass has been used.")
         case .expired: return c.t("这张票已过期。", "This pass has expired.")
