@@ -146,7 +146,8 @@ struct PlayThemeMusicKey: Equatable {
                                                   contact: playContact, entryCodeRegistrationID: entryCode?.registrationID)
                 }
             } else if model.gameplayMode == .cityOrientation {
-                if NativeR2Flags.cityOrientation { cityOrientationNative } else { orientationContent.cyThemeLook(themeFacts?.look) }
+                // G11: the play map, HUD, station half-sheet and in-play pop-ups are theme play: the route look only.
+                if NativeR2Flags.cityOrientation { cityOrientationNative.cyThemePlay(themeFacts?.look) } else { orientationContent.cyThemePlay(themeFacts?.look) }
             } else if model.snapshot == nil {
                 if model.phase == .loading {
                     // design-r2-play P10: the first frame says what is happening. One loading indicator (P42): the
@@ -256,12 +257,13 @@ struct PlayThemeMusicKey: Equatable {
             PlayEmergencyHelpSheet()
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])
+                .cyThemePlay(themeFacts?.look)
         }
-        .sheet(isPresented: $showPlayTools) { playToolsSheet.cyPlayerSheetGlass() }
+        .sheet(isPresented: $showPlayTools) { playToolsSheet.cyPlayerSheetGlass().cyLookSheetSurface().cyThemePlay(themeFacts?.look) }
         .modifier(PlayToolsLeadConfirm(model: model, intent: $toolsLeadIntent))
         // G8 tools_popups #19: the reader's 线索册 reads the run's personal backpack clues.
         .environment(\.playClueBackpack, backpackModel)
-        .modifier(PlayRoleCardHost(player: playerModel, openConfirm: { showPlayerSession = true }))
+        .modifier(PlayRoleCardHost(player: playerModel, look: themeFacts?.look, openConfirm: { showPlayerSession = true }))
         .navigationDestination(isPresented: $showPlayerSession) {
             if let playerModel { PlayPlayerSessionView(model: playerModel, deviceModel: deviceModel).cyPushedChrome(domain: screenDomain) }
         }
@@ -285,6 +287,7 @@ struct PlayThemeMusicKey: Equatable {
                 }
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])
+                .cyThemePlay(themeFacts?.look)
             }
         }
         .overlay { titleCardOverlay }
@@ -307,7 +310,6 @@ struct PlayThemeMusicKey: Equatable {
                             Button { stageSettlement = nil } label: { Text("playx.stage.continue").frame(maxWidth: .infinity) }
                                 .buttonStyle(.cyPrimary(fullWidth: true))
                                 .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.md)
-                                .background(.bar)
                                 .accessibilityIdentifier("playx.stage.continue")
                         }
                 }
@@ -454,7 +456,7 @@ struct PlayThemeMusicKey: Equatable {
                 PlayThemeTitleCardMemory.markSeen(topicID)
                 withAnimation(CYMotion.smooth) { titleCardTopic = nil }
             }
-            .cyThemeLook(themeFacts?.look)
+            .cyThemePlay(themeFacts?.look)
             .transition(.opacity)
             .zIndex(10)
         }
@@ -574,7 +576,7 @@ struct PlayThemeMusicKey: Equatable {
                             )
                         )
                         Button("referenceTask.open") { selectedNode = id }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("referenceTask.open")
                     }
                     .listRowBackground(Color.clear)
@@ -597,7 +599,7 @@ struct PlayThemeMusicKey: Equatable {
                     Button { Task { await model.load() } } label: {
                         Label("playx.refresh", systemImage: "arrow.clockwise")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(model.phase == .submitting)
                     .accessibilityIdentifier("playx.city.retry")
                 }
@@ -1023,6 +1025,8 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         .modifier(PlayNavBubbleOverlay(model: ambientModel, nodeID: hudStop?.node.id, meters: cityNextStopMeters))
+        // G11 §6.10: screen edge glow when a station is completed (the finish cover glows on its own appear).
+        .modifier(PlayArrivalEdgeGlow(doneCount: cityDoneCount))
         // MP `_onWalkingLocation` (index.js:4103): corridor beats fire on location fixes; progress = doneCount / total.
         .modifier(PlayCorridorCueOverlay(beats: model.hasCurrentMediaSnapshot ? model.corridorBeats : [],
                                          latitude: cityLocation.fix?.latitude, longitude: cityLocation.fix?.longitude,
@@ -1094,19 +1098,38 @@ struct PlayThemeMusicKey: Equatable {
                 model: model, nodeID: target.id, makeTeamPool: teamPoolModel, approvedArtworkHosts: approvedArtworkHosts,
                 onOpenStop: { id in cityHintNode = nil; hintNode = id; selectedNode = id })
         }
-        .confirmationDialog(Text("playx.run.end"), isPresented: $cityEndDialog, titleVisibility: .visible) {
-            Button("playx.run.end", role: .destructive) {
-                Task { await endRunAndOpenFinish() }
-            }
-            Button("playx.cancel", role: .cancel) {}
-        } message: {
-            // MP index.wxml:458: the end hold reads 「还有 N 站未完成」 while stops are left.
-            if cityEndRemaining > 0 {
-                Text("playx.run.end.remaining \(cityEndRemaining)") + Text(verbatim: "\n") + Text("playx.run.end.detail")
-            } else {
-                Text("playx.run.end.detail")
+        // G11: the end-run confirm is a sheet with its buttons pinned at the bottom (was a system action sheet).
+        // Same title, copy and actions.
+        .cySheet(isPresented: $cityEndDialog) {
+            CYSheet("playx.run.end") {
+                cityEndMessage
+                    .cyText(.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("playx.run.end.message")
+            } footer: {
+                VStack(spacing: CYDS.Space.x2) {
+                    CYButton("playx.run.end", variant: .destructive) {
+                        cityEndDialog = false
+                        Task { await endRunAndOpenFinish() }
+                    }
+                    .accessibilityIdentifier("playx.run.end.confirm")
+                    CYButton("playx.cancel", variant: .secondary) { cityEndDialog = false }
+                        .accessibilityIdentifier("playx.run.end.cancel")
+                }
             }
         }
+    }
+    /// MP index.wxml:458: the end hold reads 「还有 N 站未完成」 while stops are left.
+    private var cityEndMessage: Text {
+        if cityEndRemaining > 0 {
+            return Text("playx.run.end.remaining \(cityEndRemaining)") + Text(verbatim: "\n") + Text("playx.run.end.detail")
+        }
+        return Text("playx.run.end.detail")
+    }
+    /// Stations done in the current read; nil before the first read.
+    private var cityDoneCount: Int? {
+        guard let snapshot = model.snapshot else { return nil }
+        return snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
     }
     /// MP `runHoldLeft`: the stops not yet done (index.js:1577).
     private var cityEndRemaining: Int {
@@ -1135,7 +1158,7 @@ struct PlayThemeMusicKey: Equatable {
             hintNode = id; selectedNode = id
         }
     }
-    /// Same actions and identifiers as `runPrimary`, drawn with system button styles.
+    /// Same actions and identifiers as `runPrimary`, as design-system M buttons in the metrics row.
     @ViewBuilder private var cityRunPrimary: some View {
         // MP index.wxml:453: the run toggle is gone once every stop is done (`!allDone`).
         if model.snapshot != nil, model.snapshot?.result.allDone != true {
@@ -1143,14 +1166,14 @@ struct PlayThemeMusicKey: Equatable {
                 Button { Task { await model.pauseRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds) } } label: {
                     Label("playx.run.pause", systemImage: "pause.fill")
                 }
-                .buttonStyle(.bordered).controlSize(.large)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .disabled(!model.canManageRun)
                 .accessibilityIdentifier("playx.run.pause")
             } else if model.clock.phase != .ended {
                 Button { model.startRun(now: ProcessInfo.processInfo.systemUptime) } label: {
                     Label(model.clock.elapsedSeconds == 0 ? "playx.run.start" : "playx.run.resume", systemImage: "play.fill")
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary, fullWidth: false))
                 .disabled(!model.canManageRun)
                 .accessibilityIdentifier("playx.run.resume")
             }
@@ -1269,17 +1292,17 @@ struct PlayThemeMusicKey: Equatable {
                         .accessibilityIdentifier("playx.run.clock")
                 } icon: { Image(systemName: "timer").accessibilityHidden(true) }
                 .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.sm)
-                .background(.regularMaterial, in: Capsule())
+                .cyGlass(in: Capsule())
                 Spacer(minLength: CYSpacing.sm)
                 if !model.unresolved, model.interactionContext != nil, let snapshot = model.snapshot,
                    PlayRouteMapPresentation(snapshot: snapshot) != nil {
                     Button { showRouteMap = true } label: { Label("playRoute.open", systemImage: "map").labelStyle(.iconOnly) }
-                        .buttonStyle(.bordered).buttonBorderShape(.circle).controlSize(.large)
+                        .buttonStyle(.cyGlassIcon)
                         .accessibilityIdentifier("playRoute.open")
                 }
                 if model.clock.phase != .ended {
                     Button { confirmEnd = true } label: { Label("playx.run.end", systemImage: "flag.checkered").labelStyle(.iconOnly) }
-                        .buttonStyle(.bordered).buttonBorderShape(.circle).controlSize(.large)
+                        .buttonStyle(.cyGlassIcon)
                         .disabled(!model.canManageRun)
                         .accessibilityIdentifier("playx.run.end")
                 }
@@ -1306,7 +1329,7 @@ struct PlayThemeMusicKey: Equatable {
                     .accessibilityIdentifier("playx.run.resume")
                 }
             }
-            .controlSize(.large).frame(maxWidth: 280).padding(.horizontal, CYSpacing.lg)
+            .frame(maxWidth: 280).padding(.horizontal, CYSpacing.lg)
         }
     }
     /// Chapters the native route page can open: a story document and a stop that is not locked (same rule as r1's list).
@@ -1699,7 +1722,7 @@ struct PlayThemeMusicKey: Equatable {
                             Button(CoreLoopCopy(locale: locale).t("前往盲盒任务", "Open Mystery Task")) {
                                 openNode(dispatched.nodeID)
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("playx.random.openDispatched")
                         }
                     }
@@ -2312,7 +2335,7 @@ struct PlayExperienceIssueView: View {
                 Text("playx.signInRequired").fixedSize(horizontal: false, vertical: true)
                 if rootSignIn.isAvailable {
                     Button("mp.common.signIn") { rootSignIn() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary))
                         .accessibilityIdentifier("playx.issue.signIn")
                 }
             } else { Text(LocalizedStringKey(issue == .disabled ? "playx.disabled" : issue == .staleSession ? "playx.session.changed" : issue == .unsupported ? "playx.unsupported" : "playx.error")) }
@@ -2747,7 +2770,7 @@ private struct PlayNightHintOverlay: ViewModifier {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .background(.regularMaterial, in: .capsule)
+                        .cyGlass(in: Capsule())
                         .padding(.top, 12)
                         .transition(.opacity)
                         .allowsHitTesting(false)
@@ -2848,7 +2871,7 @@ private struct PlayCouponToastOverlay: ViewModifier {
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

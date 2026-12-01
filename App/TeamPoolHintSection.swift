@@ -63,18 +63,18 @@ import SwiftUI
                 }
             } else if model.canRecover && model.notice == .unknown {
                 Button { Task { await model.recover() } } label: { Text("teamPool.keepChecking") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("teamPool.recover")
             } else {
                 rowLayout {
                     Button { Task { await model.requestHint() } } label: { Text("teamPool.useHint") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .disabled(!model.canRequestHint)
                         .accessibilityIdentifier("teamPool.useHint")
                         .accessibilityLabel(Text("teamPool.useHint"))
                         .accessibilityHint(hintCountHint)
                     Button { confirmingSkip = true } label: { Text(verbatim: appLocalized("teamPool.teamSkip", locale: locale)) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .disabled(!model.canRequestSkip)
                         .accessibilityIdentifier("teamPool.useSkip")
                         .accessibilityLabel(Text(verbatim: appLocalized("teamPool.teamSkip", locale: locale)))
@@ -98,19 +98,16 @@ import SwiftUI
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("teamPool.section")
         .accessibilityLabel(Text("teamPool.title"))
-        .confirmationDialog(
-            appLocalized("teamPool.skip.confirmTitle", locale: locale),
+        // G11: the skip confirm is a sheet with pinned buttons (was a system action sheet); same copy and identifier.
+        .modifier(PlayResolvedConfirmSheet(
             isPresented: $confirmingSkip,
-            titleVisibility: .visible
-        ) {
-            Button(appLocalized("teamPool.skip.confirmAction", locale: locale), role: .destructive) {
-                Task { await model.requestSkip() }
-            }
-            .accessibilityIdentifier("teamPool.skip.confirm")
-            Button(appLocalized("action.cancel", locale: locale), role: .cancel) {}
-        } message: {
-            Text(appLocalized("teamPool.skip.cost", locale: locale))
-        }
+            title: appLocalized("teamPool.skip.confirmTitle", locale: locale),
+            message: appLocalized("teamPool.skip.cost", locale: locale),
+            confirmTitle: appLocalized("teamPool.skip.confirmAction", locale: locale),
+            cancelTitle: appLocalized("action.cancel", locale: locale),
+            identifier: "teamPool.skip",
+            onConfirm: { Task { await model.requestSkip() } }
+        ))
     }
 
     @ViewBuilder private func teamTimerRow(_ pool: TeamPoolSnapshot) -> some View {
@@ -133,7 +130,7 @@ import SwiftUI
                     Button { Task { await model.startTimer() } } label: {
                         Text(verbatim: line)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("teamPool.timerStart")
                     .accessibilityLabel(Text(verbatim: line))
                     .accessibilityHint(Text(verbatim: appLocalized("teamPool.rules", locale: locale)))

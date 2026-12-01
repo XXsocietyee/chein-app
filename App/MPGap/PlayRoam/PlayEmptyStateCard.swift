@@ -58,15 +58,15 @@ struct PlayEmptyStateCard: View {
         switch kind {
         case .signup:
             Button("playx.empty.signup.action") { dismiss() }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("playx.empty.signup")
         case .empty:
             Button("action.back") { dismiss() }
-                .buttonStyle(.bordered).controlSize(.large)
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playx.empty.back")
         case .needPass:
             Button("playx.empty.getPass") { openPass() }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("playx.empty.getPass")
         }
     }
@@ -84,7 +84,7 @@ struct PlayBackToDetailButton: View {
 
     var body: some View {
         Button("playx.empty.backDetail") { dismiss() }
-            .buttonStyle(.bordered).controlSize(.large)
+            .buttonStyle(.cy(.secondary))
             .accessibilityIdentifier("playx.empty.backDetail")
     }
 }

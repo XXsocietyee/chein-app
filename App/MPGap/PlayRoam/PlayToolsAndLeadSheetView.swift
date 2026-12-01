@@ -286,16 +286,19 @@ public struct PlayToolsAndLeadSheetView: View {
                 Section("playTools.preferences.section") {
                     if showsMusic {
                         Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
+                            .tint(CYDS.Tone.success)
                             .accessibilityIdentifier("playTools.pref.bgm")
                     }
                     if showsNarration {
                         Toggle("playTools.pref.narration", isOn: $narrationAutoplay)
+                            .tint(CYDS.Tone.success)
                             .accessibilityIdentifier("playTools.pref.narration")
                     }
                     Toggle(isOn: Binding(get: { !reduceMotionOverride }, set: { reduceMotionOverride = !$0 })) {
                         Text("playTools.pref.motion")
                         Text(LocalizedStringKey(reduceMotionOverride ? "playTools.pref.motion.reduced" : "playTools.pref.motion.normal"))
                     }
+                    .tint(CYDS.Tone.success)
                     .accessibilityIdentifier("playTools.pref.reduceMotion")
                 }
             }
@@ -442,10 +445,16 @@ public struct PlayToolsAndLeadSheetView: View {
                 }
                 .accessibilityIdentifier("playTools.contact")
             }
-            .alert(Text("playTools.contact.prompt \(contactCallee(contact))"), isPresented: $confirmCall) {
-                Button("playTools.contact.call") { dial(contact) }
-                Button("playx.cancel", role: .cancel) {}
-            }
+            // G11: the call confirm is a sheet with pinned buttons (was a system alert); same copy.
+            .modifier(PlayResolvedConfirmSheet(
+                isPresented: $confirmCall,
+                title: appLocalized("playTools.contact.prompt \(contactCallee(contact))", locale: locale),
+                confirmTitle: appLocalized("playTools.contact.call", locale: locale),
+                cancelTitle: appLocalized("playx.cancel", locale: locale),
+                isDestructive: false,
+                identifier: "playTools.contact.call",
+                onConfirm: { dial(contact) }
+            ))
         }
     }
 

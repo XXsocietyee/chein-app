@@ -210,6 +210,39 @@ struct CYTextPill: View {
     }
 }
 
+/// The same 44 pt glass circle as a style, for a control whose label another view owns (a `Button`, `Menu` or
+/// `NavigationLink` with a symbol label handed in by the caller). `.buttonStyle(.cyGlassIcon)`.
+struct CYGlassIconButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        CYGlassIconStyleBody(configuration: configuration)
+    }
+}
+
+extension ButtonStyle where Self == CYGlassIconButtonStyle {
+    static var cyGlassIcon: CYGlassIconButtonStyle { CYGlassIconButtonStyle() }
+}
+
+private struct CYGlassIconStyleBody: View {
+    let configuration: ButtonStyleConfiguration
+
+    @Environment(\.cyThemeLook) private var look
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        let surface = CYDSSurface(look: look)
+        let side = CYDS.Size.glassIcon
+        return configuration.label
+            .labelStyle(.iconOnly)
+            .cyText(.label, weight: .semibold)
+            .foregroundStyle(surface.text)
+            .frame(width: side, height: side)
+            .cyGlass(in: Circle())
+            .contentShape(Circle())
+            .opacity(isEnabled ? 1 : 0.4)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
 private struct CYGlassIconPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.6 : 1)

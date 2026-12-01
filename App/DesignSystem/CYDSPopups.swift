@@ -499,6 +499,42 @@ private struct CYSheetSchemeScope: ViewModifier {
     }
 }
 
+/// The native sheet surface for a sheet root that keeps its own layout (a `List`, a `NavigationStack` drill-down,
+/// the persistent station panel over the play map). Inside theme play the sheet takes the look: its surface through
+/// `cyNativeSheetSurface` (STARDUST the system glass, PAPER aged paper, SURVIVAL brushed metal, CYBER panel; no
+/// stroke), its ink and its scheme, and the scroll background is cleared so the surface shows. Outside theme play
+/// the sheet is left as it is; `material` asks for the native sheet surface there too (the map panel).
+/// A sheet with a title and pinned buttons uses `CYSheet` instead.
+private struct CYLookSheetSurfaceModifier: ViewModifier {
+    let material: Bool
+
+    @Environment(\.cyThemeLook) private var look
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let look {
+            let surface = CYDSSurface(look: look)
+            content
+                .scrollContentBackground(.hidden)
+                .foregroundStyle(surface.text)
+                .tint(surface.accent)
+                .cyNativeSheetSurface()
+                .environment(\.colorScheme, look.colorScheme)
+        } else if material {
+            content.cyNativeSheetSurface()
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// See `CYLookSheetSurfaceModifier`. Apply to the root of the sheet content.
+    func cyLookSheetSurface(material: Bool = false) -> some View {
+        modifier(CYLookSheetSurfaceModifier(material: material))
+    }
+}
+
 // MARK: - Centred modal (cy-modal)
 
 /// Centred modal panel: title + ✕, scrolling body, buttons pinned at the bottom. At most 60 % of the screen

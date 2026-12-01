@@ -18,7 +18,6 @@ struct PlayPreferenceOriginalAnchorMap: View {
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
-        .environment(\.colorScheme, .light)
         .background { CYMapPlaceholder(fog: false) }
         .mapControls { MapCompass() }
         .frame(height: typeSize.isAccessibilitySize ? 240 : 300)

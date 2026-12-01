@@ -64,8 +64,7 @@ import SwiftUI
                     Text(done == 0 ? "play.nr2.route.start" : "play.nr2.route.continue")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("play.titleCard.start")
             }
         }

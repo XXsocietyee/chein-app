@@ -88,11 +88,7 @@ import SwiftUI
                 .cyDomainSheet(detents: [.half, .full])
         }
         .cySheet(item: $inspectedItem) { item in
-            PlayCloseSheetHost(
-                title: itemName(item.name),
-                detents: [.half],
-                onClose: { inspectedItem = nil }
-            ) {
+            CYSheet(verbatim: itemName(item.name)) {
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
                     // G8 tools_popups #35 (MP theme-backpack.wxml:64-65): claim-only line, then 占格 / 效果 / 持有数量.
                     if model.displayedBackpack?.claimOnly == true {
@@ -108,8 +104,6 @@ import SwiftUI
                             .cyText(.meta)
                     }
                 }
-                .padding(CYSpacing.pageHorizontal)
-                .padding(.bottom, CYSpacing.lg)
             }
         }
         .cyToast(verbatimMessage: $backpackToastMessage)
@@ -188,13 +182,14 @@ import SwiftUI
                         if let actions = model.actions {
                             HStack {
                                 Button(copy("使用", "Use")) { openReview(.use, id: item.id, name: itemName(item.name), actions: actions) }
+                                    .buttonStyle(.cy(.secondary))
                                     .disabled(!canSelect(.use, id: item.id, actions: actions))
                                     .accessibilityIdentifier("playx.backpack.use.\(item.id)")
                                 Button(copy("丢弃", "Discard"), role: .destructive) { openReview(.discard, id: item.id, name: itemName(item.name), actions: actions) }
+                                    .buttonStyle(.cy(.destructive))
                                     .disabled(!canSelect(.discard, id: item.id, actions: actions))
                                     .accessibilityIdentifier("playx.backpack.discard.\(item.id)")
                             }
-                            .buttonStyle(.borderless)
                         }
                     }
                 }
@@ -382,7 +377,7 @@ import SwiftUI
             if let message { Text(verbatim: message) }
         } actions: { CYStateActions {
             Button("playx.backpack.retry") { Task { await model.refresh() } }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("playx.backpack.retry")
         } }
         .listRowBackground(Color.clear)

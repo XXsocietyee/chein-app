@@ -35,8 +35,118 @@ struct G01JourneyNotice: View {
 struct G01JourneyActionStyle: ViewModifier {
     var primary = false
     @ViewBuilder func body(content: Content) -> some View {
-        if primary { content.buttonStyle(.borderedProminent).controlSize(.large) }
-        else { content.buttonStyle(.bordered).controlSize(.large) }
+        if primary { content.buttonStyle(.cy(.primary, fullWidth: false)) }
+        else { content.buttonStyle(.cy(.secondary, fullWidth: false)) }
+    }
+}
+
+/// G11 (DESIGN-SYSTEM §2 "actions live in pop-ups"): an in-play confirm as a bottom sheet with its two buttons pinned
+/// at the bottom, in place of a system action sheet. Inside theme play the sheet takes the look's pop-up surface.
+/// Same title, message and button copy as the dialog it replaces. A swipe down closes it without confirming.
+struct PlayConfirmSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
+    let confirmTitle: LocalizedStringKey
+    let cancelTitle: LocalizedStringKey
+    var isDestructive = true
+    /// Prefix of the two button identifiers (`<identifier>.confirm` / `<identifier>.cancel`).
+    let identifier: String
+    let onConfirm: () -> Void
+    var onCancel: () -> Void = {}
+
+    func body(content: Content) -> some View {
+        content.cySheet(isPresented: $isPresented) { sheet }
+    }
+
+    private var sheet: some View {
+        CYSheet(title) {
+            Text(message)
+                .cyText(.body)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYButton(confirmTitle, variant: isDestructive ? .destructive : .primary, action: confirm)
+                    .accessibilityIdentifier(identifier + ".confirm")
+                CYButton(cancelTitle, variant: .secondary, action: cancel)
+                    .accessibilityIdentifier(identifier + ".cancel")
+            }
+        }
+    }
+
+    private func confirm() {
+        isPresented = false
+        onConfirm()
+    }
+
+    private func cancel() {
+        isPresented = false
+        onCancel()
+    }
+}
+
+/// `PlayConfirmSheet` for copy that is already resolved (another string table, an interpolated name). The message is
+/// optional. Button identifiers are `<identifier>.confirm` / `<identifier>.cancel`.
+struct PlayResolvedConfirmSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    let title: String
+    var message: String? = nil
+    let confirmTitle: String
+    let cancelTitle: String
+    var isDestructive = true
+    let identifier: String
+    let onConfirm: () -> Void
+
+    func body(content: Content) -> some View {
+        content.cySheet(isPresented: $isPresented) { sheet }
+    }
+
+    private var sheet: some View {
+        CYSheet(verbatim: title) {
+            if let message {
+                Text(verbatim: message)
+                    .cyText(.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYButton(verbatim: confirmTitle, variant: isDestructive ? .destructive : .primary, action: confirm)
+                    .accessibilityIdentifier(identifier + ".confirm")
+                CYButton(verbatim: cancelTitle, variant: .secondary) { isPresented = false }
+                    .accessibilityIdentifier(identifier + ".cancel")
+            }
+        }
+    }
+
+    private func confirm() {
+        isPresented = false
+        onConfirm()
+    }
+}
+
+/// G11 §6.10 (refs-1201/edgeglow.jpg): the screen edge glows once when a station is completed during this visit.
+/// The first read of a run only records its count, so opening a run that already has done stations stays quiet.
+/// Decoration only; Reduce Motion turns it off inside `motionR2EdgeGlow`.
+struct PlayArrivalEdgeGlow: ViewModifier {
+    /// Stations done in the current read; nil while there is no read.
+    let doneCount: Int?
+    @State private var pulse = false
+
+    func body(content: Content) -> some View {
+        content
+            .motionR2EdgeGlow(when: pulse)
+            .onChange(of: doneCount) { old, new in
+                guard let old, let new, new > old else { return }
+                fire()
+            }
+    }
+
+    private func fire() {
+        pulse = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            pulse = false
+        }
     }
 }
 
@@ -80,13 +190,11 @@ struct PlayIssueView: View {
         } actions: { CYStateActions {
             if issue.isUnauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button(action: signIn) { Text("mp.common.signIn") }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-                    .frame(minHeight: CYSpacing.minTouchTarget)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("play.signIn")
             } else if issue.retryable, let retry {
                 Button("play.retry", action: retry)
-                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                    .frame(minHeight: CYSpacing.minTouchTarget)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("play.retry")
             }
         } }

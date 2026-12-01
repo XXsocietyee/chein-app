@@ -122,7 +122,9 @@ struct PlayHUDNextStop: Equatable {
 struct PlayHUDNextStopCard: View {
     let stop: PlayHUDNextStop
     @Environment(\.locale) private var locale
-    @Environment(\.cyPalette) private var palette
+    @Environment(\.cyThemeLook) private var look
+    /// G11: scheme tokens, or the route look inside theme play.
+    private var surface: CYDSSurface { CYDSSurface(look: look) }
     @QuestifyReduceMotion private var reduceMotion
     @ScaledMetric(relativeTo: .title2) private var arrowSide: CGFloat = 44
     /// Unwrapped so the arrow always takes the short way round.
@@ -131,16 +133,16 @@ struct PlayHUDNextStopCard: View {
     var body: some View {
         HStack(alignment: .center, spacing: CYSpacing.md) {
             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                Text("playHUD.next").cyText(.meta).foregroundStyle(palette.textSecondary)
+                Text("playHUD.next").cyText(.meta).foregroundStyle(surface.text2)
                 Text(verbatim: stop.name)
                     .cyText(.cardTitle)
-                    .foregroundStyle(palette.textPrimary)
+                    .foregroundStyle(surface.text)
                     .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
                 if let caption {
                     Text(verbatim: caption)
                         .cyText(.meta, monospacedDigit: true)
-                        .foregroundStyle(palette.textSecondary)
+                        .foregroundStyle(surface.text2)
                         .accessibilityIdentifier("playHUD.caption")
                 }
             }
@@ -150,24 +152,23 @@ struct PlayHUDNextStopCard: View {
                     if stop.arrowDegrees != nil {
                         Image(systemName: "location.north.fill")
                             .cyText(.sheetTitle)
-                            .foregroundStyle(palette.textPrimary)
+                            .foregroundStyle(surface.text)
                             .rotationEffect(.degrees(shownDegrees))
                             .frame(width: arrowSide, height: arrowSide)
-                            .background(palette.bgRaised, in: Circle())
+                            .background(surface.raised, in: Circle())
                             .accessibilityHidden(true)
                     }
                     if let distance = stop.distanceText {
                         // A live counter: plain tabular digits, no roll (xrefs-1 §3 row 14).
                         Text(verbatim: distance)
                             .cyText(.sheetTitle, monospacedDigit: true)
-                            .foregroundStyle(palette.textPrimary)
+                            .foregroundStyle(surface.text)
                             .accessibilityIdentifier("playHUD.distance")
                     }
                 }
             }
         }
-        .padding(CYSpacing.lg)
-        .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+        .cyCard()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: spoken))
         .accessibilityIdentifier("playHUD.nextStop")
@@ -240,40 +241,17 @@ struct PlayHUDBar<Team: View>: View {
     let onBackpack: (() -> Void)?
     @ViewBuilder var team: () -> Team
 
+    /// G11: one dock on the design system. 提示 is the secondary L button; 队伍 and 背包 are round glass icon buttons
+    /// (the look's ink inside theme play).
     var body: some View {
-        if NativeR2Flags.storyFlow { nativeBar } else { r1Bar }
-    }
-    /// Native r2: the same three actions as system bordered buttons (the play stage stays on its dark domain).
-    private var nativeBar: some View {
-        HStack(spacing: CYSpacing.md) {
-            Button(action: onHint) { Label("playHUD.hint", systemImage: "lightbulb").frame(maxWidth: .infinity) }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+        HStack(spacing: CYDS.Space.x3) {
+            Button(action: onHint) { Label("playHUD.hint", systemImage: "lightbulb") }
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playHUD.hint")
             team()
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
+                .buttonStyle(.cyGlassIcon)
             if let onBackpack {
-                Button(action: onBackpack) { Image(systemName: "bag") }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.circle)
-                    .controlSize(.large)
-                    .accessibilityLabel(Text("playHUD.backpack"))
-                    .accessibilityIdentifier("playHUD.backpack")
-            }
-        }
-    }
-    private var r1Bar: some View {
-        HStack(spacing: CYSpacing.md) {
-            CYPillButton("playHUD.hint", style: .secondary, systemImage: "lightbulb", action: onHint)
-                .accessibilityIdentifier("playHUD.hint")
-            team()
-                .buttonStyle(PlayHUDCircleButtonStyle())
-            if let onBackpack {
-                Button(action: onBackpack) { Image(systemName: "bag") }
-                    .buttonStyle(PlayHUDCircleButtonStyle())
-                    .accessibilityLabel(Text("playHUD.backpack"))
+                CYGlassIconButton(systemImage: "bag", label: "playHUD.backpack", action: onBackpack)
                     .accessibilityIdentifier("playHUD.backpack")
             }
         }
@@ -459,7 +437,7 @@ extension EnvironmentValues {
             .buttonStyle(.plain)
             .padding(.horizontal, CYSpacing.lg)
             .frame(maxWidth: .infinity)
-            .background(.regularMaterial)
+            .cyGlass(in: Rectangle())
         }
     }
 
@@ -554,8 +532,8 @@ struct PlayCorridorCueOverlay: ViewModifier {
                         }
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         .frame(maxWidth: 360, alignment: .leading)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).stroke(Color.primary.opacity(0.35), lineWidth: 1))
+                        // G11: an in-play pop-up; the look's pop-up surface, no outline (§6.7).
+                        .cyPopSurface()
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, 16)

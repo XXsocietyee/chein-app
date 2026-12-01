@@ -290,7 +290,7 @@ struct CastRememberedLines: View {
             Divider()
             // MP cast-play.wxml:16: 「下一步」 when an identity step follows, else 「出发」.
             Button(action: advance) { Text(LocalizedStringKey(config.asksIdentity ? "cast.start.next" : "cast.start.go")).frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("cast.start.go")
         }
     }
@@ -304,9 +304,14 @@ struct CastRememberedLines: View {
                         Text(verbatim: identity.title).font(.headline)
                         if let sub = identity.sub { Text(verbatim: sub).font(.subheadline).foregroundStyle(.secondary) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                    .background(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
-                        .strokeBorder(identityKey == identity.key ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), lineWidth: identityKey == identity.key ? 2 : 1))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // G11 §6.7: a theme play card without an outline; the picked card carries a checkmark.
+                    .overlay(alignment: .topTrailing) {
+                        if identityKey == identity.key {
+                            Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
+                        }
+                    }
+                    .cyCard()
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(identityKey == identity.key ? .isSelected : [])
@@ -314,7 +319,7 @@ struct CastRememberedLines: View {
             }
             Button { finish(name, identityKey) } label: { Text("cast.start.go").frame(maxWidth: .infinity) }
                 // MP cast-play.js:399-404: the identity is optional; 出发 works with nothing picked.
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("cast.start.confirmIdentity")
         }
     }
@@ -343,7 +348,7 @@ struct CastRememberedLines: View {
                     playerRow
                 }.padding(.top, 8)
                 Button(action: start) { Text(LocalizedStringKey(reopened ? "cast.playbill.close" : "cast.playbill.start")).frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 12)
+                    .buttonStyle(.cy(.primary)).padding(.top, 12)
                     .accessibilityIdentifier("cast.playbill.start")
             }
             .padding(28).frame(maxWidth: 560).frame(maxWidth: .infinity)
@@ -511,10 +516,10 @@ public struct CastEndingSection: View {
     }
 }
 
-/// Borderless inline, bordered on the card (a ternary cannot mix two ButtonStyle types).
+/// Text link inline, secondary on the card (G11: the one 52 pt button).
 private struct CastVoiceButtonStyle: ViewModifier {
     let compact: Bool
     func body(content: Content) -> some View {
-        if compact { content.buttonStyle(.borderless) } else { content.buttonStyle(.bordered) }
+        if compact { content.buttonStyle(.cy(.text, fullWidth: false)) } else { content.buttonStyle(.cy(.secondary, fullWidth: false)) }
     }
 }

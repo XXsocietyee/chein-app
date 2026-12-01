@@ -29,8 +29,7 @@ import SwiftUI
                 // An expired session keeps the issue's own 登录 action instead.
                 if (model.phase == "failed" && model.issue != .unauthorized) || model.phase == "idle" {
                     Button("action.retry", systemImage: "arrow.clockwise") { Task { await model.load() } }
-                        .buttonStyle(.bordered)
-                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("playx.preference.retry")
                 }
                 if model.phase == "unknown" {

@@ -135,7 +135,7 @@ import SwiftUI
                             let key = row.proposalKey ?? ""
                             Toggle(row.title, isOn: Binding(get: { acceptance.contains(key) }, set: { value in
                                 if value { acceptance.insert(key) } else { acceptance.remove(key) }; acceptanceDirty = true; model.invalidateReview()
-                            })).tint(.green).disabled(!enabled(.accept, p, row))
+                            })).tint(CYDS.Tone.success).disabled(!enabled(.accept, p, row))
                         }
                         Button(LocalizedStringKey(PlaySharedPlanAction.accept.title)) { prepare(.accept) }.disabled(!enabled(.accept, p))
                     }
@@ -163,11 +163,12 @@ import SwiftUI
                         reviewChoices(review)
                         Text("sharedPlan.review.note")
                     }
-                    Button(role: [.withdraw, .change, .rejectAll, .cancel].contains(review.command.action) ? .destructive : nil) {
+                    let destructive = [.withdraw, .change, .rejectAll, .cancel].contains(review.command.action)
+                    Button(role: destructive ? .destructive : nil) {
                         Task { await model.commit(review); offered = nil }
                     } label: {
                         Text("sharedPlan.confirmAction \(actionTitle(review.command.action))")
-                    }.buttonStyle(.borderedProminent).disabled(!model.canInteract || !model.writesEnabled || model.review != review)
+                    }.buttonStyle(.cy(destructive ? .destructive : .primary)).disabled(!model.canInteract || !model.writesEnabled || model.review != review)
                 }.cyGroupedSurface().modifier(SharedPlanFormAppearance()).cyPageTitle("sharedPlan.review.title").interactiveDismissDisabled(model.busy)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { offered = nil } } }
             }

@@ -105,6 +105,10 @@ import SwiftUI
             }
         }
         .onChange(of: model.dismissRequested) { _, requested in if requested { dismiss() } }
+        .sensoryFeedback(.selection, trigger: model.game.choice)
+        .sensoryFeedback(.success, trigger: model.game.result != nil, condition: CYHapticTransition.turnedOn)
+        .sensoryFeedback(.error, trigger: model.game.error != nil, condition: CYHapticTransition.turnedOn)
+        .sensoryFeedback(.warning, trigger: confirmRevoke, condition: CYHapticTransition.turnedOn)
     }
 
     /// The consent prompt is model state; the alert buttons call decline / agree, so a write from the alert is ignored.
@@ -269,6 +273,7 @@ import SwiftUI
     private func stat(_ value: String, _ label: String, id: String) -> some View {
         VStack(spacing: CYSpacing.xs) {
             Text(verbatim: value).cyText(.sectionTitle, monospacedDigit: true).foregroundStyle(CYColor.textPrimary).cyWrapText(alignment: .center)
+                .contentTransition(.numericText())
             Text(verbatim: label).cyText(.micro).foregroundStyle(CYColor.textTertiary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -283,9 +288,8 @@ import SwiftUI
                 Text(verbatim: String(format: L("playStoreDay.consent.scope"), storeName)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button { confirmRevoke = true } label: {
-                    Text(L(model.consentBusy ? "playStoreDay.consent.revoking" : "playStoreDay.consent.revoke")).cyText(.meta).underline()
-                        .frame(minHeight: CYSpacing.minTouchTarget)
-                }.buttonStyle(.plain).foregroundStyle(CYColor.textPrimary)
+                    Text(L(model.consentBusy ? "playStoreDay.consent.revoking" : "playStoreDay.consent.revoke"))
+                }.buttonStyle(.cy(.link, fullWidth: false))
                 .disabled(model.consentBusy).accessibilityIdentifier("storeDayPage.consent.revoke")
             }
             .cyCardSurface(variant: .surface, radius: CYRadius.md, padding: CYSpacing.md)
@@ -427,7 +431,7 @@ import SwiftUI
                 Button(L("playStoreDay.arrive.confirm")) { showingArrivePurpose = false; arrivePurposeShown = true; Task { await locateAndArrive() } }
             }
         }
-        .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.md).background(.bar)
+        .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.md)
     }
     private var bottomBarLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
