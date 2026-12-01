@@ -250,7 +250,9 @@ struct CityRoamRootView: View {
                         .accessibilityAddTraits(.isHeader)
                     Button { path.append(CityRoamPush.board) } label: {
                         HStack(spacing: 4) {
-                            Text(verbatim: statLine).cyText(.meta, monospacedDigit: true)
+                            Text(verbatim: statLine)
+                                .cyText(.meta, monospacedDigit: true)
+                                .cyNumericRoll(Double(store.points?.balance ?? store.todayRent ?? 0))
                             Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                         }
                         .foregroundStyle(palette.textSecondary)
@@ -289,18 +291,25 @@ struct CityRoamRootView: View {
     private func chip(_ item: CityMapLayerMode) -> some View {
         let selected = mode == item
         return Button {
-            withAnimation(reduceMotion ? CityTokens.reducedFade : CityTokens.pressSpring) { mode = item }
+            CYMotion.animate(.snappy, reduceMotion: reduceMotion) { mode = item }
         } label: {
             Text(verbatim: item == .fog ? copy("迷雾", "Fog") : copy("领地", "Territory"))
                 .cyText(.label)
                 .foregroundStyle(selected ? palette.actionPrimaryFg : palette.textPrimary)
                 .padding(.horizontal, CYSpacing.lg).frame(minHeight: 36)
-                .background(selected ? AnyShapeStyle(palette.actionPrimaryBg) : AnyShapeStyle(.ultraThinMaterial), in: Capsule())
+                .background {
+                    if selected {
+                        Capsule().fill(palette.actionPrimaryBg)
+                    } else {
+                        Color.clear.cyGlass(in: Capsule())
+                    }
+                }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .frame(minHeight: 44)
+        .cyMotion(.snappy, value: selected)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .sensoryFeedback(.selection, trigger: selected)
         .accessibilityIdentifier("city.roam.layer.\(item.rawValue)")

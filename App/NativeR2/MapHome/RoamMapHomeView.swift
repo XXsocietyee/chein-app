@@ -116,16 +116,25 @@ struct RoamMapHomeDependencies {
 
     private func photoPin(_ pin: RoamMapHomePin) -> some View {
         let picked = model.selectedPinID == pin.id
-        return CYPhotoPin(title: pin.title, url: pin.imageURL, systemImage: pin.systemImage, selected: picked)
-            .cyPinPopOut(item: pinSelectionBinding(pin), anchor: .bottom, alignment: .bottom) { selectedPin in
-                CYPinPlaceCard(title: selectedPin.title, url: selectedPin.imageURL) {
-                    Text(selectedPin.kindKey)
-                }
-                .fixedSize()
-                .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
-                .allowsHitTesting(false)
+        let hasSelection = model.selectedPinID != nil
+        return CYPhotoPin(
+            title: pin.title,
+            url: pin.imageURL,
+            systemImage: pin.systemImage,
+            selected: picked,
+            dimmed: hasSelection && !picked,
+            showsLabel: !hasSelection
+        )
+        .cyMotion(.morph, value: model.selectedPinID)
+        .cyPinPopOut(item: pinSelectionBinding(pin), anchor: .bottom, alignment: .bottom) { selectedPin in
+            CYPinPlaceCard(title: selectedPin.title, url: selectedPin.imageURL) {
+                Text(selectedPin.kindKey)
             }
-            .zIndex(picked ? 1 : 0)
+            .fixedSize()
+            .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
+            .allowsHitTesting(false)
+        }
+        .zIndex(picked ? 10 : 0)
     }
 
     /// The map layer under the panel.

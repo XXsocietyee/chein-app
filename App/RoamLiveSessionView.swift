@@ -149,7 +149,7 @@ import QuestifyCore
             "足迹和探店都会保存,结算后可领足迹卡。本次漫游立即结算,结束后不能继续这一次漫游。",
             "Your footprints and shop visits are saved. After settlement you can collect the footprint card. This roam settles now and can't be continued.",
             locale: locale)
-        return CYSheet(verbatim: title, onClose: { confirmFinish = false }) {
+        return CYSheet(verbatim: title) {
             Text(verbatim: message)
                 .cyText(.body)
                 .fixedSize(horizontal: false, vertical: true)
@@ -362,32 +362,48 @@ import QuestifyCore
     }
     private func livePlacePin(_ place: RoamPlace) -> some View {
         let picked = mapPick == .place(place.id)
+        let hasSelection = mapPick != nil
         let symbol = RoamLivePlaceLevel.symbol(place.nodeLevel)
-        return CYPhotoPin(title: livePinName(place), url: RoamLivePhotoPin.url(for: place),
-                          systemImage: symbol, selected: picked)
-            .cyPinPopOut(item: placePinBinding(place), anchor: .bottom, alignment: .bottom) { selectedPlace in
-                CYPinPlaceCard(title: livePinName(selectedPlace), url: RoamLivePhotoPin.url(for: selectedPlace)) {
-                    Text(verbatim: selectedPlace.address ?? "")
-                }
-                .fixedSize()
-                .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
-                .allowsHitTesting(false)
+        return CYPhotoPin(
+            title: livePinName(place),
+            url: RoamLivePhotoPin.url(for: place),
+            systemImage: symbol,
+            selected: picked,
+            dimmed: hasSelection && !picked,
+            showsLabel: !hasSelection
+        )
+        .cyMotion(.morph, value: mapPick)
+        .cyPinPopOut(item: placePinBinding(place), anchor: .bottom, alignment: .bottom) { selectedPlace in
+            CYPinPlaceCard(title: livePinName(selectedPlace), url: RoamLivePhotoPin.url(for: selectedPlace)) {
+                Text(verbatim: selectedPlace.address ?? "")
             }
-            .zIndex(picked ? 1 : 0)
+            .fixedSize()
+            .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
+            .allowsHitTesting(false)
+        }
+        .zIndex(picked ? 10 : 0)
     }
     private func liveShopPin(_ shop: RoamRouteNode) -> some View {
         let picked = mapPick == .shop(shop.id)
-        return CYPhotoPin(title: liveShopName(shop), url: RoamLivePhotoPin.url(for: shop),
-                          systemImage: "storefront.fill", selected: picked)
-            .cyPinPopOut(item: shopPinBinding(shop), anchor: .bottom, alignment: .bottom) { selectedShop in
-                CYPinPlaceCard(title: liveShopName(selectedShop), url: RoamLivePhotoPin.url(for: selectedShop)) {
-                    Text("nativeR2.mapHome.kind.merchant")
-                }
-                .fixedSize()
-                .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
-                .allowsHitTesting(false)
+        let hasSelection = mapPick != nil
+        return CYPhotoPin(
+            title: liveShopName(shop),
+            url: RoamLivePhotoPin.url(for: shop),
+            systemImage: "storefront.fill",
+            selected: picked,
+            dimmed: hasSelection && !picked,
+            showsLabel: !hasSelection
+        )
+        .cyMotion(.morph, value: mapPick)
+        .cyPinPopOut(item: shopPinBinding(shop), anchor: .bottom, alignment: .bottom) { selectedShop in
+            CYPinPlaceCard(title: liveShopName(selectedShop), url: RoamLivePhotoPin.url(for: selectedShop)) {
+                Text("nativeR2.mapHome.kind.merchant")
             }
-            .zIndex(picked ? 1 : 0)
+            .fixedSize()
+            .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
+            .allowsHitTesting(false)
+        }
+        .zIndex(picked ? 10 : 0)
     }
     @ViewBuilder private var liveMarkerMap: some View {
             // ROAM-r11-3: the session's nearby places as markers tinted by node level (普通 / 精选 / 官方合作 / 主题路线),
@@ -1801,7 +1817,6 @@ struct RoamCheckinTarget: Identifiable {
 }
 @MainActor struct RoamCheckinSheet: View {
     let target: RoamCheckinTarget
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     var body: some View {
         NavigationStack {
@@ -1814,12 +1829,6 @@ struct RoamCheckinTarget: Identifiable {
                 }
             }
             .navigationTitle(target.place.map { Text(verbatim: $0) } ?? Text("roamSub.w208.stamp.defaultPlace")).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Label("action.close", systemImage: "xmark") }
-                        .labelStyle(.iconOnly)
-                }
-            }
         }
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)

@@ -189,7 +189,7 @@ struct CityShieldSheet: View {
     @ObservedObject var store: CityBoardStore
     let onClose: () -> Void
     @State private var until: Date?
-    @State private var phase: CYResultPhase = .idle
+    @State private var phase: CYSubmitPhase = .idle
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -208,23 +208,27 @@ struct CityShieldSheet: View {
                 Text(verbatim: copy("同一块地 7 天只能开一次，最多叠到 48 小时。", "Once per place every 7 days, up to 48 hours."))
                     .cyText(.meta).foregroundStyle(palette.textSecondary)
             }
-            // In place (xrefs-1 C2, N47): 开护盾 → 正在开启 → 已开护盾, then the sheet closes after 600 ms with the
-            // protection tag on the row behind it already updated.
-            CYResultButton(verbatim: copy("开护盾 · \(CityMonopolyRules.shieldCost) 积分", "Shield · \(CityMonopolyRules.shieldCost) pts"),
-                           loading: copy("正在开启", "Turning on"), done: copy("已开护盾", "Shield on"), phase: phase) {
+            // In place (xrefs-1 C2, N47): label → spinner → ✓ with success haptic / error shake, then the sheet closes.
+            CYSubmitButton(
+                LocalizedStringKey(copy("开护盾 · \(CityMonopolyRules.shieldCost) 积分", "Shield · \(CityMonopolyRules.shieldCost) pts")),
+                doneTitle: LocalizedStringKey(copy("已开护盾", "Shield on")),
+                phase: phase,
+                kind: .primary,
+                fullWidth: true
+            ) {
                 Task {
-                    phase = .loading
+                    phase = .working
                     if let result = await store.shield(place) {
                         withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { until = result }
                         phase = .done
                         try? await Task.sleep(for: .seconds(CYMotion.Delay.sheetDismiss))
                         onClose()
                     } else {
-                        withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { phase = .idle }
+                        withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { phase = .failed }
                     }
                 }
             }
-            .identifier("city.shield.confirm")
+            .accessibilityIdentifier("city.shield.confirm")
             if let issue = store.issueCode {
                 CityBanner(text: CityReasonCopy.text(issue, chinese: copy.chinese), symbol: "exclamationmark.circle", tone: .error)
             }
@@ -241,7 +245,7 @@ struct CityUpgradeSheet: View {
     let onMoment: (CityMomentRoute) -> Void
     let onClose: () -> Void
     @StateObject private var sampler = CityPresenceSampler()
-    @State private var phase: CYResultPhase = .idle
+    @State private var phase: CYSubmitPhase = .idle
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -260,28 +264,34 @@ struct CityUpgradeSheet: View {
                 Text(verbatim: copy("升级要本人到场：在原地停留 1 分钟。", "Upgrading needs you on site: stay one minute."))
                     .cyText(.meta).foregroundStyle(.secondary)
                 CityPresenceChecklist(checks: sampler.checks(anchor: place.coordinate), running: sampler.running)
+                let isIdle = phase == .idle || phase == .failed
                 VStack(spacing: CYSpacing.sm) {
-                    if phase == .idle, let reason = quote == nil ? nil : CityBlockingReason.text(fixes: sampler.fixes, anchor: place.coordinate, running: sampler.running,
+                    if isIdle, let reason = quote == nil ? nil : CityBlockingReason.text(fixes: sampler.fixes, anchor: place.coordinate, running: sampler.running,
                                                                                                verb: ("升级", "upgrade"), copy: copy) {
                         Text(verbatim: reason).cyText(.meta).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                     }
-                    CYResultButton(verbatim: copy("升级 · \(cost) 积分", "Upgrade · \(cost) pts"), loading: copy("正在升级", "Upgrading"),
-                                   done: copy("已升到 ", "Now ") + copy.level(place.level + 1), phase: phase) {
+                    CYSubmitButton(
+                        LocalizedStringKey(copy("升级 · \(cost) 积分", "Upgrade · \(cost) pts")),
+                        doneTitle: LocalizedStringKey(copy("已升到 ", "Now ") + copy.level(place.level + 1)),
+                        phase: phase,
+                        kind: .primary,
+                        fullWidth: true
+                    ) {
                         Task {
                             let from = place.level
-                            phase = .loading
+                            phase = .working
                             if let result = await store.confirm(fixes: sampler.fixes), result.kind == .applied {
                                 phase = .done
                                 try? await Task.sleep(for: .seconds(CYMotion.Delay.sheetDismiss))
                                 onMoment(.upgraded(store.place(id: place.id) ?? place, fromLevel: from))
                             } else {
-                                withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { phase = .idle }
+                                withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { phase = .failed }
                             }
                         }
                     }
-                    .identifier("city.upgrade.confirm")
-                    .disabled(phase == .idle && (quote == nil || store.busy || !sampler.passed(anchor: place.coordinate)))
+                    .accessibilityIdentifier("city.upgrade.confirm")
+                    .disabled(isIdle && (quote == nil || store.busy || !sampler.passed(anchor: place.coordinate)))
                 }
                 if let reasons = store.lastResult?.reasons, store.lastResult?.kind == .rejected, !reasons.isEmpty {
                     CityBanner(text: reasons.map { CityReasonCopy.text($0, chinese: copy.chinese) }.joined(separator: "\n"), symbol: "xmark.octagon", tone: .error)

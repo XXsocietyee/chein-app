@@ -122,7 +122,7 @@ struct CityClaimSheet: View {
     var onMine: (() -> Void)? = nil
     let onClose: () -> Void
 
-    @State private var phase: CYResultPhase = .idle
+    @State private var phase: CYSubmitPhase = .idle
     /// The 64 pt claim thumbnail's frame in the window: where the photo → deed flight starts (K0).
     @State private var thumbFrame: CGRect = .zero
     @State private var claimed: CityClaimedRoute?
@@ -243,19 +243,25 @@ struct CityClaimSheet: View {
                 .disabled(!CityCameraCapture.isAvailable || uploading || uploader?.isAvailable != true || quote == nil)
                 .accessibilityIdentifier("city.claim.camera")
         } else {
+            let isIdle = phase == .idle || phase == .failed
             VStack(spacing: CYSpacing.sm) {
-                if let reason = blockingReason, phase == .idle {
+                if let reason = blockingReason, isIdle {
                     // The reason sits directly above the disabled button (xrefs-1 B.1).
                     Text(verbatim: reason).cyText(.meta).foregroundStyle(palette.textSecondary)
                         .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                         .transition(.opacity)
                 }
-                CYResultButton(verbatim: copy("确认圈地 · \(price) 积分", "Claim · \(price) pts"), loading: copy("正在确认", "Confirming"),
-                               done: copy("已圈下", "Claimed"), phase: phase) {
+                CYSubmitButton(
+                    LocalizedStringKey(copy("确认圈地 · \(price) 积分", "Claim · \(price) pts")),
+                    doneTitle: LocalizedStringKey(copy("已圈下", "Claimed")),
+                    phase: phase,
+                    kind: .primary,
+                    fullWidth: true
+                ) {
                     Task { await submit() }
                 }
-                .identifier("city.claim.confirm")
-                .disabled(phase == .idle && blockingReason != nil)
+                .accessibilityIdentifier("city.claim.confirm")
+                .disabled(isIdle && blockingReason != nil)
             }
             .animation(CYMotion.smooth, value: blockingReason)
         }
@@ -266,7 +272,7 @@ struct CityClaimSheet: View {
         if quote == nil { return copy("正在报价…", "Getting a quote…") }
         if short { return copy("积分还差 \(price - (balance ?? 0))", "\(price - (balance ?? 0)) points short") }
         if !checks.contains(where: { $0.kind == .dwell && $0.passed }) { return copy("在现场停留满 60 秒就能确认", "Stay 60 seconds on site to confirm") }
-        if store.busy && phase == .idle { return copy("校验中", "Checking") }
+        if store.busy && (phase == .idle || phase == .failed) { return copy("校验中", "Checking") }
         return nil
     }
 
@@ -325,12 +331,12 @@ struct CityClaimSheet: View {
     }
 
     private func submit() async {
-        guard phase == .idle else { return }
-        phase = .loading
+        guard phase == .idle || phase == .failed else { return }
+        phase = .working
         let result = await store.confirm(fixes: fixes, photoAssetId: photoRef)
         guard let result, result.kind == .applied || result.kind == .pendingReview else {
-            // Failure: back to the label on the release spring; the sheet shows the server's reason above.
-            withAnimation(CYMotion.snappy) { phase = .idle }
+            // Failure: error shake + haptic via CYSubmitButton; the sheet shows the server's reason above.
+            withAnimation(CYMotion.snappy) { phase = .failed }
             return
         }
         // The store reloaded the layer after the command, so the claimed place carries its server state.
