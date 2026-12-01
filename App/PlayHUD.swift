@@ -311,7 +311,7 @@ struct PlayHUDBar<Team: View>: View {
     }
 
     /// The device fix (WGS-84) in the server's datum. A coarse or stale fix gives no distance rather than a wrong one.
-    private static func gcj02(_ fix: CLLocation?) -> RoamCoordinate? {
+    static func gcj02(_ fix: CLLocation?) -> RoamCoordinate? {
         guard let fix, let coordinate = RoamCoordinate(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
               let device = try? RoamDeviceFix(coordinate: coordinate, accuracyMeters: fix.horizontalAccuracy, measuredAt: fix.timestamp, datum: .wgs84),
               let projected = try? RuntimeLocationProjection.gcj02(device) else { return nil }
@@ -321,6 +321,34 @@ struct PlayHUDBar<Team: View>: View {
 
 /// The HUD over the play map: the 下一站 card, the run's one primary (start / pause / resume), then the bar.
 /// Shown while a single stop is current and the run is live.
+/// MP `.hud2-line`: one compact glass row, the topic's initial then `label value` for up to three attributes.
+struct PlayHUDAttributeLine: View {
+    let initial: String
+    let attributes: [PlayRouteAttribute]
+    var body: some View {
+        HStack(spacing: CYSpacing.md) {
+            if !initial.isEmpty {
+                Text(verbatim: initial)
+                    .cyText(.label)
+                    .frame(width: 28, height: 28)
+                    .background(CYColor.brand.opacity(0.18), in: Circle())
+                    .accessibilityHidden(true)
+            }
+            ForEach(Array(attributes.enumerated()), id: \.offset) { _, attribute in
+                Text(verbatim: attribute.label + " " + attribute.valueText)
+                    .cyText(.meta)
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(CYColor.textPrimary)
+        .padding(.horizontal, CYSpacing.md)
+        .frame(minHeight: CYSpacing.minTouchTarget)
+        .background(.regularMaterial, in: Capsule())
+    }
+}
+
 @MainActor struct PlayHUDView<Primary: View, Team: View>: View {
     let node: PlayNode
     let snapshot: PlaySnapshot
@@ -328,11 +356,19 @@ struct PlayHUDBar<Team: View>: View {
     let onOpenStop: () -> Void
     let onHint: () -> Void
     let onBackpack: (() -> Void)?
+    /// MP `hud2-line` (文档二 L5 A4): avatar initial + the first three route attributes; tap = 我的角色. Nil hides the line.
+    var onCharacter: (() -> Void)? = nil
     @ViewBuilder var primary: () -> Primary
     @ViewBuilder var team: () -> Team
     @State private var heading = PlayHUDHeadingSource()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+
+    /// MP `initial(topicName)`.
+    private var initial: String {
+        let name = snapshot.result.topicName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.first.map(String.init) ?? ""
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 2)) { _ in
@@ -346,6 +382,13 @@ struct PlayHUDBar<Team: View>: View {
                     .buttonStyle(.cyPressable)
                     .accessibilityHint(Text("referenceTask.open"))
                     .accessibilityIdentifier("playHUD.open")
+                if let onCharacter, let attributes = snapshot.route?.attributes, !attributes.isEmpty {
+                    Button(action: onCharacter) { PlayHUDAttributeLine(initial: initial, attributes: Array(attributes.prefix(3))) }
+                        .buttonStyle(.cyPressable)
+                        .accessibilityLabel(Text("playTools.character"))
+                        .accessibilityValue(Text(verbatim: attributes.prefix(3).map { $0.label + " " + $0.valueText }.joined(separator: ", ")))
+                        .accessibilityIdentifier("playHUD.character")
+                }
                 primary()
                 PlayHUDBar(onHint: onHint, onBackpack: onBackpack, team: team)
             }

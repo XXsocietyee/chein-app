@@ -116,7 +116,8 @@ enum PlayEmergencyHelp {
 
 /// Per-chapter facts for the 章节选择 sheet (mini-program `chpick`): completed / locked / open, node count.
 struct PlayChapterPickRow: Identifiable, Equatable {
-    enum State: String { case open, completed, locked }
+    /// `visit`: MP `_chapterPickStates` — free exploration, a chapter still story-locked (到访后解锁).
+    enum State: String { case open, completed, locked, visit }
     let id: Int
     let title: String?
     let nodeCount: Int
@@ -125,7 +126,8 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     static func rows(_ snapshot: PlaySnapshot) -> [PlayChapterPickRow] {
         snapshot.result.chapters.map { chapter in
             let nodes = snapshot.visibleNodes.filter { $0.chapterID == chapter.id }
-            let state: State = !nodes.isEmpty && nodes.allSatisfy(snapshot.isLocked) ? .locked
+            let state: State = snapshot.result.mode == PlayGameplayMode.freeExploration.rawValue && chapter.chapterLocked == true ? .visit
+                : !nodes.isEmpty && nodes.allSatisfy(snapshot.isLocked) ? .locked
                 : (!nodes.isEmpty && nodes.allSatisfy(snapshot.isDone) ? .completed : .open)
             return .init(id: chapter.id, title: chapter.name, nodeCount: nodes.count, state: state)
         }
@@ -144,15 +146,12 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     var body: some View {
         NavigationStack {
             List {
+                // MP `.chpick`: one row per chapter, no 全部 row.
                 Section {
-                    Button { onPick(nil); dismiss() } label: {
-                        row(title: Text("mpd.chapters.all"), subtitle: Text("mpd.chapters.allSub \(rows.reduce(0) { $0 + $1.nodeCount })"), selected: current == nil)
-                    }
-                    .accessibilityIdentifier("play.chapterPick.all")
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                         Button { onPick(item.id); dismiss() } label: {
                             row(title: item.title.map { Text(verbatim: $0) } ?? Text("mpd.chapters.number \(index + 1)"),
-                                subtitle: subtitle(item), selected: current == item.id, locked: item.state == .locked)
+                                subtitle: subtitle(item), selected: current == item.id, locked: item.state == .locked || item.state == .visit)
                         }
                         .disabled(item.state == .locked)
                         .accessibilityValue(Text(LocalizedStringKey("mpd.chapters.state." + item.state.rawValue)))
@@ -170,7 +169,9 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     private func subtitle(_ item: PlayChapterPickRow) -> Text {
         switch item.state {
         case .completed: return Text("mpd.chapters.completedSub \(item.nodeCount)")
-        case .locked: return Text("mpd.chapters.lockedSub \(item.nodeCount)")
+        // MP: a locked chapter keeps its place count (dimmed); a story-locked one says 到访后解锁.
+        case .locked: return Text("mpd.chapters.openSub \(item.nodeCount)")
+        case .visit: return Text("mpd.chapters.visitSub")
         case .open: return Text("mpd.chapters.openSub \(item.nodeCount)")
         }
     }
@@ -220,7 +221,7 @@ struct PlayChapterPickRow: Identifiable, Equatable {
                         .accessibilityIdentifier("play.tools.chapters")
                 }
                 if let openPreferences {
-                    Button(action: openPreferences) { Label("playTools.preferences.section", systemImage: "slider.horizontal.3") }
+                    Button(action: openPreferences) { Label("playTools.title", systemImage: "slider.horizontal.3") }
                         .accessibilityIdentifier("play.tools.preferences")
                 }
                 if showsEmergency {

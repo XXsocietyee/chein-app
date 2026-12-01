@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Matches the mini-program's inline “本站任务” submission readback. Only a
-/// pending record displays its verification number; evidence-only is distinct.
+/// Matches the mini-program's inline “本站任务” submission readback. MP f945f086 / 2ff0b2e4: the player no longer sees
+/// 核验编号 on a pending record; evidence-only is distinct.
 struct PlayPlayerSubmissionStatusView: View {
     let state: PlayPlayerSubmissionState
     var body: some View {
@@ -15,10 +15,6 @@ struct PlayPlayerSubmissionStatusView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     CYStatusChip(LocalizedStringKey(record.status.titleKey), tone: tone(record.status), systemImage: symbol(record.status))
                         .accessibilityIdentifier("playerSubmission.status." + record.status.rawValue.lowercased())
-                    if record.status == .pending {
-                        LabeledContent("playerSubmission.number", value: String(record.submissionID))
-                            .cyText(.bodyCompact).accessibilityIdentifier("playerSubmission.number")
-                    }
                     if record.status == .rejected, let reason = record.rejectionReason {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("playerSubmission.reason").cyText(.meta)

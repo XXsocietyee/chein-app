@@ -65,6 +65,14 @@ import UIKit
                         .task(id: session.cityPlayerReadIdentity) { await session.loadCityGamePlayRead() }
                         .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                         .environment(\.playToolsSessionStatsLoader, PlayToolsSessionStatsRead.make(session: session))
+                        .environment(\.playScoreScreenLoader, PlayToolsSessionStatsRead.makeScreen(session: session))
+                        .environment(\.playCharacterDestination, { [session] topicID, activityID in
+                            let scope = activityID.map { PlaySessionScope.activity($0) } ?? PlaySessionScope.topic(topicID)
+                            if let card = session.characterCardReadback(topicID: topicID, activityID: activityID, scope: scope) {
+                                return AnyView(CharacterCardReadbackView(session: session, model: card))
+                            }
+                            return AnyView(CYEmptyState(systemImage: "person.text.rectangle", "characterCard.unavailable", messageIdentifier: "characterCard.unavailable"))
+                        })
                         .environment(\.playOrientBoardLoader, OrientScoreBoardRead.make(session: session))
                         .task(id: session.sessionRevision) { await mountTeamAndFinish(scope: scope, model: model) }
                         .task(id: session.sessionRevision) { await consumeInviteCode(scope: scope) }

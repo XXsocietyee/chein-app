@@ -337,7 +337,7 @@ struct FreeExplorationStoreName: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 // Mini-program mode 2 keeps 切换章节 in the tools layer (the old bottom-bar left key).
-                PlayToolsMenu(showsChapters: model.snapshot.map { !FreeExplorationStoryFacts(snapshot: $0).isPerkOnly && $0.result.chapters.count > 1 } == true, showsEmergency: model.snapshot != nil,
+                PlayToolsMenu(showsChapters: model.snapshot.map { !FreeExplorationStoryFacts(snapshot: $0).isPerkOnly && $0.result.chapters.count > 1 } == true, showsEmergency: false /* MP D-38 (2026-11-11): 紧急求助 removed from 游玩工具 */,
                               openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
                               openPreferences: model.snapshot == nil ? nil : { showPlayTools = true })
             }
@@ -395,6 +395,8 @@ struct FreeExplorationStoreName: View {
     @State private var showingReview = false
     @State private var issue: PlayExperienceError?
     @State private var storeToastMessage: String?
+    /// MP mode-2 碎片翻卡 (`cy-fragment`): shown once when this place turns done and has `fragmentText`.
+    @State private var fragment: PlayFragmentCard.Content?
     @Environment(\.locale) private var locale
     private var node: PlayNode? {
         guard model.gameplayMode == .freeExploration else { return nil }
@@ -500,6 +502,12 @@ struct FreeExplorationStoreName: View {
                 }
             }
             .cyToast(verbatimMessage: $storeToastMessage)
+            .onChange(of: node.map { $0.done == true || $0.gameDone == true } ?? false) { was, now in
+                guard !was, now, let node, let snapshot = model.snapshot,
+                      let text = node.fragmentText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+                fragment = PlayFragmentCard.Content(step: PlayFragmentCard.step(node: node, snapshot: snapshot, locale: locale), text: text)
+            }
+            .overlay { if let fragment { PlayFragmentCard(content: fragment) { self.fragment = nil } } }
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: arrivalLocation) } }
             .onDisappear { device?.cancel(); arrival?.cancel(); review = nil; model.cancelReview() }
     }
@@ -529,9 +537,9 @@ struct FreeExplorationStoreName: View {
             } else if node.visitCheck == .online {
                 Text("playFree.story.unlock.scan")
             } else {
-                Text("playFree.story.unlock.gps \(node.visitRadius ?? PlayArrivalPolicy.visitDefaultRadiusMeters)")
+                Text("playFree.story.unlock.gps \(PlayArrivalPolicy.visitRadiusMeters(configured: node.visitRadius))")
             }
-            if let arrival { PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context) }
+            if let arrival { PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context, visitRadius: node.visitRadius) }
         }
     }
 }
@@ -579,14 +587,20 @@ struct FreeExplorationStoreName: View {
     @Bindable var arrival: PlayArrivalService
     let nodeID: Int
     let context: PlayInteractionContext?
+    /// The author's configured visit radius; shown clamped to 300–500 m (MP arrival-radius.js `visitRadius`).
+    var visitRadius: Int? = nil
+    /// MP 扫码到达 / 扫站点码 (`onScanArrive`): shown when location can't be read; nil hides it.
+    var onScan: (() -> Void)? = nil
     var body: some View {
         if let kind = arrival.offer(for: nodeID) {
             VStack(alignment: .leading, spacing: 8) {
                 switch kind {
-                case .start: Text("playArrival.start.hint").font(.subheadline)
+                case .start:
+                    // MP pages/play/index.wxml sheet-note: 首站尚未到达：仅开局需在起点 300 米内核验定位，或扫码到达。
+                    Text("playArrival.start.hint.mp \(Int(PlayArrivalPolicy.startRadiusMeters))").font(.subheadline)
                 case .stationTap: Text("playArrival.station.hint").font(.subheadline)
                 case .freeVisit:
-                    Text("playArrival.visit.hint \(PlayArrivalPolicy.visitDefaultRadiusMeters)").font(.subheadline)
+                    Text("playArrival.visit.hint \(PlayArrivalPolicy.visitRadiusMeters(configured: visitRadius))").font(.subheadline)
                 }
                 switch arrival.phase {
                 case .locating: ProgressView("playArrival.locating")
@@ -600,14 +614,26 @@ struct FreeExplorationStoreName: View {
                     Text("playArrival.unknown").font(.subheadline)
                     Button("playArrival.reread") { Task { await arrival.reread() } }
                 case .unavailable: Text("playArrival.unavailable").font(.subheadline)
-                case .locationUnavailable: Text("playArrival.location.unavailable").font(.subheadline)
+                case .locationUnavailable:
+                    // MP play-location-once.js GUIDE (打开定位 · 去设置 / 扫站点码), native: the app's own Settings page.
+                    Text("playArrival.location.unavailable").font(.subheadline)
+                    Button("playArrival.location.settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                    .accessibilityIdentifier("playArrival.settings")
                 case .idle: EmptyView()
                 }
-                CYPillButton("playArrival.action", systemImage: "location.fill") {
-                    Task { await arrival.arrive(nodeID: nodeID, context: context) }
+                if arrival.phase == .locationUnavailable, let onScan {
+                    // MP index.wxml: with location off the main button becomes 扫码到达.
+                    CYPillButton("play.tools.scanArrive", systemImage: "qrcode.viewfinder", action: onScan)
+                        .accessibilityIdentifier("playArrival.scan")
+                } else {
+                    CYPillButton("playArrival.action", systemImage: "location.fill") {
+                        Task { await arrival.arrive(nodeID: nodeID, context: context) }
+                    }
+                    .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
+                    .accessibilityIdentifier("playArrival.action")
                 }
-                .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
-                .accessibilityIdentifier("playArrival.action")
             }
         }
     }

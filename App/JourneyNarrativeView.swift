@@ -9,6 +9,8 @@ import SwiftUI
     var makeAudio: (@MainActor () -> PlatformAudioPlayback)? = nil
     var mediaScope = UUID()
     var onChanged: (() async -> Void)? = nil
+    /// MP play-topbar.js `openJourneyRewards`: station names for the 各站奖励 rows (`names[nodeId]`).
+    var nodeNames: [Int: String] = [:]
     var body: some View {
         List {
             CYCoverHeaderSection(LocalizedStringKey(model.query.titleKey), symbol: "book.closed.fill", seed: model.query.key)
@@ -93,34 +95,61 @@ import SwiftUI
     @ViewBuilder private func content(_ document: JourneyNarrativeDocument) -> some View {
         switch document {
         case .casebook(let value):
-            progress(found: value.found, total: value.total)
-            lines("journey.record.facts", value.facts)
-            relations(value.relations)
-            if !value.effects.isEmpty {
-                Section("journey.record.effects") { effectRows(value.effects) }
+            // MP play-topbar.wxml 案件册: 发现 found / total (only when total > 0); 事实 / 人物 / 代价 / 日志, each only when it
+            // has rows; all empty → one line 还没有记下什么.
+            if value.total > 0 { progress(found: value.found, total: value.total, label: "journey.casebook.found") }
+            if !value.facts.isEmpty {
+                Section("journey.casebook.facts") { ForEach(Array(value.facts.enumerated()), id: \.offset) { _, text in Text(verbatim: text) } }
             }
-            lines("journey.record.costs", value.costs)
-            Section("journey.record.log") {
-                if value.log.isEmpty { Text("journey.record.empty") }
-                ForEach(Array(value.log.enumerated()), id: \.offset) { _, item in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: item.text)
-                        if let at = item.at { Text(Date(timeIntervalSince1970: Double(at) / 1000), style: .date).cyText(.meta) }
-                        LabeledContent("journey.hp", value: String(item.hpDelta)); LabeledContent("journey.luck", value: String(item.luckDelta))
-                    }
+            if !value.relations.isEmpty {
+                Section("journey.casebook.relations") {
+                    ForEach(Array(value.relations.enumerated()), id: \.offset) { _, item in
+                        LabeledContent {
+                            Text(LocalizedStringKey("journey.casebook.rel." + item.state))
+                        } label: {
+                            Text(verbatim: item.name ?? "")
+                        }
                         .accessibilityElement(children: .combine)
+                    }
                 }
             }
+            if !value.costs.isEmpty {
+                Section("journey.casebook.costs") { ForEach(Array(value.costs.enumerated()), id: \.offset) { _, text in Text(verbatim: text) } }
+            }
+            if !value.log.isEmpty {
+                Section("journey.casebook.log") {
+                    ForEach(Array(value.log.enumerated()), id: \.offset) { _, item in
+                        LabeledContent {
+                            if let at = item.at { Text(Date(timeIntervalSince1970: Double(at) / 1000), format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)).monospacedDigit() }
+                        } label: {
+                            Text(verbatim: item.text)
+                            if let delta = logDelta(item) { Text(verbatim: delta) }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            if value.facts.isEmpty && value.relations.isEmpty && value.costs.isEmpty && value.log.isEmpty {
+                Text("journey.casebook.empty").foregroundStyle(.secondary).accessibilityIdentifier("journey.casebook.empty")
+            }
         case .backpack(let items):
-            Text("journey.record.rewardAuthority").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-            if items.isEmpty { Text("journey.record.empty") }
-            ForEach(items) { item in
-                Section {
-                    LabeledContent("journey.record.node", value: String(item.id))
-                    if let reward = item.reward { Text(verbatim: reward) }
-                    Text(LocalizedStringKey("journey.record.reward." + item.status))
-                    if let at = item.claimableAt { Text(Date(timeIntervalSince1970: Double(at) / 1000), style: .date) }
-                }.accessibilityIdentifier("journey.record.reward.\(item.id)")
+            // MP play-topbar.wxml 各站奖励: rows with a reward and status != none — station name (else the reward), the
+            // reward under it, state 已领 / 待领取 / 完成后可领; none → 这个主题没有站点奖励.
+            let rows = items.filter { ($0.reward?.isEmpty == false) && $0.status != "none" }
+            if rows.isEmpty { Text("journey.rewards.empty").foregroundStyle(.secondary).accessibilityIdentifier("journey.rewards.empty") }
+            ForEach(rows) { item in
+                LabeledContent {
+                    Text(LocalizedStringKey(item.status == "claimed" ? "journey.rewards.claimed" : (item.claimableAt != nil ? "journey.rewards.claimable" : "journey.rewards.afterDone")))
+                } label: {
+                    if let name = nodeNames[item.id], !name.isEmpty {
+                        Text(verbatim: name)
+                        Text(verbatim: item.reward ?? "")
+                    } else {
+                        Text(verbatim: item.reward ?? "")
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("journey.record.reward.\(item.id)")
             }
         case .stage(let value):
             lines("journey.record.changed", value.changed)
@@ -146,7 +175,14 @@ import SwiftUI
             if !model.canAsk { Text("journey.record.actionGate").cyText(.bodyCompact) }
         }
     }
-    private func progress(found: Int, total: Int) -> some View {
+    /// MP play-topbar.js `delta`: 生命 +N · 运气 -N, zero parts left out.
+    private func logDelta(_ item: JourneyRecordLog) -> String? {
+        var parts: [String] = []
+        if item.hpDelta != 0 { parts.append(appLocalized("journey.casebook.hp", locale: .current) + " " + (item.hpDelta > 0 ? "+" : "") + String(item.hpDelta)) }
+        if item.luckDelta != 0 { parts.append(appLocalized("journey.casebook.luck", locale: .current) + " " + (item.luckDelta > 0 ? "+" : "") + String(item.luckDelta)) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+    private func progress(found: Int, total: Int, label: LocalizedStringKey = "journey.record.discoveries") -> some View {
         // At accessibility sizes the count goes under the ring, so "12 / 20" keeps its size instead of shrinking.
         let layout: AnyLayout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
@@ -159,7 +195,7 @@ import SwiftUI
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text(verbatim: "\(found) / \(total)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(found)) \(Int(total))")).cyText(.data2XL).foregroundStyle(CYColor.textPrimary)
                     .minimumScaleFactor(0.6).lineLimit(1)
-                Text("journey.record.discoveries").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                Text(label).cyText(.meta).foregroundStyle(CYColor.textTertiary)
             }
         }.accessibilityElement(children: .combine)
             .sensoryFeedback(.success, trigger: total > 0 && found == total)

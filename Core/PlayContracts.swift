@@ -102,6 +102,8 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
     public let photoURL: String?
     /// mp-journey r3: the node's shop coupon (`couponId`); > 0 drops a coupon into the wallet on completion (MP 券 toast).
     public let couponID: Int?
+    /// MP 898094d2: optional signed reference photo for a blocked or hard-to-find site (`remoteFallbackImage`).
+    public let remoteFallbackImage: String?
 
     private enum CodingKeys: String, CodingKey {
         case nodeId, name, npc, address, latitude, longitude, sortId, done, arrived, selfReported, hasGame, gameDone, locked, validationMethod
@@ -110,7 +112,7 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         case players, photoRequireDesc, photoDesc, businessTime, openStatus, crowded, inStoreLoad, serviceCapacity, expectedWaitMinutes, quantityUnavailable, routeNodeState, lockReason, weatherLocked
         case unlockAfterNodeId, chapterId, xp, puzzleScore, completionMode, sensorType, advancedConfigJson, externalGame
         case imgUrl, imgHidden, storyImg, visited, visitTime, visitCheck, visitRadius, storyLocked, visitedByTeam
-        case fragmentText, cardHookLong, addressHidden, perk, feedbackText, picUrl, couponId
+        case fragmentText, cardHookLong, addressHidden, perk, feedbackText, picUrl, couponId, remoteFallbackImage
     }
     private enum ServiceCapacityKeys: String, CodingKey { case perHour }
     public init(from decoder: Decoder) throws {
@@ -186,6 +188,7 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         feedbackText = (try? c.decodeIfPresent(String.self, forKey: .feedbackText)) ?? nil
         photoURL = (try? c.decodeIfPresent(String.self, forKey: .picUrl)) ?? nil
         couponID = (try? c.playInt(.couponId)) ?? nil
+        remoteFallbackImage = (try? c.decodeIfPresent(String.self, forKey: .remoteFallbackImage)) ?? nil
     }
     public var hasAdvancedPrerequisite: Bool {
         guard let advancedConfig else { return false }
@@ -224,6 +227,30 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
     }
 }
 
+/// MP wave2 `_openFaceDownRitual`: a number is the seconds; an object carries {title, prompt/hint, seconds/durationSeconds,
+/// enabled}. Seconds default 30, clamped to 5…120. `enabled: false` turns it off.
+public struct PlayFaceDownRitual: Equatable {
+    public let title: String?
+    public let hint: String?
+    public let seconds: Int
+    public init?(raw: PlayWireValue) {
+        var title: String?, hint: String?, rawSeconds: Double?
+        switch raw {
+        case .number(let value): rawSeconds = value
+        case .integer(let value): rawSeconds = Double(value)
+        case .object:
+            if case .bool(false) = raw["enabled"] { return nil }
+            title = raw["title"].text.flatMap { $0.isEmpty ? nil : $0 }
+            hint = (raw["prompt"].text ?? raw["hint"].text).flatMap { $0.isEmpty ? nil : $0 }
+            rawSeconds = raw["seconds"].double ?? raw["durationSeconds"].double
+        case .bool(true): rawSeconds = nil
+        default: return nil
+        }
+        let whole = rawSeconds.map { $0.rounded(.down) }.flatMap { $0.isFinite && $0 > 0 ? Int($0) : nil } ?? 30
+        self.title = title; self.hint = hint; seconds = max(5, min(120, whole))
+    }
+}
+
 public struct PlayChapter: Decodable, Equatable, Identifiable {
     public let id: Int
     public let name: String?
@@ -237,7 +264,9 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
     /// VIDEO-r11-1: chapter film and its poster (MP pages/play/index.js:4911). Raw; the player gates the host.
     public let videoURL: String?
     public let videoPosterURL: String?
-    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl }
+    /// MP wave2 `chapter.faceDownRitual` (alias `face_down_ritual`): the 三十秒留白仪式 config; nil when absent or off.
+    public let faceDownRitual: PlayFaceDownRitual?
+    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl, faceDownRitual, face_down_ritual }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = try c.playInt(.chapterId), id > 0 else { throw APIError.malformedResponse }
@@ -247,6 +276,9 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
         if let value = try? c.decodeIfPresent(Bool.self, forKey: .chapterLocked) { chapterLocked = value }
         else { chapterLocked = nil }
         images = PlayStationImageResolver.list((try? c.decodeIfPresent(PlayWireValue.self, forKey: .imgArr)) ?? nil)
+        let ritual = ((try? c.decodeIfPresent(PlayWireValue.self, forKey: .faceDownRitual)) ?? nil)
+            ?? ((try? c.decodeIfPresent(PlayWireValue.self, forKey: .face_down_ritual)) ?? nil)
+        faceDownRitual = ritual.flatMap(PlayFaceDownRitual.init(raw:))
         videoURL = (try? c.decodeIfPresent(String.self, forKey: .videoUrl)) ?? nil
         videoPosterURL = (try? c.decodeIfPresent(String.self, forKey: .videoPosterUrl)) ?? nil
     }
@@ -348,6 +380,8 @@ public struct PlayNodesResult: Decodable, Equatable {
     public let topicCover: String?
     /// PLAY-r11-1: theme music (`topicAudioUrl`, MP pages/play/index.js:4642). Raw; the player gates the host.
     public let topicAudioURL: String?
+    /// MP wave2 (898094d2) `data.corridorBeats`: walking-sync captions between stops; empty when absent.
+    public let corridorBeats: [PlayCorridorBeat]
     /// Both counts or neither. A mismatched pair fails the route; a missing pair stays nil.
     public let storyUnlocked: Int?
     public let storyTotal: Int?
@@ -360,7 +394,7 @@ public struct PlayNodesResult: Decodable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case topicId, topicName, topicDesc, mode, playable, registered, leadSpectator, selfPlay, total, doneCount, teamId
         case timeNote, expiresAt, nodes, chapters, routeState, eggs
-        case topicAiGenerated, productType, topicCover, topicAudioUrl
+        case topicAiGenerated, productType, topicCover, topicAudioUrl, corridorBeats
         case lookJSON = "look_json"
         case storyUnlocked, storyTotal, runStartMode, altStations, perkOnly, puzzlePersonalBest
     }
@@ -383,6 +417,7 @@ public struct PlayNodesResult: Decodable, Equatable {
         let coverRaw = (try? c.decodeIfPresent(String.self, forKey: .topicCover)) ?? nil
         topicCover = coverRaw
         topicAudioURL = (try? c.decodeIfPresent(String.self, forKey: .topicAudioUrl)) ?? nil
+        corridorBeats = PlayCorridorBeat.parse((try? c.decodeIfPresent(PlayWireValue.self, forKey: .corridorBeats)) ?? nil)
         themeFacts = PlayThemeServerFacts(
             aiGenerated: (try? c.decode(Bool.self, forKey: .topicAiGenerated)) == true,
             productType: PlayThemeServerFacts.lenientInt(c, .productType),

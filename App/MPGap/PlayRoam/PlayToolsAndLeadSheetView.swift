@@ -25,6 +25,22 @@ public struct PlayToolsAndLeadSheetView: View {
     public var onClose: () -> Void = {}
     /// PLAY-6a: false hides 内容 (cast / evidence / rewards / entry code) when the host has no destinations for them.
     public var showsContentRows: Bool = true
+    /// MP 本局读数 (`wx:if="{{mode!=2}}"`): one static row 章节 N · 已完成 N · 还有游戏 N.
+    public var showsReadings: Bool = false
+    /// MP 游玩工具 人物表 (`cast.on`, `openCastBill`). Nil hides the row.
+    public var openCastBill: (() -> Void)? = nil
+    /// MP 游玩工具 各站奖励 (`topicId && !isPreview`, `openJourneyRewards` → GET /api/play/journey/backpack). Nil hides the row.
+    public var rewardsDestination: (() -> AnyView)? = nil
+    /// MP 游玩工具 我的角色 (after 本局读数, before 本局用时). Nil hides the row.
+    var characterDestination: (() -> AnyView)? = nil
+    /// MP `musicAvailable` (`hasMusic`: theme music or a chapter clip). False hides 背景音乐.
+    var showsMusic: Bool = true
+    /// MP 游玩工具 我的游玩记录 (`themeBag.inventoryEnabled && scope !== 'TEAM'`), right after 联系主办. Nil hides it.
+    var recordsDestination: (() -> AnyView)? = nil
+    /// MP 游玩工具 本局线索 (`gameModule.enabled`), after 人物表. Nil hides it.
+    var gameModuleDestination: (() -> AnyView)? = nil
+    /// MP 游玩工具 背包与任务 (`themeBag.sessionId`), after 各站奖励. Nil hides it.
+    var backpackDestination: (() -> AnyView)? = nil
     /// PLAY-r11-2: 证据卡 (station name + passText of finished stations); empty hides the row.
     public var evidenceCards: [PlayEvidenceCard] = []
     /// mp-journey r3: MP 游玩工具 city rows 自动记录足迹 / 到点提醒 follow the location permission (`gpsOk`).
@@ -91,6 +107,9 @@ public struct PlayToolsAndLeadSheetView: View {
         onOpenEntryCode: @escaping () -> Void = {},
         onClose: @escaping () -> Void = {},
         showsContentRows: Bool = true,
+        showsReadings: Bool = false,
+        openCastBill: (() -> Void)? = nil,
+        rewardsDestination: (() -> AnyView)? = nil,
         evidenceCards: [PlayEvidenceCard] = [],
         locationOn: Bool? = nil,
         onLocationRow: @escaping () -> Void = {},
@@ -145,6 +164,9 @@ public struct PlayToolsAndLeadSheetView: View {
         self.onOpenEntryCode = onOpenEntryCode
         self.onClose = onClose
         self.showsContentRows = showsContentRows
+        self.showsReadings = showsReadings
+        self.openCastBill = openCastBill
+        self.rewardsDestination = rewardsDestination
         self.evidenceCards = evidenceCards
     }
 
@@ -158,8 +180,38 @@ public struct PlayToolsAndLeadSheetView: View {
             Form {
                 leadSection
                 contactSection
+                if let recordsDestination {
+                    Section {
+                        NavigationLink { recordsDestination() } label: { Label("playx.themeRecords.title", systemImage: "clock") }
+                            .accessibilityIdentifier("playTools.records")
+                    }
+                }
                 contentSection
+                if let openCastBill {
+                    Section {
+                        Button(action: openCastBill) { Label("playTools.cast", systemImage: "person.2") }
+                            .accessibilityIdentifier("playTools.cast")
+                    }
+                }
+                if let gameModuleDestination {
+                    Section {
+                        NavigationLink { gameModuleDestination() } label: { Label("playTools.gameModule", systemImage: "magnifyingglass") }
+                            .accessibilityIdentifier("playTools.gameModule")
+                    }
+                }
                 evidenceSection
+                if let rewardsDestination {
+                    Section {
+                        NavigationLink { rewardsDestination() } label: { Label("playTools.rewards", systemImage: "gift") }
+                            .accessibilityIdentifier("playTools.rewards")
+                    }
+                }
+                if let backpackDestination {
+                    Section {
+                        NavigationLink { backpackDestination() } label: { Label("playTools.backpackTasks", systemImage: "bag") }
+                            .accessibilityIdentifier("playTools.backpack")
+                    }
+                }
                 if !thoughts.isEmpty {
                     Section("playTools.thoughts.section") {
                         ForEach(thoughts) { item in
@@ -167,13 +219,21 @@ public struct PlayToolsAndLeadSheetView: View {
                         }
                     }
                 }
-                if chapterCount > 0 {
-                    Section("playTools.stats.section") {
-                        LabeledContent("playTools.stats.chapters") { Text(verbatim: "\(chapterCount)").monospacedDigit() }
-                        LabeledContent("playTools.stats.completed") { Text(verbatim: "\(completedCount)").monospacedDigit() }
-                        if remainingGamesCount > 0 {
-                            LabeledContent("playTools.stats.remainingGames") { Text(verbatim: "\(remainingGamesCount)").monospacedDigit() }
-                        }
+                if showsReadings {
+                    // MP pages/play/index.wxml 本局读数: a static row, the three numbers in one line.
+                    Section {
+                        Label {
+                            Text("playTools.stats.section")
+                            Text("playTools.stats.line \(chapterCount) \(completedCount) \(remainingGamesCount)").monospacedDigit()
+                        } icon: { Image(systemName: "info.circle") }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("playTools.stats")
+                    }
+                }
+                if let characterDestination {
+                    Section {
+                        NavigationLink { characterDestination() } label: { Label("playTools.character", systemImage: "person.crop.square") }
+                            .accessibilityIdentifier("playTools.character")
                     }
                 }
                 if scoreDestination != nil || boardDestination != nil {
@@ -250,14 +310,20 @@ public struct PlayToolsAndLeadSheetView: View {
                                     symbol: "point.topleft.down.to.point.bottomright.curvepath", identifier: "playTools.loc.track")
                     }
                 }
-                // MP pages/play/index.wxml 游玩工具 sheet: 背景音乐 / 到站自动播放 / 减少动态效果.
-                Section("playTools.preferences.section") {
-                    Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
-                        .accessibilityIdentifier("playTools.pref.bgm")
-                    Toggle("playTools.pref.narration", isOn: $narrationAutoplay)
+                // MP pages/play/index.wxml 游玩工具, last three rows: 背景音乐 / 旁白 / 动态效果 (on = normal motion,
+                // subtitle 已减少 / 正常播放). The MP shows no group title above them.
+                Section {
+                    if showsMusic {
+                        Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
+                            .accessibilityIdentifier("playTools.pref.bgm")
+                    }
+                    Toggle("playTools.pref.voice", isOn: $narrationAutoplay)
                         .accessibilityIdentifier("playTools.pref.narration")
-                    Toggle("playTools.pref.reduceMotion", isOn: $reduceMotionOverride)
-                        .accessibilityIdentifier("playTools.pref.reduceMotion")
+                    Toggle(isOn: Binding(get: { !reduceMotionOverride }, set: { reduceMotionOverride = !$0 })) {
+                        Text("playTools.pref.motion")
+                        Text(LocalizedStringKey(reduceMotionOverride ? "playTools.pref.motion.reduced" : "playTools.pref.motion.normal"))
+                    }
+                    .accessibilityIdentifier("playTools.pref.reduceMotion")
                 }
             }
             .navigationTitle(Text("playTools.title"))
@@ -569,13 +635,24 @@ struct PlayJournalListView: View {
     }
 }
 
-/// MP `openStory`: the station's full text with its cover.
+/// MP `openStory` → `components/story-sheet`: the step (第 N 站 / 此刻 …) over the title, the cover only when there is one,
+/// then the text split into paragraphs.
 struct PlayJournalStoryView: View {
     let row: PlayJournalRow
+
+    private var paragraphs: [String] {
+        (row.story ?? "").components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    stepText.font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(verbatim: row.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                }
                 if let cover = row.coverURL, let url = URL(string: cover) {
                     AsyncImage(url: url) { image in
                         image.resizable().scaledToFill()
@@ -587,14 +664,25 @@ struct PlayJournalStoryView: View {
                     .clipShape(.rect(cornerRadius: CYRadius.card))
                     .accessibilityHidden(true)
                 }
-                Text(verbatim: row.story ?? "")
-                    .font(.body)
-                    .textSelection(.enabled)
+                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                    Text(verbatim: paragraph).font(.body).textSelection(.enabled)
+                }
             }
             .padding()
         }
         .navigationTitle(Text(verbatim: row.title))
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("playTools.journal.story")
+    }
+
+    private var stepText: Text {
+        switch row.key {
+        case .station(let number): return Text("playTools.journal.station \(number)")
+        case .step(let number): return Text("playTools.journal.step \(number)")
+        case .now: return Text("playTools.journal.now")
+        case .ahead: return Text("playTools.journal.ahead")
+        case .notYet: return Text("playTools.journal.notYet")
+        }
     }
 }
 
@@ -605,5 +693,40 @@ public struct PlayToolsRights: Equatable {
     public init(total: Int, redeemed: Int) {
         self.total = total
         self.redeemed = redeemed
+    }
+}
+
+/// MP `pages/play/index.js` `_applyRoute`: `doneCount` (finished stations) and `remainingGameCount` (stations with a
+/// game template — `normNode` `hasTemplate`: an enabled advanced section, or validationMethod 1/2/3/4/6 — not yet done).
+/// City orientation only; the 本局读数 row is hidden in mode 2.
+enum PlayToolsReadings {
+    static func doneStations(in snapshot: PlaySnapshot) -> Int {
+        snapshot.visibleNodes.filter(snapshot.isDone).count
+    }
+    static func remainingGames(in snapshot: PlaySnapshot) -> Int {
+        snapshot.visibleNodes.filter { hasTemplate($0) && !snapshot.isDone($0) }.count
+    }
+    static func hasTemplate(_ node: PlayNode) -> Bool {
+        if hasAdvanced(node.advancedConfig) { return true }
+        return [1, 2, 3, 4, 6].contains(node.validationMethod ?? 0)
+    }
+    /// MP: any section other than `schemaVersion` that is an object with a truthy `enabled`.
+    static func hasAdvanced(_ config: PlayJSONValue?) -> Bool {
+        guard var value = config else { return false }
+        if case .string(let encoded) = value {
+            guard let decoded = try? JSONDecoder().decode(PlayJSONValue.self, from: Data(encoded.utf8)) else { return false }
+            value = decoded
+        }
+        guard case .object(let fields) = value else { return false }
+        return fields.contains { key, section in
+            guard key != "schemaVersion", case .object(let config) = section else { return false }
+            switch config["enabled"] {
+            case .bool(let on)?: return on
+            case .number(let n)?: return n != 0
+            case .string(let text)?: return !text.isEmpty
+            case .object?, .array?: return true
+            default: return false
+            }
+        }
     }
 }
