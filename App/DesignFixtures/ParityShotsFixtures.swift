@@ -29,6 +29,7 @@ enum ParityShotsFixtures {
         case "shots-play-map": return wrap(PlayExperienceFixtureHostView(designLocalized: true, teamGathering: false))
         case "shots-play-hud": return wrap(ParityShotsHUDHost())
         case "shots-station": return wrap(ParityShotsStationHost())
+        case "shots-play-merchant": return wrap(PlayStoreDayMerchantFixtureHost(scenario: "default"))
         case "shots-game-qa": return wrap(ParityShotsGameHost(kind: .qa, segment: ParityShotsData.qa))
         case "shots-game-qa-result": return wrap(ParityShotsGameHost(kind: .qa, segment: ParityShotsData.qaResult))
         case "shots-game-hangman": return wrap(ParityShotsHangmanHost())

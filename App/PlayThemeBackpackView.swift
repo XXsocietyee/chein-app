@@ -88,11 +88,7 @@ import SwiftUI
                 .cyDomainSheet(detents: [.half, .full])
         }
         .cySheet(item: $inspectedItem) { item in
-            PlayCloseSheetHost(
-                title: itemName(item.name),
-                detents: [.half],
-                onClose: { inspectedItem = nil }
-            ) {
+            CYSheet(verbatim: itemName(item.name)) {
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
                     // G8 tools_popups #35 (MP theme-backpack.wxml:64-65): claim-only line, then 占格 / 效果 / 持有数量.
                     if model.displayedBackpack?.claimOnly == true {
@@ -108,8 +104,6 @@ import SwiftUI
                             .cyText(.meta)
                     }
                 }
-                .padding(CYSpacing.pageHorizontal)
-                .padding(.bottom, CYSpacing.lg)
             }
         }
         .cyToast(verbatimMessage: $backpackToastMessage)

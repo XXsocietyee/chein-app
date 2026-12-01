@@ -524,6 +524,7 @@ extension EnvironmentValues {
                 if let backpack { PlayThemeBackpackView(model: backpack) }
             }
             .cyToast(message: $toast)
+            .sensoryFeedback(.selection, trigger: drawer, condition: CYHapticTransition.turnedOn)
             .fullScreenCover(item: $ritual) { target in
                 PlayFaceDownRitualView(ritual: target.ritual) { ritual = nil }
             }
@@ -602,7 +603,6 @@ struct PlayFaceDownRitualTarget: Identifiable {
     let model: PlayExperienceCoordinator
     let backpack: PlayThemeBackpackCoordinator?
     let openBackpack: (() -> Void)?
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
     private var clues: [PlayThemeBackpack.Clue] { backpack?.displayedBackpack?.clues ?? [] }
@@ -651,11 +651,6 @@ struct PlayFaceDownRitualTarget: Identifiable {
                         Button("playx.backpack.title", action: openBackpack)
                             .accessibilityIdentifier("play.clues.backpack")
                     }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel(Text("play.clues.close"))
-                        .accessibilityIdentifier("play.clues.close")
                 }
             }
         }
@@ -720,7 +715,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
                 }
                 .frame(width: 168, height: 168)
                 .scaleEffect(active && !reduceMotion ? 1.04 : 1)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: active)
+                .animation(reduceMotion ? nil : CYMotion.standard, value: active)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.updatesFrequently)
                 hint

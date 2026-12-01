@@ -286,16 +286,19 @@ public struct PlayToolsAndLeadSheetView: View {
                 Section("playTools.preferences.section") {
                     if showsMusic {
                         Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
+                            .tint(CYDS.Tone.success)
                             .accessibilityIdentifier("playTools.pref.bgm")
                     }
                     if showsNarration {
                         Toggle("playTools.pref.narration", isOn: $narrationAutoplay)
+                            .tint(CYDS.Tone.success)
                             .accessibilityIdentifier("playTools.pref.narration")
                     }
                     Toggle(isOn: Binding(get: { !reduceMotionOverride }, set: { reduceMotionOverride = !$0 })) {
                         Text("playTools.pref.motion")
                         Text(LocalizedStringKey(reduceMotionOverride ? "playTools.pref.motion.reduced" : "playTools.pref.motion.normal"))
                     }
+                    .tint(CYDS.Tone.success)
                     .accessibilityIdentifier("playTools.pref.reduceMotion")
                 }
             }

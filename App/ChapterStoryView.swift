@@ -246,11 +246,11 @@ import UIKit
         if fromCovered {
             transitionCoverage = 1
         } else {
-            withAnimation(.easeIn(duration: 0.14)) { transitionCoverage = 1 }
+            withAnimation(CYMotion.hide) { transitionCoverage = 1 }
         }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: fromCovered ? 30_000_000 : 175_000_000)
-            withAnimation(.easeOut(duration: 0.17)) { transitionCoverage = 0 }
+            withAnimation(CYMotion.reduced) { transitionCoverage = 0 }
         }
     }
 
@@ -263,11 +263,11 @@ import UIKit
         bootStage = .on
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 30_000_000)
-            withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.18)) { bootStage = .line }
+            withAnimation(CYMotion.hide) { bootStage = .line }
             try? await Task.sleep(nanoseconds: 180_000_000)
-            withAnimation(.easeOut(duration: 0.18)) { bootStage = .open }
+            withAnimation(CYMotion.hide) { bootStage = .open }
             try? await Task.sleep(nanoseconds: 180_000_000)
-            withAnimation(.easeOut(duration: 0.32)) { bootStage = .fade }
+            withAnimation(CYMotion.standard) { bootStage = .fade }
             try? await Task.sleep(nanoseconds: 320_000_000)
             bootStage = nil
         }
@@ -1336,6 +1336,6 @@ private struct ChapterReadingReveal: ViewModifier {
         let step = CYMotion.Stagger.rewrite.dropFirst().first ?? 0.04
         content
             .opacity(settled || reduceMotion ? 1 : 0)
-            .animation(reduceMotion ? nil : .easeOut(duration: CYMotion.Duration.quick).delay(Double(min(index, 6)) * step), value: settled)
+            .animation(reduceMotion ? nil : CYMotion.reduced.delay(Double(min(index, 6)) * step), value: settled)
     }
 }
