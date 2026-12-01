@@ -55,11 +55,126 @@ struct TopicXcxTabs: View {
         .cyAdaptiveSegmented()
         .labelsHidden()
             .accessibilityIdentifier("topic.tabs")
+            .cyHaptic(.selection, trigger: selection.wrappedValue)
             .onChange(of: selection.wrappedValue) { _, tab in
-                withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) {
+                withAnimation(CYMotion.token(.smooth, reduceMotion: reduceMotion)) {
                     proxy.scrollTo(tab.anchor, anchor: .top)
                 }
             }
+    }
+}
+
+/// ADA cinematic progressive-blur hero for the topic entry (`CYPhotoCard` + `CYProgressiveBlur`).
+/// Uses the topic's remote cover when available and enabled, falling back to atmospheric bundled route artwork
+/// so offline/no-cover states still render as a full-bleed cinema card rather than a plain grey box.
+struct TopicXcxCinematicHero: View {
+    let topic: TopicDetail
+    let covers: [String]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var heroRating: Double? {
+        let value = topic.reviews.averageRating ?? topic.averageRating ?? 0
+        return value > 0 ? value : nil
+    }
+
+    private var badgeName: String? {
+        TopicXcxThemeBadgeCell.medalName(topic)
+    }
+
+    var body: some View {
+        CYPhotoCard(aspectRatio: typeSize.isAccessibilitySize ? 0.9 : 0.96) {
+            heroArtwork
+        } caption: {
+            heroBadges
+            Text(verbatim: topic.name)
+                .cyText(.display)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("topic.detail.title")
+                .cyHeroTitleRise()
+            if let intro = TopicXcxFacts.heroIntro(topic.subtitle) {
+                Text(verbatim: intro)
+                    .cyText(.bodyCompact)
+                    .opacity(0.85)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+            } else if covers.isEmpty {
+                Text("topicXcx.coverHint")
+                    .cyText(.bodyCompact)
+                    .opacity(0.75)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var heroArtwork: some View {
+        if RetainedPublicImageReader().enabled,
+           let first = covers.first,
+           let url = QuestifyCardArtwork.safeURL(first) {
+            PlayerFeedRemoteImage(
+                url: url,
+                maxPixel: 1024,
+                placeholder: { fallbackArtwork },
+                failure: { fallbackArtwork }
+            )
+            .accessibilityHidden(true)
+        } else {
+            fallbackArtwork
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var fallbackArtwork: some View {
+        if let art = TemplateShelfArt.topicCover(topic.name) {
+            art.resizable().scaledToFill()
+        } else if topic.productType == 2 {
+            MPAsset.BannerCover.feNight.resizable().scaledToFill()
+        } else {
+            MPAsset.BannerCover.routeCityCover.resizable().scaledToFill()
+        }
+    }
+
+    private var heroBadges: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x1))
+            : AnyLayout(HStackLayout(spacing: CYDS.Space.x2))
+        return layout {
+            Label {
+                Text(topic.productType == 2 ? "topicXcx.type.explore" : "topicXcx.type.orienteering")
+            } icon: {
+                Image(systemName: topic.productType == 2 ? "safari.fill" : "flag.checkered")
+                    .accessibilityHidden(true)
+            }
+            .cyText(.caption)
+            .padding(.horizontal, CYDS.Space.x2)
+            .padding(.vertical, CYDS.Space.x1)
+            .cyGlass(in: Capsule())
+
+            if let rating = heroRating {
+                HStack(spacing: CYDS.Space.x1) {
+                    Image(systemName: "star.fill")
+                        .accessibilityHidden(true)
+                    Text(verbatim: String(format: "%.1f", rating))
+                        .cyNumericRoll(rating)
+                }
+                .cyText(.caption)
+                .padding(.horizontal, CYDS.Space.x2)
+                .padding(.vertical, CYDS.Space.x1)
+                .cyGlass(in: Capsule())
+            }
+
+            if let medal = badgeName {
+                HStack(spacing: CYDS.Space.x1) {
+                    CYBadgeMedal(seed: medal, symbol: TopicXcxThemeBadgeCell.symbol(productType: topic.productType), size: 18)
+                        .accessibilityHidden(true)
+                    Text(verbatim: medal)
+                        .lineLimit(1)
+                }
+                .cyText(.caption)
+                .padding(.horizontal, CYDS.Space.x2)
+                .padding(.vertical, CYDS.Space.x1)
+                .cyGlass(in: Capsule())
+            }
+        }
     }
 }
 
@@ -134,6 +249,7 @@ struct TopicXcxStatBar: View {
         let value: Text
         let label: Text
         var unit: Text? = nil
+        var numericValue: Double? = nil
     }
     private var tiles: [Tile] {
         var out: [Tile] = []
@@ -141,15 +257,15 @@ struct TopicXcxStatBar: View {
             // MP topic-detail-facts.js:60-69: free exploration has no route or duration cells.
             for cell in cells {
                 if case .rating(let value, _) = cell {
-                    out.append(Tile(id: "rating", value: Text(verbatim: String(format: "%.1f", value)), label: Text("topicXcx.stat.rating")))
+                    out.append(Tile(id: "rating", value: Text(verbatim: String(format: "%.1f", value)), label: Text("topicXcx.stat.rating"), numericValue: value))
                 }
             }
             if validDays > 0 {
-                out.append(Tile(id: "valid", value: Text(verbatim: String(validDays)), label: G8JT.text("g8jt.stat.valid"), unit: G8JT.text("g8jt.stat.validUnit")))
+                out.append(Tile(id: "valid", value: Text(verbatim: String(validDays)), label: G8JT.text("g8jt.stat.valid"), unit: G8JT.text("g8jt.stat.validUnit"), numericValue: Double(validDays)))
             }
             for cell in cells {
                 if case .merchants(let count) = cell {
-                    out.append(Tile(id: "merchants", value: Text(verbatim: String(count)), label: Text("topicXcx.stat.merchants"), unit: Text("topicXcx.stat.merchantsUnit")))
+                    out.append(Tile(id: "merchants", value: Text(verbatim: String(count)), label: Text("topicXcx.stat.merchants"), unit: Text("topicXcx.stat.merchantsUnit"), numericValue: Double(count)))
                 }
             }
             out.append(Tile(id: "route", value: G8JT.text("g8jt.stat.routeAny"), label: G8JT.text("g8jt.stat.route"), unit: G8JT.text("g8jt.stat.routeAnyOrder")))
@@ -157,11 +273,11 @@ struct TopicXcxStatBar: View {
         }
         for cell in cells {
             switch cell {
-            case .rating(let value, _): out.append(Tile(id: "rating", value: Text(verbatim: String(format: "%.1f", value)), label: Text("topicXcx.stat.rating")))
+            case .rating(let value, _): out.append(Tile(id: "rating", value: Text(verbatim: String(format: "%.1f", value)), label: Text("topicXcx.stat.rating"), numericValue: value))
             case .hours(let text): out.append(Tile(id: "hours", value: Text(verbatim: text), label: Text("topicXcx.stat.hours"), unit: Text("topicXcx.stat.hoursUnit")))
             case .open(let start, let end): out.append(Tile(id: "open", value: Text(verbatim: start + "\u{2013}" + end), label: Text("topicXcx.stat.open")))
             case .mileage(let text): out.append(Tile(id: "mileage", value: Text(verbatim: text), label: Text("topicXcx.stat.mileage"), unit: Text("topicXcx.stat.mileageUnit")))
-            case .merchants(let count): out.append(Tile(id: "merchants", value: Text(verbatim: String(count)), label: Text("topicXcx.stat.merchants"), unit: Text("topicXcx.stat.merchantsUnit")))
+            case .merchants(let count): out.append(Tile(id: "merchants", value: Text(verbatim: String(count)), label: Text("topicXcx.stat.merchants"), unit: Text("topicXcx.stat.merchantsUnit"), numericValue: Double(count)))
             }
         }
         return out
@@ -175,9 +291,16 @@ struct TopicXcxStatBar: View {
     private func tileView(_ tile: Tile) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                tile.value
-                    .cyText(.numericTitle)
-                    .foregroundStyle(.primary)
+                if let numeric = tile.numericValue {
+                    tile.value
+                        .cyText(.numericTitle)
+                        .cyNumericRoll(numeric)
+                        .foregroundStyle(.primary)
+                } else {
+                    tile.value
+                        .cyText(.numericTitle)
+                        .foregroundStyle(.primary)
+                }
                 if let unit = tile.unit {
                     unit.font(.footnote).foregroundStyle(.primary)
                 }
@@ -333,7 +456,10 @@ struct TopicXcxActionBar: View {
     @ViewBuilder private func priceText(_ amount: Decimal?) -> some View {
         if let amount {
             if amount == 0 { Text("topicXcx.bar.free") }
-            else { Text(verbatim: LocaleDisplay.money(amount, locale: locale)) }  // owner decision 9: ¥12.50
+            else {
+                Text(verbatim: LocaleDisplay.money(amount, locale: locale))  // owner decision 9: ¥12.50
+                    .cyNumericRoll(NSDecimalNumber(decimal: amount).doubleValue)
+            }
         }
     }
 
@@ -567,9 +693,9 @@ struct TopicXcxToolbarActions: View {
                         }
                         .navigationTitle(Text("topicShare.poster"))
                         .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("common.done") { showsPoster = false } } }
                     }
-                    .presentationDetents([.medium, .large])
+                    .cyPlayerSheetGlass()
+                    .cyDomainSheet(detents: [.half, .full])
                 }
             }
             if let onToggleFavorite {

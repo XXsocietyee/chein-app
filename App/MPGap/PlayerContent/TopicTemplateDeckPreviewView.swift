@@ -10,6 +10,7 @@ public struct TopicTemplateDeckPreviewView: View {
     public var introChapters: [TopicTemplateIntroChapter] = []
 
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     /// R9-PC-A-N1: MP check / clock icons follow Dynamic Type.
     @ScaledMetric(relativeTo: .body) private var checkIconSide: CGFloat = 18
     @ScaledMetric(relativeTo: .footnote) private var clockIconSide: CGFloat = 14
@@ -34,13 +35,15 @@ public struct TopicTemplateDeckPreviewView: View {
                 if !preview.cards.isEmpty {
                     TabView(selection: $selectedIndex) {
                         ForEach(Array(preview.cards.enumerated()), id: \.element.id) { index, card in
-                            deckCard(card)
+                            deckCard(card, isSelected: index == selectedIndex)
                                 .padding(.horizontal, CYSpacing.md)
                                 .tag(index)
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .automatic))
-                    .frame(height: 280)
+                    .frame(height: 300)
+                    .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: selectedIndex)
+                    .cyHaptic(.selection, trigger: selectedIndex)
                 }
 
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
@@ -121,24 +124,30 @@ public struct TopicTemplateDeckPreviewView: View {
     }
 
     @ViewBuilder
-    private func deckCard(_ card: TopicTemplatePreviewCard) -> some View {
+    private func deckCard(_ card: TopicTemplatePreviewCard, isSelected: Bool) -> some View {
         let isFlipped = flippedCardID == card.id
         Button {
-            withAnimation(CYMotion.morph) {
+            CYHaptics.selection.play()
+            CYMotion.animate(.morph, reduceMotion: reduceMotion) {
                 flippedCardID = isFlipped ? nil : card.id
             }
         } label: {
             ZStack {
                 if !isFlipped {
                     frontFace(card)
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                 } else {
                     backFace(card)
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.background.secondary)
-            // Cover photo card in a paged deck: clip like a system photo tile.
-            .clipShape(.rect(cornerRadius: CYRadius.card))
+            .background(CYDS.Tone.card)
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .scaleEffect(isSelected || reduceMotion ? 1.0 : 0.95)
+            .opacity(isSelected || reduceMotion ? 1.0 : 0.88)
+            .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: isSelected)
+            .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: isFlipped)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(card.isCover ? preview.name : card.title)
@@ -146,37 +155,51 @@ public struct TopicTemplateDeckPreviewView: View {
     }
 
     @ViewBuilder
+    private var frontArtwork: some View {
+        if let coverURL = preview.coverURL, !coverURL.isEmpty {
+            CYCachedAsyncImage(coverURL, role: .cover)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+        } else if let art = TemplateShelfArt.topicCover(preview.name) {
+            art.resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+        } else {
+            MPAsset.BannerCover.routeCityCover
+                .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+        }
+    }
+
+    @ViewBuilder
     private func frontFace(_ card: TopicTemplatePreviewCard) -> some View {
         ZStack(alignment: .bottomLeading) {
-            if let coverURL = preview.coverURL, !coverURL.isEmpty {
-                CYCachedAsyncImage(coverURL, role: .cover)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-            } else {
-                // Round 4 image parity: MP `fc__err` shows `/images/cover-route.svg` centred (topic-preview/index.wxml:21).
-                Color.secondary.opacity(0.15)
-                    .overlay {
-                        MPAsset.BannerCover.coverRoute
-                            .resizable()
-                            .scaledToFit()
-                            .accessibilityHidden(true)
-                            .frame(width: 64, height: 64)
-                    }
-                    .clipped()
-            }
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            frontArtwork
+            CYProgressiveBlur(start: 0.45) { frontArtwork }
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 Text(card.isCover ? preview.name : card.title)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(Color.white)
                 if !footLine(card).isEmpty {
                     Text(verbatim: footLine(card))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(Color.white.opacity(0.85))
                 }
             }
-            .padding(CYSpacing.md)
+            .padding(CYDS.Space.x4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CYDS.Tone.card)
+        }
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
+                .cyText(.caption)
+                .foregroundStyle(Color.white)
+                .padding(CYDS.Space.x2)
+                .cyGlass(in: Circle())
+                .padding(CYDS.Space.x3)
+                .accessibilityHidden(true)
         }
     }
 

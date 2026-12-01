@@ -58,6 +58,7 @@ struct TopicDetailView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.popupCloseActions) private var popupCloseActions
+    @QuestifyReduceMotion private var reduceMotion
     @State private var showsPricing = false
     @State private var showsEditor = false
     @State private var showingGraduateBetaConfirm = false
@@ -102,15 +103,21 @@ struct TopicDetailView: View {
                     .padding(.horizontal, CYSpacing.md)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("topic.loading")
+                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
             }
             else {
                 switch phase {
-                case .failed(let issue, _): TopicDetailIssueState(issue: issue, wallet: unavailableWallet) { loads.start { await load() } }
-                case .loaded(let detail): content(detail)
+                case .failed(let issue, _):
+                    TopicDetailIssueState(issue: issue, wallet: unavailableWallet) { loads.start { await load() } }
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                case .loaded(let detail):
+                    content(detail)
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                 case .idle, .loading, .empty: EmptyView()
                 }
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: phase.isLoading)
         // verify-r1 3.1 / 1.3: no 路线详情 over the hero; the topic's name appears inline once the hero has scrolled away.
         .navigationTitle(heroScrolledAway ? (detail?.name ?? "") : "")
         .navigationBarTitleDisplayMode(.inline)
@@ -185,41 +192,47 @@ struct TopicDetailView: View {
         }
         .cySheet(isPresented: $showingClubTransferPicker) {
             NavigationStack {
-                List(transferClubs) { club in
-                    Button {
-                        showingClubTransferPicker = false
-                        selectedTransferClub = club
-                        showingTransferConfirm = true
-                    } label: {
-                        HStack {
-                            Label {
-                                VStack(alignment: .leading) {
-                                    Text(verbatim: club.name).foregroundStyle(.primary)
-                                    if let city = club.city, !city.isEmpty {
-                                        Text(verbatim: city).font(.subheadline).foregroundStyle(.secondary)
+                Group {
+                    if transferClubs.isEmpty {
+                        ContentUnavailableView {
+                            Label(PlayCloseCopy.text("暂无可选俱乐部", "No eligible clubs", locale), systemImage: "person.3")
+                        }
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                    } else {
+                        List(transferClubs) { club in
+                            Button {
+                                showingClubTransferPicker = false
+                                selectedTransferClub = club
+                                showingTransferConfirm = true
+                            } label: {
+                                HStack {
+                                    Label {
+                                        VStack(alignment: .leading) {
+                                            Text(verbatim: club.name).foregroundStyle(.primary)
+                                            if let city = club.city, !city.isEmpty {
+                                                Text(verbatim: city).font(.subheadline).foregroundStyle(.secondary)
+                                            }
+                                        }
+                                    } icon: {
+                                        Image(systemName: "person.3")
+                                    }
+                                    Spacer()
+                                    if selectedTransferClub?.id == club.id {
+                                        Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
                                     }
                                 }
-                            } icon: {
-                                Image(systemName: "person.3")
                             }
-                            Spacer()
-                            if selectedTransferClub?.id == club.id {
-                                Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
-                            }
+                            .accessibilityAddTraits(selectedTransferClub?.id == club.id ? .isSelected : [])
                         }
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     }
-                    .accessibilityAddTraits(selectedTransferClub?.id == club.id ? .isSelected : [])
                 }
+                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: transferClubs.isEmpty)
                 .navigationTitle(Text(verbatim: PlayCloseCopy.text("选择承接俱乐部", "Choose host club", locale)))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button { showingClubTransferPicker = false } label: { Text(verbatim: PlayCloseCopy.close(locale)) }
-                            .accessibilityIdentifier("topic.transfer.clubSheet.close")
-                    }
-                }
             }
-            .presentationDetents([.medium, .large])
+            .cyPlayerSheetGlass()
+            .cyDomainSheet(detents: [.half, .full])
         }
         .cySheet(isPresented: $showingContactSheet) {
             NavigationStack {
@@ -249,7 +262,10 @@ struct TopicDetailView: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         if popupBusy {
-                            ProgressView()
+                            Text(verbatim: PlayCloseCopy.text("保存中…", "Saving…", locale))
+                                .cyText(.meta)
+                                .cyShimmer(active: true)
+                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                         } else {
                             Button {
                                 saveContactBeforeSelfPlay()
@@ -257,11 +273,14 @@ struct TopicDetailView: View {
                                 Text(verbatim: PlayCloseCopy.text("保存并继续", "Save and continue", locale))
                             }
                             .disabled(contactRealName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || contactPhone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                         }
                     }
                 }
+                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: popupBusy)
             }
-            .presentationDetents([.medium, .large])
+            .cyPlayerSheetGlass()
+            .cyDomainSheet(detents: [.half, .full])
         }
         // G11-home: confirmations and results are the design-system centred modal (cy-modal) with pinned buttons.
         .cyModalOverlay(isPresented: resultSheetTitle != nil) {
@@ -349,63 +368,18 @@ struct TopicDetailView: View {
             let ownerGraduates = value.isOwner && value.betaFlag == 1 && popupCloseActions.graduateBetaTopic != nil
             let ownerTransfers = value.isOwner && popupCloseActions.loadTransferClubs != nil && popupCloseActions.transferTopicToClub != nil
             // R7-PC-B1-3 (r1 PC-B-1-1): MP asks for name / phone inside the checkout layer only, never as a standing row.
-            // Mini-program `det1` hero: cover, type and title, then the stat bar and the 详情 / 故事 / 路线 tabs.
+            // ADA Track ①: full-bleed progressive-blur cinema hero (`TopicXcxCinematicHero` via `CYPhotoCard`).
+            let covers = value.images.isEmpty ? (value.imageURL.map { [$0] } ?? []) : Array(value.images.prefix(9))
             Section {
-                let covers = value.images.isEmpty ? (value.imageURL.map { [$0] } ?? []) : Array(value.images.prefix(9))
-                if covers.isEmpty {
-                    // Mini-program `cover-brief` (no cover): type, title and one-line hint on an opaque card.
-                    // native r2: a plain first-section header (route mark, type, title), no card chrome.
-                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                        // verify-r1 PL-14: the type is a fact, not a link or a status, so it is ink, not blue.
-                        // Round 4 image parity: the route mark is the MP `/images/cover-route.svg` (topic/index.wxml:49/78).
-                        MPAsset.BannerCover.coverRoute.resizable().scaledToFit()
-                            .accessibilityHidden(true)
-                            .frame(width: 40, height: 40)
-                        Text(value.productType == 2 ? "topicXcx.type.explore" : "topicXcx.type.orienteering")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                        Text(verbatim: value.name).font(.title2.bold()).foregroundStyle(.primary)
-                            .accessibilityAddTraits(.isHeader)
-                        if let subtitle = TopicXcxFacts.heroIntro(value.subtitle) { Text(verbatim: subtitle).font(.body).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
-                        else { Text("topicXcx.coverHint").font(.body).foregroundStyle(.secondary) }
-                    }
-                    .padding(.vertical, CYSpacing.sm)
-                    .accessibilityElement(children: .combine)
-                } else {
-                    // verify-r1 3.1 / PL-23 (`169:6954`): the photo is the hero and carries no text, so a cover that
-                    // fails to load can never sit under the title. The title and its facts follow below.
-                    Group {
-                        if RetainedPublicImageReader().enabled {
-                            NativeMediaGalleryEntry(sources: covers, scope: key.scope, titleKey: "media.destination.squareImages", compact: true)
-                        } else {
-                            // Coordinator review: photos cannot load here (no image storage), so the hero is never a
-                            // 图片暂不可用 line. R10-PC-B-N2: one plain `Image` header (the MP `/images/cover-route.svg` mark,
-                            // topic/index.wxml:49/78), no designed cover or custom clip.
-                            MPAsset.BannerCover.coverRoute.resizable().scaledToFit()
-                                .frame(maxWidth: .infinity, maxHeight: 120)
-                                .padding(.vertical, CYSpacing.md)
-                                .accessibilityHidden(true)
-                        }
-                    }
+                TopicXcxCinematicHero(topic: value, covers: covers)
                     .listRowInsets(EdgeInsets())
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                        Text(value.productType == 2 ? "topicXcx.type.explore" : "topicXcx.type.orienteering")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Text(verbatim: value.name)
-                            .font(.title2.bold())
-                            .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("topic.detail.title")
-                        // mp-home r3: MP `hero-desc` (index.wxml:103, V-23c) — the 20-character intro under the title.
-                        if let intro = TopicXcxFacts.heroIntro(value.subtitle) {
-                            Text(verbatim: intro)
-                                .font(.body)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
+                    .listRowBackground(Color.clear)
+            }
+            .listRowSeparator(.hidden)
+            Section {
+                if RetainedPublicImageReader().enabled, covers.count > 1 {
+                    NativeMediaGalleryEntry(sources: covers, scope: key.scope, titleKey: "media.destination.squareImages", compact: true)
+                        .listRowInsets(EdgeInsets())
                 }
                 TopicXcxHero(topic: value)
                 // P0-14 生成式 AI 内容显式标识 (`utils/aigc-label.js`): only for `publishMode == ai_simple`.
@@ -478,6 +452,7 @@ struct TopicDetailView: View {
                     }
                 }
             }.id(TopicXcxTab.details.anchor)
+                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
             // mp-home r3 (MP topic/index.wxml:190-196): 参与商家, then 开局前准备, then 节点介绍.
             // 开局前准备 (`GET api/play/setup`): hidden when neither prep items nor a play window are set.
             // R7-PC-B1-20: MP shows 开局前准备 only to a viewer who has joined (`is_join == 1 && prep.show`).
@@ -512,7 +487,7 @@ struct TopicDetailView: View {
             Section("topic.source.sessions") {
                 // mp-home r3 (MP topic/index.wxml:245 `sess__capacity`, `formatPerkCapacity`): 本期可售 N 张 above the sessions.
                 if let capacity = Self.perkCapacity(value.perkSellableCapacity) {
-                    Text("topic.source.perkCapacity \(capacity)").font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                    Text("topic.source.perkCapacity \(capacity)").font(.subheadline).cyNumericRoll(Double(capacity)).foregroundStyle(.secondary)
                         .accessibilityIdentifier("topic.session.capacity")
                 }
                 ForEach(Array(value.tickets.enumerated()), id: \.offset) { _, ticket in
@@ -543,7 +518,7 @@ struct TopicDetailView: View {
                         if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
                         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: CYSpacing.xs) {
                             TopicPrice(value: ticket.price, label: "topic.price").font(.body).monospacedDigit()
-                            if let remaining = ticket.remaining { Text("topic.source.seatsLeft \(remaining)").font(.footnote).monospacedDigit().foregroundStyle(.secondary) }
+                            if let remaining = ticket.remaining { Text("topic.source.seatsLeft \(remaining)").font(.footnote).cyNumericRoll(Double(remaining)).foregroundStyle(.secondary) }
                             else { Text("topic.source.seatsUnknown").font(.footnote).foregroundStyle(.secondary) }
                         }
                     }.accessibilityElement(children: .combine)
@@ -558,7 +533,11 @@ struct TopicDetailView: View {
             }
             if let activities = value.activities {
                 Section("topic.activities") {
-                    if activities.isEmpty { Text("topic.noActivities").accessibilityIdentifier("topic.activities.empty") }
+                    if activities.isEmpty {
+                        Text("topic.noActivities")
+                            .accessibilityIdentifier("topic.activities.empty")
+                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                    }
                     ForEach(activities) { activity in
                         if let activityDestination {
                             NavigationLink { activityDestination(activity.id) } label: {
@@ -570,9 +549,11 @@ struct TopicDetailView: View {
                                     if let end = activity.endDate { LabeledContent("topic.end", value: end) }
                                 }
                             }.accessibilityIdentifier("topic.activity.\(activity.id)")
+                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                         } else { Text(verbatim: activity.name) }
                     }
                 }
+                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: activities.isEmpty)
             }
             if let publisherDestination { publisherDestination(value) }
             let lineup = TopicXcxFacts.lineup(value)
@@ -624,10 +605,21 @@ struct TopicDetailView: View {
                 }
                 if let total = value.reviews.commentCount, total > 5, allReviews != nil {
                     Button { toggleAllReviews(topicID: value.id) } label: {
-                        if allReviewsLoading { Text("topic.reviews.loadingAll") }
-                        else if allReviewsExpanded { Text("topic.reviews.collapse") }
-                        else { Text("topic.reviews.showAll \(total)") }
+                        if allReviewsLoading {
+                            Text("topic.reviews.loadingAll")
+                                .cyShimmer(active: true)
+                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                        }
+                        else if allReviewsExpanded {
+                            Text("topic.reviews.collapse")
+                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                        }
+                        else {
+                            Text("topic.reviews.showAll \(total)")
+                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                        }
                     }
+                    .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: allReviewsLoading)
                     .disabled(allReviewsLoading)
                     .accessibilityLabel(Text(allReviewsExpanded ? "topic.reviews.collapse.a11y" : "topic.reviews.showAll.a11y"))
                     .accessibilityIdentifier("topic.reviews.showAll")
@@ -665,11 +657,15 @@ struct TopicDetailView: View {
             } header: {
                 Text(value.productType == 2 ? "tabBar.passport" : "topic.chapters")
             }.id(TopicXcxTab.nodes.anchor)
+                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
             if value.showStoryPaywall {
                 Section {
                     // G8-journey T (MP index.wxml paywall `topic-story-paywall__title` 解锁完整体验): the MP card has no
                     // separate 部分章节参与后解锁 line; the locked count row stays (w2-07 contract).
-                    LabeledContent("topic.lockedChapters", value: String(value.lockedChapterCount)).accessibilityIdentifier("topic.lockedChapters")
+                    LabeledContent("topic.lockedChapters") {
+                        Text(verbatim: String(value.lockedChapterCount))
+                            .cyNumericRoll(Double(value.lockedChapterCount))
+                    }.accessibilityIdentifier("topic.lockedChapters")
                     // Owner 2026-12-01 (v1 without IAP): the "unlock" pitch shows only with a buy action under it.
                     if sellsSelfPlay(value) {
                         Text(TopicXcxFacts.showsInStorePerks(value) ? "topicXcx.paywall.detail" : "topicXcx.paywall.detailNoPerks").cyText(.bodyCompact)
@@ -698,9 +694,12 @@ struct TopicDetailView: View {
             TopicStoryParticipationLink(topicID: id, chapters: value.chapters)
             G6TopicCharactersSection(chapters: value.chapters)
             TopicXcxRouteSection(topic: value).id(TopicXcxTab.route.anchor)
+                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
+        .cyHaptic(.selection, trigger: tab)
         // An overlay, not a safe-area inset: an inset would shift the list and flip the pin back and forth.
         .overlay(alignment: .top) {
             if tabsPinned {
@@ -709,9 +708,10 @@ struct TopicDetailView: View {
                     .padding(.horizontal, CYSpacing.pageHorizontal)
                     .background(.bar)
                     .frame(maxHeight: .infinity, alignment: .top)
-                    .transition(.opacity)
+                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tabsPinned)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + $0.safeAreaInsets.top } action: { pinLine = $0 }
         .onAppear { topicPageVisible = true }
         .onDisappear { topicPageVisible = false }

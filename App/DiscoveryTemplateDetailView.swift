@@ -11,6 +11,7 @@ struct DiscoveryTemplateDetailView: View {
     @StateObject private var detail = DiscoveryLoader<DiscoveryPlayTemplateRead>()
     @Environment(\.locale) private var locale
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @QuestifyReduceMotion private var reduceMotion
     @State private var galleryScope = UUID()
     @State private var loadedKey: RequestKey?
     @State private var readerChange: UInt64 = 0
@@ -84,25 +85,8 @@ struct DiscoveryTemplateDetailView: View {
                     Section {
                         TemplateXbHead(title: item.title.isEmpty ? Text("discovery.templateDetail.untitled") : Text(verbatim: item.title),
                                        publisher: publisherText(parity, item: item), official: isOfficial(parity)) {
-                            // MP `detailCover` (templatedetail.js:507): a shelf play's bundled cover first, then the template's own
-                            // cover (PC-A-6-1), generated art while loading or without one.
-                            if let art = TemplateShelfArt.gameCover(item.title) {
-                                art.resizable().scaledToFill().accessibilityHidden(true)
-                            } else if let url = TemplateBrowserPort.coverURL(item.imgUrl) {
-                                PlayerFeedRemoteImage(url: url, maxPixel: 512, placeholder: {
-                                    DiscoveryArtPlaceholder(systemImage: "sparkles")
-                                }, failure: {
-                                    DiscoveryArtPlaceholder(systemImage: "sparkles")
-                                })
-                                .accessibilityHidden(true)
-                            } else {
-                                // Round 4 image parity (MP templatedetail.wxml:41): no cover → the first scene's 3D icon, else other.png.
-                                TemplateSceneArt.icon(parity?.sceneChips.first).resizable().scaledToFit()
-                                    .accessibilityHidden(true)
-                                    .padding(CYSpacing.sm)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(.quaternary)
-                            }
+                            let art = templateCoverArtwork(item: item, parity: parity)
+                            art.overlay { CYProgressiveBlur(start: 0.55) { art } }
                         }
                         .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.lg, bottom: CYSpacing.md, trailing: CYSpacing.lg))
                         HStack(spacing: CYSpacing.md) {
@@ -139,6 +123,7 @@ struct DiscoveryTemplateDetailView: View {
                     }
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     if tab == .details {
+                        Group {
                         // parity/g1-template: MP templatedetail.wxml 详情 order — 简介, 审核反馈 + stat cards (采用次数 / 评分 /
                         // 预计时长), 规则, 怎么验证, 难度 · 人数 chips, 分类与适用场景, 所需物料, 包含内容, 创作者说, 评价, notice.
                         textSection(parity?.isTopicTemplate == true ? "u10.template.story" : "discovery.introduction", text: item.description, art: MPAsset.FeatureIcon.book)
@@ -187,7 +172,10 @@ struct DiscoveryTemplateDetailView: View {
                             textSection("discovery.materials", text: item.requiredMaterials)
                             DiscoveryPlayTemplatePresentationView(presentation: .init(item), scope: galleryScope, imageReader: imageReader, showsPublisher: false, part: .story)
                         }
+                        }
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     } else {
+                        Group {
                         Section {
                             TemplateCapabilityRows(rows: capabilityRows(parity, item: item)) { action in
                                 if action == "preview", let node = parity?.nodePreview { capabilityPreview = TemplateNodePreviewState(preview: node) }
@@ -196,13 +184,17 @@ struct DiscoveryTemplateDetailView: View {
                         }
                         .listRowBackground(Color.clear).listRowSeparator(.hidden)
                         if parity != nil { DiscoveryTemplateNoticeSection() }
+                        }
+                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     }
                 }
                 .listStyle(.insetGrouped)
+                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
                 .refreshable { await reload() }
                 .accessibilityIdentifier("discovery.detail.content")
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: detail.isLoading)
         .appNavigationTitle("discovery.playDetails")
         .navigationBarTitleDisplayMode(.inline)
         .cyToast(verbatimMessage: $toastMessage)
@@ -246,6 +238,27 @@ struct DiscoveryTemplateDetailView: View {
                     .id(selected.id)
                     .cyPushedChrome(domain: .topicEditor)
             }
+        }
+    }
+    @ViewBuilder private func templateCoverArtwork(item: DiscoveryPlayTemplate, parity: DiscoveryPlayTemplateDetailPresentation?) -> some View {
+        // MP `detailCover` (templatedetail.js:507): a shelf play's bundled cover first, then the template's own
+        // cover (PC-A-6-1), generated art while loading or without one.
+        if let art = TemplateShelfArt.gameCover(item.title) {
+            art.resizable().scaledToFill().accessibilityHidden(true)
+        } else if let url = TemplateBrowserPort.coverURL(item.imgUrl) {
+            PlayerFeedRemoteImage(url: url, maxPixel: 512, placeholder: {
+                DiscoveryArtPlaceholder(systemImage: "sparkles")
+            }, failure: {
+                DiscoveryArtPlaceholder(systemImage: "sparkles")
+            })
+            .accessibilityHidden(true)
+        } else {
+            // Round 4 image parity (MP templatedetail.wxml:41): no cover → the first scene's 3D icon, else other.png.
+            TemplateSceneArt.icon(parity?.sceneChips.first).resizable().scaledToFit()
+                .accessibilityHidden(true)
+                .padding(CYSpacing.sm)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.quaternary)
         }
     }
     private func publisherText(_ parity: DiscoveryPlayTemplateDetailPresentation?, item: DiscoveryPlayTemplate) -> Text? {
@@ -358,6 +371,7 @@ struct DiscoveryTemplateDetailView: View {
 @MainActor
 struct DiscoveryTopicTemplatePreview: View {
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     @Environment(\.topicTemplateCopiedDestination) private var copiedDestination
     /// Round 4 flow (MP topic-use-flow.js `openDraft`): with no host override the copied draft pushes the topic
     /// editor (`pages/publish/fabu/index?id=&scope=`) through the shared editor destination.
@@ -416,18 +430,8 @@ struct DiscoveryTopicTemplatePreview: View {
                         // G8-journey T (MP topic-detail/index.wxml:35-37): name, else 主题模板; author; 官方. The MP head has no subtitle line.
                         TemplateXbHead(title: (item.name ?? "").isEmpty ? Text("discovery.topicPreview") : Text(verbatim: item.name ?? ""),
                                        publisher: topicAuthor(item), official: item.isOfficial) {
-                            // MP topic-detail js:169 `art.topicArt(info.name)`: a known topic name shows its bundled cover.
-                            if let art = TemplateShelfArt.topicCover(item.name) {
-                                art.resizable().scaledToFill().accessibilityHidden(true)
-                            } else if QuestifyCardArtwork.safeURL(item.imgUrl) != nil {
-                                DiscoveryArtwork(source: item.imgUrl)
-                            } else {
-                                // MP asset (topic-detail/index.wxml:31): no cover → the city 3D art `art/cat/city.png`.
-                                MPAsset.FeatureIcon.pagesTemplatedetailArtCatCity.resizable().scaledToFit().padding(CYSpacing.sm)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(.quaternary)
-                                    .accessibilityHidden(true)
-                            }
+                            let art = topicTemplateCoverArtwork(item)
+                            art.overlay { CYProgressiveBlur(start: 0.55) { art } }
                         }
                         .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.lg, bottom: CYSpacing.md, trailing: CYSpacing.lg))
                         let topicShare = topicShareOffer(item.id)
@@ -460,11 +464,14 @@ struct DiscoveryTopicTemplatePreview: View {
                     // PC-A-7-3: when the write is gated the main action is never hidden; it is the disabled head-row CTA above.
                     if tab == .details {
                         topicDetails(item)
+                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     } else {
                         topicCapabilities(item)
+                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     }
                 }
                 .listStyle(.insetGrouped)
+                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
                 .refreshable { await detail.load() }
                 .accessibilityIdentifier("discovery.topicPreview.content")
             } else {
@@ -497,6 +504,20 @@ struct DiscoveryTopicTemplatePreview: View {
         }
         .task { await detail.load() }
         .onDisappear { detail.clear() }
+    }
+    @ViewBuilder private func topicTemplateCoverArtwork(_ item: PublicTopicTemplateDetail) -> some View {
+        // MP topic-detail js:169 `art.topicArt(info.name)`: a known topic name shows its bundled cover.
+        if let art = TemplateShelfArt.topicCover(item.name) {
+            art.resizable().scaledToFill().accessibilityHidden(true)
+        } else if QuestifyCardArtwork.safeURL(item.imgUrl) != nil {
+            DiscoveryArtwork(source: item.imgUrl)
+        } else {
+            // MP asset (topic-detail/index.wxml:31): no cover → the city 3D art `art/cat/city.png`.
+            MPAsset.FeatureIcon.pagesTemplatedetailArtCatCity.resizable().scaledToFit().padding(CYSpacing.sm)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.quaternary)
+                .accessibilityHidden(true)
+        }
     }
     @ViewBuilder private func optionalText(_ value: String?) -> some View {
         if let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(value).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled) }
@@ -573,8 +594,11 @@ struct DiscoveryTopicTemplatePreview: View {
                         let gallery = nodes.compactMap { nonempty($0.imgUrl) }.filter { QuestifyCardArtwork.safeURL($0) != nil }
                         ForEach(Array(nodes.enumerated()), id: \.offset) { index, node in
                             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                                let cover = DiscoveryArtwork(source: node.imgUrl, height: 150)
+                                let baseCover = DiscoveryArtwork(source: node.imgUrl, height: 150)
                                     .frame(width: nodeColumnWidth, height: 150)
+                                let cover = baseCover
+                                    .overlay { CYProgressiveBlur(start: 0.55) { baseCover } }
+                                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                                 if let raw = nonempty(node.imgUrl), let galleryIndex = gallery.firstIndex(of: raw) {
                                     Button { nodeGallery = NodeGallerySelection(snapshot: .init(sources: gallery, selectedIndex: galleryIndex)) } label: { cover }
                                         .buttonStyle(.plain)
@@ -896,6 +920,7 @@ struct DiscoveryTopicTemplateDeckHost: View {
     @Environment(\.topicTemplateCopiedDestination) private var copiedDestination
     @Environment(\.topicEditorDestination) private var editorDestination
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @QuestifyReduceMotion private var reduceMotion
     let readonly: Bool
     let scope: String?
     let makeDetail: () -> PublicTopicTemplateCoordinator
@@ -976,6 +1001,7 @@ struct DiscoveryTopicTemplateDeckHost: View {
                                              introChapters: Self.introChapters(item))
                     .accessibilityIdentifier("discovery.topicPreview.deck")
                     .disabled(useModel.state == .using)
+                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     .safeAreaInset(edge: .bottom) {
                         if let message = useFailureMessage {
                             Label(message, systemImage: "exclamationmark.circle")
@@ -992,8 +1018,10 @@ struct DiscoveryTopicTemplateDeckHost: View {
                 // P10: the words are visible, not only spoken.
                 CYSkeleton(variant: .detail, label: "discovery.topicPreview.loading")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: detail.value == nil)
         .navigationDestination(isPresented: $showsDetail) {
             DiscoveryTopicTemplatePreview(coordinator: makeDetail()).readonlyLink(readonly).scopedForAdoption(scope)
         }
