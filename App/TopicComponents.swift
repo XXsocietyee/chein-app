@@ -51,15 +51,15 @@ struct TopicIssueView: View {
     var body: some View {
         ContentUnavailableView {
             Label(issue.key, systemImage: "exclamationmark.triangle")
-        } actions: {
+        } actions: { CYStateActions {
             if issue == .unauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button(action: signIn) { Text("mp.common.signIn") }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("topic.signIn")
             } else if let retry {
-                Button("topic.retry", action: retry).buttonStyle(.bordered).controlSize(.large)
+                Button("topic.retry", action: retry).buttonStyle(.cy(.secondary, .m, fullWidth: false))
             }
-        }
+        } }
         .accessibilityIdentifier("topic.error")
     }
 }

@@ -351,13 +351,13 @@ private struct HomeActionBannerSlide: View {
         }
         .labelStyle(.titleAndIcon)
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(.black)
+        .foregroundStyle(CYDS.Tone.onAccent)
         .lineLimit(1)
         .fixedSize()
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .frame(minHeight: CYSpacing.minTouchTarget)
-        .background(Color.white, in: Capsule())
+        .background(CYDS.Tone.accent, in: Capsule())
         .accessibilityHidden(true)
     }
 }
@@ -403,7 +403,7 @@ struct PlayContinuationBannerView: View {
                     Spacer()
                     if readAvailability == .failed, let onRetry {
                         Button("homeFeed.retry", action: onRetry)
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("homeIndex.continuation.retry")
                     }
                 }
@@ -481,7 +481,7 @@ struct HomeIndexShelfHeaderView: View {
                     }
                     .font(.subheadline)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.text, .s, fullWidth: false))
                 .accessibilityIdentifier("homeIndex.shelfAction.\(shelf.rawValue)")
             }
         }
@@ -575,7 +575,7 @@ struct HomeIndexEmptyStateView: View {
                     Button(action: onRetry) {
                         Text(verbatim: HomeIndexParityPresentation.retryButtonTitle(locale: locale))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("homeIndex.state.retry")
                 }
             } }
@@ -600,8 +600,7 @@ struct MerchantRootModeSwitchBannerView: View {
                     Text("rootMode.consumer")
                         .font(.footnote.weight(.semibold))
                 }
-                .buttonStyle(.bordered)
-                .tint(state.mode == .consumer ? CYColor.brand : .secondary)
+                .buttonStyle(.cy(state.mode == .consumer ? .primary : .secondary, .m, fullWidth: false))
                 .accessibilityIdentifier("rootTabBar.mode.consumer")
 
                 if canSwitchToMerchant || state.mode == .merchant {
@@ -611,8 +610,7 @@ struct MerchantRootModeSwitchBannerView: View {
                         Text("rootMode.merchant")
                             .font(.footnote.weight(.semibold))
                     }
-                    .buttonStyle(.bordered)
-                    .tint(state.mode == .merchant ? CYColor.brand : .secondary)
+                    .buttonStyle(.cy(state.mode == .merchant ? .primary : .secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("rootTabBar.mode.merchant")
                 }
                 Spacer()
@@ -1596,8 +1594,7 @@ struct PublishTabFloatingButton: View {
             .frame(minHeight: CYSpacing.minTouchTarget)
             .foregroundStyle(CYColor.textOnAccent)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
+        .buttonStyle(.cy(.primary, .m, fullWidth: false))
         .accessibilityIdentifier("publishTab.floatingButton")
     }
 }

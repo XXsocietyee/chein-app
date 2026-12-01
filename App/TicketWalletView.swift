@@ -63,7 +63,7 @@ import SwiftUI
                             // mp-mine r3: MP signup empty shell has one primary 去探索 (goExplore → 首页).
                             if let onExplore, snapshot.partialFailure == nil {
                                 Button(action: onExplore) { Text("ticketWallet.emptyExplore") }
-                                    .buttonStyle(.borderedProminent)
+                                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                                     .accessibilityIdentifier("ticketWallet.empty.explore")
                             }
                         } }.listRowBackground(Color.clear)

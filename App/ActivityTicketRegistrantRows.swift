@@ -67,7 +67,7 @@ struct ActivityTicketRegistrantRows: View {
                     NavigationLink {
                         MPReviewedPageScreen(page: "pages/userinfo/userinfo", query: ["userId": String(person.memberID)])
                     } label: { registrantLabel(person) }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("activity.ticket.registrant.\(person.memberID)")
                 } else {
                     registrantLabel(person)

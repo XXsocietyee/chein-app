@@ -3,7 +3,7 @@ import SwiftUI
 /// Mini-program `v3-locprompt` (pages/index): a non-blocking card at the top of the feed asking consent for the one-time
 /// home-city location read. Layout only: the host owns recording consent and the location request; with no handlers the
 /// card is not shown (capability absent => hidden). P40 priming: symbol + title, one sentence of what happens, a privacy
-/// line, one `.borderedProminent` 同意定位 and a quiet 暂不定位.
+/// line, one primary 同意定位 (design-system L button) and a quiet 暂不定位.
 struct HomeCityLocationConsentCard: View {
     let onAgree: () -> Void
     let onDecline: () -> Void
@@ -38,14 +38,12 @@ struct HomeCityLocationConsentCard: View {
         Button(action: onDecline) {
             Text("homeCityConsent.decline").frame(maxWidth: .infinity)
         }
-            .buttonStyle(.borderless)
-            .controlSize(.large)
+            .buttonStyle(.cy(.text, .l))
             .accessibilityIdentifier("homeCityConsent.decline")
         Button(action: onAgree) {
             Text("homeCityConsent.agree").frame(maxWidth: .infinity)
         }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l))
             .accessibilityIdentifier("homeCityConsent.agree")
     }
 }

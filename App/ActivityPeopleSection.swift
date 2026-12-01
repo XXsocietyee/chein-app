@@ -62,7 +62,7 @@ import SwiftUI
             .contentShape(Rectangle())
         if let memberID = person.memberID, let onOpenProfile {
             Button { onOpenProfile(memberID) } label: { mark }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(personName(person))
                 .accessibilityHint(Text("social.profile"))
                 .accessibilityIdentifier(identifier)

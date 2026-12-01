@@ -125,8 +125,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                             Button(action: pay) {
                                 CYBusyLabel(busy: model.flow.phase == .creating) { Text("contextSelfPlay.pay").frame(maxWidth: .infinity) }
                             }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l))
                             .disabled(!model.flow.canCreate)
                             .accessibilityIdentifier("contextSelfPlay.review")
                         }
@@ -207,8 +206,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                     Button(action: { confirm(consented) }) {
                         Text("contextSelfPlay.continuePayment").frame(maxWidth: .infinity)
                     }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l))
                         .listRowBackground(Color.clear)
                         .disabled(!consented)
                     Button("action.cancel", role: .cancel, action: cancel)

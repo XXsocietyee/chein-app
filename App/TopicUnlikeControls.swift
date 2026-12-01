@@ -17,9 +17,7 @@ struct TopicUnlikeButton: View {
         Button { controller.request(topicID: topicID) } label: {
             Image(systemName: "heart.fill")
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
-        .tint(.red)
+        .buttonStyle(.cy(.destructive, .s, fullWidth: false))
         .disabled(isBusy)
         .accessibilityLabel(Text("member.unlike.action", tableName: "MemberProfile"))
         .accessibilityIdentifier("member.unlike.\(topicID)")

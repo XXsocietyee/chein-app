@@ -94,16 +94,15 @@ public struct TopicTemplateDeckPreviewView: View {
                 Button(action: onViewDetail) {
                     Text("topicPreview.viewDetail").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .l))
 
                 if !preview.isReadonly {
                     Button(action: onUseTemplate) {
                         Text("topicPreview.useTemplate").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .l))
                 }
             }
-            .controlSize(.large)
             .padding(.horizontal, CYSpacing.md)
             .padding(.vertical, CYSpacing.sm)
             .background(.bar)

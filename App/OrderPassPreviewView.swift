@@ -66,7 +66,7 @@ struct OrderVerificationPreviewView: View {
                 Text("orderLifecycle.verification.role")
                 Text("orderLifecycle.hardOff").font(.subheadline).foregroundStyle(.secondary)
                 Button(action: {}) { Text("orderLifecycle.verification.disabled").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l))
                     .disabled(true)
                     .accessibilityIdentifier("orderLifecycle.verification.disabled")
             }

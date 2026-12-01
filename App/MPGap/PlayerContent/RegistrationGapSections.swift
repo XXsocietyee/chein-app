@@ -96,7 +96,7 @@ public struct ActivityRegistrationGapSections: View {
                     }
                     if resv.canRequest {
                         Button("registration.hostResv.request", action: onRequestHost)
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .disabled(isBusy)
                     }
                     if resv.canCancel {

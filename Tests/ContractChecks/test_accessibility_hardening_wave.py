@@ -244,8 +244,9 @@ class FPM12TapTargetsTokensTraits(unittest.TestCase):
         self.assertIn('.accessibilityAddTraits(isSelected ? .isSelected : [])', s)
         # native-r2 me-account (da7f2c201): selected = .borderedProminent, unselected = .bordered; the
         # system style owns the on-accent foreground, so no hand-picked text colour remains.
-        self.assertIn('.buttonStyle(.borderedProminent)', s)
-        self.assertIn('.buttonStyle(.bordered)', s)
+        # G11-home: the design-system S button, primary when selected and secondary otherwise.
+        self.assertIn('.buttonStyle(.cy(.primary, .s, fullWidth: false))', s)
+        self.assertIn('.buttonStyle(.cy(.secondary, .s, fullWidth: false))', s)
         self.assertNotIn('Color.white', s)
         self.assertNotIn('Color.accentColor', s)
 

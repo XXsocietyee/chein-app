@@ -42,8 +42,7 @@ struct ActivityAddToCalendarButton: View {
         } label: {
             Label("activity.calendar.add", systemImage: "calendar.badge.plus")
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
+        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
         .accessibilityHint(Text("activity.calendar.add.hint"))
         .accessibilityIdentifier("activity.detail.addToCalendar")
         .sheet(isPresented: $showsEditor) {

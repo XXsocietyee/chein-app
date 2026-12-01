@@ -84,7 +84,7 @@ struct ProfileOrdersView: View {
                     Label("profile.orderExit.more", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
                         .frame(minWidth: 44, minHeight: 44)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text("a11y.label.moreFor \(orderRowTitle(order))"))
                 .accessibilityIdentifier("profile.order.cardMenu.\(order.id)")
             }
@@ -97,17 +97,16 @@ struct ProfileOrdersView: View {
                     Button(role: .destructive) { cardExit = ProfileOrderCardExit(id: order.id) } label: {
                         Text(LocalizedStringKey(key))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("profile.order.rowCancel.\(order.id)")
                 }
                 Button { cardExit = ProfileOrderCardExit(id: order.id) } label: {
                     Text("profile.orderExit.payNow")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary, .m, fullWidth: false))
                 .accessibilityIdentifier("profile.order.rowPay.\(order.id)")
             }
-            // a11y-dt r3: was .small (~28 pt tall); .large keeps each button at least 44 pt, stacked at accessibility sizes.
-            .controlSize(.large)
+            // a11y-dt r3: the DS M button is 44 pt tall, stacked at accessibility sizes.
         }
         }
         // R7-MEM-16-1: MP order-history card 取消订单 / 取消报名 (index.wxml:84-90) as the native
@@ -179,17 +178,17 @@ struct ProfileOrdersView: View {
                 Section {
                 ContentUnavailableView {
                     Label("profile.orders.sourceEmpty", systemImage: "tray")
-                } actions: {
+                } actions: { CYStateActions {
                     if let discoverRoutes {
                         Button("profile.orderParity.discover") { discoverRoutes() }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .accessibilityIdentifier("profile.orders.discover")
                     } else if rootTabSwitch.isAvailable {
                         Button("profile.orderParity.discover") { rootTabSwitch(.home) }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .accessibilityIdentifier("profile.orders.discover")
                     }
-                }
+                } }
                 .accessibilityIdentifier("profile.orders.empty")
                 }
                 }
@@ -469,7 +468,7 @@ private struct ProfileOrderRow: View {
                     // FIN-16-7: MP onAddressTap opens the address in the map app; the card tap still opens the detail.
                     if let mapURL = Self.mapURL(location) {
                         Button { openURL(mapURL) } label: { meta(Text(verbatim: location), mp: MPAsset.FeatureIcon.dOrderIcon2) }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .frame(minHeight: 44, alignment: .leading)
                             .accessibilityLabel(Text(verbatim: c.t("在地图中打开 ", "Open in Maps: ") + location))
                             .accessibilityIdentifier("profile.orderRow.address")

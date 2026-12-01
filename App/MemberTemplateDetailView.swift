@@ -44,14 +44,13 @@ import SwiftUI
                 Section {
                     ContentUnavailableView {
                         Label("memberTemplate.login", systemImage: "lock")
-                    } actions: {
+                    } actions: { CYStateActions {
                         if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                             Button(action: signIn) { Text("mp.common.signIn") }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.large)
+                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
                                 .accessibilityIdentifier("memberTemplate.signIn")
                         }
-                    }
+                    } }
                     .accessibilityIdentifier("memberTemplate.signedOut")
                 }
             } else if let failure {

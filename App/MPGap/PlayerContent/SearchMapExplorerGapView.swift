@@ -137,8 +137,7 @@ public struct SearchMapExplorerGapView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(.cy(.secondary, .l))
             .padding(.horizontal)
             .padding(.bottom, 8)
         }

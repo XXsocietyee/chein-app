@@ -87,7 +87,7 @@ public struct TopicRouteMapAndTeamsSection: View {
                             .font(.headline)
                         Spacer()
                         Button("topicRoute.teams.viewAll", action: onOpenAllTeams)
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, .s, fullWidth: false))
                     }
                     ForEach(teams) { team in
                         HStack {

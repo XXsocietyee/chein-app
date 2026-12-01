@@ -90,13 +90,12 @@ struct OrderFilterPill: View {
         Group {
             if isSelected {
                 Button(action: choose) { Text(title) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .s, fullWidth: false))
             } else {
                 Button(action: choose) { Text(title) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
             }
         }
-        .buttonBorderShape(.capsule)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

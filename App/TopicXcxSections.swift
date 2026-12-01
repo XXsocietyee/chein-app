@@ -354,7 +354,7 @@ struct TopicXcxActionBar: View {
                         .frame(minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.text, .s, fullWidth: false))
                 .modifier(TopicBarHeroSource(sheet: .sessions, namespace: heroNamespace, cornerRadius: CYRadius.sm))
                 .pageTemplateControl(label: Text("topicXcx.cta.sessions"), traits: .isButton)
                 .pageTemplateReadingOrder(2)
@@ -397,7 +397,7 @@ struct TopicXcxActionBar: View {
                             Button(action: openTickets) {
                                 Label("topicXcx.bar.toTickets", systemImage: "ticket").frame(minWidth: 132)
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .modifier(TopicBarHeroSource(sheet: .tickets, namespace: heroNamespace))
                             // R7-PC-B1-23 (r1 PC-B-1-17): the spoken label is the visible 去票夹.
                             .accessibilityIdentifier("topic.cta.tickets")
@@ -407,13 +407,13 @@ struct TopicXcxActionBar: View {
                     case .locked(let lifecycle):
                         switch TopicXcxFacts.ownerSaleRoute(topic) {
                         case .pricing where openPricing != nil:
-                            Button(action: { openPricing?() }) { Text("topicXcx.cta.confirmPrice").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
+                            Button(action: { openPricing?() }) { Text("topicXcx.cta.confirmPrice").frame(maxWidth: .infinity) }.buttonStyle(.cy(.primary, .l))
                                 .modifier(TopicBarHeroSource(sheet: .pricing, namespace: heroNamespace))
                                 .pageTemplateControl(label: Text("topicXcx.cta.confirmPrice"), traits: .isButton)
                                 .accessibilityIdentifier("topic.cta.pricing")
                         case .editor where openEditor != nil:
                             // R7-PC-B1-19 (MP index.js:1177-1182): 去设置票价 opens the editor for a free-explore owner.
-                            Button(action: { openEditor?() }) { Text("topicXcx.cta.editPrice").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
+                            Button(action: { openEditor?() }) { Text("topicXcx.cta.editPrice").frame(maxWidth: .infinity) }.buttonStyle(.cy(.primary, .l))
                                 .pageTemplateControl(label: Text("topicXcx.cta.editPrice"), traits: .isButton)
                                 .accessibilityIdentifier("topic.cta.editor")
                         default:
@@ -427,7 +427,7 @@ struct TopicXcxActionBar: View {
                         if selfPlayOnSale {
                         Button(action: openSelfPlay) {
                             Text("topicXcx.cta.selfPlayNoPrice").frame(minWidth: 132)
-                        }.buttonStyle(.borderedProminent).disabled(!topic.canOfferPurchase)
+                        }.buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(!topic.canOfferPurchase)
                             .modifier(TopicBarHeroSource(sheet: .selfPlay, namespace: heroNamespace))
                             .accessibilityAddTraits(.isButton)
                             .pageTemplateReadingOrder(1)
@@ -438,14 +438,13 @@ struct TopicXcxActionBar: View {
                         }
                     case .signUp:
                         // Owner 2026-12-01 (v1 without IAP): a priced topic with payment closed is browsed (查看场次), not bought.
-                        Button(action: openSessions) { Text(signUpTitleKey).frame(minWidth: 132) }.buttonStyle(.borderedProminent)
+                        Button(action: openSessions) { Text(signUpTitleKey).frame(minWidth: 132) }.buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .modifier(TopicBarHeroSource(sheet: .sessions, namespace: heroNamespace))
                             .pageTemplateControl(label: Text(signUpTitleKey), traits: .isButton)
                             .disabled(topic.merchantClosed && !signUpBrowseOnly)
                             .accessibilityIdentifier("topic.cta.signUp")
                     }
                 }
-                .controlSize(.large)
                 .accessibilityIdentifier("topic.actionBar")
             }
     }
@@ -509,7 +508,7 @@ struct TopicXcxToolbarActions: View {
                                 ShareLink(item: shareURL, subject: Text(verbatim: shareTitle)) {
                                     Label("mp.common.share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary, .m))
                                 .accessibilityIdentifier("topic.poster.share")
                             }
                             .padding(CYSpacing.pageHorizontal)
@@ -688,7 +687,7 @@ struct TopicXcxRouteSection: View {
                         Button { rootTabSwitch(.publish) } label: {
                             Text("topicXcx.route.browseOthers")
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("topic.route.browseOthers")
                     }
                 } }
@@ -927,7 +926,7 @@ struct TopicXcxStoryEmpty: View {
                 Button { rootTabSwitch(.publish) } label: {
                     Text("topicXcx.route.browseOthers")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .accessibilityIdentifier("topic.story.browseOthers")
             }
         } }

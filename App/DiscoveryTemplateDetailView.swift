@@ -854,7 +854,7 @@ struct DiscoveryClampedText: View {
                 .background(alignment: .topLeading) { measurement }
             if isLong {
                 Button(expanded ? lessKey : moreKey) { expanded.toggle() }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.text, .s, fullWidth: false))
                     .accessibilityIdentifier("discovery.clampedText.toggle")
             }
         }

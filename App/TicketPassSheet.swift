@@ -149,7 +149,7 @@ enum CYPassCardPick {
                                 }
                                 .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l))
                             .frame(maxWidth: 360)
                             .accessibilityIdentifier("ticketPass.play")
                         }
@@ -177,28 +177,28 @@ enum CYPassCardPick {
                     // G8 wallet-orders: MP signup/index.wxml:48 登录后查看票夹 + 登录, no sub line.
                     ContentUnavailableView {
                         Label { Text("ticketWallet.issue.login") } icon: { Image(systemName: "person.crop.circle") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         // mp-states r3: MP 票夹 signed out = global 登录; the toolbar already closes the sheet.
                         if rootSignIn.isAvailable {
                             Button { signInFromSheet() } label: { Text("mp.common.signIn") }
-                                .buttonStyle(.borderedProminent).controlSize(.large)
+                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
                                 .accessibilityIdentifier("ticketPass.signIn")
                         } else {
                             Button(action: onClose) { Text(verbatim: c.t("关闭", "Close")) }
-                                .buttonStyle(.borderedProminent).controlSize(.large)
+                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
                                 .accessibilityIdentifier("cy.state.empty.action")
                         }
-                    }
+                    } }
                     .accessibilityIdentifier("cy.state.empty")
                 } else {
                     // G8 wallet-orders: MP signup/index.wxml:44 票夹没能打开 + 重试.
                     ContentUnavailableView {
                         Label("ticketWallet.parity.error.title", systemImage: "exclamationmark.circle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("cy.kit.offline.retry") { loadToken += 1 }
-                            .buttonStyle(.bordered).controlSize(.large)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("cy.state.server.action")
-                    }
+                    } }
                     .accessibilityIdentifier("cy.state.server")
                 }
             }
@@ -209,19 +209,19 @@ enum CYPassCardPick {
     private var emptyState: some View {
         ContentUnavailableView {
             Label { Text("ticketWallet.empty") } icon: { Image(systemName: "ticket") }
-        } actions: {
+        } actions: { CYStateActions {
             // G8 wallet-orders: MP signup/index.wxml:51 还没有票 + 去探索 (goExplore → 首页). Outside the root TabView the
             // pass keeps its own hand-off to the full list instead of a dead button.
             if let explore {
                 Button(action: explore) { Text("ticketWallet.emptyExplore") }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("cy.state.empty.action")
             } else {
                 Button(action: onOpenWallet) { Text(verbatim: c.t("查看全部票券", "All tickets")) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("cy.state.empty.action")
             }
-        }
+        } }
         .accessibilityIdentifier("cy.state.empty")
     }
 
@@ -397,7 +397,8 @@ enum CYPassCardPick {
         .padding(12)
         .frame(width: side, height: side)
         .padding(16)
-        .background(.white)
+        // The scan tile is the DS accent fill (white on the player side).
+        .background(CYDS.Tone.accent)
         .accessibilityIdentifier("ticketPass.whiteTile")
     }
 

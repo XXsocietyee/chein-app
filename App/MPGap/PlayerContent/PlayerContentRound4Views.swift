@@ -138,7 +138,7 @@ public struct MerchantApplyPickerGapView: View {
             if showsSubmit {
                 Section {
                     Button("common.submit", action: onSubmit)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .frame(maxWidth: .infinity)
                         .disabled(!writesEnabled || location == nil || ruleInstructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || uploadedPicURLs.isEmpty)
                 } footer: {
@@ -402,11 +402,9 @@ public struct TopicPostPurchaseRevealView: View {
             // i18n r1: "Add to ticket wallet" / "Start game" stack when they don't fit side by side.
             CYAdaptiveButtonRow(spacing: CYSpacing.sm) {
                 Button("topicReveal.addToWallet", action: onWallet)
-                    .buttonStyle(.bordered)
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(.cy(.secondary, .m))
                 Button("topicReveal.startGame", action: onPlay)
-                    .buttonStyle(.borderedProminent)
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(.cy(.primary, .m))
             }
         }
         .padding(CYSpacing.lg)
@@ -434,7 +432,7 @@ public struct MerchantJoinContactHostButton: View {
                     .cyText(.bodyMedium)
             }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
         .disabled(isBusy)
     }
 }

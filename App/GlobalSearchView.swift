@@ -107,7 +107,7 @@ import SwiftUI
                     Button { submitSearch() } label: {
                         Text("searchMap.search").frame(maxWidth: .infinity)
                     }
-                        .buttonStyle(.borderedProminent).controlSize(.large).disabled(!reader.isConfigured)
+                        .buttonStyle(.cy(.primary, .l)).disabled(!reader.isConfigured)
                         .accessibilityIdentifier("searchMap.submit")
                 }
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
@@ -279,7 +279,7 @@ import SwiftUI
                     sectionTitle("search.r3.recent")
                     Spacer()
                     Button("search.r3.history.clearAll") { if historyStore.clear(namespace: historyNamespace) { history = [] }; historyFailure = historyStore.failed }
-                        .textCase(nil).buttonStyle(.borderless)
+                        .textCase(nil).buttonStyle(.cy(.text, .s, fullWidth: false))
                         .accessibilityIdentifier("searchMap.clearHistory")
                         .accessibilityLabel(Text("searchMap.clearHistory.a11y"))
                 }
@@ -293,8 +293,7 @@ import SwiftUI
                         Button { setKeyword(keyword); Task { await search() } } label: {
                             Text(verbatim: keyword)
                         }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
+                        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                         .disabled(!reader.isConfigured)
                         .accessibilityIdentifier("searchMap.recommended.\(index)")
                     }
@@ -337,8 +336,7 @@ import SwiftUI
                                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                                 .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
                             }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.capsule)
+                            .buttonStyle(.cy(filter.categoryID == category.id ? .primary : .secondary, .s, fullWidth: false))
                             .accessibilityAddTraits(filter.categoryID == category.id ? .isSelected : [])
                             .accessibilityIdentifier("searchMap.category.\(category.id)")
                         }
@@ -475,7 +473,7 @@ import SwiftUI
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Button("searchMap.retryPage") { Task { await search() } }
-                                    .buttonStyle(.borderless)
+                                    .buttonStyle(.cy(.text, .s, fullWidth: false))
                             }
                         } else {
                             HStack(spacing: CYSpacing.md) {
@@ -485,7 +483,7 @@ import SwiftUI
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: CYSpacing.sm)
                                 Button("searchMap.retryPage") { Task { await search() } }
-                                    .buttonStyle(.borderless)
+                                    .buttonStyle(.cy(.text, .s, fullWidth: false))
                             }
                         }
                     }
@@ -515,7 +513,7 @@ import SwiftUI
                 } actions: { CYStateActions {
                     // mp-states r3: the MP footer 刷新 sits inside the empty state (one action), not as a separate row.
                     Button("searchMap.refreshResults") { Task { await search() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("searchMap.refreshResults")
                 } }
             }
@@ -561,7 +559,7 @@ import SwiftUI
                         Text("searchMap.endOfResults").font(.footnote).foregroundStyle(.secondary)
                     }
                     Button("searchMap.refreshResults") { Task { await search() } }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.cy(.text, .s, fullWidth: false))
                         .accessibilityIdentifier("searchMap.refreshResults")
                 }
                 .frame(maxWidth: .infinity)

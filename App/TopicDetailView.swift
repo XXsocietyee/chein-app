@@ -263,57 +263,84 @@ struct TopicDetailView: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .alert(
-            Text(verbatim: resultSheetTitle ?? ""),
-            isPresented: Binding(get: { resultSheetTitle != nil }, set: { if !$0 { resultSheetTitle = nil; resultSheetMessage = nil } })
-        ) {
-            Button(role: .cancel) { resultSheetTitle = nil; resultSheetMessage = nil } label: { Text(verbatim: PlayCloseCopy.close(locale)) }
-        } message: {
-            Text(verbatim: resultSheetMessage ?? "")
+        // G11-home: confirmations and results are the design-system centred modal (cy-modal) with pinned buttons.
+        .cyModalOverlay(isPresented: resultSheetTitle != nil) {
+            CYModal(
+                title: resultSheetTitle ?? "",
+                message: resultSheetMessage ?? "",
+                confirmTitle: PlayCloseCopy.close(locale),
+                showCancel: false,
+                onCancel: closeResultModal,
+                onConfirm: closeResultModal
+            )
         }
-        .alert(Text(verbatim: PlayCloseCopy.text("转为正式主题", "Graduate to Official Topic", locale)), isPresented: $showingGraduateBetaConfirm) {
-            Button(role: .cancel) { showingGraduateBetaConfirm = false } label: { Text(verbatim: PlayCloseCopy.cancel(locale)) }
-            Button { graduateCurrentBetaTopic() } label: { Text(verbatim: PlayCloseCopy.text("确认转正", "Confirm", locale)) }
-                .disabled(popupBusy)
-                .accessibilityIdentifier("topic.graduateBeta.confirm")
-        } message: {
-            Text(verbatim: PlayCloseCopy.text("转正后不再显示 Beta 标记。主题内容、已售出的票和进行中的行程都不受影响。", "The Beta tag will be removed. Topic content, sold tickets, and active runs stay unaffected.", locale))
+        .cyModalOverlay(isPresented: showingGraduateBetaConfirm) {
+            CYModal(
+                title: PlayCloseCopy.text("转为正式主题", "Graduate to Official Topic", locale),
+                message: PlayCloseCopy.text("转正后不再显示 Beta 标记。主题内容、已售出的票和进行中的行程都不受影响。", "The Beta tag will be removed. Topic content, sold tickets, and active runs stay unaffected.", locale),
+                cancelTitle: PlayCloseCopy.cancel(locale),
+                confirmTitle: PlayCloseCopy.text("确认转正", "Confirm", locale),
+                isConfirmLoading: popupBusy,
+                confirmIdentifier: "topic.graduateBeta.confirm",
+                onCancel: { showingGraduateBetaConfirm = false },
+                onConfirm: graduateCurrentBetaTopic
+            )
         }
-        .alert(Text(verbatim: PlayCloseCopy.text("移交给俱乐部承接", "Transfer to Club", locale)), isPresented: $showingTransferConfirm, presenting: selectedTransferClub) { club in
-            Button(role: .cancel) { showingTransferConfirm = false } label: { Text(verbatim: PlayCloseCopy.cancel(locale)) }
-            Button { performTopicClubTransfer(club) } label: { Text(verbatim: PlayCloseCopy.text("确认移交", "Confirm transfer", locale)) }
-                .disabled(popupBusy)
-                .accessibilityIdentifier("topic.transferClub.confirm")
-        } message: { club in
-            Text(verbatim: PlayCloseCopy.text("将复制一份新的城市定向主题(有人带)，挂到「\(club.name)」承接；原主题会下架，历史票不受影响。", "Creates an instructor-led City Orienteering copy for \"\(club.name)\" to host. This topic comes off sale; tickets already sold stay valid.", locale))
+        .cyModalOverlay(isPresented: showingTransferConfirm && selectedTransferClub != nil) {
+            if let club = selectedTransferClub {
+                CYModal(
+                    title: PlayCloseCopy.text("移交给俱乐部承接", "Transfer to Club", locale),
+                    message: PlayCloseCopy.text("将复制一份新的城市定向主题(有人带)，挂到「\(club.name)」承接；原主题会下架，历史票不受影响。", "Creates an instructor-led City Orienteering copy for \"\(club.name)\" to host. This topic comes off sale; tickets already sold stay valid.", locale),
+                    cancelTitle: PlayCloseCopy.cancel(locale),
+                    confirmTitle: PlayCloseCopy.text("确认移交", "Confirm transfer", locale),
+                    isConfirmLoading: popupBusy,
+                    confirmIdentifier: "topic.transferClub.confirm",
+                    onCancel: { showingTransferConfirm = false },
+                    onConfirm: { performTopicClubTransfer(club) }
+                )
+            }
         }
-        .alert(Text(verbatim: PlayCloseCopy.text("已移交", "Transferred", locale)), isPresented: $showingTransferredResult) {
-            Button(role: .cancel) { showingTransferredResult = false } label: { Text(verbatim: PlayCloseCopy.text("稍后", "Later", locale)) }
-            Button {
-                showingTransferredResult = false
-                if pricingDestination != nil {
-                    showsPricing = true
-                } else if transferredTopicID != nil {
-                    showsTransferredTopic = true
-                }
-            } label: { Text(verbatim: PlayCloseCopy.text("去配置票种", "Configure tickets", locale)) }
-                .accessibilityIdentifier("topic.transferred.configure")
-        } message: {
-            Text(verbatim: PlayCloseCopy.text("已生成新的城市定向草稿，去配置票种并邀请该俱乐部承接?", "Created a new City Orienteering draft. Configure tickets and invite the club to host?", locale))
+        .cyModalOverlay(isPresented: showingTransferredResult) {
+            CYModal(
+                title: PlayCloseCopy.text("已移交", "Transferred", locale),
+                message: PlayCloseCopy.text("已生成新的城市定向草稿，去配置票种并邀请该俱乐部承接?", "Created a new City Orienteering draft. Configure tickets and invite the club to host?", locale),
+                cancelTitle: PlayCloseCopy.text("稍后", "Later", locale),
+                confirmTitle: PlayCloseCopy.text("去配置票种", "Configure tickets", locale),
+                confirmIdentifier: "topic.transferred.configure",
+                onCancel: { showingTransferredResult = false },
+                onConfirm: openTransferredConfiguration
+            )
         }
-        .alert(Text(verbatim: PlayCloseCopy.text("还差姓名和手机号", "Name and phone needed", locale)), isPresented: $showingContactPromptModal) {
-            Button(role: .cancel) { showingContactPromptModal = false } label: { Text(verbatim: PlayCloseCopy.cancel(locale)) }
-            Button {
-                showingContactPromptModal = false
-                contactSaveError = nil
-                showingContactSheet = true
-            } label: { Text(verbatim: PlayCloseCopy.text("去填写", "Fill in", locale)) }
-                .accessibilityIdentifier("topic.contactPrompt.fill")
-        } message: {
-            Text(verbatim: PlayCloseCopy.text("建单要用你的真实姓名和手机号，补一次就好，之后不用再填。", "Your real name and phone are needed to place this order. Save them once for future orders.", locale))
+        .cyModalOverlay(isPresented: showingContactPromptModal) {
+            CYModal(
+                title: PlayCloseCopy.text("还差姓名和手机号", "Name and phone needed", locale),
+                message: PlayCloseCopy.text("建单要用你的真实姓名和手机号，补一次就好，之后不用再填。", "Your real name and phone are needed to place this order. Save them once for future orders.", locale),
+                cancelTitle: PlayCloseCopy.cancel(locale),
+                confirmTitle: PlayCloseCopy.text("去填写", "Fill in", locale),
+                confirmIdentifier: "topic.contactPrompt.fill",
+                onCancel: { showingContactPromptModal = false },
+                onConfirm: openContactSheetFromPrompt
+            )
         }
         .cyToast(verbatimMessage: $topicToastMessage)
         .modifier(TopicFavoriteHaptics(sent: favoriteSentCount, failed: favoriteFailedCount))
+    }
+    private func closeResultModal() {
+        resultSheetTitle = nil
+        resultSheetMessage = nil
+    }
+    private func openTransferredConfiguration() {
+        showingTransferredResult = false
+        if pricingDestination != nil {
+            showsPricing = true
+        } else if transferredTopicID != nil {
+            showsTransferredTopic = true
+        }
+    }
+    private func openContactSheetFromPrompt() {
+        showingContactPromptModal = false
+        contactSaveError = nil
+        showingContactSheet = true
     }
     private func content(_ value: TopicDetail) -> some View {
         ScrollViewReader { proxy in
@@ -390,8 +417,7 @@ struct TopicDetailView: View {
                     } label: {
                         Text(verbatim: PlayCloseCopy.text("移交给俱乐部承接", "Transfer to club", locale))
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                     .accessibilityIdentifier("topic.transferClub.open")
                 }
                 if value.betaFlag == 1 {
@@ -407,8 +433,7 @@ struct TopicDetailView: View {
                             } label: {
                                 Text(verbatim: PlayCloseCopy.text("转为正式主题", "Graduate from Beta", locale))
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                             .accessibilityIdentifier("topic.graduateBeta.open")
                         }
                     }
@@ -567,7 +592,7 @@ struct TopicDetailView: View {
                     TopicPrice(value: value.selfPlayPrice, label: "topic.selfPlayPrice")
                     if sellsSelfPlay(value) {
                         Button { asSignedIn { showingSelfPlay = true } } label: { Text("contextSelfPlay.title") }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("contextSelfPlay.open")
                     }
                 }
@@ -578,7 +603,7 @@ struct TopicDetailView: View {
                 // mp-home r3 (MP topic/index.wxml:302-316): with no reviews the 还没有评价 card is the only write entry.
                 if !(value.reviews.hasConfirmedNoReviews && value.reviews.preview.isEmpty) {
                     Button("context.review.title") { asSignedIn { showsReview = true } }
-                        .buttonStyle(.bordered).accessibilityIdentifier("topic.openReview")
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false)).accessibilityIdentifier("topic.openReview")
                 }
                 // R8-PC-B1-2 (MP `det6`): the 还没有评价 card itself is the write entry; the content view stays read-only.
                 // R9-PC-BN-4: a real Button (system traits and highlight) instead of onTapGesture + a manual trait.
@@ -657,13 +682,13 @@ struct TopicDetailView: View {
                     }
                     if sellsSelfPlay(value) {
                         Button { asSignedIn { showingSelfPlay = true } } label: { Text("topicXcx.paywall.unlock").frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l))
                             .accessibilityIdentifier("topic.paywall.unlock")
                     }
                     // PC-B-1-15: a buyer whose purchase has not synced yet has a way out (MP 已购？去票夹).
                     if ticketWalletDestination != nil {
                         Button { showingTickets = true } label: { Text("topicXcx.paywall.purchased") }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, .s, fullWidth: false))
                             .accessibilityIdentifier("topic.paywall.tickets")
                     }
                 } header: {
@@ -1020,17 +1045,16 @@ struct TopicChapterView: View {
             // MP PR10 F-W1-12: no session / 401 is not a load failure; 登录 leads, 重试 stays secondary.
             ContentUnavailableView {
                 Label("topic.unauthorized", systemImage: "lock")
-            } actions: {
+            } actions: { CYStateActions {
                 if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                     Button(action: signIn) { Text("mp.common.signIn") }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .accessibilityIdentifier("topic.signIn")
                 }
                 if let retry {
-                    Button("topic.retry", action: retry).buttonStyle(.bordered).controlSize(.large)
+                    Button("topic.retry", action: retry).buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 }
-            }
+            } }
             // Same container id as TopicIssueView: UI tests find the one 重试 by `topic.error`; 登录 keeps its own id.
             .accessibilityIdentifier("topic.error")
         case .unavailable:
@@ -1039,18 +1063,16 @@ struct TopicChapterView: View {
                 Label { Text("mpfresh.topic.refused.title", tableName: "MpFresh") } icon: { Image(systemName: "eye.slash") }
             } description: {
                 if wallet != nil { Text("mpfresh.topic.refused.ticketValid", tableName: "MpFresh") }
-            } actions: {
+            } actions: { CYStateActions {
                 if let wallet {
                     NavigationLink { wallet } label: { Text("topicXcx.bar.toTickets") }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .accessibilityIdentifier("topic.error.tickets")
                 }
                 Button { dismiss() } label: { Text("mpfresh.topic.back", tableName: "MpFresh") }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("topic.error.back")
-            }
+            } }
                 .accessibilityIdentifier("topic.error")
         case .failed:
             VStack(alignment: .leading, spacing: CYSpacing.md) {

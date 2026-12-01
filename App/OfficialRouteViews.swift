@@ -30,7 +30,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("officialRoute.list.error", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
-                    Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
+                    Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
             case .offline:
                 ContentUnavailableView {
@@ -38,7 +38,7 @@ import SwiftUI
                 } description: {
                     Text("cy.kit.offline.body")
                 } actions: { CYStateActions {
-                    Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
+                    Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
             case .empty:
                 // MP cy-empty kind="empty". The next step is the same return the map-home list already offers.
@@ -46,7 +46,7 @@ import SwiftUI
                     Label("officialRoute.list.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                 } actions: { CYStateActions {
                     Button("roamSub.w208.poi.backToMap") { dismiss() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("officialRoute.list.empty.backToMap")
                 } }
             case .ready(let routes):
@@ -110,7 +110,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("officialRoute.detail.error", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
-                    Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
+                    Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
             case .notFound:
                 ContentUnavailableView("officialRoute.detail.notFound", systemImage: "questionmark.circle")
