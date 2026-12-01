@@ -42,6 +42,8 @@ import UIKit
     @State private var narrator: PlayStoryNarrator?
     /// MP look-transition: how much of the reader the chapter transition covers (0 = none).
     @State private var transitionCoverage: Double = 0
+    /// MP index.js:4858-4877 「开机」: the opening sweep, once per run on the first reader open (nil = not playing).
+    @State private var bootStage: CYBootSweep.Stage?
     @Environment(\.playThemePresentationReader) private var themeReader
     /// MP theme-look.js `storyFont` for the story paragraphs; nil when the route has no look (legacy app font).
     private var storyFont: String? {
@@ -203,7 +205,7 @@ import UIKit
             .onChange(of: model.identity) { _, _ in audioPresentationID = UUID(); advancedVariables = [:]; dirtyNodes = []; activeInlineNodeID = nil; audioURL = nil; resumeTried = false; readingSegmentID = nil; zoomedImage = nil }
             .onChange(of: narrator?.playbackState) { _, state in narrator?.playbackChanged(state) }
             .onChange(of: chapterID) { _, _ in narrator?.stop(); runLookTransition(fromCovered: false) }
-            .onAppear { runLookTransition(fromCovered: true) }
+            .onAppear { if !playBootOnce() { runLookTransition(fromCovered: true) } }
             .onDisappear { narrator?.dispose(); narrator = nil }
             .onChange(of: sound.voiceOn) { _, on in narrator?.setOn(on) }
             .onChange(of: scenePhase) { _, phase in
@@ -246,6 +248,26 @@ import UIKit
         }
     }
 
+    /// MP index.js:4858, 4870-4877: on → line (30 ms) → open (+180 ms) → fade (+180 ms) → gone (+320 ms). Reduce Motion
+    /// (system or the play setting) never plays it. Returns false when it does not play.
+    private func playBootOnce() -> Bool {
+        guard NativeR2Flags.storyFlow, !(reduceMotion || playReducedMotion), visible,
+              !readingStore.runOnceSeen(runIdentity: model.identity, flag: "boot") else { return false }
+        readingStore.markRunOnceSeen(runIdentity: model.identity, flag: "boot")
+        bootStage = .on
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 30_000_000)
+            withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.18)) { bootStage = .line }
+            try? await Task.sleep(nanoseconds: 180_000_000)
+            withAnimation(.easeOut(duration: 0.18)) { bootStage = .open }
+            try? await Task.sleep(nanoseconds: 180_000_000)
+            withAnimation(.easeOut(duration: 0.32)) { bootStage = .fade }
+            try? await Task.sleep(nanoseconds: 320_000_000)
+            bootStage = nil
+        }
+        return true
+    }
+
     private func mountNarrator() {
         sound.sync(member: model.soundMember)
         guard narrator == nil, let makeAudio else { return }
@@ -265,8 +287,8 @@ import UIKit
     private func openStartStateOnce() {
         guard NativeR2Flags.storyFlow, !showStartState, visible, chapter != nil else { return }
         let rows = model.snapshot?.result.routeState?.attributes ?? []
-        guard !rows.isEmpty, !readingStore.startStateSeen(runIdentity: model.identity) else { return }
-        readingStore.markStartStateSeen(runIdentity: model.identity)
+        guard !rows.isEmpty, !readingStore.runOnceSeen(runIdentity: model.identity, flag: "stats") else { return }
+        readingStore.markRunOnceSeen(runIdentity: model.identity, flag: "stats")
         startStateRows = rows
         showStartState = true
     }
@@ -320,6 +342,7 @@ import UIKit
             .overlay {
                 if transitionCoverage > 0 { CYLookTransition(kind: lookTransition, coverage: transitionCoverage).ignoresSafeArea() }
             }
+            .overlay { if let bootStage { CYBootSweep(stage: bootStage) } }
             .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
     }
 

@@ -498,3 +498,25 @@ enum CYStoryVoiceColor {
         card = renderer.uiImage.map { Image(uiImage: $0) }
     }
 }
+
+/// MP opening 「开机」 (pages/play/index.wxml:612, index.wxss:1810-1816, index.js:4870-4877): a black field, a white line that
+/// sweeps open and thins away, a soft white light, then the layer fades to reveal the reader. Decorative; never hit-tested.
+/// The caller plays it once per run and never under Reduce Motion.
+struct CYBootSweep: View {
+    enum Stage: Int { case on, line, open, fade }
+    let stage: Stage
+    var body: some View {
+        ZStack {
+            Color.black
+            RadialGradient(colors: [Color.white.opacity(0.32), Color.white.opacity(0)], center: .center, startRadius: 0, endRadius: 280)
+                .opacity(stage.rawValue >= Stage.open.rawValue ? 1 : 0)
+            Rectangle().fill(Color.white).frame(height: 2)
+                .scaleEffect(x: stage.rawValue >= Stage.line.rawValue ? 1 : 0, y: stage.rawValue >= Stage.open.rawValue ? 0.2 : 1)
+                .opacity(stage.rawValue >= Stage.open.rawValue ? 0 : 1)
+        }
+        .opacity(stage == .fade ? 0 : 1)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
