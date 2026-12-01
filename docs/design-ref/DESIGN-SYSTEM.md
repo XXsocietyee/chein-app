@@ -46,3 +46,16 @@ Rules page: claude.ai artifact GrkPW7GYPd56JFyZ3jcsvH (owner-reviewed). Referenc
 8. **PAPER** = aged paper: yellowed fibrous texture, stains, uneven deckle/torn edges, a slight curl at a corner with a soft shadow, tape or stamp accents allowed (refs-1201/sheetB.jpg tape/cardboard feel). **SURVIVAL** = minimal brushed metal: clean, flat, metallic gradient, no rust clutter. **CYBER** = keep, refine details.
 9. **Tab bar (player)**: two floating glass capsules. Left capsule: 首页 · 漫游 · 俱乐部 (icon + label, selected tab highlighted). Right: the user's avatar (= 我的). Tapping the avatar expands it (spring morph, like refs-1201/tabbar.jpg) into three options: 频道, 发布, 我的 (avatar); the left capsule shrinks to icons while expanded. Merchant tab bar keeps its five tabs in the same capsule style, light.
 10. Motion/component references for where they fit (do not copy wholesale): map pins with photo bubbles and a pop-out place card (refs-1201/places.jpg) for roam/free-explore maps; collapsible invite card with teammates' avatars + ETA on a mini map (invite.jpg) for team gathering before a route; checklist with progress ring + collapsible "completed" (checklist.jpg) for station/task lists; screen edge glow on success/arrival/finish (edgeglow.jpg); glowing pill toast for sent/completed (waves.jpg).
+
+## 7. Design language and native components (owner, 2026-12-01, overrides where it differs)
+Read docs/design-ref/DESIGN-LANGUAGE.md (Chinese, the owner's design language). Reference frames are in refs-1201b/. In short:
+- **Native first.** Half-height pop-ups are the NATIVE iOS 26 `.sheet` with `.presentationDetents([.medium, .large])`. On iOS 26 these are already floating, inset, transparent Liquid Glass and become opaque at full height. Do not hand-draw the floating sheet; use the system one, with buttons pinned at the bottom and no ✕.
+- **Full screen** = `.fullScreenCover`, with a glass ✕ at top left.
+- **Layered** = a sheet on a sheet (the system recedes the parent) or a `NavigationStack` inside the sheet to drill down.
+- **Card → detail** = `.navigationTransition(.zoom(sourceID:in:))`.
+- Action list = `.confirmationDialog` / `Menu` with `role: .destructive`. A decision = `.alert`. Long press = `.contextMenu` with a preview. Also `.swipeActions`, `.refreshable`, `.searchable`, `ContentUnavailableView` with our illustration, `ShareLink`, `PhotosPicker`, and `Map` + `Annotation` photo pins.
+- **Tab bar** = `TabView` with iOS 26 glass, and `GlassEffectContainer` + `glassEffectID` for the avatar → 频道 · 发布 · 我的 morph.
+- **EVERY photo card** uses a progressive blur (layered blurs with gradient masks, implemented once in the design system), not a masked fade.
+- **Theme entry page** (route/topic detail head): a full-bleed photo with a big title at the bottom on a progressive blur, plus a layered card carousel (refs-1201b/grpA.jpg bottom rows).
+- **Moments:** edge glow on finish/arrival; confetti on joining a team; the enamel badge can be turned in 3D; a playful offline state. Only at those moments.
+- **Motion:** springs, interruptible, 60 fps; Reduce Motion leaves only the end state.
