@@ -35,6 +35,8 @@ enum NativeGameKits {
         .branch: ["CHOOSE"],
         .classify: ["SUBMIT_CLASSIFY"],
         .compare: ["SUBMIT_COMPARE"],
+        // G8 sort group: MP match 连好了 sends straight from the tap too.
+        .match: ["SUBMIT_MATCH"],
         .ballShake: ["START_CHALLENGE", "SUBMIT_BALL_SHAKE"],
         .compass: ["START_CHALLENGE", "SUBMIT_COMPASS"],
         // MP barter 就这样换 / mixer 就是这一轨 send straight away.
@@ -74,6 +76,9 @@ extension PlayKitScreen {
             analyticsNodeID: model.state?.nodeID,
             analyticsKit: kind.rawValue,
             identifier: "playkit.screen." + kind.rawValue,
+            skin: nativeSkin,
+            verdictText: nativeVerdictText,
+            timedOut: nativeTimedOut,
             resultPresented: $nativeResultShown,
             resultActions: nativeResultActions,
             controls: {
@@ -104,6 +109,24 @@ extension PlayKitScreen {
         accusationProjection == nil && !NativeGameKits.ownsOutcome.contains(kind) ? PlayGameOutcome.resolve(projection) : nil
     }
 
+    /// G8-kits: MP `cy-play-stage skin` for this kit (qa: light only when the author picked `theme: light`;
+    /// diceroll: the d20 mode sits on the qa dark stage).
+    var nativeSkin: NativeGameSkin.Name {
+        NativeGameSkin.name(for: kind, qaLight: raw["theme"].text?.lowercased() == "light",
+                            d20: raw["mode"].text?.lowercased() == "d20")
+    }
+
+    /// G8-kits: MP `stage.fail(true)` — the round had a server deadline and it has passed.
+    var nativeTimedOut: Bool {
+        guard let deadline = model.state?.deadlineAt else { return false }
+        return deadline <= Int64(Date().timeIntervalSince1970 * 1000)
+    }
+
+    /// G8-kits: MP `stage.win(text)` — the line the kit writes under 通过. Server copy only, never invented.
+    var nativeVerdictText: String? {
+        NativeGameVerdictLine.text(kind: kind, segment: raw)
+    }
+
     /// A server-reported score, when the kit has one; the result sheet rolls it up (G-009). Never computed on the phone.
     var nativeScore: Int? {
         guard nativeVerdict != nil else { return nil }
@@ -120,7 +143,7 @@ extension PlayKitScreen {
 
     var nativeWrongReply: String? {
         guard NativeGameKits.wrongReplyKinds.contains(kind), model.isCurrent, accusationProjection == nil else { return nil }
-        if kind == .qa, raw["letterPool"] != .null { return nil }
+        // G8: a letter-pool typed answer says it was wrong too (MP `attempts` observer: feedback || 还不对，再看看题面).
         // G5: after 重新选择 (or a fresh tick) the wrong line under a multi pick is cleared (MP `_multiDismiss`).
         if qaMultiPick, (raw["attempts"].integer ?? 0) > 0, !projection.complete, !qaMultiAwaitingReselect { return nil }
         if let reply = PlayKitWrongReply.text(segment: raw) { return reply }
@@ -299,20 +322,18 @@ extension PlayKitScreen {
             }
             ForEach(nativeHeaderTextKeys, id: \.self) { key in
                 if let value = raw[key].text, !value.isEmpty {
-                    Text(verbatim: value).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if key == "prompt", nativePromptIsHeading {
+                        // G8: MP sort / match / classify / compare draw `prompt` as the stage heading (sheet title, 800).
+                        Text(verbatim: value).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                    } else {
+                        Text(verbatim: value).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
-            if kind == .qa, model.state?.deadlineAt != nil, !projection.complete {
-                // MP qa passes `limitSeconds` from the view deadline to the stage. No server clock on the payload, so the
-                // round says it is timed (same line as the legacy screen) instead of ticking from the phone.
-                Label("playkit.timedRound", systemImage: "timer")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("playkit.timedRound")
-            }
-            if kind != .qa, let source = PlayKitReferenceImage.source(in: raw) {
-                PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: raw),
-                    approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue)
-            }
+            // G8: MP qa draws only the play-stage 限时条 for its deadline (`NativeGameLimitBar` below), no extra line.
+            // G8-kits: MP only builds `referenceUrl` for the qa family (playkit-view.js:624; qa / hangman wxml), which
+            // draw their own 实景参考图 link — no other kit shows a reference photo.
             if let deadline = model.state?.deadlineAt, raw["writable"].bool != false, nativeTerminal == nil {
                 // MP play-stage 限时条 (branch, qa, estimate, …): counts down to the server deadline; the server judges it.
                 NativeGameLimitBar(deadlineAt: deadline)
@@ -355,7 +376,11 @@ extension PlayKitScreen {
         // MP L02-161: the blind-taste page never shows the hint.
         case .blindTaste: return ["lead", "prompt", "sub"]
         case .quietHold: return ["lead", "prompt", "hint"]
-        case .qa: return ["prompt", "hint", "sub"]
+        // G8 answer kits: MP qa / predict / estimate / pricepair / diyname / typein print none of these lines (estimate keeps
+        // its sub for the reader only); note shows its `prompt`, profile its `lead`.
+        case .qa, .predict, .estimate, .pricePair, .diyName, .typeIn: return []
+        case .note: return ["prompt"]
+        case .profile: return ["lead"]
         default: return ["lead", "prompt", "hint", "sub"]
         }
     }

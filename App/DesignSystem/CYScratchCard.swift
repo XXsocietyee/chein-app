@@ -3,6 +3,8 @@ import SwiftUI
 /// Interactive scratch-off card (`cy-scratch` port) with haptics, Reduce Motion bypass, and accessible fallback reveal button.
 @MainActor struct CYScratchCard<Content: View>: View {
     let coverLabel: String?
+    /// MP `cover-color` (dailysign passes `#C9CDD3`); nil = the component's neutral `#8C8C8C`.
+    let coverColor: Color?
     let threshold: Double
     let enabled: Bool
     let externallyRevealed: Bool
@@ -15,13 +17,15 @@ import SwiftUI
 
     init(
         coverLabel: String? = nil,
-        threshold: Double = CYScratchProgressTracker.defaultThreshold,
+        coverColor: Color? = nil,
+        threshold: Double = 0.55, // MP `cy-scratch` property default; `clampThreshold` keeps the 0.45 fallback for bad values
         enabled: Bool = true,
         revealed: Bool = false,
         onReveal: @escaping (Double) -> Void = { _ in },
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.coverLabel = coverLabel
+        self.coverColor = coverColor
         self.threshold = CYScratchProgressTracker.clampThreshold(threshold)
         self.enabled = enabled
         self.externallyRevealed = revealed
@@ -29,6 +33,9 @@ import SwiftUI
         self.content = content
         self._tracker = State(initialValue: CYScratchProgressTracker(threshold: threshold))
     }
+
+    /// MP `ctx.fillStyle = coverColor || '#8C8C8C'` (scratch/index.js `_prepare`).
+    static var defaultCover: Color { CYRGB(hex: 0x8C8C8C).swiftUIColor }
 
     private var trimmedLabel: String? {
         let value = coverLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -69,7 +76,7 @@ import SwiftUI
                         Canvas { context, size in
                             context.fill(
                                 Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: CYRadius.md),
-                                with: .color(CYNight.ink2)
+                                with: .color(coverColor ?? Self.defaultCover)
                             )
                             context.blendMode = .destinationOut
                             let scaleX = size.width / max(1, tracker.width)

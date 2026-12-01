@@ -23,6 +23,14 @@ final class PlayKitG5KitParityTests: XCTestCase {
         XCTAssertNil(PlayKitWrongReply.text(segment: try wire(#"{"attempts":1,"lastFeedback":"[手写]"}"#)))
     }
 
+    // G8 sort group: playkit-barter / playkit-mixer call startCooldown on a wrong plan / track like sort, match, classify.
+    func testCooldownCoversBarterAndMixer() {
+        for kind in [PlayKitScreenKind.qa, .sort, .match, .classify, .blindTaste, .barter, .mixer] {
+            XCTAssertTrue(PlayKitMistakeCooldownSource.kinds.contains(kind), kind.rawValue)
+        }
+        XCTAssertFalse(PlayKitMistakeCooldownSource.kinds.contains(.compare)) // playkit-compare has no cooldown
+    }
+
     // playkit-view.js cooldownOf: seg → playKit → 0; >0 ? min(30, floor) : 0
     func testCooldownSecondsReadSegmentThenPlayKit() throws {
         XCTAssertEqual(PlayKitMistakeCooldownSource.seconds(segment: try wire(#"{"mistakeCooldownSec":8.9}"#)), 8)

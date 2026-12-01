@@ -210,7 +210,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(projection.solved ? Text("playkit.hangman.answer \(projection.display)") : Text("playkit.hangman.placeholder"))
+        // G8: MP `hm__board` aria 答案：X once solved, else 答案格.
+        .accessibilityLabel(projection.solved ? Text("playkit.hangman.answer \(projection.display)") : Text("playkit.hangman.boardLabel"))
         .accessibilityIdentifier("playkit.hangman.board")
     }
 
@@ -257,7 +258,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     .accessibilityLabel(Text("playkit.cooldown.a11ySubmit \(cooldown.left)"))
                     .accessibilityIdentifier("playkit.submit.hangman")
             } else {
-                CYPillButton("playkit.hangman.submit", action: send)
+                // G8: MP 提交中… while the answer is out (`enabled` is off while the write is in flight and comes back
+                // on a failure, so the label never sticks).
+                CYPillButton(LocalizedStringKey(sent && !enabled ? "playkit.answer.submitting" : "playkit.hangman.submit"), action: send)
                     .disabled(!enabled || currentPayload == nil || overLimit)
                     .accessibilityIdentifier("playkit.submit.hangman")
             }
@@ -329,7 +332,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
     @ScaledMetric(relativeTo: .title2) private var cell: CGFloat = 44
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("playkit.letterPool.instructions").font(.subheadline)
+            // G8: MP letter pool (style/letter-pool.wxss) is slots then candidates, no instruction line; the
+            // how-to stays spoken as the slots' hint.
             LazyVGrid(columns: [GridItem(.adaptive(minimum: cell), spacing: 8)], alignment: .leading, spacing: 8) {
                 ForEach(state.slots) { slot in
                     let value = state.text(of: slot)
@@ -339,8 +343,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         } label: { PlayKitLetterSlotFace(text: value, fixed: false, cell: cell) }
                         .buttonStyle(.plain)
                         .disabled(!enabled || slot.poolIndex == nil)
-                        .accessibilityLabel(value.map { Text(verbatim: $0) } ?? Text("playkit.letterPool.emptySlot"))
-                        .accessibilityHint(slot.poolIndex == nil ? Text(verbatim: "") : Text("playkit.letterPool.returnHint"))
+                        // MP aria 第 N 格：X / 第 N 格：空 (+ 点一下退回 as the hint).
+                        .accessibilityLabel(value.map { Text("playkit.hangman.cell \(slot.id + 1) \($0)") } ?? Text("playkit.hangman.cellEmpty \(slot.id + 1)"))
+                        .accessibilityHint(slot.poolIndex == nil ? Text("playkit.letterPool.instructions") : Text("playkit.letterPool.returnHint"))
                         .accessibilityIdentifier(identifierPrefix + ".slot." + String(slot.id))
                     } else {
                         PlayKitLetterSlotFace(text: value, fixed: true, cell: cell)
@@ -351,8 +356,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text("playkit.letterPool.answerRow"))
-            Text("playkit.letterPool.candidates").font(.footnote).foregroundStyle(.secondary)
+            .accessibilityLabel(Text("playkit.letterPool.answerRowReturn"))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: cell), spacing: 8)], alignment: .leading, spacing: 8) {
                 ForEach(Array(state.pool.enumerated()), id: \.offset) { index, character in
                     let used = state.isUsed(index)
@@ -408,6 +412,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
     let text: String?
     let fixed: Bool
     let cell: CGFloat
+    @Environment(\.nativeGameSkin) private var skin
     var body: some View {
         Text(verbatim: text ?? " ")
             .font(.title2.weight(fixed ? .regular : .semibold))
@@ -415,7 +420,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
             .frame(minWidth: cell, minHeight: cell)
             .background {
                 if !fixed {
-                    RoundedRectangle(cornerRadius: CYRadius.card).strokeBorder(text == nil ? Color.secondary : CYColor.brand, lineWidth: text == nil ? 1 : 2)
+                    // G8: MP `lp__slot` — a soft fill with a hairline; the stage accent marks a placed character (was brand).
+                    RoundedRectangle(cornerRadius: CYRadius.card).fill(skin?.soft.swiftUIColor ?? Color.clear)
+                    RoundedRectangle(cornerRadius: CYRadius.card).strokeBorder(text == nil ? Color.secondary : (skin?.accent.swiftUIColor ?? CYColor.brand), lineWidth: text == nil ? 1 : 2)
                 }
             }
     }
@@ -433,11 +440,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
     private var letterPool: PlayQuestionLetterPool? { try? PlayQuestionLetterPool(question: segment) }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let letterPool, let binding = Binding($pool) {
-                if letterPool.removed > 0 {
-                    Text("playkit.letterPool.removed \(letterPool.removed)").font(.footnote).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("playkit.letterPool.removed")
-                }
+            if letterPool != nil, let binding = Binding($pool) {
+                // G8: MP shows no 已去掉 N 个干扰字 line; the smaller pool speaks for itself.
                 PlayKitLetterPoolInput(state: binding, enabled: enabled, identifierPrefix: "playkit.letterPool", onEdit: onDirty)
                 PlayKitLetterPoolActions(enabled: enabled, canClear: binding.wrappedValue.hasPlacedCandidates,
                     canSubmit: binding.wrappedValue.isComplete,

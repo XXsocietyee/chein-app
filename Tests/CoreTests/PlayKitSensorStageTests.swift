@@ -101,7 +101,8 @@ final class PlayKitSensorStageTests: XCTestCase {
         var run = PlayKitCompassRun(target: 0, tolerance: 10, holdSeconds: 1); run.begin()
         for index in 0...4 { run.ingest(bearing: 1, accuracy: 2, timestamp: Double(index) / 10) }
         XCTAssertGreaterThan(run.heldSeconds, 0)
-        run.ingest(bearing: 40, accuracy: 2, timestamp: 0.5)
+        // A real turn (45° or more, outside twice the tolerance) clears the hold at once.
+        run.ingest(bearing: 60, accuracy: 2, timestamp: 0.5)
         XCTAssertFalse(run.aligned); XCTAssertEqual(run.heldSeconds, 0)
         run.ingest(bearing: 1, accuracy: 2, timestamp: 0.6)
         run.ingest(bearing: 1, accuracy: 2, timestamp: 0.7)
@@ -140,7 +141,7 @@ final class PlayKitSensorStageTests: XCTestCase {
     func testBallRequiresRealTiltAndCountsPhysicalWallContacts() {
         var run = readyBall(goal: 1); run.beginAfterAcknowledgement()
         for index in 0...30 { run.ingest(x: 0, y: 0, timestamp: 2 + Double(index) * 0.016, randomUnit: 0.5) }
-        XCTAssertEqual(run.hits, 0); XCTAssertEqual(run.x, 150); XCTAssertEqual(run.y, 210)
+        XCTAssertEqual(run.hits, 0); XCTAssertEqual(run.x, PlayKitBallRun.startX); XCTAssertEqual(run.y, PlayKitBallRun.startY)
         for index in 31...300 { run.ingest(x: -9.8, y: 0, timestamp: 2 + Double(index) * 0.016, randomUnit: 0.5) }
         XCTAssertEqual(run.phase, .measured); XCTAssertGreaterThanOrEqual(run.hits, 1)
     }
@@ -194,5 +195,47 @@ final class PlayKitSensorStageTests: XCTestCase {
             XCTFail("A disabled provider must report the missing grant")
         } catch { XCTAssertEqual(error as? PlayExperienceError, .disabled) }
         XCTAssertEqual(count, 0)
+    }
+
+    // MARK: G8 sensor parity (MP playkit-compass / playkit-ballshake)
+
+    func testCompassSmoothsSmallJitterAndSnapsOnRealTurns() {
+        XCTAssertEqual(PlayKitCompassRun.smooth(10, previous: nil), 10)
+        XCTAssertEqual(PlayKitCompassRun.smooth(20, previous: 10), 13.5, accuracy: 0.0001, "EMA 0.35 under 45°")
+        XCTAssertEqual(PlayKitCompassRun.smooth(2, previous: 358), 359.4, accuracy: 0.0001, "the short arc across north")
+        XCTAssertEqual(PlayKitCompassRun.smooth(100, previous: 10), 100, "45° or more follows at once")
+    }
+    func testCompassGraceKeepsHoldThroughAShortEdgeWobble() {
+        var run = PlayKitCompassRun(target: 0, tolerance: 10, holdSeconds: 3); run.begin()
+        for index in 0...5 { run.ingest(bearing: 0, accuracy: 2, timestamp: Double(index) / 10) }
+        let held = run.heldSeconds
+        XCTAssertGreaterThan(held, 0)
+        // 30° smoothed to 10.5°: just outside the zone, inside twice the tolerance.
+        run.ingest(bearing: 30, accuracy: 2, timestamp: 0.6)
+        XCTAssertFalse(run.aligned); XCTAssertEqual(run.heldSeconds, held, "paused, not cleared")
+        run.ingest(bearing: 0, accuracy: 2, timestamp: 0.7)
+        XCTAssertTrue(run.aligned); XCTAssertGreaterThan(run.heldSeconds, held, "the hold goes on")
+    }
+    func testCompassGraceClearsAfter350Milliseconds() {
+        var run = PlayKitCompassRun(target: 0, tolerance: 10, holdSeconds: 3); run.begin()
+        for index in 0...5 { run.ingest(bearing: 0, accuracy: 2, timestamp: Double(index) / 10) }
+        for index in 6...14 { run.ingest(bearing: 16, accuracy: 2, timestamp: Double(index) / 10) }
+        XCTAssertFalse(run.aligned); XCTAssertEqual(run.heldSeconds, 0)
+    }
+    func testCompassDriftHintAfterTwentySecondsOfRunning() {
+        var run = PlayKitCompassRun(target: 180, tolerance: 10, holdSeconds: 3); run.begin()
+        for index in 0...199 { run.ingest(bearing: 0, accuracy: 2, timestamp: Double(index) / 10) }
+        XCTAssertFalse(run.driftHint)
+        run.ingest(bearing: 0, accuracy: 2, timestamp: 20)
+        XCTAssertTrue(run.driftHint); XCTAssertEqual(run.phase, .running)
+    }
+    func testBallBoardFollowsTheMiniProgramField() {
+        XCTAssertEqual(PlayKitBallRun.width / PlayKitBallRun.height, 0.75, accuracy: 0.0001)
+        XCTAssertEqual(PlayKitBallRun.radius / PlayKitBallRun.width, 26.0 / 750.0, accuracy: 0.0001)
+        var run = readyBall(goal: 100); run.beginAfterAcknowledgement()
+        XCTAssertNil(run.lastEdge)
+        for index in 0...300 { run.ingest(x: -9.8, y: 0, timestamp: 2 + Double(index) * 0.016, randomUnit: 0.5) }
+        XCTAssertGreaterThan(run.hits, 0); XCTAssertNotNil(run.lastEdge)
+        XCTAssertTrue(["left", "right", "top", "bottom"].contains(run.lastEdge ?? ""))
     }
 }

@@ -52,14 +52,14 @@ extension PlayKitScreen {
             }
         } else if mode == "PICK" {
             let multi = raw["multi"].bool == true
+            Group {
             if let pictures = PlayKitImageOption.read(raw) {
                 Section {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
                         ForEach(pictures) { option in nativePictureOption(option, multi: multi) }
                     }
                     .accessibilityIdentifier("playkit.qa.pictures")
-                } footer: {
-                    if multi { Text("playkit.qa.multiHint") }
+                    // G8: no 可多选 footer — MP marks a multi question only with the 多选 tag after the title.
                 }
             } else if !multi, let table = NativeQAEvidenceTable.Spec(table: raw["table"], options: projection.options) {
                 // MP ②0 证据表 (`qa.table`): rules, then the record table; tap a row to strike it, the dot picks it.
@@ -77,9 +77,13 @@ extension PlayKitScreen {
                         nativeChoiceRow(id: option.id, label: PlayKitImageOption.stripDuplicateKey(option.label, key: marker),
                                         marker: marker, multi: multi, tags: nativeQATags(option.id))
                     }
-                } footer: {
-                    if multi { Text("playkit.qa.multiHint") }
                 }
+            }
+            }
+            // G8: MP F04 — after a judged wrong single pick nothing stays picked (the wrong one stays red) and
+            // 确认选择 waits for a new pick; the player may still pick the same one again on purpose.
+            .onChange(of: raw["attempts"].integer ?? 0) { old, next in
+                if !multi, next > old, raw["passed"].bool != true { selected = [] }
             }
         } else if raw["letterPool"] != .null {
             Section {
@@ -98,9 +102,7 @@ extension PlayKitScreen {
                     .onSubmit { nativeQATypedSubmit() }
                     .accessibilityLabel(Text("playkit.qa.answer"))
                     .accessibilityIdentifier("playkit.qa.field")
-                if let howTo = raw["howTo"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !howTo.isEmpty {
-                    PlayKitHowToButton(text: howTo, identifier: "playkit.qa.howTo")
-                }
+                // G8: MP playkit-qa has no 怎么填 entry (that is hangman's); the typed answer is just the field.
             }
         }
     }
@@ -214,16 +216,24 @@ extension PlayKitScreen {
     @ViewBuilder func nativePictureOption(_ option: PlayKitImageOption, multi: Bool) -> some View {
         let on = selected.contains(option.id)
         let tags = nativeQATags(option.id)
+        // G8: MP `qa__pic.is-wrong` — the picture just judged wrong keeps a red ring and red caption while open.
+        let wrong = nativeQAWrong(option.id) && !on
         let button = Button { nativeToggle(option.id, multi: multi) } label: {
             VStack(spacing: 6) {
                 PlayKitArtwork(source: option.image, approvedHosts: approvedArtworkHosts, alt: option.spokenDescription)
                     .frame(maxWidth: .infinity)
-                Label {
+                    .overlay {
+                        if wrong {
+                            RoundedRectangle(cornerRadius: CYRadius.card).strokeBorder(CYColor.dangerText, lineWidth: 3)
+                        }
+                    }
+                let caption = Label {
                     Text(verbatim: option.key + " " + option.label).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 } icon: {
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    Image(systemName: on ? "checkmark.circle.fill" : wrong ? "xmark.circle.fill" : "circle")
                 }
                 .font(.subheadline)
+                if wrong { caption.foregroundStyle(CYColor.dangerText) } else { caption }
                 nativePictureTags(tags)
             }
             .frame(maxWidth: .infinity)
@@ -231,7 +241,7 @@ extension PlayKitScreen {
         .disabled(!enabled)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("playkit.qa.pictureOption \(option.key) \(option.spokenDescription)"))
-        .accessibilityValue(nativeTagsSpoken(tags))
+        .accessibilityValue(wrong && tags.isEmpty ? Text("playkit.qa.tag.chosen") : nativeTagsSpoken(tags))
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("playkit.qa.picture." + option.id)
         if on { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
@@ -281,7 +291,10 @@ extension PlayKitScreen {
                 }
             }
         } header: {
-            if let question = raw["question"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !question.isEmpty {
+            // G8: MP `pd__q` prints the question once; the shell title already is the question (`title ?? question`),
+            // so it only repeats here when the segment also carries a separate title.
+            if raw["title"].text?.isEmpty == false,
+               let question = raw["question"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !question.isEmpty {
                 Text(verbatim: question)
             }
         }
@@ -397,7 +410,9 @@ extension PlayKitScreen {
         if model.isCurrent, !["stale", "disabled"].contains(model.phase), let resultKey = projection.estimateResultKey {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
+                    // G8: MP `es__res--hit` green head for 猜中了, `es__res--miss` red for 差一点 / 差得有点远.
                     Text(LocalizedStringKey(resultKey)).font(.headline)
+                        .foregroundStyle(resultKey == "playkit.estimate.result.hit" ? CYColor.successText : CYColor.dangerText)
                         .accessibilityIdentifier("playkit.estimate.result")
                     if let detail = nativeEstimateDetail {
                         detail.font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
@@ -466,8 +481,14 @@ extension PlayKitScreen {
         return name.isEmpty ? Text("playkit.pricePair.fallbackName \(index)") : Text(verbatim: name)
     }
 
+    /// MP `TINTS` / `inkOn` (playkit-pricepair/index.js): the poster colour by position (`CYAnswerKitPalette`).
+    func nativePriceTint(_ option: PlayKitOption) -> (fill: Color, ink: Color) {
+        CYAnswerKitPalette.pricePairPoster(projection.options.firstIndex { $0.id == option.id } ?? 0)
+    }
+
     @ViewBuilder func nativePriceOption(_ option: PlayKitOption, result: PlayKitPricePairResult?) -> some View {
         let on = selected.contains(option.id)
+        let tint = nativePriceTint(option)
         let revealed = result?.finished == true
         let mark: (key: LocalizedStringKey, right: Bool)? = {
             guard let result else { return nil }
@@ -484,12 +505,19 @@ extension PlayKitScreen {
                     } else {
                         Image(systemName: "photo")
                             .font(.title2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(tint.ink)
                             .frame(maxWidth: .infinity, minHeight: 96)
-                            .background(.fill.tertiary, in: .rect(cornerRadius: CYRadius.card))
                             .accessibilityHidden(true)
                     }
                 }
+                    // G8: MP `pp__tile` — the poster colour rotates through the fixed prototype order (not merchant-set).
+                    .background(tint.fill, in: .rect(cornerRadius: CYRadius.card))
+                    .overlay {
+                        // MP `is-right` / `is-wrong` / `is-on`: an inset ring in success / danger / ink.
+                        if let ring = mark.map({ $0.right ? CYColor.successText : CYColor.dangerText }) ?? (on ? Color.primary : nil) {
+                            RoundedRectangle(cornerRadius: CYRadius.card).strokeBorder(ring, lineWidth: 3)
+                        }
+                    }
                     .overlay(alignment: .topTrailing) {
                         if let mark {
                             Label(mark.key, systemImage: mark.right ? "checkmark.circle.fill" : "xmark.circle.fill")
@@ -658,13 +686,16 @@ extension PlayKitScreen {
         if !done, questions.indices.contains(step) { nativeProfileQuestion(questions[step]) }
         if avatarEnabled && ((!done && step == questions.count) || (done && !avatarURL.isEmpty)) {
             Section {
-                if !avatarURL.isEmpty {
-                    artwork(avatarURL).frame(maxWidth: 160)
-                    Label("playkit.profile.avatarReady", systemImage: "person.crop.circle.badge.checkmark")
-                }
+                if !avatarURL.isEmpty { artwork(avatarURL).frame(maxWidth: 160) }
                 if !done { photoInput { url in avatarURL = url; dirty = true } }
             } header: {
-                Text(LocalizedStringKey(raw["avatar"]["required"].bool == true ? "playkit.profile.avatarRequired" : "playkit.profile.avatarOptional"))
+                // G8: MP `pf__ava-t` — 换一张 once a photo is in, else 放一张照片 / 放张照片（可选）(the * marks required).
+                // The locked record keeps the photo without inviting a change.
+                if avatarURL.isEmpty {
+                    Text(LocalizedStringKey(raw["avatar"]["required"].bool == true ? "playkit.profile.avatarRequired" : "playkit.profile.avatarOptional"))
+                } else if !done {
+                    Text("playkit.profile.avatarChange")
+                }
             }
             .accessibilityIdentifier("playkit.profile.avatar")
         }
@@ -789,6 +820,7 @@ extension PlayKitScreen {
     }
 
     @Environment(\.locale) private var locale
+    @Environment(\.nativeGameSkin) private var skin
     let spec: Spec
     let rules: PlayWireValue
     let lastRule: Int
@@ -897,7 +929,8 @@ extension PlayKitScreen {
                 selection = [row.id]; onDirty()
             } label: {
                 Image(systemName: on ? "largecircle.fill.circle" : wrong ? "xmark.circle.fill" : "circle")
-                    .foregroundStyle(wrong ? CYColor.dangerText : on ? CYColor.brand : Color.secondary)
+                    // G8: MP `qa__tr.is-on` dot in the stage ink (skin), not the brand colour.
+                    .foregroundStyle(wrong ? CYColor.dangerText : on ? (skin?.ink.swiftUIColor ?? Color.primary) : Color.secondary)
                     .imageScale(.large)
             }
             .buttonStyle(.borderless)

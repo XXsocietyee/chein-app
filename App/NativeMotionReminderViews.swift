@@ -21,28 +21,41 @@ import SwiftUI
         VStack(alignment: .leading, spacing: CYSpacing.lg) {
             // MP `playkit-walk` (node play `steps` → `walk`, playkit-view.js:74): heading 还差多少 / 走到了 →
             // 还差 + remaining steps (步 / 到了) → bar + steps / goal · % → 目标 · 已走 · 少排 → read error / 已跳过 → CTA.
-            Label(LocalizedStringKey(reached ? "playkit.walk.heading.done" : "playkit.walk.heading.left"), systemImage: "figure.walk")
-                .font(.headline)
+            // G8: MP `wk__h` is the bare heading (no icon), display weight.
+            Text(LocalizedStringKey(reached ? "playkit.walk.heading.done" : "playkit.walk.heading.left"))
+                .font(.title2.weight(.black))
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("nativePlatform.steps.host")
             // MP draws the LCD and stats even with a goal of 0.
             Group {
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text("playkit.walk.left").font(.subheadline).foregroundStyle(.secondary)
-                    HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
-                        Text(left, format: .number).cyText(.dataXL)
-                            .contentTransition(.numericText())
-                        Text(LocalizedStringKey(reached ? "playkit.walk.arrived" : "playkit.walk.unit")).font(.subheadline).foregroundStyle(.secondary)
+                // MP `wk__lcd`: amber dot-matrix panel — 还差 → amber figure → 步 / 到了 → amber bar → steps / goal · %.
+                VStack(spacing: CYSpacing.sm) {
+                    Text("playkit.walk.left").font(.caption).foregroundStyle(CYWalkPalette.label)
+                    Text(left, format: .number).cyText(.dataXL).monospacedDigit()
+                        .foregroundStyle(CYWalkPalette.amber)
+                        .contentTransition(.numericText())
+                    Text(LocalizedStringKey(reached ? "playkit.walk.arrived" : "playkit.walk.unit")).font(.caption).foregroundStyle(CYWalkPalette.hint)
+                    GeometryReader { geometry in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(CYWalkPalette.amber.opacity(0.16))
+                            Capsule().fill(CYWalkPalette.amber).frame(width: geometry.size.width * Double(percent) / 100)
+                        }
                     }
-                    ProgressView(value: Double(min(todaySteps, max(1, goal))), total: Double(max(1, goal)))
+                    .frame(height: 5)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: percent)
                     Text("playkit.walk.progress \(todaySteps.formatted()) \(goal.formatted()) \(percent)")
-                        .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                        .font(.caption).monospacedDigit().foregroundStyle(CYWalkPalette.hint)
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.init(top: 16, leading: 14, bottom: 14, trailing: 14))
+                .background(LinearGradient(colors: CYWalkPalette.panel, startPoint: .top, endPoint: .bottom),
+                            in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(CYWalkPalette.amber.opacity(0.3), lineWidth: 1))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("playkit.steps.today")
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: CYSpacing.lg) { walkStats }
+                    HStack(spacing: CYSpacing.sm) { walkStats }
                     VStack(alignment: .leading, spacing: CYSpacing.sm) { walkStats }
                 }
             }
@@ -50,10 +63,8 @@ import SwiftUI
             if segment["skipped"].bool == true {
                 Text("playkit.sensor.skipped").font(.footnote).foregroundStyle(.secondary)
             } else if reached || segment["reached"].bool == true {
-                // MP 落章: `stage.win('走到了 ' + steps + ' 步')` once the goal is met; the shell's continue takes it from here.
-                Label("playkit.walk.win \(todaySteps.formatted())", systemImage: "checkmark.seal.fill")
-                    .font(.headline).foregroundStyle(CYColor.successText)
-                    .accessibilityIdentifier("playkit.steps.win")
+                // MP 落章 `stage.win('走到了 N 步')` is the shell's verdict line now (`NativeGameVerdictLine`); the heading says 走到了.
+                EmptyView()
             } else if ((segment["failedReads"].integer ?? 0) > 0 && todaySteps <= 0)
                         || stage?.issue == .denied || stage?.issue == .restricted {
                 // MP sets 需要授权…才能计步 on the client right after a denial too, not only from the server count.
@@ -116,11 +127,16 @@ extension NativeStepsHostView {
             stat("playkit.walk.stat.co2", value: Text("playkit.walk.co2 \(co2.formatted(.number.precision(.fractionLength(2))))"))
         }
     }
+    /// MP `wk__stat`: a dark tile each (grey label, light number).
     private func stat(_ title: LocalizedStringKey, value: Text) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            value.font(.headline).monospacedDigit()
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption).foregroundStyle(CYWalkPalette.statLabel)
+            value.font(.headline.weight(.bold)).monospacedDigit().foregroundStyle(CYWalkPalette.statInk)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(CYWalkPalette.statFace, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CYWalkPalette.statEdge, lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 }
@@ -287,12 +303,12 @@ extension NativeStepsHostView {
     private var active: Bool { runtime?.isCurrent == true }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.lg) {
-            // MP `playkit-timewindow` body: eyebrow (server, default 时段限定) → glyph + title (server, default 还没到开放时间)
+            // MP `playkit-timewindow` body: eyebrow (server, default 时段限定) → glyph + title (server, else playkit-view.js 还没到开放时间)
             // + 开放时段 from – to → clock + 后开播 · 到点提醒我 → footer CTA 订阅开播提醒 / 已订阅 · 到点会提醒你.
             Text(verbatim: serverText("eyebrow") ?? appLocalized("playkit.window.eyebrow", locale: locale))
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
             // MP `tw__badge`: the server glyph, default 🌙.
-            Label { Text(verbatim: serverText("title") ?? appLocalized("playkit.window.title", locale: locale)) } icon: { Text(verbatim: serverText("glyph") ?? "🌙").accessibilityHidden(true) }
+            Label { Text(verbatim: serverText("title") ?? appLocalized("playkit.window.titleDefault", locale: locale)) } icon: { Text(verbatim: serverText("glyph") ?? "🌙").accessibilityHidden(true) }
                 .font(.title2.bold())
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)

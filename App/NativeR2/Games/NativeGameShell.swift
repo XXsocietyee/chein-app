@@ -78,6 +78,12 @@ extension EnvironmentValues {
     let analyticsNodeID: Int?
     let analyticsKit: String?
     let identifier: String
+    /// G8-kits: MP `cy-play-stage` skin (play-skins.wxss); a route look overrides it (look-tokens.wxss `--pk-embed-*`).
+    let skin: NativeGameSkin.Name
+    /// G8-kits: MP `stage.win(text)` — the kit's one line under 通过 (e.g. 全找到了 / 一字不差). Nil = none.
+    let verdictText: String?
+    /// G8-kits: MP `stage.fail(timedOut)` — a fail after the round's time limit ran out reads 时间到, otherwise 失败.
+    let timedOut: Bool
     @Binding var resultPresented: Bool
     let resultActions: NativeGameResultActions
     let controls: Controls
@@ -89,8 +95,11 @@ extension EnvironmentValues {
     @State private var shownScore = 0
     /// design-r2-play P16: when this result was read, for the record's date line.
     @State private var recordedAt = Date()
+    /// MP play-stage `nudge()`: a wrong answer flashes a light red rim once (no shaking); off under Reduce Motion.
+    @State private var wrongFlash = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    @Environment(\.cyThemeLook) private var look
 
     init(title: Text,
          style: NativeGameShellStyle = .list,
@@ -107,6 +116,9 @@ extension EnvironmentValues {
          analyticsNodeID: Int? = nil,
          analyticsKit: String? = nil,
          identifier: String,
+         skin: NativeGameSkin.Name = .none,
+         verdictText: String? = nil,
+         timedOut: Bool = false,
          resultPresented: Binding<Bool>,
          resultActions: NativeGameResultActions = NativeGameResultActions(),
          @ViewBuilder controls: () -> Controls,
@@ -116,6 +128,7 @@ extension EnvironmentValues {
         self.verdict = verdict; self.score = score; self.hud = hud
         self.help = help; self.analyticsNodeID = analyticsNodeID; self.analyticsKit = analyticsKit
         self.identifier = identifier; self._resultPresented = resultPresented; self.resultActions = resultActions
+        self.skin = skin; self.verdictText = verdictText; self.timedOut = timedOut
         self.controls = controls(); self.outcome = outcome()
     }
 
@@ -139,12 +152,22 @@ extension EnvironmentValues {
         .listStyle(.insetGrouped)
         .modifier(NativeGameReorderMode(active: reorderable))
         .scrollDismissesKeyboard(.interactively)
+        // G8-kits: the stage paints the kit's skin (or the route look) behind the native rows; system colours follow
+        // the skin's light / dark (MP skins never flip with the phone theme: play-skins.wxss「不参与主题翻转」).
+        .scrollContentBackground(.hidden)
+        .background(palette.bg.swiftUIColor.ignoresSafeArea())
+        .overlay { wrongFlashRim }
+        .modifier(NativeGameSkinScope(palette: palette))
+        .toolbarBackground(palette.bg.swiftUIColor, for: .navigationBar)
+        .toolbarColorScheme(palette.colorScheme, for: .navigationBar)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 if let close {
-                    Button("nativeGames.close", action: close)
+                    // MP play-stage back: 退出 (aria 退出这个玩法).
+                    Button("nativeGames.exit", action: close)
+                        .accessibilityLabel(Text("nativeGames.exit.a11y"))
                         .accessibilityIdentifier("playkit.close")
                 }
             }
@@ -158,6 +181,7 @@ extension EnvironmentValues {
         .safeAreaInset(edge: .bottom) { submitBar }
         .animation(reduceMotion ? nil : .smooth, value: wrongReply)
         .modifier(NativeGameFeedback(wrongReply: wrongReply, verdict: verdict, celebrate: celebrate))
+        .onChange(of: wrongReply) { _, next in flashWrong(next) }
         .cySheet(isPresented: $resultPresented) { resultSheet }
         .cySheet(isPresented: $hintShown) { hintSheet }
         // Native r2 M4: a revealed hint level pops the hint island; "下一条提示" reopens this ladder.
@@ -178,6 +202,27 @@ extension EnvironmentValues {
         .animation(reduceMotion ? nil : .smooth, value: wrongReply)
         .modifier(NativeGameFeedback(wrongReply: wrongReply, verdict: verdict, celebrate: celebrate))
         .accessibilityIdentifier(identifier)
+    }
+
+    /// The kit's skin, or the route look when the stop is inside a themed route.
+    private var palette: NativeGameSkin { NativeGameSkin.resolve(skin, look: look) }
+
+    /// MP `.st__flash`: inset light-red rim, on at once and faded out over 420 ms.
+    private var wrongFlashRim: some View {
+        Rectangle()
+            .strokeBorder(NativeGameSkin.danger.swiftUIColor.opacity(0.55), lineWidth: 24)
+            .blur(radius: 18)
+            .background(NativeGameSkin.danger.swiftUIColor.opacity(0.08))
+            .opacity(wrongFlash ? 1 : 0)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func flashWrong(_ next: String?) {
+        guard let next, !next.isEmpty, !reduceMotion else { return }
+        wrongFlash = true
+        withAnimation(.easeOut(duration: 0.42).delay(0.06)) { wrongFlash = false }
     }
 
     /// The host's server values plus the question progress and the hint ladder's revealed / total layers.
@@ -221,7 +266,7 @@ extension EnvironmentValues {
             submitButton(submit)
                 .padding(.horizontal)
                 .padding(.vertical, 8)
-                .background(.bar)
+                .background(palette.bg.swiftUIColor.ignoresSafeArea(edges: .bottom))
         }
     }
 
@@ -230,8 +275,8 @@ extension EnvironmentValues {
             CYBusyLabel(busy: submit.busy) { submit.title }
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        // MP `.g-btn`: one white capsule for every kit (route look: accent fill, look-bg text); disabled = outline in sub.
+        .buttonStyle(NativeGamePrimaryButtonStyle(palette: palette, themed: look != nil, active: submit.enabled && !submit.busy))
         .disabled(!submit.enabled || submit.busy)
         // G-006: the spinner sits before the title (CYBusyLabel); VoiceOver keeps the title and hears "sending" as the value.
         .accessibilityLabel(submit.accessibilityLabel ?? submit.title)
@@ -274,6 +319,9 @@ extension EnvironmentValues {
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(palette.bg.swiftUIColor.ignoresSafeArea())
+            .modifier(NativeGameSkinScope(palette: palette))
             .navigationTitle(Text("nativeGames.result.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -302,14 +350,23 @@ extension EnvironmentValues {
             VStack(spacing: 8) {
                 // Components r1: badge springs in with one ripple on a pass (MP result-sheet); still under Reduce Motion.
                 NativeGameRewardBadge(systemImage: Self.symbol(for: verdict), passed: verdict == .passed, trigger: celebration)
-                if let eyebrow = Self.verdictKey(verdict) {
-                    Text(eyebrow).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                if let eyebrow = Self.verdictKey(verdict, timedOut: timedOut) {
+                    // MP play-verdict: 「失败 / 时间到」 are always red (owner 2026-11-24); 通过 stays quiet.
+                    Text(eyebrow).font(.subheadline.weight(.semibold))
+                        .foregroundStyle(verdict == .notPassed ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.secondary))
+                        .accessibilityIdentifier("nativeGames.result.word")
                 }
                 title
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+                if verdict == .passed, let line = verdictText?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty {
+                    // MP `pv__text`: the kit's own line under the 通过 stamp.
+                    Text(verbatim: line).font(.body).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("nativeGames.result.text")
+                }
                 Text(recordedAt, format: .dateTime.month(.abbreviated).day().hour().minute())
                     .font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityIdentifier("nativeGames.result.date")
@@ -334,10 +391,10 @@ extension EnvironmentValues {
     }
 
     /// MP `cy-play-verdict` heads: 通过 / 失败 (play-stage win / fail), 已记录; no eyebrow while the server has not decided.
-    static func verdictKey(_ verdict: PlayGameOutcome) -> LocalizedStringKey? {
+    static func verdictKey(_ verdict: PlayGameOutcome, timedOut: Bool = false) -> LocalizedStringKey? {
         switch verdict {
         case .passed: return "playVerdict.passed"
-        case .notPassed: return "playVerdict.failed"
+        case .notPassed: return timedOut ? "playVerdict.timeUp" : "playVerdict.failed"
         case .recorded: return "designR2Play.games.verdict.recorded"
         case .noVerdict: return nil
         }
@@ -462,4 +519,109 @@ private struct NativeGameReorderMode: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if active { content.environment(\.editMode, .constant(.active)) } else { content }
     }
+}
+
+// MARK: - G8-kits: stage skin and route look
+
+/// Ink, accent and light / dark for everything inside the stage (MP `.st { color: var(--ink) }`).
+private struct NativeGameSkinScope: ViewModifier {
+    let palette: NativeGameSkin
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(palette.ink.swiftUIColor)
+            .tint(palette.accent.swiftUIColor)
+            .environment(\.colorScheme, palette.colorScheme)
+            .environment(\.nativeGameSkin, palette)
+    }
+}
+
+private struct NativeGameSkinKey: EnvironmentKey { static let defaultValue: NativeGameSkin? = nil }
+
+extension EnvironmentValues {
+    /// The stage skin in effect (nil outside a game shell). Kits that paint their own parts read ink / sub / soft from it.
+    var nativeGameSkin: NativeGameSkin? {
+        get { self[NativeGameSkinKey.self] }
+        set { self[NativeGameSkinKey.self] = newValue }
+    }
+}
+
+}
+
+/// MP `stage.win(text)`: the one line a kit writes under 通过 on the verdict screen. Fixed MP copy or server values
+/// only; kits whose MP win is empty (sort, barter, mixer) or neutral (branch) return nil.
+enum NativeGameVerdictLine {
+    static func text(kind: PlayKitScreenKind, segment: PlayWireValue) -> String? {
+        switch kind {
+        // playkit-hidden/index.js:64,83
+        case .hiddenObject: return appLocalized("playkit.verdict.hiddenAll", locale: .current)
+        // playkit-typein/index.js:123,137
+        case .typeIn: return appLocalized("playkit.verdict.typeInExact", locale: .current)
+        // playkit-ballshake/index.js:340
+        case .ballShake: return appLocalized("playkit.verdict.ballShakeFull", locale: .current)
+        // G8 sensor: playkit-compass/index.js:368 `对准了，保持了 ' + _holdTotal() + ' 秒`
+        case .compass:
+            let hold = segment["holdSeconds"].double.flatMap { $0 > 0 && $0.isFinite ? $0 : nil } ?? 3
+            return appLocalized("playkit.compass.win \(sensorNumber(hold))", locale: .current)
+        // playkit-quiethold/index.js:249 `安静地撑过了 ' + _total() + ' 秒`
+        case .quietHold:
+            let seconds = segment["seconds"].double.flatMap { $0 > 0 && $0.isFinite ? $0 : nil } ?? 15
+            return appLocalized("playkit.quiet.win \(sensorNumber(seconds))", locale: .current)
+        // playkit-shout/index.js:217 `连续喊满 ' + _total() + ' 秒`
+        case .shout:
+            let seconds = segment["seconds"].double.flatMap { $0 > 0 && $0.isFinite ? $0 : nil } ?? 5
+            return appLocalized("playkit.shout.goal \(sensorNumber(seconds))", locale: .current)
+        // playkit-reaction/index.js:160 `最快 ' + best + ' 毫秒` (server `bestMs`)
+        case .reaction:
+            guard let best = segment["bestMs"].integer, best > 0 else { return nil }
+            return appLocalized("playkit.verdict.reactionBest \(best)", locale: .current)
+        // playkit-stopwatch/index.js:185 `tierLabel · detail`; the server keeps |diff| only (`lastDiffMs`), so the
+        // early / late word cannot be rebuilt: the tier, plus 正好命中 on an exact stop.
+        case .stopwatch:
+            guard segment["passed"].bool == true, let diff = segment["lastDiffMs"].integer, diff >= 0 else { return nil }
+            let tolerance = Double(segment["toleranceMs"].integer ?? 0) / 1000, seconds = Double(diff) / 1000
+            let tier = appLocalized(seconds <= min(0.05, tolerance / 2) ? "playkit.stopwatch.tier.fine" : "playkit.stopwatch.tier.ok", locale: .current)
+            return diff == 0 ? tier + " · " + appLocalized("playkit.stopwatch.exact", locale: .current) : tier
+        // playkit-walk/index.js:119 `走到了 ' + stepsText + ' 步`
+        case .steps:
+            guard let steps = segment["todaySteps"].integer, steps > 0 else { return nil }
+            return appLocalized("playkit.walk.win \(steps.formatted())", locale: .current)
+        // playkit-qa/index.js:662 `stage.win(feedback)` — the server's reply for the right answer (hand mark stripped).
+        case .qa:
+            guard segment["passed"].bool == true,
+                  let reply = PlayKitHandMark.strip(segment["lastFeedback"].text)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !reply.isEmpty else { return nil }
+            return reply
+        // playkit-estimate/index.js:148 `stage.win(result.detail || result.head)` on a HIT.
+        case .estimate:
+            guard segment["submitted"].bool == true, segment["tier"].text == "HIT" else { return nil }
+            let unit = segment["unit"].text
+            if let guess = segment["guess"].double, let answer = segment["answer"].double, guess.isFinite, answer.isFinite {
+                let answerText = PlayGameNumber.text(answer, unit: unit)
+                if guess == answer { return appLocalized("playkit.estimate.detail.exact \(answerText)", locale: .current) }
+                let difference = abs(guess - answer)
+                return appLocalized("playkit.estimate.detail.diff \(PlayGameNumber.text(guess, unit: unit)) \(answerText) \(PlayGameNumber.text(difference, unit: unit))",
+                                    locale: .current)
+            }
+            return appLocalized("playkit.estimate.result.hit", locale: .current)
+        default: return nil
+        }
+    }
+}
+
+/// G8-kits: a kit drawn outside `NativeGameShell` (hangman's own sheet) still stands on its MP stage skin
+/// (`playkit-hangman/index.wxml:6` `skin="qadark"`) or the route look.
+private struct NativeGameStageSurface: ViewModifier {
+    let skin: NativeGameSkin.Name
+    @Environment(\.cyThemeLook) private var look
+    func body(content: Content) -> some View {
+        let palette = NativeGameSkin.resolve(skin, look: look)
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(palette.bg.swiftUIColor.ignoresSafeArea())
+            .modifier(NativeGameSkinScope(palette: palette))
+    }
+}
+
+extension View {
+    func nativeGameStageSurface(_ skin: NativeGameSkin.Name) -> some View { modifier(NativeGameStageSurface(skin: skin)) }
 }

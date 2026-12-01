@@ -66,13 +66,17 @@ extension PlayKitScreen {
                 return NativeGameSubmit(title: Text("playkit.d20.rolling"), enabled: false, busy: true,
                                         identifier: "playkit.dice.roll", action: {})
             }
+            // MP full-screen d6 (`dz`) has no button: the floor itself is the tap target (`ChanceDiceRollKit`).
+            if !d20, presentation != .inline { return nil }
             // MP inline d6: 掷出去了… while the roll is out.
-            if !d20, presentation == .inline, model.phase == "submitting" {
+            if !d20, model.phase == "submitting" {
                 return NativeGameSubmit(title: Text("playkit.dice.rolling"), enabled: false, busy: true,
                                         identifier: "playkit.dice.roll", action: {})
             }
+            // MP inline d6 aria 摇一摇手机，或点这里掷骰子.
             return NativeGameSubmit(title: Text(d20 ? LocalizedStringKey("playkit.d20.roll") : LocalizedStringKey("playkit.dice.roll")), enabled: enabled, busy: model.phase == "submitting",
-                                    identifier: "playkit.dice.roll", action: { nativePrepare("ROLL_DICE") })
+                                    identifier: "playkit.dice.roll", action: { nativePrepare("ROLL_DICE") },
+                                    accessibilityLabel: d20 ? nil : Text("playkit.dice.inlineA11y"))
         case .random:
             // MP: 换一张 / 就这张 live with the deck (`ChanceRandomKit`); the bar carries nothing of its own.
             return nil
@@ -100,9 +104,10 @@ extension PlayKitScreen {
             return nativeSubmit("SUBMIT_BLIND_TASTE", ["key": .string(selected.first ?? "")], valid: !selected.isEmpty,
                                 title: Text("playkit.branch.confirmPick"))
         case .photoCheck:
-            // MP objectcard pill: 完成 under the card, 继续 under a note; both close the kit.
+            // MP objectcard pill: 保存 under a freshly revealed card (the app only holds a receipt from this submission;
+            // a revisit has no card, see `cameraObjectCardForm`), 继续 under a note; both close the kit.
             guard raw["mode"].text == "CARD", projection.complete, presentation != .inline else { return nil }
-            return NativeGameSubmit(title: Text(LocalizedStringKey(model.objectCardReceipt != nil ? "playCard.done" : "playkit.music.continue")),
+            return NativeGameSubmit(title: Text(LocalizedStringKey(model.objectCardReceipt != nil ? "common.save" : "playkit.music.continue")),
                                     enabled: true, identifier: "playCard.finish", action: { dismiss() })
         default:
             return nil
@@ -129,19 +134,20 @@ extension PlayKitScreen {
                                         guard enabled, let point = PlayKitInputContract.imagePoint(x: Double(event.location.x), y: Double(event.location.y), viewWidth: Double(geometry.size.width), viewHeight: Double(geometry.size.height), imageWidth: Double(geometry.size.width), imageHeight: Double(geometry.size.height)) else { return }
                                         nativePrepare("SUBMIT_HIDDEN_OBJECT", ["x": .number(point.0), "y": .number(point.1)])
                                     })
-                                // MP `hd__dot`: a found target stays marked where it was found (server x / y in %).
+                                // MP `hd__dot`: a found target stays marked where it was found (server x / y in %): a solid
+                                // 14 pt dot in `--cy-color-status-success` ("找中 = 过,恒为成功绿").
                                 ForEach(hiddenFoundDots) { dot in
                                     Circle()
-                                        .strokeBorder(.white, lineWidth: 3)
-                                        .background(Circle().fill(Color.green.opacity(0.6)))
-                                        .frame(width: 28, height: 28)
+                                        .fill(NativeGameSkin.success.swiftUIColor)
+                                        .frame(width: 14, height: 14)
                                         .position(x: geometry.size.width * dot.x / 100, y: geometry.size.height * dot.y / 100)
                                         .accessibilityHidden(true)
                                         .allowsHitTesting(false)
                                 }
                             }
                         }
-                        .accessibilityLabel(Text("playkit.hidden.scene"))
+                        // MP `hd__scene` aria-label 在图上点中藏起来的目标.
+                        .accessibilityLabel(Text("playkit.hidden.sceneTarget"))
                         .accessibilityHint(Text("playkit.hidden.hint"))
                         .accessibilityAction(named: Text("playkit.hidden.center")) {
                             if enabled { nativePrepare("SUBMIT_HIDDEN_OBJECT", ["x": .number(0.5), "y": .number(0.5)]) }
@@ -175,20 +181,15 @@ extension PlayKitScreen {
                     .foregroundStyle(done ? Color.green : Color.primary)
                     .accessibilityAddTraits(done ? .isSelected : [])
                 }
+                // MP `hd__prog`: label size in var(--sub).
                 Text(verbatim: "\(foundCount) / \(total)")
-                    .font(.headline)
+                    .font(.footnote)
                     .monospacedDigit()
+                    .modifier(CameraSkinSub())
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(Text("playkit.hidden.progress \(foundCount) \(total)"))
                     .accessibilityIdentifier("playkit.hidden.progress")
-                // MP `stage.win('全找到了')` once every target is found.
-                if total > 0, foundCount >= total {
-                    Label("playkit.hidden.allFound", systemImage: "checkmark.seal.fill")
-                        .font(.headline)
-                        .foregroundStyle(CYColor.successText)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("playkit.hidden.allFound")
-                }
+                // MP `stage.win('全找到了')` is the verdict line under 通过 — drawn by the shell (`NativeGameVerdictLine`).
             } header: {
                 Text("nativeR2.gamesB.hidden.targets")
             }
@@ -221,7 +222,10 @@ extension PlayKitScreen {
     @State private var peeked = false
     /// When the 按住，闭上眼 press began (nil = eyes open).
     @State private var holdStart: Date?
+    /// qadark stage: steps not reached yet and cup letters in `--sub` (shell skin).
+    @Environment(\.nativeGameSkin) private var skin
     private var raw: PlayWireValue { context.segment }
+    private var sub: Color { skin?.sub.swiftUIColor ?? Color.secondary }
 
     /// MP `startStage`: only a solved kit (`selectedKey || locked`) opens on the answer step; a remount after a
     /// wrong answer starts again at 小样拿到了.
@@ -257,7 +261,7 @@ extension PlayKitScreen {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(Self.stepKeys.enumerated()), id: \.offset) { index, key in
                     Label(LocalizedStringKey(key), systemImage: index <= current ? "\(index + 1).circle.fill" : "\(index + 1).circle")
-                        .foregroundStyle(index <= current ? Color.primary : Color.secondary)
+                        .foregroundStyle(index <= current ? (skin?.ink.swiftUIColor ?? Color.primary) : sub)
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -345,8 +349,11 @@ extension PlayKitScreen {
     private var cups: some View {
         ForEach(context.projection.options) { option in
             VStack(spacing: 4) {
-                Image(systemName: "cup.and.saucer.fill").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(verbatim: option.id).font(.headline)
+                // MP `bt__glass` + `bt__tea`: the tea gradient (`CYChanceKitPalette.teaTop` → `teaBottom`) in the cup.
+                Image(systemName: "cup.and.saucer.fill").font(.title2)
+                    .foregroundStyle(LinearGradient(colors: [CYChanceKitPalette.teaTop, CYChanceKitPalette.teaBottom], startPoint: .top, endPoint: .bottom))
+                    .accessibilityHidden(true)
+                Text(verbatim: option.id).font(.headline.italic().weight(.heavy)).monospacedDigit().foregroundStyle(sub)
             }
         }
     }
@@ -370,7 +377,8 @@ extension PlayKitScreen {
             Text("playkitLegacy.blind.question")
         } footer: {
             // MP `xpLabel`: 答对 +N XP, built from the server `xp`.
-            if let xp = raw["xp"].integer, xp > 0 { Text("playkit.blind.xp \(xp)") }
+            // MP `.bt__foot` colour `--cy-color-status-success`.
+            if let xp = raw["xp"].integer, xp > 0 { Text("playkit.blind.xp \(xp)").foregroundStyle(NativeGameSkin.success.swiftUIColor) }
         }
     }
 }

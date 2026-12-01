@@ -47,7 +47,6 @@ import VisionKit
         guard capturedBytes != nil, let evidence = model.reviewedPhoto(), case .photo(let url) = evidence else { return nil }
         return url
     }
-    private var step: Int { uploadedURL != nil ? 3 : (capturedBytes != nil ? 2 : 1) }
     private var denied: Bool { model.issue == .disabled }
 
     var body: some View {
@@ -186,16 +185,19 @@ import VisionKit
             .onChange(of: identity) { _, _ in capturedIdentity = nil; cameraPurpose = false; uploadReview = false; model.cancel() }
             .onDisappear { mounted = false; capturedIdentity = nil; model.cancel() }
         } footer: {
+                // MP has no step counter; the footer keeps only the upload / submit notes.
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("nativeR2.gamesB.camera.step \(step) \(3)")
                     if capturedBytes != nil, !model.canUpload, model.uploadedPhoto == nil, !model.busy {
                         Text("playkit.photo.uploadGate")
                     }
+                    // MP `pc__verdict--no`: 上传失败，请重拍 / 提交失败，照片已保留 in the danger colour.
                     if capturedBytes != nil, model.uploadedPhoto == nil, model.issue != nil, !denied {
                         Label("playkit.photo.uploadFailedRetake", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(CYColor.dangerText)
                     }
                     if uploadedURL != nil, submitFailed {
                         Label("playkit.photo.submitFailedKept", systemImage: "arrow.clockwise.circle")
+                            .foregroundStyle(CYColor.dangerText)
                     }
                     if model.busy, capturedBytes != nil { Text("nativeR2.gamesB.camera.uploading") }
                 }
@@ -338,12 +340,18 @@ import VisionKit
     @State private var current = 0
     @State private var pageWidth: CGFloat = 0
     @State private var openedAt = Date()
+    @Environment(\.cyThemeLook) private var look
+    /// MP `.album`: the owner's white album space; inside a theme the look's bg / ink / mute (`--alb-*`).
+    private var albumBg: Color { CYCameraKitPalette.albumBg(look) }
+    private var albumInk: Color { CYCameraKitPalette.albumInk(look) }
+    private var albumSub: Color { CYCameraKitPalette.albumSub(look) }
     var body: some View {
         VStack(spacing: 16) {
             Group {
                 if projection.title.isEmpty { Text("playkit.album.title") } else { Text(verbatim: projection.title) }
             }
             .font(.headline)
+            .foregroundStyle(albumInk)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("playkit.album.title")
             if projection.photos.isEmpty {
@@ -387,51 +395,71 @@ import VisionKit
                 // MP `album`: page count right under the photos, then the photo's line (only when it has one).
                 let index = min(current, projection.photos.count - 1)
                 Text(verbatim: "\(index + 1) / \(projection.photos.count)")
-                    .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                    .font(.footnote).monospacedDigit().foregroundStyle(albumSub)
                     .accessibilityLabel(Text("playkit.album.page \(index + 1) \(projection.photos.count)"))
                     .accessibilityIdentifier("playkit.album.count")
                 if !projection.photos[index].line.isEmpty {
                     Text(verbatim: projection.photos[index].line)
                         .font(.body)
+                        .foregroundStyle(albumInk)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("playkit.album.line")
                 }
             }
             if projection.completionEnabled && projection.done {
                 Label("playkit.album.locked", systemImage: "lock")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(albumInk)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("playkit.album.locked")
             }
             if projection.completionEnabled && !projection.done {
                 if let line = upload.lineKey {
                     Text(LocalizedStringKey(line))
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(albumInk)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("playkit.album.status")
                 }
                 if let complete {
+                    // MP `album__cta`: the dark capsule (ink fill, album-bg text).
                     Button(action: complete) {
                         Label(LocalizedStringKey(upload.ctaKey), systemImage: "camera").frame(maxWidth: .infinity)
+                            .foregroundStyle(albumBg)
                     }
                     .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(albumInk)
                     .controlSize(.large)
                     .accessibilityIdentifier("playkit.album.complete")
                 }
                 if upload.offersReselect, let reselect {
                     Button("playkit.album.cta.reselect", action: reselect)
+                        .foregroundStyle(albumInk)
                         .accessibilityIdentifier("playkit.album.reselect")
                 }
             }
-            Button("playkit.album.close", action: close)
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .accessibilityIdentifier("playkit.album.close")
+            // MP `album__back`: the dark capsule; `album__back--ghost` (ink outline) while 完成相册 is the main action.
+            if projection.completionEnabled && !projection.done {
+                Button(action: close) { Text("playkit.album.close").foregroundStyle(albumInk) }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(albumInk)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("playkit.album.close")
+            } else {
+                Button(action: close) { Text("playkit.album.close").foregroundStyle(albumBg) }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(albumInk)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("playkit.album.close")
+            }
         }
         .padding()
         .frame(maxWidth: .infinity)
         .accessibilityIdentifier("playkit.album.view")
-        .cyDomainScreen(.game)
+        .themeDomain(.game)
+        .background(albumBg.ignoresSafeArea())
+        .environment(\.colorScheme, look?.colorScheme ?? .light)
         .onAppear { openedAt = Date(); current = 0 }
         // MP: when the album finishes while open (> 0.5 s), it closes itself 1.2 s later to reveal 继续故事.
         .onChange(of: projection.done) { old, next in
@@ -535,7 +563,9 @@ import VisionKit
                                     guard isCurrent(), card.hasRotationFrames else { return }
                                     switch direction { case .increment: move(1); case .decrement: move(-1); @unknown default: break }
                                 }
-                            // MP `sc__cap`: the caption sits under the card title on the card.
+                            // MP `sc__cap`: the card title, then the caption, on the card.
+                            Text(verbatim: card.title).font(.headline)
+                                .accessibilityIdentifier("playCard.title")
                             if !card.caption.isEmpty {
                                 Text(verbatim: card.caption).font(.footnote).foregroundStyle(.secondary)
                                     .accessibilityIdentifier("playCard.caption")
@@ -564,21 +594,24 @@ import VisionKit
                                               brokenTitle: card.title)
                                 .frame(maxWidth: .infinity, minHeight: 240)
                         }
-                        // MP `oc__form`: 名称 · 分类 (when sent) → 物品信息 · 地点 → 已收进藏品册 (· 3D 生成中…); no caption,
-                        // no card style.
-                        LabeledContent("objects.name") { Text(verbatim: card.title).font(.headline) }
-                            .accessibilityIdentifier("playCard.title")
-                        if !card.category.isEmpty { LabeledContent("objects.category", value: card.category) }
-                        if !place.isEmpty {
-                            Text("playCard.itemInfo").font(.footnote).foregroundStyle(.secondary)
-                                .accessibilityAddTraits(.isHeader)
-                            LabeledContent("objects.place", value: place)
+                        // MP `oc__form` (full screen only): 名称 · 分类 (when sent) → 物品信息 · 地点 → 已收进藏品册
+                        // (· 3D 生成中…); no caption, no card style. Inline (`playkit-photocheck` `pc__card`) has no form.
+                        if !inline {
+                            LabeledContent("objects.name") { Text(verbatim: card.title).font(.headline) }
+                                .accessibilityIdentifier("playCard.title")
+                            if !card.category.isEmpty { LabeledContent("objects.category", value: card.category) }
+                            if !place.isEmpty {
+                                Text("playCard.itemInfo").font(.footnote).foregroundStyle(.secondary)
+                                    .accessibilityAddTraits(.isHeader)
+                                LabeledContent("objects.place", value: place)
+                            }
                         }
                         if card.generationStatus == "FAILED" { Text("playCard.framesUnavailable").foregroundStyle(.secondary) }
                     }
                 } label: {
-                    // MP head 成功！ once the card is revealed.
-                    Label("playCard.success", systemImage: "checkmark.seal.fill")
+                    // MP head 成功！ once the card is revealed; inline the photocheck verdict 这张过了 heads the card.
+                    Label(LocalizedStringKey(inline ? "playkit.photo.verdict.passed" : "playCard.success"), systemImage: "checkmark.seal.fill")
+                        .foregroundStyle(inline ? CYColor.successText : Color.primary)
                         .accessibilityIdentifier("playCard.received")
                 }
                 .opacity(appeared ? 1 : 0)
@@ -627,6 +660,58 @@ import VisionKit
     }
 }
 
+/// MP `sc__bub`: the merchant's reply in a white bubble with black text, centred.
+private struct CameraScanBubble: View {
+    let text: String
+    var body: some View {
+        Text(verbatim: text)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(Color.black)
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(maxWidth: .infinity)
+            .environment(\.colorScheme, .light)
+            .accessibilityIdentifier("playkit.scan.reply")
+    }
+}
+
+// MARK: - Stage skin tones (lead `NativeGameSkin`, MP play-surface var(--sub) / var(--soft))
+
+/// MP `color: var(--sub)`: the stage skin's sub colour inside the shell, the system secondary outside it.
+struct CameraSkinSub: ViewModifier {
+    @Environment(\.nativeGameSkin) private var skin
+    func body(content: Content) -> some View {
+        if let skin { content.foregroundStyle(skin.sub.swiftUIColor) } else { content.foregroundStyle(.secondary) }
+    }
+}
+
+/// MP `pc__verdict--ok` / `--no` (`--cy-color-status-success` / `-danger`); no conclusion stays in var(--sub).
+private struct CameraVerdictTone: ViewModifier {
+    let ok: Bool; let no: Bool
+    func body(content: Content) -> some View {
+        if ok { content.foregroundStyle(NativeGameSkin.success.swiftUIColor) }
+        else if no { content.foregroundStyle(NativeGameSkin.danger.swiftUIColor) }
+        else { content.modifier(CameraSkinSub()) }
+    }
+}
+
+/// MP `pc__frame` empty: dashed frame on var(--soft) with the camera glyph in var(--sub).
+private struct CameraPhotoPlaceholder: View {
+    @Environment(\.nativeGameSkin) private var skin
+    var body: some View {
+        RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+            .fill(skin.map { AnyShapeStyle($0.soft.swiftUIColor) } ?? AnyShapeStyle(.quaternary))
+            .overlay {
+                RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+                    .strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
+            }
+            .overlay { Image(systemName: "camera").font(.largeTitle).modifier(CameraSkinSub()) }
+            .frame(height: 240)
+            .accessibilityHidden(true)
+            .accessibilityIdentifier("playkit.photo.placeholder")
+    }
+}
+
 // MARK: - PlayKitScreen hosts (same actions and payloads as the forms they replace)
 
 extension PlayKitScreen {
@@ -648,31 +733,37 @@ extension PlayKitScreen {
         let reason = cameraPhotoReason
         let recordOnly = cameraPhotoRecordOnly
         Section {
-            if let note = raw["shotNote"].text, !note.isEmpty { Text(verbatim: note).font(.headline) }
+            // MP `pc__note`: body size in the sub colour.
+            if let note = raw["shotNote"].text, !note.isEmpty { Text(verbatim: note).modifier(CameraSkinSub()) }
+            // MP `pc__frame`: the fresh shot (drawn by the capture section below) replaces the last one; with neither,
+            // the dashed frame with a camera glyph.
             if let prior = raw["lastUrl"].text, !prior.isEmpty {
-                artwork(prior).accessibilityLabel(Text("playkit.photo.lastShot"))
+                if !cameraPhotoPending { artwork(prior).accessibilityLabel(Text("playkit.photo.lastShot")) }
+            } else if !cameraPhotoPending {
+                CameraPhotoPlaceholder()
             }
             if let verdict {
                 Label { Text(verdict.text) } icon: {
                     Image(systemName: verdict.ok ? "checkmark.circle.fill" : (verdict.no ? "xmark.circle.fill" : "questionmark.circle"))
                 }
                 .font(.headline)
-                .foregroundStyle(verdict.ok ? Color.green : (verdict.no ? Color.orange : Color.secondary))
+                // MP `pc__verdict--ok` / `--no`: status success / danger; no conclusion stays in the sub colour.
+                .modifier(CameraVerdictTone(ok: verdict.ok, no: verdict.no))
                 .accessibilityIdentifier("playkit.photo.verdict")
             }
-            if let reason { Text(verbatim: reason).foregroundStyle(.secondary) }
+            if let reason { Text(verbatim: reason).modifier(CameraSkinSub()) }
             if passed, raw["photoVerified"].bool == true {
-                Text("playkit.photo.verified").font(.footnote).foregroundStyle(.secondary)
+                Text("playkit.photo.verified").font(.footnote).modifier(CameraSkinSub())
             }
             if passed, raw["rewardCeiling"].text == "XP_BADGE_ONLY" {
-                Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).foregroundStyle(.secondary)
+                Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).modifier(CameraSkinSub())
             }
-            if verdict == nil, reason == nil, cap > 0, !recordOnly, raw["mode"].text != "CARD" {
-                Text("playkit.photo.triesLeft \(max(0, cap - used))").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+            // MP `triesLabel && !verdict && !reason && !uploadFail`.
+            if verdict == nil, reason == nil, cap > 0, !recordOnly, raw["mode"].text != "CARD", !cameraPhotoUploadFailed {
+                Text("playkit.photo.triesLeft \(max(0, cap - used))").font(.footnote).modifier(CameraSkinSub()).monospacedDigit()
             }
         }
-        cameraPhotoInput(frame: PlayKitPhotoFrame(source: raw["frameUrl"].text, opacityPercent: raw["frameOpacity"].double,
-                                                  approvedHosts: approvedArtworkHosts),
+        cameraPhotoInput(frame: cameraPhotoFrame,
                          continueWithout: recordOnly && !passed ? {
                              prepare(PlayKitInputContract.recordAction, PlayKitInputContract.recordBody(.textConfirmed))
                          } : nil) { url in
@@ -680,6 +771,23 @@ extension PlayKitScreen {
             if recordOnly { prepare(PlayKitInputContract.recordAction, PlayKitInputContract.recordBody(.image(url))) }
             else { prepare("SUBMIT_PHOTO_CHECK", ["imageUrl": .string(url)]) }
         }
+    }
+    /// MP `frameUrl` / `frameOpacity` outline plus the title for the viewfinder tip (`pcv__tip`).
+    private var cameraPhotoFrame: PlayKitPhotoFrame? {
+        var frame = PlayKitPhotoFrame(source: raw["frameUrl"].text, opacityPercent: raw["frameOpacity"].double,
+                                      approvedHosts: approvedArtworkHosts)
+        frame?.title = projection.title
+        return frame
+    }
+    /// A captured photo waiting for 提交这张 (MP `pendingPath`).
+    private var cameraPhotoPending: Bool {
+        guard let output = device?.output, case .photo = output else { return false }
+        return true
+    }
+    /// MP `uploadFail`: the upload or the submit of the last shot failed.
+    private var cameraPhotoUploadFailed: Bool {
+        (cameraPhotoPending && device?.uploadedPhoto == nil && device?.issue != nil && device?.issue != .disabled)
+            || (model.phase != "submitting" && model.issue != nil)
     }
     /// MP `recordOnly: String(seg.mode).toUpperCase() === 'RECORD'` (the server sends no `recordOnly` flag).
     private var cameraPhotoRecordOnly: Bool { (raw["mode"].text ?? "").uppercased() == "RECORD" }
@@ -765,7 +873,12 @@ extension PlayKitScreen {
                             .foregroundStyle(.secondary)
                     }
                 }
-                if !reply.isEmpty, scanKind != "OVERLAY" { Text(verbatim: reply).font(.headline) }
+                // MP: 语音 puts the reply under the voice bar as `sc__sub` (small, grey); 图片 / 文字 in the white bubble
+                // (`sc__bub`: "给玩家的话", white with black text, not the stage colours).
+                if !reply.isEmpty, scanKind == "VOICE" {
+                    Text(verbatim: reply).font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                } else if !reply.isEmpty, scanKind != "OVERLAY" { CameraScanBubble(text: reply) }
             }
             if raw["kind"].text == "OVERLAY" || raw["overlayUrl"].text?.isEmpty == false {
                 Section {
@@ -776,7 +889,7 @@ extension PlayKitScreen {
                     }
                     artwork(raw["overlayUrl"].text)
                     // MP `sc__bub`: the 显形 reply sits with the revealed picture.
-                    if scanKind == "OVERLAY", !reply.isEmpty { Text(verbatim: reply).font(.headline) }
+                    if scanKind == "OVERLAY", !reply.isEmpty { CameraScanBubble(text: reply) }
                     if ["PLANE", "MARKER"].contains(raw["arMode"].text ?? "") {
                         PlayKitSpatialRevealButton(segment: raw, approval: spatialApproval, identity: runtimeIdentity, active: model.isCurrent)
                     }

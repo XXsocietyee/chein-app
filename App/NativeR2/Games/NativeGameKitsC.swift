@@ -37,10 +37,12 @@ extension PlayKitScreen {
                 .id(childReset)
         case .barter:
             NativeGameBarterKit(segment: raw, enabled: enabled, busy: model.phase == "submitting",
+                cooldownLeft: cooldownBlocksSubmit ? cooldown.left : 0,
                 onDirty: { dirty = true }, requestReview: nativePrepare, publish: { nativeChildSubmit = $0 })
                 .id(childReset)
         case .mixer:
             NativeGameMixerKit(segment: raw, enabled: enabled, busy: model.phase == "submitting", mediaScope: mediaScope,
+                cooldownLeft: cooldownBlocksSubmit ? cooldown.left : 0,
                 makeAudio: makeAudio, onDirty: { dirty = true }, requestReview: nativePrepare, publish: { nativeChildSubmit = $0 })
                 .id(childReset)
         default: EmptyView()
@@ -515,22 +517,30 @@ extension PlayKitScreen {
                     editedSinceVerdict = true
                     onDirty()
                 } label: {
+                    // MP `cp__row`: the year in the sort row's italic numeral column (ink while marked), the event beside it.
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            if !item.time.isEmpty {
-                                Text(verbatim: item.time).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                            }
-                            Text(verbatim: item.text).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                        if !item.time.isEmpty {
+                            Text(verbatim: item.time)
+                                .font(.body.weight(.heavy).italic())
+                                .monospacedDigit()
+                                .foregroundStyle(question.passed && on ? AnyShapeStyle(CYColor.successText)
+                                                 : (on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)))
+                                .frame(minWidth: 48, alignment: .leading)
                         }
+                        Text(verbatim: item.text).fontWeight(.semibold).foregroundStyle(.primary).lineLimit(2)
                         Spacer(minLength: 0)
                         if on {
                             Image(systemName: "checkmark").fontWeight(.semibold)
-                                .foregroundStyle(question.passed ? AnyShapeStyle(Color.green) : AnyShapeStyle(.tint))
+                                .foregroundStyle(question.passed ? AnyShapeStyle(CYColor.successText) : AnyShapeStyle(.tint))
                                 .accessibilityHidden(true)
                         }
                     }
                     .contentShape(Rectangle())
                 }
+                // MP: marked rows take the sort row's `is-pick` ink ring; after a pass they turn success-soft (`is-right`).
+                .listRowBackground(on ? (question.passed
+                    ? AnyView(CYColor.successSoft)
+                    : AnyView(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).strokeBorder(.primary, lineWidth: 2))) : nil)
                 .disabled(!enabled || stale || question.finished)
                 .accessibilityLabel(Text(verbatim: [side.label, item.time, item.text].filter { !$0.isEmpty }.joined(separator: ", ")))
                 .accessibilityValue(Text(on ? LocalizedStringKey("playkit.compare.selected") : LocalizedStringKey("playkit.compare.unselected")))

@@ -19,8 +19,8 @@ public enum PlayKitHandMark {
 /// MP `pages/play/utils/playkit-view.js` `cooldownOf(seg, view)`: the kit segment first, then the `playKit` root;
 /// `> 0 ? min(30, floor(n)) : 0`. The server clamps to 0...15 already; this never invents a default for a kit.
 public enum PlayKitMistakeCooldownSource {
-    /// Kits whose MP component runs the wrong-answer cooldown (barter and mixer have no app renderer).
-    public static let kinds: Set<PlayKitScreenKind> = [.qa, .sort, .match, .classify, .blindTaste]
+    /// Kits whose MP component runs the wrong-answer cooldown (G8: barter and mixer too, playkit-{barter,mixer}/index.js).
+    public static let kinds: Set<PlayKitScreenKind> = [.qa, .sort, .match, .classify, .blindTaste, .barter, .mixer]
 
     public static func seconds(segment: PlayWireValue, playKit: PlayWireValue = .null) -> Int {
         for source in [segment["mistakeCooldownSec"], playKit["mistakeCooldownSec"]] {
