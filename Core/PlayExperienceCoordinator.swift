@@ -519,6 +519,10 @@ public struct PlayCompletionReview: Equatable {
             guard (node.needScan != true && node.needGPS != true) || node.arrived == true else { throw PlayExperienceError.invalidAction }
         case (.scan, .scan), (.merchantScan, .scan), (.photo, .photo), (.merchantPhoto, .photo), (.arrive, .location): break
         case (.arrive, .stationArrival): break
+        // MP pages/play/index.js:6711-6732 `onScanArrive`: 扫码到达 sends the station code to /checkin for any station.
+        case (.arrive, .scan): break
+        case (.answer, .scan):
+            guard node.needScan == true || node.needGPS == true, node.arrived != true else { throw PlayExperienceError.invalidAction }
         case (.answer, .stationArrival):
             guard node.needGPS == true, node.needScan != true, node.arrived != true else { throw PlayExperienceError.invalidAction }
         case (.answer, .location(let longitude, let latitude, let system, _, _)):

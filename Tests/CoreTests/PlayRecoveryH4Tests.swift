@@ -58,6 +58,14 @@ import FoundationNetworking
         XCTAssertEqual(refusal.arrivalReason, .accuracyLow)
     }
 
+    /// parity g8 (MP pages/play/index.js:7616): only `data.answerWrong` marks a server-judged wrong answer.
+    func testOnlyServerJudgedWrongAnswerCountsAsMistake() throws {
+        let wrong = try XCTUnwrap(PlayCommandRefusal(envelope: wire(#"{"code":500,"msg":"答案不正确","errorCode":"ANSWER_WRONG","intentTerminal":true,"data":{"answerWrong":true}}"#)))
+        XCTAssertTrue(wrong.answerWrong)
+        let business = try XCTUnwrap(PlayCommandRefusal(envelope: wire(#"{"code":500,"msg":"活动已结束","errorCode":"ROUTE_LOCKED","intentTerminal":true}"#)))
+        XCTAssertFalse(business.answerWrong)
+    }
+
     func testPendingAndReusedIdsAreNeverSettledAsFailures() throws {
         let pending = try XCTUnwrap(PlayCommandRefusal(envelope: wire(#"{"code":520,"msg":"m","errorCode":"INTENT_PENDING","retryable":true,"receiptState":"UNKNOWN"}"#)))
         XCTAssertTrue(pending.isPending)
