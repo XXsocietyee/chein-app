@@ -615,7 +615,8 @@ struct JourneyReportView: View {
                         if let onOpenSettle { CYPillButton("mp.report.settle", style: .secondary, action: onOpenSettle).accessibilityIdentifier("journeyReport.settle") }
                         if let shareURL {
                             // MP report wxml `jn-share` aria-label 分享本局.
-                            JourneyIssuedShareButton(fallback: shareURL, issue: onIssueShare, identifier: "journeyReport.share")
+                            JourneyIssuedShareButton(fallback: shareURL, issue: onIssueShare, identifier: "journeyReport.share",
+                                                     title: JourneyShareTitle.text(topicName: topicName, win: report.result?.win == true))
                                 .accessibilityLabel(G1TJ.text("g1tj.report.shareRun"))
                         }
                     }
@@ -1307,7 +1308,8 @@ struct JourneySettleView: View {
                         // JSETTLE-1: the link travels with the rendered card (mini-program share imageUrl).
                         // JREF-r11-1: the referral link is issued on tap (MP settle/index.js:264-279).
                         JourneyIssuedShareButton(fallback: shareURL, issue: onIssueShare, identifier: "journeySettle.share",
-                                                 image: cardUIImage(report))
+                                                 image: cardUIImage(report),
+                                                 title: JourneyShareTitle.text(topicName: topicName, win: report.result?.win == true))
                     }
                     CYPillButton("action.done", style: .secondary, action: onDone).accessibilityIdentifier("journeySettle.finish")
                 }
@@ -1439,6 +1441,8 @@ struct JourneyShareCard: View {
     let issue: (@MainActor () async -> URL?)?
     let identifier: String
     var image: UIImage? = nil
+    /// MP report / settle `onShareAppMessage` title: `topicName · ` + (通关 ? 我通关了，一起来玩 : 一起来玩).
+    var title: String? = nil
     @State private var shared: JourneySharedLink?
     @State private var issuing = false
 
@@ -1459,9 +1463,18 @@ struct JourneyShareCard: View {
         .disabled(issuing)
         .accessibilityIdentifier(identifier)
         .sheet(item: $shared) { link in
-            JourneyActivityShareSheet(items: [link.url] + (image.map { [$0] } ?? []))
+            JourneyActivityShareSheet(items: (title.map { [$0 as Any] } ?? []) + [link.url as Any] + (image.map { [$0 as Any] } ?? []))
                 .presentationDetents([.medium, .large])
         }
+    }
+}
+
+/// MP journey-view `shareTitle` with the topic prefix (report / settle `onShareAppMessage`).
+enum JourneyShareTitle {
+    static func text(topicName: String?, win: Bool) -> String {
+        let base = G1TJ.string(win ? "g1tj.report.shareWin" : "g1tj.report.sharePlay")
+        guard let topicName, !topicName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return base }
+        return topicName + " · " + base
     }
 }
 

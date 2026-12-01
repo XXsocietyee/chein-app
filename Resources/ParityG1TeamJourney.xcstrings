@@ -1106,6 +1106,23 @@
         }
       }
     },
+    "g1tj.report.sharePlay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come and play"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起来玩"
+          }
+        }
+      }
+    },
     "g1tj.report.shareRun": {
       "extractionState": "manual",
       "localizations": {
@@ -1119,6 +1136,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "分享本局"
+          }
+        }
+      }
+    },
+    "g1tj.report.shareWin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I cleared it. Come and play"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我通关了，一起来玩"
           }
         }
       }
