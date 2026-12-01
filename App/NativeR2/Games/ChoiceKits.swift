@@ -25,18 +25,17 @@ import UIKit
                 CastBranchEchoLabel(echo: echo, config: cast?.config)
             }
             if let title = raw["currentStep"]["title"].text, !title.isEmpty {
-                Text(verbatim: title).font(.headline).accessibilityAddTraits(.isHeader)
+                // MP `br__q`: display size, weight 900 (heavier than a qa question: it opens a story).
+                Text(verbatim: title).font(.title.weight(.black)).accessibilityAddTraits(.isHeader)
             }
             if let body = raw["currentStep"]["body"].text, !body.isEmpty {
-                Text(verbatim: body).font(.body)
+                // MP `br__story`: section-title size, generous leading, the merchant's line breaks kept.
+                Text(verbatim: body).font(.title3).lineSpacing(8)
             }
         }
         let options = context.projection.options
         let ended = context.projection.complete || raw["currentStep"]["terminal"].bool == true
-        if options.isEmpty, !ended {
-            ContentUnavailableView("playkit.branch.waiting", systemImage: "arrow.triangle.branch")
-                .accessibilityIdentifier("playkit.branch.waiting")
-        }
+        // MP: no options yet and no end → only the title and story stay on screen (no extra waiting state).
         if !ended, options.count == 1, let only = options.first {
             Section {
                 Button {
@@ -91,11 +90,7 @@ import UIKit
     /// (track · time, play / pause, progress) → hint → 继续 (the bottom bar, `nativeKitSubmitB`). Default track 店主的歌单.
     var body: some View {
         Section {
-            if raw["arrived"].bool == true {
-                Label("playkitLegacy.music.arrived", systemImage: "mappin")
-                    .foregroundStyle(CYColor.successText)
-                    .accessibilityIdentifier("playkit.musicCorner.arrived")
-            }
+            // MP `pk-pill--ok` 到点 never shows: playkit-view.js builds no `arrived` for the music corner.
             LabeledContent {
                 if let seconds = raw["durationSeconds"].integer, seconds > 0 {
                     Text(verbatim: String(format: "%d:%02d", seconds / 60, seconds % 60)).monospacedDigit()
@@ -110,8 +105,8 @@ import UIKit
             // Existing playback code (play / pause, progress, load failure + retry).
             PlatformAudioHost(rawURL: raw["audioUrl"].text, scope: mediaScope, makeModel: makeAudio)
         } footer: {
-            // MP playkit-view `musicCorner.hint`: 坐下来，听完这一首 (no reward promised).
-            if let hint = text("hint") { Text(verbatim: hint) } else { Text("playkit.music.hint") }
+            // MP playkit-view.js:784 `hint: '坐下来，听完这一首'` — fixed, never the server's (no reward promised).
+            Text("playkit.music.hint")
         }
     }
 }
@@ -121,9 +116,11 @@ import UIKit
 /// MP `pages/playkit/components/playkit-dailysign`: the slip in MP order — title row (今日城市签 · MM / DD) → 出发
 /// address (opens Maps) + the time it was printed | 签号 NO. 0000 + 你是第几位 (only with a server serial) → 留签人 ·
 /// 留于 (MP defaults when empty, never a dash) → the previous visitor's photo (only when sent) → 留给你的一句 under
-/// the scratch layer → hint 刮开今日签文. The print / tear steps follow the MP's own Reduce Motion path (the slip is
-/// already torn). 收下这张签 sits in the shell's bottom bar and unlocks once the line is revealed (`stage` 1);
-/// once claimed the line stays revealed, 保存到相册 appears here and 出发 closes the kit (MP `ds__cta`).
+/// the scratch layer. The slip is 「纸的世界」: white thermal paper and dark ink in every theme (`CYChanceKitPalette`).
+/// Flow (MP `_open`): 出票中 (1.5 s) → 按住小票，往下拉 (drag the slip down past 80 pt, or 撕不下来？点这里) →
+/// 刮开今日签文 (the scratch layer reads 先撕下来 until the slip is torn). Reduce Motion or a claimed slip starts torn.
+/// 收下这张签 sits in the shell's bottom bar and unlocks once the line is revealed (`stage` 1); once claimed the line
+/// stays revealed, 保存到相册 appears here and 出发 closes the kit (MP `ds__cta`).
 @MainActor struct ChoiceDailySignKit: View {
     let context: GamesBKitContext
     /// `PlayKitScreen.profileStep`: 1 once the line is scratched open (read by the bottom bar).
@@ -132,6 +129,11 @@ import UIKit
     /// MP `签卡生成失败，再试一次`: the render gave nothing back.
     @State private var renderFailed = false
     @State private var printedAt = Date()
+    /// MP `printing` (1.5 s out of the slot) and `torn` (pulled off the printer).
+    @State private var printing = false
+    @State private var torn = false
+    /// MP `onPaperMove`: how far the slip is pulled (the paper follows at 0.7).
+    @State private var pull: CGSize = .zero
     @Environment(\.displayScale) private var displayScale
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
@@ -144,17 +146,45 @@ import UIKit
     }
     private var claimed: Bool { text("claimedDate") != nil }
     private var isRevealed: Bool { claimed || stage >= 1 || lines.isEmpty }
+    /// MP `TEAR_PX` 80 and `DRAG_DAMP` 0.7.
+    static let tearDistance: CGFloat = 80
+    static let dragDamp: CGFloat = 0.7
+
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
                 slip(scratchable: true)
             }
+            .foregroundStyle(CYChanceKitPalette.slipInk)
+            .environment(\.colorScheme, .light)
+            .offset(y: torn ? 0 : pull.height * Self.dragDamp)
+            .rotationEffect(.degrees(torn ? 0 : Double(max(-9, min(9, pull.width / 40 + pull.height * 0.03)))), anchor: .top)
+            .gesture(tearGesture, including: torn || printing ? .subviews : .all)
+            .listRowBackground(CYChanceKitPalette.slipPaper)
             .accessibilityIdentifier("playkit.dailySign.ticket")
             .sensoryFeedback(.success, trigger: stage >= 1, condition: CYHapticTransition.turnedOn)
+            .sensoryFeedback(.impact(weight: .medium), trigger: torn, condition: CYHapticTransition.turnedOn)
             .onChange(of: claimed, initial: true) { _, next in if next { renderShareImage() } }
         } footer: {
-            if !isRevealed { Text("playkit.daily.scratchHint") }
+            // MP `ds__hint`: 出票中 → 按住小票，往下拉 (+ 撕不下来？点这里) → 刮开今日签文 → nothing once revealed.
+            HStack(spacing: CYSpacing.sm) {
+                if !torn {
+                    Text(printing ? LocalizedStringKey("playkit.daily.printing") : LocalizedStringKey("roamSub.w208.stamp.tearHint"))
+                    if !printing {
+                        Button { tear() } label: { Text("playkit.daily.tearAlt").underline() }
+                            .buttonStyle(.borderless)
+                            .frame(minHeight: 44)
+                            .accessibilityLabel(Text("playkit.daily.tearAlt.a11y"))
+                            .accessibilityIdentifier("playkit.dailySign.tearTap")
+                    }
+                } else if !isRevealed {
+                    Text("playkit.daily.scratchHint")
+                }
+            }
+            .foregroundStyle(CYChanceKitPalette.slipFaint)
+            .frame(maxWidth: .infinity)
         }
+        .onAppear(perform: open)
         // MP launch keeps only the claim (playkit-dailysign/index.js:2): no message or photo field.
         // 收下这张签 (CLAIM_DAILY_SIGN) and 出发 are the shell's bottom button (`nativeKitSubmitB`).
         if claimed {
@@ -176,6 +206,37 @@ import UIKit
         }
     }
 
+    /// MP `_open`: Reduce Motion or an already claimed slip is torn straight away; otherwise 1.5 s of 出票中.
+    private func open() {
+        guard !torn, !printing else { return }
+        if reduceMotion || claimed { torn = true; return }
+        printing = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(1540))
+            printing = false
+        }
+    }
+    /// MP `onPaperEnd`: past 80 pt the slip tears off; short of it, it springs back.
+    private var tearGesture: some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { value in
+                guard !torn, !printing else { return }
+                pull = CGSize(width: value.translation.width, height: max(0, value.translation.height))
+            }
+            .onEnded { value in
+                guard !torn, !printing else { return }
+                if value.translation.height >= Self.tearDistance { tear() }
+                else { withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { pull = .zero } }
+            }
+    }
+    private func tear() {
+        guard !torn else { return }
+        withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) {
+            torn = true
+            pull = .zero
+        }
+    }
+
     /// MP `buildDailySign`: 月 / 日 in the service zone (Asia/Shanghai), e.g. 11 / 28.
     private var dateLabel: String {
         var calendar = Calendar(identifier: .gregorian)
@@ -194,15 +255,30 @@ import UIKit
         return String(format: "NO. %04d", serial)
     }
 
+    /// MP `.ds__hr`: a dashed rule on the thermal paper.
+    private var rule: some View {
+        Line().stroke(CYChanceKitPalette.slipRule, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            return path
+        }
+    }
+
     @ViewBuilder private func slip(scratchable: Bool) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text("playkit.daily.ticketTitle").font(.headline)
             Spacer(minLength: CYSpacing.sm)
-            Text(verbatim: dateLabel).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+            Text(verbatim: dateLabel).font(.subheadline).monospacedDigit().foregroundStyle(CYChanceKitPalette.slipInk2)
         }
-        Divider()
+        rule
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: CYSpacing.md) {
+            HStack(alignment: .center, spacing: CYSpacing.md) {
                 departure(scratchable: scratchable)
                 Spacer(minLength: CYSpacing.md)
                 serial(alignment: .trailing)
@@ -212,7 +288,7 @@ import UIKit
                 serial(alignment: .leading)
             }
         }
-        Divider()
+        rule
         HStack(alignment: .top, spacing: CYSpacing.md) {
             field("playkit.daily.signer") {
                 if let signer = text("signer") { Text(verbatim: signer) } else { Text("playkit.daily.signerDefault") }
@@ -222,7 +298,7 @@ import UIKit
             }
         }
         if let photo = text("photoUrl") {
-            Divider()
+            rule
             PlayKitArtwork(source: photo, approvedHosts: context.approvedHosts)
                 .accessibilityLabel(Text("playkit.daily.photoLabel"))
             HStack {
@@ -230,14 +306,22 @@ import UIKit
                 Spacer(minLength: CYSpacing.sm)
                 if let left = text("leftAt") { Text(verbatim: left).monospacedDigit() }
             }
-            .font(.footnote).foregroundStyle(.secondary)
+            .font(.footnote).foregroundStyle(CYChanceKitPalette.slipFaint)
         }
         if !lines.isEmpty {
-            Divider()
-            Text("playkit.daily.lineForYou").font(.footnote).foregroundStyle(.secondary)
-            if scratchable {
+            rule
+            Text("playkit.daily.lineForYou").font(.footnote).foregroundStyle(CYChanceKitPalette.slipFaint)
+            if scratchable && !torn && !isRevealed {
+                // MP `ds__lock`: the slip is still on the printer, so the scratch layer cannot be scratched yet.
+                Text("playkit.daily.tearFirst")
+                    .font(.subheadline)
+                    .foregroundStyle(CYChanceKitPalette.slipCoverInk)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(CYChanceKitPalette.slipCover, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+            } else if scratchable {
                 CYScratchCard(
                     coverLabel: appLocalized("playkit.daily.lineForYou", locale: locale),
+                    coverColor: CYChanceKitPalette.slipCover,  // MP `cover-color="#C9CDD3"`
                     threshold: 0.55,  // MP playkit-dailysign passes no threshold → cy-scratch default 0.55
                     revealed: isRevealed,
                     onReveal: { _ in withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { stage = max(stage, 1) } }
@@ -247,56 +331,66 @@ import UIKit
             }
         }
     }
+    /// MP `.ds__poem` on its pale block (`slipPoem`), serif, ink.
     private var poem: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in Text(verbatim: line).font(.body) }
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(verbatim: line).font(.body.weight(.semibold)).fontDesign(.serif)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(CYChanceKitPalette.slipInk)
+        .padding(.horizontal, 9).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+        .background(CYChanceKitPalette.slipPoem, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
     }
     @ViewBuilder private func departure(scratchable: Bool) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text("playkit.daily.departure").font(.caption).foregroundStyle(.secondary)
+            Text("playkit.daily.departure").font(.caption).foregroundStyle(CYChanceKitPalette.slipFaint)
             if let address = text("address") {
                 if scratchable {
                     Button {
                         MyProjectAddressLink.open(address: address, name: nil, openURL: openURL)
                     } label: {
-                        Text(verbatim: address).font(.body).multilineTextAlignment(.leading)
+                        Text(verbatim: address).font(.body.bold()).multilineTextAlignment(.leading)
+                            .foregroundStyle(CYChanceKitPalette.slipInk)
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(Text("myProject.address.open \(address)"))
                     .accessibilityIdentifier("playkit.dailySign.address")
                 } else {
-                    Text(verbatim: address).font(.body)
+                    Text(verbatim: address).font(.body.bold())
                 }
             }
-            Text(verbatim: timeLabel).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            Text(verbatim: timeLabel).font(.caption).monospacedDigit().foregroundStyle(CYChanceKitPalette.slipInk2)
         }
     }
     @ViewBuilder private func serial(alignment: HorizontalAlignment) -> some View {
         if let serialLabel {
             VStack(alignment: alignment, spacing: CYSpacing.xs) {
-                Text("playkit.daily.serial").font(.caption).foregroundStyle(.secondary)
+                Text("playkit.daily.serial").font(.caption).foregroundStyle(CYChanceKitPalette.slipFaint)
                 Text(verbatim: serialLabel).font(.title2.bold()).monospacedDigit()
-                Text("playkit.daily.serialHint").font(.caption).foregroundStyle(.secondary)
+                Text("playkit.daily.serialHint").font(.caption).foregroundStyle(CYChanceKitPalette.slipInk2)
             }
             .accessibilityElement(children: .combine)
         }
     }
     private func field<Value: View>(_ title: LocalizedStringKey, @ViewBuilder value: () -> Value) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            value().font(.body)
+            Text(title).font(.caption).foregroundStyle(CYChanceKitPalette.slipFaint)
+            value().font(.body.weight(.semibold))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
-    /// The share sheet's "Save Image" replaces the MP canvas poster (`dailysign-poster.js`); same slip, line shown.
+    /// The share sheet's "Save Image" replaces the MP canvas poster (`dailysign-poster.js`): same slip, line shown,
+    /// on white thermal paper (`DAILY_SIGN_CARD.paper`).
     private func renderShareImage() {
         let snapshot = VStack(alignment: .leading, spacing: CYSpacing.md) { slip(scratchable: false) }
+            .foregroundStyle(CYChanceKitPalette.slipInk)
             .padding()
             .frame(width: 360)
-            .background(Color(uiColor: .systemBackground))
+            .background(CYChanceKitPalette.slipPaper)
+            .environment(\.colorScheme, .light)
             .environment(\.locale, locale)
         let renderer = ImageRenderer(content: snapshot)
         renderer.scale = displayScale

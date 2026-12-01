@@ -66,13 +66,17 @@ extension PlayKitScreen {
                 return NativeGameSubmit(title: Text("playkit.d20.rolling"), enabled: false, busy: true,
                                         identifier: "playkit.dice.roll", action: {})
             }
+            // MP full-screen d6 (`dz`) has no button: the floor itself is the tap target (`ChanceDiceRollKit`).
+            if !d20, presentation != .inline { return nil }
             // MP inline d6: 掷出去了… while the roll is out.
-            if !d20, presentation == .inline, model.phase == "submitting" {
+            if !d20, model.phase == "submitting" {
                 return NativeGameSubmit(title: Text("playkit.dice.rolling"), enabled: false, busy: true,
                                         identifier: "playkit.dice.roll", action: {})
             }
+            // MP inline d6 aria 摇一摇手机，或点这里掷骰子.
             return NativeGameSubmit(title: Text(d20 ? LocalizedStringKey("playkit.d20.roll") : LocalizedStringKey("playkit.dice.roll")), enabled: enabled, busy: model.phase == "submitting",
-                                    identifier: "playkit.dice.roll", action: { nativePrepare("ROLL_DICE") })
+                                    identifier: "playkit.dice.roll", action: { nativePrepare("ROLL_DICE") },
+                                    accessibilityLabel: d20 ? nil : Text("playkit.dice.inlineA11y"))
         case .random:
             // MP: 换一张 / 就这张 live with the deck (`ChanceRandomKit`); the bar carries nothing of its own.
             return nil
@@ -218,7 +222,10 @@ extension PlayKitScreen {
     @State private var peeked = false
     /// When the 按住，闭上眼 press began (nil = eyes open).
     @State private var holdStart: Date?
+    /// qadark stage: steps not reached yet and cup letters in `--sub` (shell skin).
+    @Environment(\.nativeGameSkin) private var skin
     private var raw: PlayWireValue { context.segment }
+    private var sub: Color { skin?.sub.swiftUIColor ?? Color.secondary }
 
     /// MP `startStage`: only a solved kit (`selectedKey || locked`) opens on the answer step; a remount after a
     /// wrong answer starts again at 小样拿到了.
@@ -254,7 +261,7 @@ extension PlayKitScreen {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(Self.stepKeys.enumerated()), id: \.offset) { index, key in
                     Label(LocalizedStringKey(key), systemImage: index <= current ? "\(index + 1).circle.fill" : "\(index + 1).circle")
-                        .foregroundStyle(index <= current ? Color.primary : Color.secondary)
+                        .foregroundStyle(index <= current ? (skin?.ink.swiftUIColor ?? Color.primary) : sub)
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -342,8 +349,11 @@ extension PlayKitScreen {
     private var cups: some View {
         ForEach(context.projection.options) { option in
             VStack(spacing: 4) {
-                Image(systemName: "cup.and.saucer.fill").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(verbatim: option.id).font(.headline)
+                // MP `bt__glass` + `bt__tea`: the tea gradient (`CYChanceKitPalette.teaTop` → `teaBottom`) in the cup.
+                Image(systemName: "cup.and.saucer.fill").font(.title2)
+                    .foregroundStyle(LinearGradient(colors: [CYChanceKitPalette.teaTop, CYChanceKitPalette.teaBottom], startPoint: .top, endPoint: .bottom))
+                    .accessibilityHidden(true)
+                Text(verbatim: option.id).font(.headline.italic().weight(.heavy)).monospacedDigit().foregroundStyle(sub)
             }
         }
     }
@@ -367,7 +377,8 @@ extension PlayKitScreen {
             Text("playkitLegacy.blind.question")
         } footer: {
             // MP `xpLabel`: 答对 +N XP, built from the server `xp`.
-            if let xp = raw["xp"].integer, xp > 0 { Text("playkit.blind.xp \(xp)") }
+            // MP `.bt__foot` colour `--cy-color-status-success`.
+            if let xp = raw["xp"].integer, xp > 0 { Text("playkit.blind.xp \(xp)").foregroundStyle(NativeGameSkin.success.swiftUIColor) }
         }
     }
 }
