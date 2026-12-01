@@ -941,7 +941,7 @@ struct PlayThemeMusicKey: Equatable {
                                                reloadTrigger: model.snapshot?.result.teamID ?? 0)
                 }
             },
-            panel: { cityRunPanel })
+            panel: { cityRunPanel }, look: themeFacts?.look)
         .onAppear { cityRunSheet = true }
         .onDisappear { cityRunSheet = false; cityPunchNode = nil; cityHintNode = nil }
         .safeAreaInset(edge: .top, spacing: 0) {

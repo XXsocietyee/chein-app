@@ -40,6 +40,8 @@ extension EnvironmentValues {
     let onPunch: (Int) -> Void
     @ViewBuilder var channel: () -> Channel
     @ViewBuilder var panel: () -> Panel
+    /// The route's look picks the base map (MP `_applyMapLook`, `utils/map-style.js:33-42`). Nil is the MP default (black).
+    var look: CYThemeLook? = nil
     /// mp-journey r3 (sweep 05:50, stop 1 blank): starts on an explicit city region so the tiles load at once (a
     /// `.userLocation` camera drew an empty beige panel until a fix arrived); the stops are fitted once they land, or,
     /// with no mapped stop, the player's first fix (MP route map: `show-location` off, centred on the route).
@@ -209,7 +211,12 @@ extension EnvironmentValues {
                 }
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        // MP `_applyMapLook` (pages/play/utils/play-look.js:43-53): paper → light paper map, 2077 → a muted dark map,
+        // black → the dark map. MapKit's dark appearance is the native black base map.
+        .mapStyle(CYThemeLook.mapKind(for: look) == .black
+                  ? .standard(pointsOfInterest: .excludingAll)
+                  : .standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .environment(\.colorScheme, CYThemeLook.mapKind(for: look) == .paper ? .light : .dark)
         // fix-r11 N-r11-2 / comp-r1 C6: no locate-me control, as in the MP (subpackageRoam/session/index.wxml:27,
         // components/cy/route-thumb/index.wxml:6 `show-location="{{false}}"`; only 开启定位 when location is off).
         .mapControls {

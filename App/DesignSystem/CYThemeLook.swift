@@ -104,6 +104,17 @@ struct CYThemeLook: Equatable, Hashable {
     }
     /// Light palettes (white everywhere, paper yellow) flip system controls to light.
     var colorScheme: ColorScheme { colors.bg.relativeLuminance > 0.5 ? .light : .dark }
+    /// MP `utils/map-style.js:33-42` `kindForLook` (base map per look): PAPER → paper, CYBER → 2077, everything else
+    /// (and a topic without a look) → black. The author's own `look.map` / `params.paper == CARD` are not in the native
+    /// look facts, so PAPER always maps to paper.
+    enum MapKind: Equatable { case black, paper, cyber }
+    static func mapKind(for look: CYThemeLook?) -> MapKind {
+        switch look?.style {
+        case .paper?: return .paper
+        case .cyber?: return .cyber
+        default: return .black
+        }
+    }
     /// Stardust is the only look with glass cards (l-icons 2026-11-11).
     var usesGlass: Bool { style == .stardust }
 
