@@ -524,10 +524,16 @@ import FoundationNetworking
 
     // MARK: legacy v1 api/workshop/purchased/{list,detail,install,installed-text/detail} (catalog pin)
 
-    func testLegacyPurchasedV1PathsAreLiveCatalogKeysButTrueGapsWithoutAProductionMapping() {
+    func testLegacyPurchasedV1PathsAreTrueGapsWithoutAProductionMapping() {
+        // G7-routes (a1fc77109): ApiWorkshopController.legacy() answers list/detail/installed-text/detail (409 upgrade
+        // required) but maps no bare /purchased/install, so that row is .missing; the other three stay catalog keys.
+        let marks: [String: ChinaReviewedRouteMark] = [
+            "/api/workshop/purchased/list": .liveInProduction, "/api/workshop/purchased/detail": .liveInProduction,
+            "/api/workshop/purchased/install": .missing, "/api/workshop/purchased/installed-text/detail": .liveInProduction
+        ]
         for path in ["/api/workshop/purchased/list", "/api/workshop/purchased/detail",
                      "/api/workshop/purchased/install", "/api/workshop/purchased/installed-text/detail"] {
-            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), .liveInProduction, path)
+            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), marks[path], path)
             let mapping = RePoint10Routes.mapping(for: path)
             XCTAssertEqual(mapping?.status, .trueGap, path)
             XCTAssertNil(mapping?.productionPath, path)

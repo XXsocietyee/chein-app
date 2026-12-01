@@ -17,7 +17,8 @@ import FoundationNetworking
     func testSignedCouponRoutesWholeCodeAndNeverAuthenticatesLocally() throws {
         let context = try MerchantRedemptionContext.parse("cq1.synthetic.example.signature")
         XCTAssertEqual(context.kind, .coupon)
-        XCTAssertEqual(context.request().body, .form(["code":"cq1.synthetic.example.signature"]))
+        // 9e3217e35, MP pages/merchant/index/index.js:1587: coupon redemption acts for the merchant (scope MERCHANT).
+        XCTAssertEqual(context.request().body, .form(["code":"cq1.synthetic.example.signature", "scope":"MERCHANT"]))
         XCTAssertThrowsError(try MerchantRedemptionContext.parse("cq1.missing.segment"))
         XCTAssertThrowsError(try MerchantRedemptionContext.parse("v1.fixture.citynode_synthetic.signature"))
     }

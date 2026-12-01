@@ -92,9 +92,11 @@ final class ActivityPublishingPageReadinessTests: XCTestCase {
 
         XCTAssertTrue(ActivityPublishingPageReadiness.supportingReads().allSatisfy(ActivityPublishingPageReadiness.supportingReadIsLive))
         XCTAssertFalse(ActivityPublishingPageReadiness.createRequestRecoveryOffered)
-        // 2026-11-13 backend-final-gaps: served on TEST r2; the app feature is still not wired (listed for follow-up).
+        // G7-routes (a1fc77109, docs/parity-g7/routes-confirmed-missing.txt): /api/activity/create-requests/* has no
+        // controller on chengyin master or wave2-1130 and the MP never calls it, so the rows are .missing and refused.
         for path in ActivityPublishingPageReadiness.createRequestPaths {
-            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), .liveInProduction)
+            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), .missing, path)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
     }
 
