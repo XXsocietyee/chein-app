@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// RM-02 payment bridge behind `ReviewedAreaSwitch.moneyPayments` (ON in TEST/DEBUG off `www.chengyinhub.com`,
-/// OFF in Release & production) and `ReleaseMoneyWriteSwitch`. Single-shot only; never auto-retries.
+/// RM-02 payment bridge behind `ReviewedAreaSwitch.moneyPayments` and `ReleaseMoneyWriteSwitch` (owner 2026-11-25: on for
+/// any installed host, production included; off with no host). Single-shot only; never auto-retries.
 @MainActor enum RegistrationPayBridge {
     static func paymentsOpen(_ session: AppSession) -> Bool {
         ReviewedAreaSwitch.moneyPayments(apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host)

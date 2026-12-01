@@ -121,7 +121,11 @@ public struct MerchantContentWriteApproval: Equatable {
     public let register: Bool
     /// `api/registration/merchant/update`.
     public let updateRegistration: Bool
-    public init(chapterInvite: Bool = true, chapterRespond: Bool = true, chapterApply: Bool = true, chapterWithdraw: Bool = true, node: Bool = true, npc: Bool = true, cancel: Bool = true, audit: Bool = true, circleReview: Bool = true, register: Bool = true, updateRegistration: Bool = true) {
+    /// `api/merchant/chapter-application/invite/revoke` (merchantinfo.js:1676). G2-wp-money: off by default because the
+    /// China production capability keeps this merchant write closed (`admitsMerchantOpsWp03`); the owner opens both.
+    public let chapterInviteRevoke: Bool
+    public init(chapterInvite: Bool = true, chapterRespond: Bool = true, chapterApply: Bool = true, chapterWithdraw: Bool = true, node: Bool = true, npc: Bool = true, cancel: Bool = true, audit: Bool = true, circleReview: Bool = true, register: Bool = true, updateRegistration: Bool = true, chapterInviteRevoke: Bool = false) {
+        self.chapterInviteRevoke = chapterInviteRevoke
         self.chapterInvite = chapterInvite; self.chapterRespond = chapterRespond
         self.chapterApply = chapterApply; self.chapterWithdraw = chapterWithdraw
         self.node = node; self.npc = npc; self.cancel = cancel; self.audit = audit
@@ -161,6 +165,7 @@ public struct MerchantContentWriteApproval: Equatable {
         case .respondChapterInvitation: return writeApproval().chapterRespond
         case .apply: return writeApproval().chapterApply
         case .withdraw: return writeApproval().chapterWithdraw
+        case .revokeInvitation: return writeApproval().chapterInviteRevoke
         case .submitNode, .auditNode: return writeApproval().node
         case .saveNPC, .enrollVoice, .resetVoice: return writeApproval().npc
         case .cancelRegistration: return writeApproval().cancel

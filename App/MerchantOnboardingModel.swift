@@ -212,6 +212,24 @@ final class MerchantOnboardingModel: ObservableObject {
             errorKey = "merchant.onboardingBrand.uploadFailed"
         }
     }
+    /// G2-wp-money WP-03: one 认领 proof photo (MP merchant-claim-sheet `addProof` → `app.chooseImage`). Uses the same
+    /// picker sanitising and upload as the onboarding license; returns the server URL and assigns nothing in the draft.
+    /// A failed or timed-out upload is never retried automatically.
+    func uploadClaimProof(_ item: PhotosPickerItem) async -> String? {
+        guard !isBusy, let identity else { return nil }
+        let request = generation
+        isBusy = true
+        defer { if request == generation { isBusy = false; revision += 1 } }
+        do {
+            let image = try await MerchantOnboardingPhotoAdapter.load(item)
+            guard request == generation, identity == coordinator.identity, !Task.isCancelled else { return nil }
+            let returned = try await coordinator.uploadLicense(image, expectedIdentity: identity)
+            guard request == generation, identity == coordinator.identity, !Task.isCancelled else { return nil }
+            return returned.url
+        } catch {
+            return nil
+        }
+    }
     func prepare() {
         guard !isBusy else { return }
         guard selectedBrandImage == nil else { errorKey = "merchant.onboardingBrand.uploadFirst"; return }

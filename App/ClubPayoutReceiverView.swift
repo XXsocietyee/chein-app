@@ -212,8 +212,13 @@ enum PayoutPageState<Value: Equatable>: Equatable {
 
 /// Mini-program `pages/club/settlement?mine=1`: the owner's clubs; each opens that club's personal settlement.
 @MainActor struct ClubSettlementMineView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var session: AppSession
     @State private var state: PayoutPageState<[PayoutSettlementClub]> = .loading
+    // G2-wp-money: same quiet foreground re-read and account-switch reset as the club view (MP settlement?mine=1).
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var reads = ClubSettlementReadEpoch()
+    @State private var toastMessage: String?
     var body: some View {
         List {
             if !PayoutReceiverBridge.readsOpen(session) {
@@ -246,16 +251,28 @@ enum PayoutPageState<Value: Equatable>: Equatable {
         .navigationTitle(Text("clubSettlement.title", tableName: "PayoutReceiver"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
-        .task { await load() }
+        .task(id: session.sessionRevision) { await load() }
+        .onChange(of: scenePhase) { old, phase in
+            if old == .background, phase == .active { Task { await load(background: true) } }
+        }
+        .cyToast(verbatimMessage: $toastMessage)
         .themeDomain(.player) // CLB-r10-nat-settlement-01: List draws the system background.
     }
-    private func load() async {
+    private func load(background: Bool = false) async {
         guard PayoutReceiverBridge.readsOpen(session) else { return }
-        state = .loading
+        let hasData: Bool
+        switch state { case .ready, .empty: hasData = true; default: hasData = false }
+        let ticket = reads.begin(revision: session.sessionRevision, background: background, hasData: hasData)
+        if !ticket.quiet { state = .loading }
         do {
             let clubs = try await PayoutReceiverBridge.call(session) { try await $0.settlementClubs(token: $1) }
+            guard reads.accepts(ticket, revision: session.sessionRevision) else { return }
             state = clubs.isEmpty ? .empty : .ready(clubs)
-        } catch { state = .failed(error as? PayoutReceiverIssue ?? .network) }
+        } catch {
+            guard reads.accepts(ticket, revision: session.sessionRevision) else { return }
+            if ticket.quiet { toastMessage = payoutText("clubSettlement.refreshFailed", locale) }
+            else { state = .failed(error as? PayoutReceiverIssue ?? .network) }
+        }
     }
 }
 
@@ -269,6 +286,11 @@ enum PayoutPageState<Value: Equatable>: Equatable {
     @State private var state: PayoutPageState<ClubSettlementSummaryView> = .loading
     @State private var fundsAvailability: ClubOwnerFundsAvailability = .unknown
     @State private var complaintWaiting = false
+    // G2-wp-money (MP settlement/index.js:131-139, 158-175): back from the background the page re-reads quietly and
+    // keeps what it shows; a failed quiet read only toasts 结算数据没刷新成功. Another account drops the old rows.
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var reads = ClubSettlementReadEpoch()
+    @State private var toastMessage: String?
     var body: some View {
         // CLB-settlement-03 (fix-r3-club-b): the club view (`?clubId=` without personal=1) is the same page as
         // 管理 → 俱乐部结算, so it renders that one implementation (summary card, sessions, ledger, funds, topic rows).
@@ -308,7 +330,11 @@ enum PayoutPageState<Value: Equatable>: Equatable {
         .navigationTitle(Text("clubSettlement.title", tableName: "PayoutReceiver"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
-        .task { await load() }
+        .task(id: session.sessionRevision) { await load() }
+        .onChange(of: scenePhase) { old, phase in
+            if old == .background, phase == .active { Task { await load(background: true) } }
+        }
+        .cyToast(verbatimMessage: $toastMessage)
         .themeDomain(.player) // CLB-r10-nat-settlement-01: List draws the system background.
     }
 
@@ -406,13 +432,21 @@ enum PayoutPageState<Value: Equatable>: Equatable {
         }
     }
 
-    private func load() async {
+    private func load(background: Bool = false) async {
         guard PayoutReceiverBridge.readsOpen(session) else { return }
-        state = .loading
+        let hasData: Bool
+        if case .ready = state { hasData = true } else { hasData = false }
+        let ticket = reads.begin(revision: session.sessionRevision, background: background, hasData: hasData)
+        if !ticket.quiet { state = .loading }
         do {
             let summary = try await PayoutReceiverBridge.call(session) { try await $0.settlementSummary(clubID: clubID, personal: personal, token: $1) }
+            guard reads.accepts(ticket, revision: session.sessionRevision) else { return }
             state = .ready(summary)
-        } catch { state = .failed(error as? PayoutReceiverIssue ?? .network) }
+        } catch {
+            guard reads.accepts(ticket, revision: session.sessionRevision) else { return }
+            if ticket.quiet { toastMessage = payoutText("clubSettlement.refreshFailed", locale) }
+            else { state = .failed(error as? PayoutReceiverIssue ?? .network) }
+        }
     }
 }
 

@@ -55,6 +55,12 @@ public struct MerchantClaimSubmitDTO: Encodable, Equatable, Sendable {
         self.statement = statement
         self.proofs = proofs
     }
+
+    /// Wire shape of `proofs`: each non-empty uploaded image URL becomes `{proofType: "PHOTO", assetId}`.
+    public var proofObjects: [[String: String]] {
+        proofs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            .map { ["proofType": "PHOTO", "assetId": $0] }
+    }
 }
 
 /// `MC7-11-2`: Daily heat grid cell + 俱乐部合作 pool card on AI Insight.
@@ -144,7 +150,8 @@ public struct MerchantRound4Client {
             configuration: configuration,
             transport: transport,
             path: "api/merchant/list",
-            body: ["keyword": keyword],
+            // G2-wp-money: MP merchant-claim-sheet/index.js:79 searches by `name`.
+            body: ["name": keyword],
             token: token
         )
     }
@@ -159,7 +166,11 @@ public struct MerchantRound4Client {
     }
 
     public func submitClaim(_ dto: MerchantClaimSubmitDTO, token: String) async throws {
-        guard dto.merchantId > 0, !dto.requestId.isEmpty else { throw APIError.invalidRequest }
+        guard dto.merchantId > 0, !dto.requestId.isEmpty, dto.requestId.count <= 64 else { throw APIError.invalidRequest }
+        // G2-wp-money: backend SubmitRequest.proofs is 1–10 `{proofType, assetId}` (MP merchant-claim.js buildSubmitBody,
+        // PROOF_TYPE "PHOTO"); a bare string array is rejected.
+        let proofs = dto.proofObjects
+        guard (1...10).contains(proofs.count) else { throw APIError.invalidRequest }
         try await MPGapHTTP.postAction(
             configuration: configuration,
             transport: transport,
@@ -170,7 +181,7 @@ public struct MerchantRound4Client {
                 "contactName": dto.contactName,
                 "contactPhone": dto.contactPhone,
                 "statement": dto.statement,
-                "proofs": dto.proofs
+                "proofs": proofs
             ],
             token: token
         )

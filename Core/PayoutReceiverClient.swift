@@ -430,6 +430,32 @@ public struct ClubDirectLedger: Equatable, Sendable {
     }
 }
 
+/// G2-wp-money. Read bookkeeping for the settlement pages (mini-program `pages/club/settlement` `_loadEpoch`,
+/// `_acceptRead`, `onShow` background refresh). A read is quiet (keeps the rows on screen, a failure only toasts) only
+/// when it is a foreground re-read for the same signed-in session that already has data; any later read or another
+/// session makes an earlier answer stale, so it is dropped.
+public struct ClubSettlementReadEpoch: Equatable, Sendable {
+    public struct Ticket: Equatable, Sendable {
+        public let epoch: Int
+        public let revision: UInt64
+        public let quiet: Bool
+    }
+    public private(set) var epoch = 0
+    public private(set) var loadedRevision: UInt64?
+    public init() {}
+
+    public mutating func begin(revision: UInt64, background: Bool, hasData: Bool) -> Ticket {
+        epoch += 1
+        let quiet = background && hasData && loadedRevision == revision
+        loadedRevision = revision
+        return Ticket(epoch: epoch, revision: revision, quiet: quiet)
+    }
+
+    public func accepts(_ ticket: Ticket, revision: UInt64) -> Bool {
+        ticket.epoch == epoch && ticket.revision == revision
+    }
+}
+
 // MARK: - Service
 
 public struct PayoutReceiverService {

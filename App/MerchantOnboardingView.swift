@@ -31,6 +31,8 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
     @State private var showLicenseRemoval = false
     @State private var licenseRemoval: MerchantOnboardingModel.LicenseRemoval?
     @State private var toastMessage: String?
+    /// G2-wp-money WP-03: MP apply intro 「门店已在城瘾上线？认领已有门店」 opens the claim sheet.
+    @State private var showsClaim = false
     init(session: Session, coordinator: MerchantOnboardingCoordinator, openMerchant: (() -> Void)? = nil) {
         self.session = session; _model = StateObject(wrappedValue: MerchantOnboardingModel(coordinator: coordinator))
         self.openMerchant = openMerchant
@@ -233,8 +235,8 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
             } else { applicationForm }
         }
     }
-    /// MC8-02-4 (apply/index.wxml:22-31): 把你的店放进玩家的路线里 + 开始入驻. 认领已有门店 is not offered until the
-    /// claim flow exists (MC8-02-3, for Cursor), so there is no dead link.
+    /// MC8-02-4 (apply/index.wxml:22-31): 把你的店放进玩家的路线里 + 开始入驻, and below it 认领已有门店
+    /// (G2-wp-money: the claim sheet, MP components/merchant-claim-sheet).
     private var introScreen: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xl) {
             Spacer(minLength: 0)
@@ -244,6 +246,14 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                 .accessibilityAddTraits(.isHeader)
             CYPillButton("merchantR8.onboarding.start") { introDismissed = true }
                 .accessibilityIdentifier("merchant.onboarding.intro.start")
+            Button { showsClaim = true } label: {
+                Text("merchantClaim.entry").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("merchant.onboarding.intro.claim")
+        }
+        .cySheet(isPresented: $showsClaim) {
+            MerchantClaimSheet(model: model, openMerchant: openMerchant)
         }
         .padding(.horizontal, CYSpacing.pageHorizontal)
         .padding(.bottom, CYSpacing.xxl)
