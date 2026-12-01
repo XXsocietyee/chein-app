@@ -259,6 +259,9 @@ enum CYPassCardPick {
             phase = snapshot.tickets.isEmpty && snapshot.partialFailure == nil ? .empty : .loaded(snapshot)
         } catch {
             guard !Task.isCancelled else { return }
+            // MP signup `keepOld`: a failed silent re-read over a pass already on screen keeps it showing,
+            // and the next tick retries; only a pass that never loaded falls to the error state.
+            if phase.value != nil { return }
             phase = .failed(error, retry: nil)
         }
     }

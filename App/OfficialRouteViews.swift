@@ -9,6 +9,8 @@ import SwiftUI
     private var officialRouteIsChinese: Bool { locale.language.languageCode?.identifier == "zh" }
     let reader: OfficialRouteReader
     @State private var state: LoadState = .loading
+    /// MP `this._seq`: only the newest list read may write state.
+    @State private var loadSequence = 0
     private enum LoadState { case loading, ready([OfficialRoute]), empty, failed, offline }
     private var stateKey: Int {
         switch state { case .loading: return 0; case .ready: return 1; case .empty: return 2; case .failed: return 3; case .offline: return 4 }
@@ -66,20 +68,24 @@ import SwiftUI
         .navigationTitle(Text("officialRoute.title"))
         .navigationBarTitleDisplayMode(.inline)
         .cyDomainScreen(.player)
-        .task { await load() }
+        // MP loads in onLoad only: popping back from a route keeps the list and scroll position.
+        // A read cancelled before it finished leaves `.loading`, so that case still loads on return.
+        .task { if stateKey == 0 { await load() } }
         .refreshable { await load(refreshing: true) }
         .accessibilityIdentifier("officialRoute.list")
     }
     private func row(_ route: OfficialRoute) -> some View { OfficialRouteCard(route: route, chinese: officialRouteIsChinese) }
     private func load(refreshing: Bool = false) async {
+        loadSequence += 1; let sequence = loadSequence
         if !refreshing { state = .loading }
         do {
             let routes = try await reader.list()
+            guard sequence == loadSequence else { return }
             state = routes.isEmpty ? .empty : .ready(routes)
         } catch is CancellationError { return }
         catch let error as URLError where error.code == .notConnectedToInternet || error.code == .networkConnectionLost {
-            state = .offline
-        } catch { state = .failed }
+            if sequence == loadSequence { state = .offline }
+        } catch { if sequence == loadSequence { state = .failed } }
     }
 }
 

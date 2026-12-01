@@ -12,6 +12,9 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
     public let paymentStatus: Int?
     public let verificationStatus: Int?
     public let payableAmount: Decimal?
+    /// Server `cancelRefundAmount` (`attachRefundVerdict`, same formula as the real refund — 50% inside 24 h of the
+    /// start). MP order-refund-amount.js shows it as 本次取消将原路退回 ¥X; nil unless positive, never computed here.
+    public let cancelRefundAmount: Decimal?
     public let title: String?
     public let ticketName: String?
     public let purchaseKind: String?
@@ -41,7 +44,7 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, memberId, ownerType, ownerId, registrationNo, registrationStatus, paymentStatus, verificationStatus
-        case payableAmount, ticketName, purchaseKind, createTime, paymentTime, verificationTime, payExpireTime
+        case payableAmount, cancelRefundAmount, ticketName, purchaseKind, createTime, paymentTime, verificationTime, payExpireTime
         case cmsActivity, cmsTopic, refundInfo, refundApplication, manualRefundCaseStatus, entitlements
         case delivery, settlementSummary, paymentChannels, currency
     }
@@ -68,6 +71,8 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         paymentStatus = try c.decodeIfPresent(Int.self, forKey: .paymentStatus)
         verificationStatus = try c.decodeIfPresent(Int.self, forKey: .verificationStatus)
         payableAmount = try c.lifecycleMoney(.payableAmount)
+        let refundQuote = (try? c.lifecycleMoney(.cancelRefundAmount)) ?? nil
+        cancelRefundAmount = refundQuote.flatMap { $0 > 0 ? $0 : nil }
         ticketName = try c.decodeIfPresent(String.self, forKey: .ticketName)
         if let raw = try? c.decode(Int.self, forKey: .purchaseKind) {
             purchaseKind = [1: "GUIDED_TICKET", 2: "SELF_PASS", 3: "EXPLORE_PASS"][raw]
@@ -129,12 +134,15 @@ public struct OrderLifecycleTimelineRow: Equatable, Identifiable {
     public let done: Bool
 }
 
-/// Exact precedence of orders/order_timeline.dart. Never infer payout from cancellation.
+/// MP utils/order-status.js `summarizeOrderState` precedence, kept in step with the list's `ProfileOrder.historyState`
+/// for the facts a detail read carries: money returned (payout 1/4) wins over a manual case, a date-only end covers
+/// the whole day, and a free order or self-play pass is never 不可退款. Never infer payout from cancellation.
 public extension OrderLifecycleDetail {
     func summary(now: Date = Date()) -> OrderLifecycleSummary {
         func result(_ state: OrderLifecycleState, _ explanation: String, reason: String? = nil) -> OrderLifecycleSummary {
             OrderLifecycleSummary(state: state, explanationKey: "orderLifecycle.explanation." + explanation, serverReason: reason?.isEmpty == false ? reason : nil)
         }
+        if let payout = refundApplication?.payoutStatus, payout == 1 || payout == 4 { return result(.refunded, "refunded") }
         if manualRefundCaseStatus?.isEmpty == false { return result(.manualRefund, "manualRefund", reason: refundReason) }
         if let refund = refundApplication {
             switch refund.payoutStatus {
@@ -158,9 +166,10 @@ public extension OrderLifecycleDetail {
         default: return result(.unknown, "unknown")
         }
         if verificationStatus == 1 { return result(.completed, "verified") }
-        if refundable == false { return result(.nonRefundable, "nonRefundable", reason: refundReason) }
+        let pass = purchaseKind == "SELF_PASS", free = payableAmount == .zero
+        if refundable == false, !pass, !free { return result(.nonRefundable, "nonRefundable", reason: refundReason) }
         let start = OrderLifecycleTime.date(ownerStartDate)
-        let end = OrderLifecycleTime.date(ownerEndDate) ?? start
+        let end = ProfileOrderHistoryClock.end(ownerEndDate) ?? start
         if let end, now > end { return result(.completed, "ended") }
         if let start, now < start { return result(.notStarted, "refundPolicy", reason: refundReason) }
         return result(.inProgress, "refundPolicy", reason: refundReason)

@@ -112,6 +112,7 @@
         "ClubOccurrenceCancellationReturnTests",
         "ClubOrdinaryAdmissionCompositionTests",
         "ClubOwnerFundsFlowTests",
+        "ClubPinnedNoticeReadsLogoutTests",
         "ClubPostDiscussionFullListTests",
         "ClubPostDiscussionReadTests",
         "ClubPostEditExitControlTests",

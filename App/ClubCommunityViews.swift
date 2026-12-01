@@ -319,6 +319,13 @@ enum ClubPinnedNoticeReads {
     struct Notice { let post: ClubCommunityPost; let unread: Bool }
     private static func key(_ clubID: Int) -> String { "cy_club_notice_read_\(clubID)" }
     static func readIDs(clubID: Int) -> [String] { UserDefaults.standard.stringArray(forKey: key(clubID)) ?? [] }
+    /// MP `clearStorageForLogout` (shezhi → roam-player-memory) drops these per-account read marks on logout,
+    /// so the next account on this phone does not inherit them.
+    static func clearAll(in defaults: UserDefaults = .standard) {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("cy_club_notice_read_") {
+            defaults.removeObject(forKey: key)
+        }
+    }
     static func markRead(_ postID: Int, clubID: Int) {
         var list = readIDs(clubID: clubID).filter { $0 != String(postID) }
         list.append(String(postID))

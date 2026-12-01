@@ -4,16 +4,20 @@ import Foundation
 /// payment, administrator, invite, or owner-transfer route is implied by these cases.
 public enum ClubAction: String, Codable, Equatable { case join, apply, leave }
 
-/// Mini uses a 60 UTF-16-unit input bound. Reject overlong text instead of slicing
-/// a surrogate pair or silently changing the message the applicant reviewed.
+/// MP club/detail `joinMessageError`: the trimmed message, at most 60 characters counted by code point
+/// (`Array.from`), the same count as the backend's `codePointCount` on the trimmed text. Overlong text is
+/// rejected, never sliced. The MP sends the trimmed text (`submitJoin(String(r.content).trim())`).
 public enum ClubApplicationMessage {
-    public static let maximumUTF16Count = 60
+    public static let maximumCharacterCount = 60
+    public static func trimmed(_ message: String) -> String {
+        message.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     public static func isMissingRequiredMessage(_ message: String) -> Bool {
-        message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        trimmed(message).isEmpty
     }
     public static func isValid(_ message: String, for action: ClubAction) -> Bool {
         (action == .apply ? !isMissingRequiredMessage(message) : message.isEmpty)
-            && message.utf16.count <= maximumUTF16Count
+            && trimmed(message).unicodeScalars.count <= maximumCharacterCount
     }
 }
 

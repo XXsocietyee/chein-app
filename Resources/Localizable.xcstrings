@@ -8102,6 +8102,23 @@
         }
       }
     },
+    "auth.channels.codeRejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code is wrong or has expired."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证码错误或已过期"
+          }
+        }
+      }
+    },
     "auth.channels.invalidPhone": {
       "extractionState": "manual",
       "localizations": {
@@ -161548,6 +161565,23 @@
         }
       }
     },
+    "orderLifecycle.refund.returnAmount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refunded to your original payment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次取消将原路退回"
+          }
+        }
+      }
+    },
     "orderLifecycle.amount": {
       "extractionState": "manual",
       "localizations": {
@@ -161612,6 +161646,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "积分退回状态"
+          }
+        }
+      }
+    },
+    "orderLifecycle.attempt.refreshHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation request received. Refresh the order to see the result."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消请求已受理，请刷新订单查看结果"
           }
         }
       }
@@ -161730,7 +161781,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原路退款异常，正在人工处理。"
+            "value": "原路退款异常，平台正在人工处理"
           }
         }
       }
@@ -161764,7 +161815,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "人工退款已处理，等待复核。"
+            "value": "人工退款已处理，等待复核确认"
           }
         }
       }
@@ -161832,7 +161883,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退款已批准，正在提交。"
+            "value": "退款已批准，正在提交原路退款"
           }
         }
       }
@@ -161866,7 +161917,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退款申请等待审核。"
+            "value": "退款申请已提交，等待平台审核"
           }
         }
       }
@@ -161900,7 +161951,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端显示退款已退回。"
+            "value": "退款已原路退回"
           }
         }
       }
@@ -162807,13 +162858,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review cancellation"
+            "value": "Cancel order"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看取消信息"
+            "value": "取消订单"
           }
         }
       }
@@ -162875,13 +162926,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review refund request"
+            "value": "Cancel and refund"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看退款申请信息"
+            "value": "取消并退款"
           }
         }
       }
@@ -163119,7 +163170,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退款处理中"
+            "value": "正在退款"
           }
         }
       }

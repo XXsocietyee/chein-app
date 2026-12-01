@@ -8,6 +8,18 @@ public enum OfficialAttendanceAction: String, CaseIterable, Equatable {
     case attendanceVerify = "attendance-verify"
 }
 
+/// MP event-attendance (index.js:53) + utils/team-event-command.js:93-100: an attendee's claim/rotate is a
+/// `SIGNUP` command (`/api/official/signup-command`); the organiser's config/verify is an `EVENT` command
+/// (`/api/official/command`). Backend TeamEventCommandService.validate only accepts each action in its own domain.
+public extension OfficialAttendanceAction {
+    var commandPath: String {
+        switch self {
+        case .attendanceClaim, .attendanceRotate: return "api/official/signup-command"
+        case .attendanceConfig, .attendanceVerify: return "api/official/command"
+        }
+    }
+}
+
 public struct OfficialAttendanceSnapshot: Equatable {
     public let dutyState: String
     public let configVersion: Int?
@@ -223,15 +235,19 @@ public final class OfficialAttendanceService {
                             token: String?, requestId: String = OfficialOrganizerCommand.newRequestID()) async throws -> OfficialOrganizerReceipt? {
         guard eventID > 0 else { throw OfficialOrganizerFailure.invalid }
         guard let token, AuthRequestBuilder.isValidToken(token) else { throw OfficialOrganizerFailure.unauthorized }
-        if action == .attendanceVerify {
-            let code = (fields["credentialCode"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard code.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else { throw OfficialOrganizerFailure.invalid }
-        }
         var body = fields
+        if action == .attendanceVerify {
+            // Backend TeamEventCommand field is `credentialCode`; a `credential` key from a caller is carried over
+            // so the request never goes out without the code (MP sends `{credentialCode: code}`, index.js:153).
+            let code = (fields["credentialCode"] ?? fields["credential"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard code.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else { throw OfficialOrganizerFailure.invalid }
+            body.removeValue(forKey: "credential")
+            body["credentialCode"] = code
+        }
         body["targetId"] = String(eventID)
         body["action"] = action.rawValue
         body["requestId"] = requestId
-        var req = URLRequest(url: configuration.baseURL.appendingPathComponent("api/official/command"))
+        var req = URLRequest(url: configuration.baseURL.appendingPathComponent(action.commandPath))
         req.httpMethod = "POST"
         req.timeoutInterval = 20
         req.setValue("application/json", forHTTPHeaderField: "Accept")

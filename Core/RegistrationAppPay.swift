@@ -2,7 +2,7 @@ import Foundation
 
 /// What the registration pay step shows after `POST /api/registration/pay/app` returned WeChat APP params
 /// (MP baoming → `wx.requestPayment`; in the app the WeChat SDK). A provider return never means paid on its own:
-/// only the one `api/registration/info` read after it (`paymentStatus == 2`) does.
+/// only an `api/registration/info` read after it (`paymentStatus == 2`) does, polled like the MP payment verifier.
 public enum RegistrationAppPayStage: Equatable, Sendable {
     /// WeChat is opening (or the player has not come back yet).
     case launching
@@ -23,13 +23,36 @@ public enum RegistrationAppPayResolver {
     /// The registration was paid, whatever the provider said.
     public static func isPaid(_ paymentStatus: Int?) -> Bool { paymentStatus == paidStatus }
 
-    /// One readback after the provider returns decides the stage; there is no polling loop.
+    /// The readback (polled by `pollAfterProvider`) after the provider returns decides the stage.
     public static func stage(providerReturn: TopicSelfPlayProviderReturn, paymentStatus: Int?) -> RegistrationAppPayStage {
         if isPaid(paymentStatus) { return .paid }
         switch providerReturn {
         case .cancelled, .failed: return .cancelled
         case .returned, .unknown: return .checking
         }
+    }
+
+    /// MP `utils/checkout/payment-verifier.js` after `wx.requestPayment` success: the paid flag only lands when
+    /// WeChat's server callback reaches the backend, so re-read every `interval` until paid or the `window` closes.
+    /// Only a provider `.returned`/`.unknown` polls; a cancel/failure keeps the single read. Returns the last status.
+    @MainActor public static func pollAfterProvider(
+        providerReturn: TopicSelfPlayProviderReturn,
+        interval: TimeInterval = 1.5, window: TimeInterval = 20,
+        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        sleep: @escaping (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
+        read: () async -> Int?
+    ) async -> Int? {
+        let started = now()
+        var status = await read()
+        switch providerReturn { case .cancelled, .failed: return status; case .returned, .unknown: break }
+        while !isPaid(status), !Task.isCancelled {
+            let left = window - (now() - started)
+            guard left > 0 else { break }
+            do { try await sleep(min(interval, left)) } catch { break }
+            guard !Task.isCancelled, now() - started < window else { break }
+            status = await read()
+        }
+        return status
     }
 
     /// A manual Refresh read: paid wins, otherwise the player keeps the "Checking payment…" row.
