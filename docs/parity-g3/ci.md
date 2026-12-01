@@ -30,6 +30,10 @@ gitleaks v8.24.3 (built from the tagged module source; the prebuilt-binary downl
 * Mechanism: 43 `[[rules.allowlists]]` entries, one per unique (path, line). Each has `condition = "AND"`, `regexTarget = "line"`, one exact `^…$` path and one exact line regex with string literals hex-escaped. The regex allows the optional leading `\n` that gitleaks 8.24 includes in `Line`. The entries are not commit-bound, so they also cover merge-diff duplicates from the workflow's `--log-opts="--full-history -m HEAD"` step. Any edit to one of those lines is scanned again. A new test `SecretScanAllowlistControls` checks that the entries stay single-path and literal-line.
 * Verification: the 53 finding commits were scanned with the old config (53 findings) and the new config (0). The files this branch adds or changes (`.gitleaks.toml`, `tools/tests/test_current_ci.py`, `tools/current_ci.py`, `tools/current_ci_retirements.json`, this doc) scan clean. **No complete full-history scan with the new config finished locally**; the dispatched `secrets` job is the authoritative check.
 
+### e2e log follow-up (lead request, 2026-12-01)
+
+`docs/release/e2e/20261113/requests.03-roam.log:9` has a roam `clientSessionKey` (32 hex) in both the query string and the response body. The log has no auth header or token. The key is a client-generated session correlation id, so it is classified (a). I can't prove the real backend won't accept it as a lookup handle, so it is **redacted in the current tree** (`REDACTED-G3-CI`). History is not rewritten. The exact-line allowlist entry still covers the historical line, and the redacted line no longer matches the rule.
+
 ### REAL — owner must rotate
 
 None. No finding was classified as a real credential, so nothing was removed from the tree and no history was rewritten.
@@ -109,5 +113,7 @@ None. No finding was classified as a real credential, so nothing was removed fro
 1. `fix(ci)`: CI origin pin set to `XXsocietyee/chein-app` and origin test added. Push branches `parity/g1-integration` and `ui/combined-r7` added.
 2. `chore(ci)`: ledger refreshed against `24bc3b297` with 176 retirement reviews and 17 renewed replacement bindings (8 with changed bodies, 9 unchanged).
 3. `fix(ci)`: 43 exact gitleaks false-positive entries, the allowlist guard test, this doc, and the final ledger refresh.
+
+4. `docs(ci)`: e2e log session key redacted in the current tree; ledger refreshed.
 
 STATUS: DONE - tasks A–D are done. Locally: `check` passes, the controls unit tests pass, scaffold passes, and a CI-environment full plan builds. All 53 gitleaks findings are false positives with exact path+line entries; there are no real credentials and nothing to rotate. Still unverified here: Swift build and tests (no macOS), and a complete full-history `-m` gitleaks run (stopped at the sandbox's 30-minute limit). Both depend on the lead's dispatched workflow run.
