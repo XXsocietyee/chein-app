@@ -137,7 +137,7 @@ enum PublishClarityText {
             Button { Task { await read() } } label: {
                 Text(LocalizedStringKey(phase == .idle || phase == .loading ? "status.read" : "status.refresh"), tableName: PublishClarityText.table)
             }
-            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
             .disabled(phase == .loading)
             .accessibilityIdentifier("publishClarity.status.refresh")
         }

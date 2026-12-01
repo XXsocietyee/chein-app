@@ -25,7 +25,7 @@ import SwiftUI
                     Label { Text("topicXcx.records.failed").accessibilityIdentifier("topic.records.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button { Task { await load(reset: true) } } label: { Text("topicXcx.records.reload") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 } }.listRowBackground(Color.clear)
             } else if rows.isEmpty && loadedScope == reader.scope {
                 ContentUnavailableView {
@@ -68,7 +68,7 @@ import SwiftUI
         } actions: { CYStateActions {
             if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button("mp.common.signIn", action: signIn)
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("topic.records.signIn")
             }
         } }.listRowBackground(Color.clear)
@@ -148,7 +148,7 @@ import SwiftUI
                     Label { Text("topicXcx.records.cardFailed").accessibilityIdentifier("topic.records.cardFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("topicXcx.records.cardReload") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 } }.listRowBackground(Color.clear)
             } else {
                 CYSkeleton(variant: .card, label: "topicXcx.records.cardLoading").accessibilityIdentifier("topic.records.cardLoading").listRowBackground(Color.clear)

@@ -196,7 +196,7 @@ enum SearchMapFixtureKeywords {
                     Button("Release synthetic search") { reader.releaseCitySearch() }
                         .accessibilityIdentifier("searchMap.fixture.releaseCitySearch")
                 }
-            }.buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: 44) }
+            }.buttonStyle(.cy(.secondary, .l, fullWidth: false)).frame(minHeight: 44) }
             NavigationStack {
                 if entry == "markerStyle" {
                     MapMarkerStyleFixtureView()

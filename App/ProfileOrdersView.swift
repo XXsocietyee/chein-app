@@ -97,13 +97,13 @@ struct ProfileOrdersView: View {
                     Button(role: .destructive) { cardExit = ProfileOrderCardExit(id: order.id) } label: {
                         Text(LocalizedStringKey(key))
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("profile.order.rowCancel.\(order.id)")
                 }
                 Button { cardExit = ProfileOrderCardExit(id: order.id) } label: {
                     Text("profile.orderExit.payNow")
                 }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("profile.order.rowPay.\(order.id)")
             }
             // a11y-dt r3: the DS M button is 44 pt tall, stacked at accessibility sizes.
@@ -181,11 +181,11 @@ struct ProfileOrdersView: View {
                 } actions: { CYStateActions {
                     if let discoverRoutes {
                         Button("profile.orderParity.discover") { discoverRoutes() }
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .accessibilityIdentifier("profile.orders.discover")
                     } else if rootTabSwitch.isAvailable {
                         Button("profile.orderParity.discover") { rootTabSwitch(.home) }
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .accessibilityIdentifier("profile.orders.discover")
                     }
                 } }

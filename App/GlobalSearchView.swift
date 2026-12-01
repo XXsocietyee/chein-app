@@ -513,7 +513,7 @@ import SwiftUI
                 } actions: { CYStateActions {
                     // mp-states r3: the MP footer 刷新 sits inside the empty state (one action), not as a separate row.
                     Button("searchMap.refreshResults") { Task { await search() } }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityIdentifier("searchMap.refreshResults")
                 } }
             }

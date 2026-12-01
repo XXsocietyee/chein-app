@@ -163,7 +163,7 @@ enum AIShowcaseSuggestionText: Equatable {
                         Text("aiShowcase.chatWith \(npc.name)")
                             .multilineTextAlignment(.leading)
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .padding(.top, CYSpacing.xs)
                     .accessibilityIdentifier("homeAIShowcase.chatNPC")
                 }

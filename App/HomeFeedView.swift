@@ -500,7 +500,7 @@ import UIKit
             // Sweep 01:51 (d70797fe2): the outer .controlSize(.large) did not reach the action inside the List row
             // (重试 still drew as a small pill); the button carries its own size.
             Button("homeFeed.retry", action: action)
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("homeFeed.retry.feed")
         } }
         .frame(maxWidth: .infinity)
@@ -979,7 +979,7 @@ struct HomeTodayCard: View {
                 Button(action: action) {
                     Text(verbatim: c.pill)
                 }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .padding(.top, CYSpacing.xs)
                     .accessibilityIdentifier("homeFeed.today.action")
             }

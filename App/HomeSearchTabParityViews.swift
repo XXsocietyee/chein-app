@@ -403,7 +403,7 @@ struct PlayContinuationBannerView: View {
                     Spacer()
                     if readAvailability == .failed, let onRetry {
                         Button("homeFeed.retry", action: onRetry)
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .accessibilityIdentifier("homeIndex.continuation.retry")
                     }
                 }
@@ -575,7 +575,7 @@ struct HomeIndexEmptyStateView: View {
                     Button(action: onRetry) {
                         Text(verbatim: HomeIndexParityPresentation.retryButtonTitle(locale: locale))
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("homeIndex.state.retry")
                 }
             } }
@@ -600,7 +600,7 @@ struct MerchantRootModeSwitchBannerView: View {
                     Text("rootMode.consumer")
                         .font(.footnote.weight(.semibold))
                 }
-                .buttonStyle(.cy(state.mode == .consumer ? .primary : .secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(state.mode == .consumer ? .primary : .secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("rootTabBar.mode.consumer")
 
                 if canSwitchToMerchant || state.mode == .merchant {
@@ -610,7 +610,7 @@ struct MerchantRootModeSwitchBannerView: View {
                         Text("rootMode.merchant")
                             .font(.footnote.weight(.semibold))
                     }
-                    .buttonStyle(.cy(state.mode == .merchant ? .primary : .secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(state.mode == .merchant ? .primary : .secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("rootTabBar.mode.merchant")
                 }
                 Spacer()
@@ -1594,7 +1594,7 @@ struct PublishTabFloatingButton: View {
             .frame(minHeight: CYSpacing.minTouchTarget)
             .foregroundStyle(CYColor.textOnAccent)
         }
-        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+        .buttonStyle(.cy(.primary, .l, fullWidth: false))
         .accessibilityIdentifier("publishTab.floatingButton")
     }
 }

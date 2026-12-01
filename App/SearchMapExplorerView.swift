@@ -117,7 +117,7 @@ import SwiftUI
                         if !reader.isOfflineExample { viewportControls }
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
-                            Button("searchMap.showMap") { mapCameraIdentityArea = area; mapEnabled = true }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            Button("searchMap.showMap") { mapCameraIdentityArea = area; mapEnabled = true }.buttonStyle(.cy(.secondary, .l, fullWidth: false))
                                 .accessibilityIdentifier("searchMap.showMap")
                         }
                     }
@@ -284,7 +284,7 @@ import SwiftUI
                 guard center.datum == .gcj02 else { viewportFailed = true; return }
                 let chosen = RoamSearchArea(coordinate: center.coordinate, label: appLocalized("mapViewport.areaLabel", locale: locale))
                 area = chosen; startLoad(confirmedViewport: (center, ticket.viewport))
-            }.buttonStyle(.cy(.secondary, .m, fullWidth: false)).disabled(!enabled)
+            }.buttonStyle(.cy(.secondary, .l, fullWidth: false)).disabled(!enabled)
                 .accessibilityIdentifier("mapViewport.search")
             Text(LocalizedStringKey(viewportFailed ? "mapViewport.failed" :
                 !reader.isConfigured ? "mapViewport.unavailable" :
@@ -326,10 +326,10 @@ import SwiftUI
     }
     @ViewBuilder private var filterControls: some View {
         Button { showsArea = true } label: { Label("searchMap.chooseArea", systemImage: "mappin.and.ellipse") }
-            .buttonStyle(.cy(.secondary, .m, fullWidth: false)).accessibilityIdentifier("searchMap.chooseArea")
+            .buttonStyle(.cy(.secondary, .l, fullWidth: false)).accessibilityIdentifier("searchMap.chooseArea")
         if mode == .city {
             Button { showsFilters = true } label: { Label("searchMap.filters", systemImage: "line.3.horizontal.decrease") }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false)).accessibilityIdentifier("searchMap.filters")
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false)).accessibilityIdentifier("searchMap.filters")
             Picker("searchMap.sort", selection: $sortType) {
                 Text("searchMap.nearest").tag(1) // R7-PC-A5-3: MP searchmap sort_type 最近 only; 最热 removed (pages/searchmap/index.js:281)
             }.pickerStyle(.menu).accessibilityIdentifier("searchMap.sortPicker")
@@ -498,7 +498,7 @@ import SwiftUI
             } actions: { CYStateActions {
                 if filtersActive {
                     Button("searchMap.clearFilters", action: clearFilters)
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityIdentifier("searchMap.empty.clearFilters")
                 }
             } }
@@ -540,7 +540,7 @@ import SwiftUI
             Button { startRefresh() } label: {
                 Text(LocalizedStringKey(refresh.hasRetainedResults ? "mapRefresh.retry" : "mapRefresh.refresh"))
             }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .disabled(loading || pagination.isLoading || !reader.isConfigured)
                 .accessibilityIdentifier("mapRefresh.refresh")
         }

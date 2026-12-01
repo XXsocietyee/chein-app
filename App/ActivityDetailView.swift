@@ -199,7 +199,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Label { Text("activity.detail.missing") } icon: { Image(systemName: "calendar.badge.exclamationmark") }
                     } actions: { CYStateActions {
                         Button { dismiss() } label: { Text("activity.cancelled.backToList") }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     } }
                     .accessibilityIdentifier("activity.detail.missing")
                 } else if issue == .signIn {
@@ -209,11 +209,11 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         if let onRequestSignIn {
                             // mp-states r3: one primary action — 登录 is prominent, 重新读取 stays secondary.
                             Button(action: onRequestSignIn) { Text("auth.signIn") }
-                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                                 .accessibilityIdentifier("activity.detail.signIn")
                         }
                         Button { loads.start { await load() } } label: { Text("parityB.alt.reload") }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .accessibilityIdentifier("activity.detail.retry")
                     } }
                     .accessibilityIdentifier("activity.detail.signInState")
@@ -226,7 +226,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     } actions: { CYStateActions {
                         // mp-states r3: scene-play-activity-detail cy-error 活动详情无法打开 · 重新读取.
                         Button { loads.start { await load() } } label: { Text("parityB.alt.reload") }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .accessibilityIdentifier("activity.detail.retry")
                     } }
                 }
@@ -429,7 +429,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 Label("activity.requiredClub.open", systemImage: "person.3")
                     .fixedSize(horizontal: false, vertical: true)
             }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .disabled(requiredClubDestination == nil || renderedScope == nil || !gateIsVisible || requiredClubSelection != nil)
                 .accessibilityIdentifier("activity.requiredClub.open")
                 .accessibilityLabel(Text("activity.requiredClub.open"))
@@ -437,7 +437,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         if (clubID ?? 0) <= 0 {
             // MP goGateClub: no clubId → the CTA is 返回活动列表 (close), not a dead line.
             Button { dismiss() } label: { Text("activity.cancelled.backToList") }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("activity.requiredClub.back")
         } else if requiredClubDestination == nil || renderedScope == nil {
             Text("activity.requiredClub.unavailable").font(.footnote).foregroundStyle(.secondary)
@@ -832,7 +832,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Text(verbatim: appLocalized("activity.hostCancel.title", locale: locale))
                             .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.cy(.secondary, .m))
+                    .buttonStyle(.cy(.secondary, .l))
                     .disabled(true)
                     .accessibilityIdentifier("activity.hostCancel.footer.unavailable")
                     Text("activity.hostCancel.refundUnavailable")

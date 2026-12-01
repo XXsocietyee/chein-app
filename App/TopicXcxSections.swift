@@ -397,7 +397,7 @@ struct TopicXcxActionBar: View {
                             Button(action: openTickets) {
                                 Label("topicXcx.bar.toTickets", systemImage: "ticket").frame(minWidth: 132)
                             }
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .modifier(TopicBarHeroSource(sheet: .tickets, namespace: heroNamespace))
                             // R7-PC-B1-23 (r1 PC-B-1-17): the spoken label is the visible 去票夹.
                             .accessibilityIdentifier("topic.cta.tickets")
@@ -427,7 +427,7 @@ struct TopicXcxActionBar: View {
                         if selfPlayOnSale {
                         Button(action: openSelfPlay) {
                             Text("topicXcx.cta.selfPlayNoPrice").frame(minWidth: 132)
-                        }.buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(!topic.canOfferPurchase)
+                        }.buttonStyle(.cy(.primary, .l, fullWidth: false)).disabled(!topic.canOfferPurchase)
                             .modifier(TopicBarHeroSource(sheet: .selfPlay, namespace: heroNamespace))
                             .accessibilityAddTraits(.isButton)
                             .pageTemplateReadingOrder(1)
@@ -438,7 +438,7 @@ struct TopicXcxActionBar: View {
                         }
                     case .signUp:
                         // Owner 2026-12-01 (v1 without IAP): a priced topic with payment closed is browsed (查看场次), not bought.
-                        Button(action: openSessions) { Text(signUpTitleKey).frame(minWidth: 132) }.buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        Button(action: openSessions) { Text(signUpTitleKey).frame(minWidth: 132) }.buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .modifier(TopicBarHeroSource(sheet: .sessions, namespace: heroNamespace))
                             .pageTemplateControl(label: Text(signUpTitleKey), traits: .isButton)
                             .disabled(topic.merchantClosed && !signUpBrowseOnly)
@@ -508,7 +508,7 @@ struct TopicXcxToolbarActions: View {
                                 ShareLink(item: shareURL, subject: Text(verbatim: shareTitle)) {
                                     Label("mp.common.share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.cy(.primary, .m))
+                                .buttonStyle(.cy(.primary, .l))
                                 .accessibilityIdentifier("topic.poster.share")
                             }
                             .padding(CYSpacing.pageHorizontal)
@@ -687,7 +687,7 @@ struct TopicXcxRouteSection: View {
                         Button { rootTabSwitch(.publish) } label: {
                             Text("topicXcx.route.browseOthers")
                         }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityIdentifier("topic.route.browseOthers")
                     }
                 } }
@@ -926,7 +926,7 @@ struct TopicXcxStoryEmpty: View {
                 Button { rootTabSwitch(.publish) } label: {
                     Text("topicXcx.route.browseOthers")
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("topic.story.browseOthers")
             }
         } }

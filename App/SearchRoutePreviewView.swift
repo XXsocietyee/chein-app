@@ -113,11 +113,11 @@ import Observation
                     WalkingNavigationView(reference: saved.record.reference, factory: factory,
                                           restoringDestination: saved)
                 } label: { Label("walking.saved.open", systemImage: "bookmark") }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("walking.saved.open")
                 Text("walking.saved.notice").font(.footnote).foregroundStyle(.secondary)
                 Button(role: .destructive) { confirmsRemoval = true } label: { Text("walking.saved.remove") }
-                    .buttonStyle(.cy(.destructive, .m, fullWidth: false))
+                    .buttonStyle(.cy(.destructive, .l, fullWidth: false))
                     .accessibilityIdentifier("walking.saved.remove")
                     .confirmationDialog(Text("walking.saved.remove"), isPresented: $confirmsRemoval, titleVisibility: .visible) {
                         Button(role: .destructive) {

@@ -189,7 +189,7 @@ struct TicketWalletTeamContext: Hashable {
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .accessibilityIdentifier("ticketTeam.signIn")
                     }
                 } }.listRowBackground(Color.clear)
@@ -206,7 +206,7 @@ struct TicketWalletTeamContext: Hashable {
                         Text(LocalizedStringKey(issueKey(issue)))
                     } actions: { CYStateActions {
                         Button("ticketTeam.retry") { model.scheduleList(offeredPresentation) }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .disabled(offeredPresentation == nil)
                             .accessibilityIdentifier("ticketTeam.retry")
                     } }
