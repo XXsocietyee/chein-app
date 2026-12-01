@@ -96,7 +96,9 @@ enum ReviewedAreaSwitch {
     static func releaseMoneyDerivation(_ kind: ReleaseMoneyWriteKind, host: String?) -> Bool {
         if ReleaseCommerce.closes(kind, host: host) { return false }
         switch kind {
-        case .payment, .refund, .hostCancelRefund: return moneyPayments(host: host)
+        case .payment: return moneyPayments(host: host)
+        // Owner 2026-12-01: refunds need no in-app payment, so they follow an installed host, not the payment label.
+        case .refund, .hostCancelRefund: return normalized(host) != nil
         case .payout, .withdrawal: return payout(host: host)
         case .virtualGoods: return false
         }

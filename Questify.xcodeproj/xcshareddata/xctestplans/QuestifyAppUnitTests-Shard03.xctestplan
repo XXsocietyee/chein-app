@@ -537,6 +537,7 @@
         "RegistrationPayLeaseTests",
         "RegistrationWaitlistOrderVisitTests",
         "ReleaseArchiveChecklistSectionViewTests",
+        "ReleaseCommerceNoPurchaseTests",
         "ReleasePreflightDiagnosticsViewTests",
         "RemotePushRegistrationClientTests",
         "RetainedImageNormalHostTests",

@@ -545,6 +545,7 @@
         "ReformWorldHostWorkbenchViewTests",
         "RegistrationUncertainEvidenceCacheTests",
         "RegistrationWaitlistOrderVisitTests",
+        "ReleaseCommerceNoPurchaseTests",
         "ReleasePlayerServiceAuditTests",
         "RemotePushRegistrationClientTests",
         "RetainedImageNormalHostTests",

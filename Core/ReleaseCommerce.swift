@@ -5,9 +5,9 @@ import Foundation
 /// (App Store Review Guidelines 3.1.1 and 3.1.3). Players sign in, browse, and use the tickets, passes and routes
 /// their account already owns. Withdrawals, payouts and merchant money are off too.
 ///
-/// This is the one switch every money gate consults: `ReviewedAreaSwitch` (host labels and the installed
-/// `ReleaseMoneyWriteSwitch` derivation) and `ReleaseMoneyWriteSwitch.isEnabled` itself. Refunds that need no
-/// in-app payment, and a host's cancel refund, are not purchases and keep their own switch.
+/// This is the one switch every money gate consults: `ReviewedAreaSwitch` (its host labels and the
+/// `ReleaseMoneyWriteSwitch` derivation it installs, which the route firewall and every Core money check read).
+/// Refunds that need no in-app payment, and a host's cancel refund, are not purchases and keep their own switch.
 public enum ReleaseCommerce {
     /// True for v1. Flipping it back is an owner decision that also needs IAP for digital content.
     public static let v1NoPurchase = true
@@ -32,8 +32,8 @@ public enum ReleaseCommerce {
         #endif
     }
 
-    /// True when a build-wide (host-less) gate must stay closed for `kind`: a Release build.
-    /// DEBUG/TEST builds leave the decision to the host-aware `closes(_:host:)`.
+    /// True when a build-wide (host-less) gate must stay closed for `kind`: a Release build, for every host.
+    /// DEBUG/TEST builds leave the decision to the host-aware `closes(_:host:)`, which also closes production.
     public static func closesInThisBuild(_ kind: ReleaseMoneyWriteKind) -> Bool {
         guard v1NoPurchase, closedKinds.contains(kind) else { return false }
         #if DEBUG || TEST

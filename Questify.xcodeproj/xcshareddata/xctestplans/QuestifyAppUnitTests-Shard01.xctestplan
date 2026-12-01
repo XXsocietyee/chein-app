@@ -548,6 +548,7 @@
         "RegistrationUncertainEvidenceCacheTests",
         "RegistrationWaitlistOrderVisitTests",
         "ReleaseArchiveChecklistSectionViewTests",
+        "ReleaseCommerceNoPurchaseTests",
         "ReleasePlayerServiceAuditTests",
         "ReleasePreflightDiagnosticsViewTests",
         "RemotePushRegistrationClientTests",
