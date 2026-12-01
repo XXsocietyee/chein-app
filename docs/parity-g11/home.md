@@ -63,6 +63,20 @@ Repository totals after this lane: system button style 2041 → 1820, light back
 | `tools/design_lint_baseline.json`, `tools/current_ci_manifest.json` | Every G11 lane rewrites them. On merge, take either side and re-run `check_design_lint.py --update` and the ledger refresh. |
 | Mini-program source | The `chengyin` checkout was not needed: no content, copy or flow changed. |
 
+## 5. Round 2 (owner rules §6, 2026-12-01)
+
+Section 6 of `DESIGN-SYSTEM.md` overrides the earlier rules. `feat(ds): G11 设计系统 v2` was **not on `origin/parity/g11-ds`** during this round (polled every 45 s for 30 min; head stayed `74c868fba`), so only the rule that needs no new component is applied.
+
+| §6 rule | Done | Where it applies in this lane | Lint |
+|---|---|---|---|
+| 1. One button size (52) | **Yes** for buttons: 89 M buttons → L in the 52 files. **No** for the 10 text links (`.cy(.text, .s)`, need the blue link kind) and the 9 S pills (chips / small utility actions, need the v2 chip and grey pill) | all screens | 0 |
+| 2. Native glass | No (v2) | share key on template detail (`CYGlassIconLabel` already, so it follows the component) | 0 |
+| 3. Floating page primary, nothing behind | No (v2) | topic action bar (`TopicXcxActionBar`, `.bar` material), order review bar, template deck preview bar, self-play checkout bar; 8 bottom insets in all | 0 |
+| 4. Floating inset sheets, no ✕ | No (v2) | about 20 sheets with a Close / Cancel toolbar item (ticket pass, wallet, session selection, search filter and results, order review, club transfer picker, …); several ids are used by UI tests | 0 |
+| 5. Filter chips with icons | No (v2) | search category chips (already icon + name), order filter pills and the order filter picker (no icon yet) | 0 |
+| 6. Photo cards on progressive blur | No (v2) | ticket pass art band (`E1TicketCard`, black gradient); home and wallet cards carry no text on the photo | 0 |
+| 9. Tab bar | No (v2) | `CYDomainTabBar` lives in `App/DesignSystem` | 0 |
+
 ## STATUS
 
-G11-home: **lint target met (224 → 0 in 52 files), pushed, not merged, not compiled.** Buttons, state actions, light surfaces and the topic-detail confirms are on the design system. Open: a CI build and ParityShots run on this branch, three system dialogs held by tests, and the state / typography / page-template moves listed above.
+G11-home: **round 1 done (lint 224 → 0 in 52 files); round 2 blocked on DS v2.** One button size is applied and pushed. Rules 2–6 and 9 of §6 wait for `feat(ds): G11 设计系统 v2` on `parity/g11-ds`: merge it, then apply them with the DS components. Nothing on this branch has been compiled or screenshotted. Not merged.
