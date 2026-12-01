@@ -425,7 +425,7 @@ final class PlayerContentMPContractTests: XCTestCase {
     }
 
     /// Production base is `https://…/prod-api/` (MP utils/config.js); the builders' `/api/...` path must keep it.
-    func testOnBaseKeepsBasePathAndQuery() throws {
+    @MainActor func testOnBaseKeepsBasePathAndQuery() throws {
         let base = URL(string: "https://api.example.test/prod-api/")!
         let like = try TopicLikeHostController.miniProgramLikeRequest(baseURL: base, topicID: 6, direction: .like, token: "fixture-token")
         XCTAssertEqual(like.url?.path, "/prod-api/api/topic/like")

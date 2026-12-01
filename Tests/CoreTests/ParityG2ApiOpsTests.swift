@@ -20,7 +20,7 @@ final class ParityG2ApiOpsTests: XCTestCase {
     }
 
     /// MP `pages/topic/pricing/index.js:333,354` sends `scope` so merchant staff resolve to the store owner.
-    func testTopicPricingReadsForwardMerchantScope() async {
+    @MainActor func testTopicPricingReadsForwardMerchantScope() async {
         let transport = G2OpsRecordingTransport()
         let service = PlayerContentGapService(baseURL: URL(string: "https://example.com")!, token: { "valid-token-123" }, transport: transport)
         _ = await service.fetchTopicPricingSaleStatus(topicID: 7, scope: "merchant")
