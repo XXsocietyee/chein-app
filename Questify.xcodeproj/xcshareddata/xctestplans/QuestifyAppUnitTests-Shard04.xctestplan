@@ -269,6 +269,7 @@
         "MerchantLedgerDenialPropagationTests",
         "MerchantLedgerInboxNavigationTests",
         "MerchantLedgerInboxReaderLifetimeTests",
+        "MerchantLedgerRefundMergeTests",
         "MerchantNPCMapPointManualTests",
         "MerchantNPCPresetPickerTests",
         "MerchantNPCPublicFactoryHTTPJourneyTests",

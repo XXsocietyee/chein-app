@@ -247,6 +247,7 @@
         "MerchantImageCropAppTests",
         "MerchantInsightProfileSummaryTests",
         "MerchantLedgerDenialPropagationTests",
+        "MerchantLedgerRefundMergeTests",
         "MerchantLedgerRefundPreviewModelTests",
         "MerchantNPCComposerRetentionTests",
         "MerchantNPCConversationHistoryAppTests",

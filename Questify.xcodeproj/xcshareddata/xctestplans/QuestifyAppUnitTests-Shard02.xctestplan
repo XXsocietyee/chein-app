@@ -260,6 +260,7 @@
         "MerchantLedgerDenialPropagationTests",
         "MerchantLedgerInboxNavigationTests",
         "MerchantLedgerInboxReaderLifetimeTests",
+        "MerchantLedgerRefundMergeTests",
         "MerchantLedgerRefundPreviewModelTests",
         "MerchantNPCComposerRetentionTests",
         "MerchantNPCConversationHistoryAppTests",
