@@ -122,11 +122,12 @@ import XCTest
         XCTAssertTrue(invite?.query?.contains("k=s") == true && invite?.query?.contains("t=seat-token") == true && invite?.query?.contains("aid=31") == true)
     }
 
-    // JSETTLE-2: activity first (owner type 2), else topic (1); a run id is never the owner.
-    func testRatingOwnerPrefersActivity() {
+    // G8-J (MP wave2 settle/index.js:327-332): topic first (owner type 1), else activity (2); a run id is never the owner.
+    func testRatingOwnerPrefersTopic() {
         let both = JourneyRunScope(activityID: "31", topicID: "9", runID: "77")
-        XCTAssertEqual(PlayerJourneyProjection.ratingOwner(report: nil, scope: both)?.type, 2)
-        XCTAssertEqual(PlayerJourneyProjection.ratingOwner(report: nil, scope: both)?.id, "31")
+        XCTAssertEqual(PlayerJourneyProjection.ratingOwner(report: nil, scope: both)?.type, 1)
+        XCTAssertEqual(PlayerJourneyProjection.ratingOwner(report: nil, scope: both)?.id, "9")
+        XCTAssertEqual(PlayerJourneyProjection.ratingOwner(report: nil, scope: JourneyRunScope(activityID: "31", runID: "77"))?.type, 2)
         XCTAssertEqual(PlayerJourneyProjection.ratingOwner(report: nil, scope: JourneyRunScope(topicID: "9", runID: "77"))?.type, 1)
         XCTAssertNil(PlayerJourneyProjection.ratingOwner(report: nil, scope: JourneyRunScope(runID: "77")))
     }

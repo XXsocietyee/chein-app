@@ -395,17 +395,12 @@ struct TopicDetailView: View {
                     .accessibilityIdentifier("topic.transferClub.open")
                 }
                 if value.betaFlag == 1 {
-                    // Source topic-beta block: badge plus feedback note; the owner's 转为正式主题 inside it (index.wxml:138).
+                    // Source topic-beta block (index.wxml:133-140): the Beta 试玩 badge, then the owner's 转为正式主题.
+                    // G8-journey T: the MP block has no feedback note line any more (only a stale `.topic-beta__note` style).
                     VStack(alignment: .leading, spacing: 8) {
-                        // a11y-dt: badge and note stack at accessibility sizes so the note is not wrapped beside the badge.
-                        let betaLayout = typeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                            : AnyLayout(HStackLayout(spacing: 8))
-                        betaLayout {
-                            Text("topic.source.betaBadge").font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.tint)
-                            Text("topic.source.betaNote").font(.caption).foregroundStyle(.secondary)
-                        }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+                        Text("topic.source.betaBadge").font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .fixedSize(horizontal: false, vertical: true)
                         if ownerGraduates {
                             Button {
                                 showingGraduateBetaConfirm = true
@@ -495,7 +490,6 @@ struct TopicDetailView: View {
                     Text("topic.source.perkCapacity \(capacity)").font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                         .accessibilityIdentifier("topic.session.capacity")
                 }
-                if value.tickets.isEmpty { Text("topic.noTickets") }
                 ForEach(Array(value.tickets.enumerated()), id: \.offset) { _, ticket in
                     // R7-PC-B1-13 (MP index.wxml:227 `bindtap="bmClick"`): a session row opens the in-page session picker.
                     Button {
@@ -533,7 +527,8 @@ struct TopicDetailView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("topic.session.row")
                 }
-                if !value.tickets.isEmpty { Text("topic.source.sessionNote.mp").font(.footnote).foregroundStyle(.secondary) }
+                // G8-journey T (MP index.wxml `sess__note`): the note always closes the 场次 block; an empty list says nothing more.
+                Text("topic.source.sessionNote.mp").font(.footnote).foregroundStyle(.secondary)
             }.id("topicXcx.anchor.sessions")
             }
             if let activities = value.activities {
@@ -646,8 +641,9 @@ struct TopicDetailView: View {
                 Text(value.productType == 2 ? "tabBar.passport" : "topic.chapters")
             }.id(TopicXcxTab.nodes.anchor)
             if value.showStoryPaywall {
-                Section("topic.lockedStory") {
-                    Label("topic.lockedNotice", systemImage: "lock")
+                Section {
+                    // G8-journey T (MP index.wxml paywall `topic-story-paywall__title` 解锁完整体验): the MP card has no
+                    // separate 部分章节参与后解锁 line; the locked count row stays (w2-07 contract).
                     LabeledContent("topic.lockedChapters", value: String(value.lockedChapterCount)).accessibilityIdentifier("topic.lockedChapters")
                     Text(TopicXcxFacts.showsInStorePerks(value) ? "topicXcx.paywall.detail" : "topicXcx.paywall.detailNoPerks").cyText(.bodyCompact)
                     // PC-B-1-15: the price of what unlocks (MP paywall price row); unknown price → row hidden.
@@ -667,6 +663,8 @@ struct TopicDetailView: View {
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("topic.paywall.tickets")
                     }
+                } header: {
+                    G8JT.text("g8jt.paywall.title")
                 }
             }
             TopicStoryParticipationLink(topicID: id, chapters: value.chapters)

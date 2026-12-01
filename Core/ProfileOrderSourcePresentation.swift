@@ -161,10 +161,11 @@ public struct ProfileReadIssueCopy: Equatable {
         malformedDetailKey: "profile.orderParity.error.malformed", loadingKey: "profile.orderParity.detail.loading")
 
     /// MP subpackageP3 badge-wall: 正在加载勋章 / 登录后查看我的勋章 / 勋章数据没有到达.
+    /// G8-C: MP badge-wall wxml:62-65 titles a 403 勋章数据没有到达 too (loadFail) and draws no sub line.
     public static let badgeWall = ProfileReadIssueCopy(
         signInTitleKey: "badgeWall.signIn", signInDetailKey: "auth.expired",
-        forbiddenTitleKey: "badgeWall.denied",
-        failureTitleKey: "badgeWall.loadFailed", failureDetailKey: "profile.retryHint",
+        forbiddenTitleKey: "badgeWall.loadFailed",
+        failureTitleKey: "badgeWall.loadFailed", failureDetailKey: "",
         malformedDetailKey: "auth.invalidResponse", loadingKey: "badgeWall.loading")
 
     public static func kind(of error: Error) -> Kind {

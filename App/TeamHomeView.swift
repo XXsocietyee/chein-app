@@ -152,7 +152,8 @@ private struct TeamHomeRow: View {
             }
             if !model.running, let state = TeamPagePresentation.blockingState(kind: pageKind, messageKey: model.coordinator.messageKey,
                                                                             hasDetail: model.coordinator.detail != nil, legacyTeamID: legacyTeamID,
-                                                                            failure: model.coordinator.readFailure) {
+                                                                            failure: model.coordinator.readFailure,
+                                                                            refused: model.coordinator.readRefused) {
                 TeamPageStateView(state: state, signIn: onLogin, reload: stateReload)
             }
             // pages/team/join readout: no detail, no failure, not loading is the empty invitation, never a blank page.
@@ -220,21 +221,19 @@ private struct TeamHomeRow: View {
                 if detail.leader == true, detail.team.status == .recruiting {
                     // Mini leader card (公开招募): shown right after the actions, before the member list.
                     let currentMode = model.coordinator.confirmedJoinMode ?? detail.team.joinMode
-                    // C-D5 (MP index.wxml:75-80): 公开招募 is one switch. Flipping it opens the same review as
-                    // before; the switch shows the confirmed mode, so a cancelled review leaves it unchanged.
+                    // C-D5 (MP index.wxml:66-75): 公开招募 is one switch. G8-J (MP index.js:436-450 `onJoinModeChange`): flipping
+                    // it sends the join-mode command at once, like the MP; the switch shows the confirmed mode until the
+                    // server answers. Without a submit authority the review sheet still explains why.
                     let target: TeamJoinMode = currentMode == .publicApplication ? .invitation : .publicApplication
                     let action = TeamAction.changeJoinMode(teamID: detail.team.id, mode: target)
                     Section {
                         Toggle(isOn: Binding(get: { currentMode == .publicApplication },
-                                             set: { _ in if !readOnly, action.isAllowed(detail: detail) { model.prepare(action) } })) {
+                                             set: { _ in if !readOnly, action.isAllowed(detail: detail) { submitDirectly(action) } })) {
                             Text("team.mode.public")
                         }
                         .disabled(readOnly || model.actionLocked || currentMode == .unknown || !action.isAllowed(detail: detail))
                         .accessibilityValue(Text(LocalizedStringKey(currentMode.key)))
                         .accessibilityIdentifier("team.mode.change.\(target.rawValue)")
-                    } footer: {
-                        Text(LocalizedStringKey(TeamPagePresentation.joinModeHelpKey(currentMode)))
-                            .accessibilityIdentifier("team.mode.current")
                     }
                     // r8 C-D2 (MP team/detail wxml:76-95, js:340-376): the leader sees and handles 入队申请 here.
                     if !readOnly { TeamDetailApplicantsHost(teamID: detail.team.id) }
@@ -255,13 +254,11 @@ private struct TeamHomeRow: View {
                 if !readOnly {
                     TeamReformEntries(detail: detail, hooks: reformHooks) { reformSheet = $0 }.disabled(model.actionLocked)
                 }
+                // G8-J (MP detail wxml:149-154): 退出 / 解散 with no caption under them; the no-refund fact is in the
+                // confirmation's consequences (MP danger-actions team.quit / team.disband).
                 Section {
                     actionButton(.leave(teamID: detail.team.id), detail: detail, labelKey: TeamPagePresentation.leaveLabelKey(detail))
                     actionButton(.disband(teamID: detail.team.id), detail: detail)
-                } footer: {
-                    if TeamPagePresentation.showsRefundNote(detail) {
-                        Text("team.page.refundNote")
-                    }
                 }
                 // C-D3: 举报队伍 for members who are not the leader (the entry hides itself until its access is enabled).
                 if detail.leader != true {
@@ -334,12 +331,13 @@ private struct TeamHomeRow: View {
     /// C-J5 (MP team/join `.tj-bar`): the invitation's one action sits in the bottom bar, outside the scroll.
     @ViewBuilder private func invitationActions(detail: TeamDetail, invitationCode: String) -> some View {
         let retry = TeamPagePresentation.showsJoinRetry(model.coordinator.writeState, page: pageKind)
-        let blocker = TeamSeatPresentation.blockerKey(detail.viewer, entry: .join)
+        let blockerCopy = TeamJoinBlockerCopy.first(detail.viewer)
+        let blocker = blockerCopy?.key
         // MP join wxml:52-53: the refused-join error, else the server's join hint while not joined.
         if retry, model.coordinator.postJoinDetailID == nil, detail.joined != true, TeamPagePresentation.invitationCTA(detail) == .join {
             TeamJoinRetryNotice(reasonKey: model.coordinator.rejectionCode.map { TeamSeatPresentation.rejectionKey($0) })
         } else if detail.joined != true, model.coordinator.postJoinDetailID == nil, let blocker {
-            Label(LocalizedStringKey(blocker), systemImage: "exclamationmark.circle")
+            Label { Text(LocalizedStringKey(blocker), tableName: blockerCopy?.table) } icon: { Image(systemName: "exclamationmark.circle") }
                 .font(.subheadline).foregroundStyle(CYColor.warningText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -432,7 +430,7 @@ private struct TeamHomeRow: View {
             if case .join = action {
                 // Mini-program 加入队伍 is the page's one primary action. C-J3 (MP join wxml:57-60): it joins
                 // directly and reads 加入中… while the request runs; no review sheet in between.
-                Button { joinDirectly(action) } label: {
+                Button { submitDirectly(action) } label: {
                     Group {
                         if model.running, case .join? = model.coordinator.review?.action {
                             Text("fixr3.team.joining")
@@ -458,8 +456,9 @@ private struct TeamHomeRow: View {
             }
         }
     }
-    /// C-J3: prepare and confirm in one tap. Without a submit authority the review stays and its sheet explains why.
-    private func joinDirectly(_ action: TeamAction) {
+    /// C-J3: prepare and confirm in one tap (加入队伍, and the 公开招募 switch). Without a submit authority the review
+    /// stays and its sheet explains why.
+    private func submitDirectly(_ action: TeamAction) {
         model.prepare(action)
         model.rememberRecovery(action)
         guard model.coordinator.canSubmit, let review = model.coordinator.review else { return }
@@ -469,11 +468,12 @@ private struct TeamHomeRow: View {
             _ = await model.run(permit: permit) { await model.coordinator.confirm(review) }
         }
     }
-    /// The join review is confirmed in place (C-J3); every other review keeps its sheet.
+    /// The join and join-mode reviews are confirmed in place (C-J3, MP `onJoinModeChange`); every other review keeps its sheet.
     private var nonJoinReviewBinding: Binding<TeamReview?> {
         Binding(get: {
             guard let review = model.coordinator.review else { return nil }
             if case .join = review.action, model.coordinator.canSubmit { return nil }
+            if case .changeJoinMode = review.action, model.coordinator.canSubmit { return nil }
             return review
         }, set: { model.reviewBinding.wrappedValue = $0 })
     }
@@ -495,6 +495,19 @@ private struct TeamHomeRow: View {
                     TeamConfirmedWriteFollowUp.readsBack(model.coordinator.writeState) { _ = await model.coordinator.readBackConfirmedWrite() }
             else { await model.coordinator.loadDetail(lookup, requireMembership: requiresMembership) }
         }
+    }
+}
+
+/// G8-J (MP pages/team/utils/team-seats.js:5-16, 48-51 `blockerText`): the first join blocker that has copy, in the
+/// server's order. Besides Core's known blockers it covers INVITE_REVOKED (邀请已失效) and INVITE_EXPIRED (邀请已过期).
+enum TeamJoinBlockerCopy {
+    static func first(_ viewer: TeamViewerFacts?) -> (key: String, table: String?)? {
+        for code in viewer?.joinBlockers ?? [] {
+            if TeamSeatPresentation.knownBlockers.contains(code) { return ("team.blocker.\(code)", nil) }
+            if code == "INVITE_REVOKED" { return ("team.blocker.INVITE_UNAVAILABLE", nil) }
+            if code == "INVITE_EXPIRED" { return ("g8jj.team.inviteExpired", G8JJ.table) }
+        }
+        return nil
     }
 }
 

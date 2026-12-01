@@ -116,60 +116,96 @@ struct TopicXcxHero: View {
     }
 }
 
-/// verify-r1 3.1 / PL-23 (`169:6954`): up to four equal stat cells in one row (native r2: no card), value over a caption label.
+/// verify-r1 3.1 / PL-23 (`169:6954`): the stat cells in one row (native r2: no card), value over a caption label.
 /// Only known facts appear (a missing duration or distance is left out, never `—` or `0`).
+/// G8-journey T (MP `topic-detail-facts.js buildTopicStatBar`, index.wxml `statbar` scroll-x): every cell the MP shows,
+/// in a horizontal scroll (no cell is dropped), with no invented 站数 cell. Free exploration has its own cells:
+/// 评价 / 有效期 N 天 / 参与商家 N 家 / 路线 不限 · 任意顺序.
 struct TopicXcxStatBar: View {
     let cells: [TopicXcxFacts.StatCell]
-    var stops: Int? = nil
-    /// Four cells alone; three beside the theme badge (`TopicXcxStatRow`) so the row fits at 375 pt.
-    var maxTiles: Int = 4
+    /// MP `info.productType`; 2 is free exploration.
+    var productType: Int = 1
+    /// MP `validDays` (free exploration only); 0 hides the cell.
+    var validDays: Int = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private struct Tile: Identifiable {
         let id: String
-        let value: String
-        let label: LocalizedStringKey
-        var unit: LocalizedStringKey? = nil
+        let value: Text
+        let label: Text
+        var unit: Text? = nil
     }
     private var tiles: [Tile] {
         var out: [Tile] = []
+        if productType == 2 {
+            // MP topic-detail-facts.js:60-69: free exploration has no route or duration cells.
+            for cell in cells {
+                if case .rating(let value, _) = cell {
+                    out.append(Tile(id: "rating", value: Text(verbatim: String(format: "%.1f", value)), label: Text("topicXcx.stat.rating")))
+                }
+            }
+            if validDays > 0 {
+                out.append(Tile(id: "valid", value: Text(verbatim: String(validDays)), label: G8JT.text("g8jt.stat.valid"), unit: G8JT.text("g8jt.stat.validUnit")))
+            }
+            for cell in cells {
+                if case .merchants(let count) = cell {
+                    out.append(Tile(id: "merchants", value: Text(verbatim: String(count)), label: Text("topicXcx.stat.merchants"), unit: Text("topicXcx.stat.merchantsUnit")))
+                }
+            }
+            out.append(Tile(id: "route", value: G8JT.text("g8jt.stat.routeAny"), label: G8JT.text("g8jt.stat.route"), unit: G8JT.text("g8jt.stat.routeAnyOrder")))
+            return out
+        }
         for cell in cells {
             switch cell {
-            case .rating(let value, _): out.append(Tile(id: "rating", value: String(format: "%.1f", value), label: "topicXcx.stat.rating"))
-            case .hours(let text): out.append(Tile(id: "hours", value: text, label: "topicXcx.stat.hours", unit: "topicXcx.stat.hoursUnit"))
-            case .open(let start, let end): out.append(Tile(id: "open", value: start + "\u{2013}" + end, label: "topicXcx.stat.open"))
-            case .mileage(let text): out.append(Tile(id: "mileage", value: text, label: "topicXcx.stat.mileage", unit: "topicXcx.stat.mileageUnit"))
-            case .merchants(let count): out.append(Tile(id: "merchants", value: String(count), label: "topicXcx.stat.merchants"))
+            case .rating(let value, _): out.append(Tile(id: "rating", value: Text(verbatim: String(format: "%.1f", value)), label: Text("topicXcx.stat.rating")))
+            case .hours(let text): out.append(Tile(id: "hours", value: Text(verbatim: text), label: Text("topicXcx.stat.hours"), unit: Text("topicXcx.stat.hoursUnit")))
+            case .open(let start, let end): out.append(Tile(id: "open", value: Text(verbatim: start + "\u{2013}" + end), label: Text("topicXcx.stat.open")))
+            case .mileage(let text): out.append(Tile(id: "mileage", value: Text(verbatim: text), label: Text("topicXcx.stat.mileage"), unit: Text("topicXcx.stat.mileageUnit")))
+            case .merchants(let count): out.append(Tile(id: "merchants", value: Text(verbatim: String(count)), label: Text("topicXcx.stat.merchants"), unit: Text("topicXcx.stat.merchantsUnit")))
             }
         }
-        if let stops, stops > 0 {
-            out.insert(Tile(id: "stops", value: String(stops), label: "topicXcx.stat.stops"), at: min(out.count, 2))
+        return out
+    }
+
+    /// Whether the row has any cell (MP `wx:if="{{statBar.length}}"`): free exploration always has the 路线 cell.
+    static func hasCells(_ cells: [TopicXcxFacts.StatCell], productType: Int) -> Bool {
+        productType == 2 || !cells.isEmpty
+    }
+
+    private func tileView(_ tile: Tile) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                tile.value
+                    .cyText(.numericTitle)
+                    .foregroundStyle(.primary)
+                if let unit = tile.unit {
+                    unit.font(.footnote).foregroundStyle(.primary)
+                }
+            }
+            .lineLimit(1)
+            tile.label.font(.footnote).foregroundStyle(.secondary)
         }
-        return Array(out.prefix(max(1, maxTiles)))
+        .accessibilityElement(children: .combine)
     }
 
     var body: some View {
         let tiles = tiles
         if !tiles.isEmpty {
-            let columns = typeSize.isAccessibilitySize ? 2 : tiles.count
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm, alignment: .topLeading), count: columns),
-                      alignment: .leading, spacing: CYSpacing.md) {
-                ForEach(tiles) { tile in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            Text(verbatim: tile.value)
-                                .cyText(.numericTitle)
-                                .foregroundStyle(.primary)
-                            if let unit = tile.unit {
-                                Text(unit).font(.footnote).foregroundStyle(.primary)
-                            }
+            Group {
+                if typeSize.isAccessibilitySize {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm, alignment: .topLeading), count: 2),
+                              alignment: .leading, spacing: CYSpacing.md) {
+                        ForEach(tiles) { tile in
+                            tileView(tile).frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        Text(tile.label).font(.footnote).foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
+                } else {
+                    // MP `scroll-view scroll-x class="statbar"`: all cells, scrolled sideways when they do not fit.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: CYSpacing.lg) {
+                            ForEach(tiles) { tile in tileView(tile) }
+                        }
+                    }
                 }
             }
             .padding(.vertical, CYSpacing.xs)

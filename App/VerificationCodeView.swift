@@ -167,7 +167,11 @@ extension EnvironmentValues {
                     .accessibilityIdentifier("verificationCode.show")
             } }
         } else {
-            Text(LocalizedStringKey(phaseKey))
+            // G8-journey S: the citynode-code guest gate is MP cy-access-gate 「登录后查看」 + 登录 (access-gate wxml:12).
+            Group {
+                if model.phase == .login, model.target.kind == .cityVoucher, autoIssue { G8JS.text("g8js.voucher.login") }
+                else { Text(LocalizedStringKey(phaseKey)) }
+            }
                 .multilineTextAlignment(.center).accessibilityIdentifier("verificationCode.phase")
             if [.review, .expired, .paused, .failed, .invalid].contains(model.phase) {
                 Button(LocalizedStringKey(model.phase == .review ? "verificationCode.show" : (model.target.kind == .cityVoucher && autoIssue ? "roamSub.w208.voucher.retry" : "verificationCode.retry"))) { run { await model.present() } }

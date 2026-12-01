@@ -71,6 +71,8 @@ import QuestifyCore
     @AppStorage(RoamFogPreference.storageKey) private var fogOff = false
     @AppStorage(FreeMapKind.storageKey) private var mapKindRaw = FreeMapKind.black.rawValue
     @State private var showTools = false
+    /// MP pcard__rules 查看玩法说明 (pages/roam/index.wxml:550): the HUD info button opens the 怎么玩 sheet.
+    @State private var howToShown = false
     /// MP `cy-map-address-search` (输入地址) on the live map; a pick moves the camera (MP `onSearchPick`).
     @State private var addressSearchShown = false
     @State private var mapCamera: MapCameraPosition = .userLocation(fallback: .automatic)
@@ -192,6 +194,11 @@ import QuestifyCore
             if let discoverDestinations { RoamFirstDiscoverySheet(place: place, destinations: discoverDestinations) }
         }
         .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
+        .sheet(isPresented: $howToShown) {
+            NavigationStack { RoamLiveHowToView() }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $addressSearchShown) {
             RoamLiveAddressSearchSheet(places: owner.places, shops: owner.registeredShops, center: addressSearchCenter,
                                        makeExternalMaps: discoverDestinations?.makeExternalMaps, onPick: pickAddress)
@@ -454,8 +461,14 @@ import QuestifyCore
                     RoamLiveRouteOverviewSection(track: track, paused: false, finished: true)
                 }
                 if owner.canContinueUnstartedRoam {
+                    // MP pages/roam/index.js:1775 recovery line + wxml:931 继续本次探索 (G8 R).
                     Section {
-                        Button("roam.unstarted.continue", systemImage: "arrow.uturn.backward") { owner.continueUnstartedRoam() }
+                        G8JR.text("g8jr.unstarted.note").cyText(.bodyCompact).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("roam.unstarted.note")
+                        Button { owner.continueUnstartedRoam() } label: {
+                            Label { G8JR.text("g8jr.unstarted.continue") } icon: { Image(systemName: "arrow.uturn.backward") }
+                        }
                             .accessibilityIdentifier("roam.unstarted.continue")
                     }
                 }
@@ -693,6 +706,8 @@ import QuestifyCore
                                        routeStory: owner.settlement?.result?.routeStory))
         // P-040: the settle moment is a system success haptic (the summary itself is the finish report).
         .sensoryFeedback(.success, trigger: RoamSummaryCelebration.settledSessionID(owner)) { old, new in new != nil && new != old }
+        // MP `_triggerCelebration('checkin-success')` (pages/roam/index.js:4582): a confirmed shop check-in is a success haptic.
+        .sensoryFeedback(.success, trigger: owner.record?.confirmedShops.count ?? 0, condition: CYHapticTransition.increased)
         .onChange(of: RoamSummaryCelebration.settledSessionID(owner), initial: true) { _, id in settledSessionChanged(id) }
         .overlay(alignment: .top) {
             if revealToastShown {
@@ -768,6 +783,15 @@ import QuestifyCore
                         .accessibilityIdentifier("roam.live.statusTag")
                     }
                 }
+                // MP pcard__rules (pages/roam/index.wxml:550): the info button on the goal row opens 怎么玩.
+                Button { howToShown = true } label: {
+                    Image(systemName: "info.circle")
+                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(G8JR.text("g8jr.hud.rules"))
+                .accessibilityIdentifier("roam.live.hud.rules")
             }
             .textCase(nil)
         }
@@ -961,7 +985,8 @@ import QuestifyCore
                             .accessibilityIdentifier("roam.live.topic.entry")
                         }
                         if owner.registeredShopUnresolved(shop) { Text("roam.live.unknownVisit").cyText(.meta) }
-                        else if owner.registeredShopConfirmed(shop) { Label("roam.live.arrivalConfirmed", systemImage: "checkmark.circle") }
+                        // MP wxml:460 visit card (checkinOk): 打卡成功 · 可拍照留邮票.
+                        else if owner.registeredShopConfirmed(shop) { Label { G8JR.text("g8jr.shop.checkedIn") } icon: { Image(systemName: "checkmark.circle") } }
                         else {
                             Button("roam.live.visitShop") {
                                 Task {
@@ -973,7 +998,7 @@ import QuestifyCore
                             }
                                 .buttonStyle(.borderless)
                                 .disabled(owner.busy || owner.registeredShopGap(shop) != 0)
-                            if let gap = owner.registeredShopGap(shop), gap > 0 { Text("roam.live.walkCloser \(gap)").cyText(.meta).foregroundStyle(.secondary) }
+                            if let gap = owner.registeredShopGap(shop), gap > 0 { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
                         }
                     }.padding(.vertical, 4)
                 }
@@ -1024,9 +1049,12 @@ import QuestifyCore
     private func arrivalButton(_ place: RoamPlace, shop: Bool) -> some View {
         VStack(alignment: .leading) {
             if owner.actionUnresolved(place, shop: shop) { Text("roam.live.unknownVisit").cyText(.meta) }
-            else if owner.actionConfirmed(place, shop: shop) { Label("roam.live.arrivalConfirmed", systemImage: "checkmark.circle") }
+            // MP wxml:411 已到达 (place) / wxml:460 打卡成功 · 可拍照留邮票 (shop).
+            else if owner.actionConfirmed(place, shop: shop) {
+                Label { if shop { G8JR.text("g8jr.shop.checkedIn") } else { G8JR.text("g8jr.place.arrived") } } icon: { Image(systemName: "checkmark.circle") }
+            }
             else {
-                Button(shop ? "roam.live.visitShop" : "roam.live.discover") {
+                Button {
                     Task {
                         let before = owner.actionConfirmed(place, shop: false)
                         if shop { await owner.visitShop(place) } else { await owner.discover(place) }
@@ -1041,12 +1069,15 @@ import QuestifyCore
                                 bizID: MiniProgramAnalytics.bizID(place.id), pagePath: "/pages/roam/index")
                         }
                     }
+                } label: {
+                    // MP wxml:409 pc-action 确认到点 (place); shops keep 探店打卡.
+                    if shop { Text("roam.live.visitShop") } else { G8JR.text("g8jr.place.confirm") }
                 }
                     .disabled(owner.busy || owner.gapMeters(place, shop: shop) != 0)
                 if let gap = owner.gapMeters(place, shop: shop), gap > 0 {
-                    // MP nearby card `zc-far`: 还差 N 米才能打卡 (shops); places keep the walk-closer line (MP 靠近后可确认地点).
+                    // MP nearby card `zc-far`: 还差 N 米才能打卡 (shops); places show the MP pc-hint 靠近后可确认地点 (wxml:408).
                     if shop { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
-                    else { Text("roam.live.walkCloser \(gap)").cyText(.meta).foregroundStyle(.secondary) }
+                    else { Text("roam.g1.discover.near").cyText(.meta).foregroundStyle(.secondary) }
                 }
             }
         }
@@ -1342,8 +1373,17 @@ struct RoamLivePlaceCardFacts: View {
     let place: RoamPlace
     let showsBody: Bool
     var distanceMeters: Int? = nil
-    private var kindKey: LocalizedStringKey {
-        place.type == 2 ? "nativeR2.mapHome.kind.merchant" : "nativeR2.mapHome.kind.cityNode"
+    private var kindKey: LocalizedStringKey { LocalizedStringKey(Self.kindKeyName(RoamPinCategory(place: place))) }
+    /// MP `presentationForPoi` catLabel (utils/roam-poi-presentation.js:5-24): roam:park 公园绿地 / roam:street 宝藏街道 /
+    /// roam:shop 推荐店铺 / else 文化地标; type 2 stays 商家 (`RoamPlace` carries no merchantId to tell 合作商家 · 探店 from 商家据点).
+    static func kindKeyName(_ category: RoamPinCategory) -> String {
+        switch category {
+        case .merchant: return "nativeR2.mapHome.kind.merchant"
+        case .park: return "roam.cityGuide.category.park"
+        case .street: return "roam.cityGuide.category.street"
+        case .shop: return "roam.cityGuide.category.shop"
+        case .landmark: return "roam.cityGuide.category.landmark"
+        }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

@@ -412,8 +412,9 @@ struct DiscoveryTopicTemplatePreview: View {
                 List {
                     // B78 topic-detail (owner V-24): same chrome as the play detail — head, 应用 + share, 详情 / 能力.
                     Section {
-                        TemplateXbHead(title: (item.name ?? "").isEmpty ? Text("discovery.untitledTopic") : Text(verbatim: item.name ?? ""),
-                                       publisher: topicAuthor(item), official: item.isOfficial, subtitle: item.subtitle) {
+                        // G8-journey T (MP topic-detail/index.wxml:35-37): name, else 主题模板; author; 官方. The MP head has no subtitle line.
+                        TemplateXbHead(title: (item.name ?? "").isEmpty ? Text("discovery.topicPreview") : Text(verbatim: item.name ?? ""),
+                                       publisher: topicAuthor(item), official: item.isOfficial) {
                             // MP topic-detail js:169 `art.topicArt(info.name)`: a known topic name shows its bundled cover.
                             if let art = TemplateShelfArt.topicCover(item.name) {
                                 art.resizable().scaledToFill().accessibilityHidden(true)
@@ -556,7 +557,7 @@ struct DiscoveryTopicTemplatePreview: View {
                     }
                     // MP `fmtSec`: 0 rounded minutes is `''`, and an empty string is not a card.
                     if Self.fmtSecMinutes(item.totalTime) > 0 {
-                        topicStat(TopicXcxDurationText(seconds: item.totalTime), label: "discovery.templateDetail.stat.totalTime")
+                        topicStat(Text(verbatim: fmtSecText(item.totalTime)), label: "discovery.templateDetail.stat.totalTime")
                     }
                 }
             }
@@ -628,6 +629,14 @@ struct DiscoveryTopicTemplatePreview: View {
                 .accessibilityIdentifier("discovery.topicDetail.coverCredit")
         }
     }
+    /// G8-journey T: MP topic-detail `fmtSec` (index.js:17-24) text — 「N 分钟」, 「N 小时M 分」 or 「N 小时」 from rounded
+    /// minutes (the topic page's 「N时M分」 rule is a different page). Empty under half a minute.
+    private func fmtSecText(_ seconds: Int?) -> String {
+        let copy = TopicTemplatePreviewData.durationCopy(seconds ?? 0)
+        guard !copy.key.isEmpty else { return "" }
+        let format = appLocalized(String.LocalizationValue(copy.key), locale: locale)
+        return String(format: format, locale: locale, arguments: copy.arguments.map { $0 as CVarArg })
+    }
     /// MP `fmtSec`: `Math.round(seconds / 60)`. `0` is `''` and is not drawn.
     private static func fmtSecMinutes(_ seconds: Int?) -> Int {
         Int((Double(max(0, seconds ?? 0)) / 60).rounded())
@@ -674,7 +683,7 @@ struct DiscoveryTopicTemplatePreview: View {
                 .accessibilityIdentifier("discovery.topicDetail.summary.games")
         }
         if Self.fmtSecMinutes(item.totalTime) > 0 {
-            topicStat(TopicXcxDurationText(seconds: item.totalTime), label: "discovery.templateDetail.stat.totalTime")
+            topicStat(Text(verbatim: fmtSecText(item.totalTime)), label: "discovery.templateDetail.stat.totalTime")
                 .accessibilityIdentifier("discovery.topicDetail.summary.totalTime")
         }
     }
@@ -771,9 +780,8 @@ struct DiscoveryTopicTemplatePreview: View {
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("discovery.topicDetail.stop.\(stop.number).game")
-                } else if let play = stop.interactionType {
-                    Text(verbatim: play).font(.caption).foregroundStyle(.secondary)
                 }
+                // G8-journey T (MP topic-detail/index.wxml:134-138): the pill is `gameTitle` only; no interaction-type line.
                 if let teaser = stop.hookTeaser {
                     Text(verbatim: teaser).font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -957,7 +965,8 @@ struct DiscoveryTopicTemplateDeckHost: View {
                 ContentUnavailableView("discovery.templateSessionChanged", systemImage: "person.crop.circle.badge.exclamationmark",
                                        description: Text("discovery.templateReopen"))
             } else if let error = detail.error, detail.value == nil {
-                DiscoveryErrorView(error: error, failureTitle: "discovery.topicTemplate.openFailed", showsBackOnRefusal: true) { Task { await detail.load() } }
+                // G8-journey T (MP topic-preview/index.js:116,138): the preview's own failure line is 主题模板加载失败.
+                DiscoveryErrorView(error: error, failureTitle: "discovery.topicsFailed", showsBackOnRefusal: true) { Task { await detail.load() } }
             } else if let item = detail.value {
                 TopicTemplateDeckPreviewView(preview: Self.previewData(item, readonly: readonly),
                                              onViewDetail: { showsDetail = true },

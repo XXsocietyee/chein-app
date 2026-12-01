@@ -59,11 +59,11 @@ final class RoamSubpageParityFlowTests: XCTestCase {
     func testPOIUnavailableAndMissingHaveNoRetry() {
         var app = launch("poiUnavailable")
         XCTAssertTrue(element("roamSub.w208.poi.unavailable", app).waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["据点未开放或已下线"].exists)
+        XCTAssertTrue(app.staticTexts["节点未开放或已下线"].exists) // G8-journey S: wave2 MP copy
         XCTAssertTrue(app.buttons["返回地图"].exists)
         app.terminate()
         app = launch("poiMissing")
-        XCTAssertTrue(app.staticTexts["找不到这个据点"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["找不到这个节点"].waitForExistence(timeout: 5)) // G8-journey S: wave2 MP copy
         XCTAssertFalse(app.buttons["重试"].exists)
     }
 

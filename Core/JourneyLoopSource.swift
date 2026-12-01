@@ -283,6 +283,13 @@ public struct JourneyLoopSource {
         }
     }
 
+    /// MP landing/index.js:116-119 `savedRequestId('seat', token)`: a seat claim was sent and its answer not read yet,
+    /// so the landing's primary is 查询领取结果. Read-only.
+    public func hasPendingSeatClaim(token credential: String) -> Bool {
+        guard let saved = store.read(JourneyRequestKey.seatClaim(credential)) else { return false }
+        return Self.isRequestID(saved)
+    }
+
     /// `POST /api/play/seat-invitations/transfer-phone` JSON `{registrationId, seatNo, name, phone, requestId}`.
     /// `registrationId` and `seatNo` are numbers. `name` is trimmed (1–20). `phone` is the normalized mainland mobile.
     /// Not a money write. A same-form retry reuses the saved request id.

@@ -67,10 +67,11 @@ struct TeamPageFacts: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 20))
         metaLayout {
-            // MP ec6bda99: show the one known number alone; hide the cell when both are missing.
-            if let memberCount = TeamPagePresentation.memberCountText(detail.team) {
+            // MP member-count.wxs (detail wxml:32, join wxml:45): the 当前成员 cell only when a count is known;
+            // `memberCountText` is nil when neither the joined count nor the capacity was sent.
+            if let count = TeamPagePresentation.memberCountText(detail.team) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: memberCount)
+                    Text(verbatim: count)
                         .font(.headline).monospacedDigit()
                         .contentTransition(.numericText())
                     Text("team.members.count").font(.caption).foregroundStyle(.secondary)
@@ -114,7 +115,8 @@ struct TeamPageStateView: View {
     }
     /// G1-team-journey keys (`g1tj.`) live in their own table.
     private static func text(_ key: String) -> Text {
-        key.hasPrefix("g1tj.") ? G1TJ.text(LocalizedStringKey(key)) : Text(LocalizedStringKey(key))
+        if key.hasPrefix("g8jj.") { return G8JJ.text(LocalizedStringKey(key)) }
+        return key.hasPrefix("g1tj.") ? G1TJ.text(LocalizedStringKey(key)) : Text(LocalizedStringKey(key))
     }
     private var handler: (() -> Void)? {
         switch state.action {

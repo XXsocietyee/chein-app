@@ -10,11 +10,15 @@ enum NearbyRecruitingLoad: Equatable { case idle, loading, loaded, failed, noAre
 struct NearbyTeamCountLine: View {
     let loaded: Bool
     let count: Int
+    /// G8-journey S: MP nearby/index.js:331 counts the visible places (events + non-shop POIs) and shops too.
+    var places = 0
+    var shops = 0
+    /// Every layer read finished, so an all-zero line says 附近 · 0 个节点.
+    var layersLoaded = false
     var body: some View {
         Label {
-            Group {
-                if loaded { Text("nearby.w208.header \(count)") } else { Text("nearby.w208.header.loading") }
-            }.accessibilityIdentifier("nearby.w208.header")
+            G8JSNearbyHeader.text(G8JSNearbyHeader.parts(teamsLoaded: loaded, teams: count, places: places, shops: shops, allLoaded: layersLoaded))
+                .accessibilityIdentifier("nearby.w208.header")
         } icon: {
             Image(systemName: "circle.fill").font(.caption).foregroundStyle(CYColor.textSecondary)
                 .accessibilityHidden(true)
@@ -118,8 +122,53 @@ struct NearbyTeamListHeader: View {
     let radius: Int
     let count: Int
     var body: some View {
-        Text("nearby.w208.listHeader \(LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.rangeText(radius) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius))) \(count)")
+        // G8-journey S: MP nearby wxml:47 `范围 N 公里内 · N 个` (kmText turns " km" into " 公里"; every list row counts).
+        G8JS.text("g8js.nearby.listHeader \(LocaleDisplay.isChinese(locale) ? G8JSNearbyHeader.chineseRange(radius, locale: locale) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius))) \(count)")
             .cyText(.bodyMedium).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("nearby.w208.listHeader")
+    }
+}
+
+/// G8-journey S: the wave2 nearby count line (MP subpackageRoam/nearby/index.js:327-331) as a pure rule.
+enum G8JSNearbyHeader {
+    enum Part: Equatable { case empty, base, teams(Int), places(Int), shops(Int) }
+    /// `附近 · 0 个节点` once every layer has read nothing; else `附近` + ` · N 支队伍` (only after the team read) +
+    /// ` · N 处地点` / ` · N 家商家` (only when non-zero).
+    static func parts(teamsLoaded: Bool, teams: Int, places: Int, shops: Int, allLoaded: Bool) -> [Part] {
+        if teamsLoaded && allLoaded && teams + places + shops == 0 { return [.empty] }
+        var parts: [Part] = [.base]
+        if teamsLoaded { parts.append(.teams(teams)) }
+        if places > 0 { parts.append(.places(places)) }
+        if shops > 0 { parts.append(.shops(shops)) }
+        return parts
+    }
+    static func text(_ parts: [Part]) -> Text {
+        parts.reduce(Text(verbatim: "")) { line, part in
+            switch part {
+            case .empty: return line + G8JS.text("g8js.nearby.header.empty")
+            case .base: return line + G8JS.text("g8js.nearby.header.base")
+            case .teams(let n): return line + G8JS.text("g8js.nearby.header.teams \(n)")
+            case .places(let n): return line + G8JS.text("g8js.nearby.header.places \(n)")
+            case .shops(let n): return line + G8JS.text("g8js.nearby.header.shops \(n)")
+            }
+        }
+    }
+    /// MP `kmText`: `3 公里` / `500 m` (only the km unit is spelled out).
+    static func chineseRange(_ radius: Int, locale: Locale = .current) -> String {
+        let text = NearbyTeamPresentation.rangeText(radius)
+        guard text.hasSuffix(" km") else { return text }
+        return G8JS.string("g8js.nearby.kmValue \(String(text.dropLast(3)))", locale: locale)
+    }
+    /// Visible discovery rows split as the MP header counts them: events and non-shop places → 地点, type 2 → 商家.
+    static func counts(_ items: [RoamMapItem]) -> (places: Int, shops: Int) {
+        var places = 0, shops = 0
+        for item in items {
+            switch item {
+            case .event: places += 1
+            case .place(let place): if place.type == 2 { shops += 1 } else { places += 1 }
+            case .route, .player: break
+            }
+        }
+        return (places, shops)
     }
 }
 

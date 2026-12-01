@@ -63,6 +63,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
     private let token: () -> String?
     private var activeMode: String?
     private var target: PlayerJourneyProjection.LandingTarget?
+    /// G8-J (MP landing/index.js:150-155 `requireLogin(...).then(ok => run())`): the claim tapped while signed out runs
+    /// once the sign-in sheet closes with a session; a cancelled sign-in drops it.
+    @ObservationIgnored private var claimAfterSignIn: JourneyLandingPrimary?
 
     init(link: JourneyLandingLink, source: JourneyLoopSource, token: @escaping () -> String?) {
         self.link = link
@@ -117,6 +120,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
         guard claimAllowed(primary) else { return }
         guard let session = token(), AuthRequestBuilder.isValidToken(session) else {
             // MP landing onPrimary: signed out → requireLogin with 登录后领取礼物 / 登录后领取席位.
+            claimAfterSignIn = primary
             PlayerJourneySignInBridge.shared.request(reason: G1TJ.string(link.kind == .seat ? "g1tj.landing.signInSeat" : "g1tj.landing.signInGift"))
             return
         }
@@ -173,7 +177,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
         switch follow {
         case .unconfirmed:
             content.primary = .checkClaimResult
-            content.actionError = nil
+            // MP landing/index.js:175 / :204: 结果还没确认，请稍后查询 under 查询领取结果.
+            content.actionError = appLocalized("mp.seats.unconfirmed", locale: .current)
         case .refused(let message, let buyOwn):
             retainedGiftRequestID = nil
             retainedGiftKey = nil
@@ -193,7 +198,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
             content.seatNo = seatNo
             content.claimDone = true
             content.actionError = nil
-            content.primary = .enterRun
+            // MP landing/index.js:192-193: the 席位 fact 第 N 席, and 进入本局 only with the link's activity or topic.
+            content.facts = PlayerJourneyProjection.seatClaimedFacts(seatNo)
+            content.primary = link.activityID != nil || link.topicID != nil ? .enterRun : nil
         }
         phase = .ready(content)
     }
@@ -217,9 +224,11 @@ struct PlayerJourneySignInSheet: ViewModifier {
                                                         topicID: link.activityID == nil ? link.topicID : nil, token: session)
                 }
                 let tiles = PlayerJourneyProjection.tiles(choices)
+                // MP landing/index.js:119: a saved seat request id (answer not read yet) makes the primary 查询领取结果.
                 phase = .ready(JourneyLandingContent(headline: .seat, inviter: nil, title: nil, seatNo: nil, facts: [],
                                                     tiles: tiles, activeMode: PlayerJourneyProjection.activeMode(activeMode, tiles),
-                                                    primary: .claimSeat))
+                                                    primary: source.hasPendingSeatClaim(token: link.token) ? .checkClaimResult : .claimSeat))
+                resumeClaimAfterSignIn(session)
                 return
             }
             target = PlayerJourneyProjection.landingTarget(kind: link.kind, envelope: envelope)
@@ -230,9 +239,19 @@ struct PlayerJourneySignInSheet: ViewModifier {
                                                     topicID: target.isActivity ? nil : target.id, token: session)
             }
             phase = PlayerJourneyProjection.landing(link: link, envelope: envelope, choices: choices, activeMode: activeMode)
+            resumeClaimAfterSignIn(session)
         } catch {
             phase = .failed
         }
+    }
+
+    /// The claim asked for before sign-in runs once the re-read is ready with a session (MP `run()` after `requireLogin`).
+    private func resumeClaimAfterSignIn(_ session: String?) {
+        guard claimAfterSignIn != nil else { return }
+        claimAfterSignIn = nil
+        guard session != nil, case .ready(let content) = phase, let primary = content.primary, primary.isClaim,
+              claimAllowed(primary) else { return }
+        Task { await claim(primary) }
     }
 }
 
@@ -345,7 +364,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
             facts = PlayerJourneyProjection.seatsFacts(seats)
             heldInvite = JourneyHeldSeatInviteRule.afterRead(hold: heldInvite, seats: PlayerJourneyProjection.heldSeatRows(seats))
             if heldInvite == nil { inviteURL = nil }
-            render(actionError: nil)
+            // MP seats `load()` never clears `actionError`: only a new invite / cancel does (index.js:141, :166).
+            render(actionError: phase.content?.actionError)
             if case .ready = phase, !extrasRead, let facts = self.facts {
                 extrasRead = true
                 await loadExtras(facts, session: session)
@@ -408,6 +428,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
 
     private func invite() async {
         guard let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        clearActionError()
         do {
             let envelope = try await source.seatInvite(registrationID: registrationID, token: session)
             applyWrite(envelope, invite: true)
@@ -418,12 +439,32 @@ struct PlayerJourneySignInSheet: ViewModifier {
 
     private func cancel(_ id: String) async {
         guard let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        clearActionError()
         do {
             let envelope = try await source.seatCancel(invitationID: id, token: session)
-            applyWrite(envelope, invite: false)
+            applyCancel(envelope)
         } catch {
-            applyWrite(nil, invite: false)
+            applyCancel(nil)
         }
+    }
+
+    /// MP seats index.js:141 / :166: a new invite or cancel clears the last inline error first.
+    private func clearActionError() {
+        guard var content = phase.content, content.actionError != nil else { return }
+        content.actionError = nil
+        phase = .ready(content)
+    }
+
+    /// MP seats index.js:167-171: a refused cancel (not a network failure) shows `res.msg || 撤销失败`; a network
+    /// failure shows nothing; the lobby is re-read either way.
+    private func applyCancel(_ envelope: JourneyEnvelope?) {
+        guard var content = phase.content else { return }
+        if let envelope, !envelope.ok, !envelope.netFail {
+            let message = envelope.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            content.actionError = message.isEmpty ? appLocalized("mp.seats.cancel.failed", locale: .current) : message
+            phase = .ready(content)
+        }
+        load()
     }
 
     /// A confirmed answer refreshes the lobby. An unknown answer keeps the saved request id and does not draw success.
@@ -456,10 +497,13 @@ struct PlayerJourneySignInSheet: ViewModifier {
         if let envelope, envelope.unconfirmed {
             content.actionError = appLocalized("mp.seats.unconfirmed", locale: .current)
         } else if let envelope {
-            // MP seats index.js:125 / :143: the server message, else 邀请失败 / 撤销失败.
+            // MP seats index.js:149: the server message, else 邀请失败, then the lobby is re-read.
             let message = envelope.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             content.actionError = message.isEmpty
                 ? appLocalized(invite ? "mp.seats.invite.failed" : "mp.seats.cancel.failed", locale: .current) : message
+            phase = .ready(content)
+            load()
+            return
         } else {
             content.actionError = JourneyEnvelope.networkFailure.message
         }
@@ -508,7 +552,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
         Task { await loadNow() }
     }
 
-    func signIn() { PlayerJourneySignInBridge.shared.request() }
+    /// MP report/index.js:72 `requireLogin({ reason: '登录后查看战报' })`.
+    func signIn() { PlayerJourneySignInBridge.shared.request(reason: appLocalized("mp.report.auth", locale: .current)) }
 
     func loadMemory() {
         memory = .loading
@@ -738,7 +783,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
         Task { await reload() }
     }
 
-    func signIn() { PlayerJourneySignInBridge.shared.request() }
+    /// MP settle/index.js:240 `requireLogin({ reason: '登录后查看结算' })`.
+    func signIn() { PlayerJourneySignInBridge.shared.request(reason: appLocalized("mp.settle.auth", locale: .current)) }
 
     func loadRank() {
         rank.phase = .loading
@@ -1014,10 +1060,8 @@ enum PlayerJourneyProjection {
     static func landing(link: JourneyLandingLink, envelope: JourneyEnvelope, choices: JourneyEnvelope?, activeMode: String?) -> JourneyLandingPhase {
         if envelope.unconfirmed || envelope.netFail { return .failed }
         if envelope.code == "401" || envelope.httpStatus == 401 { return .failed }
-        guard envelope.ok, let object = jsonObject(envelope.dataJSON) else {
-            if envelope.code == "404" || envelope.httpStatus == 404 { return .missing }
-            return .failed
-        }
+        // MP landing/index.js:120: any refused read is 链接暂未读取 + 重试 (only an unparseable link is 链接已失效).
+        guard envelope.ok, let object = jsonObject(envelope.dataJSON) else { return .failed }
         // JLAND-4: field paths per `journey-view.js` `referralView` / `giftView`.
         let state = string(object["state"])
         guard state == "VALID" else {
@@ -1026,7 +1070,8 @@ enum PlayerJourneyProjection {
         switch link.kind {
         case .referral:
             let inviter = object["inviter"] as? [String: Any]
-            let person = string(inviter?["nickname"]).map { JourneyPerson(name: $0, avatarURL: url(string(inviter?["avatar"]))) }
+            // MP journey-view.js:337: an inviter record without a nickname is 朋友.
+            let person = inviter.map { JourneyPerson(name: string($0["nickname"]) ?? G8JJ.string("g8jj.landing.friend"), avatarURL: url(string($0["avatar"]))) }
             let target = object["target"] as? [String: Any]
             var facts: [JourneyFact] = []
             if let expires = timeText(object["expiresAt"]) { facts.append(JourneyFact(kind: .inviteValid, value: expires)) }
@@ -1050,6 +1095,12 @@ enum PlayerJourneyProjection {
             return .ready(JourneyLandingContent(headline: .seat, inviter: nil, title: nil, seatNo: nil, facts: [], tiles: modes,
                                                 activeMode: self.activeMode(activeMode, modes), primary: .claimSeat))
         }
+    }
+
+    /// MP landing/index.js:192 `[{ k: '席位', v: '第 ' + seatNo + ' 席' }]`.
+    static func seatClaimedFacts(_ seatNo: String?) -> [JourneyFact] {
+        guard let seatNo, !seatNo.isEmpty else { return [] }
+        return [JourneyFact(kind: .seat, value: G8JJ.string("g8jj.landing.seatNo \(seatNo)"))]
     }
 
     /// Referral `target {type, id}` (type 2 = activity, else topic); gift `product.topicId` (a topic).
@@ -1259,10 +1310,11 @@ enum PlayerJourneyProjection {
         }
     }
 
-    /// JSETTLE-2: owner type 2 + activity id when the run has an activity, else 1 + topic id; nil when neither is an id.
+    /// G8-J (MP wave2 settle/index.js:327-332): owner type 1 + topic id when the run has a topic, else 2 + activity id;
+    /// nil when neither is an id (这一局暂时不能评价).
     static func ratingOwner(report: JourneyReport?, scope: JourneyRunScope) -> (type: Int, id: String)? {
-        if let activity = report?.activityID ?? scope.activityID, JourneyLoopSource.isID(activity) { return (2, activity) }
         if let topic = report?.topicID ?? scope.topicID, JourneyLoopSource.isID(topic) { return (1, topic) }
+        if let activity = report?.activityID ?? scope.activityID, JourneyLoopSource.isID(activity) { return (2, activity) }
         return nil
     }
 

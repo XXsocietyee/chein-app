@@ -164,13 +164,12 @@ extension EnvironmentValues {
     /// MP `verifyEventArrival` guards, in the same order.
     private func verify(_ mission: OfficialMission) {
         guard let event else { return }
-        if event.signed != true { feedback = "roam.official.feedback.signup"; return }
-        if event.paused { feedback = "roam.official.feedback.paused"; return }
-        if event.status != 3 { feedback = "roam.official.feedback.notLive"; return }
-        guard let sessionID, sessionID > 0 else { feedback = "roam.official.feedback.session"; return }
-        guard let fix, let projected = try? RuntimeLocationProjection.gcj02(fix) else {
-            feedback = "roam.official.feedback.location"; return
+        let projected = fix.flatMap { try? RuntimeLocationProjection.gcj02($0) }
+        if let key = Self.verifyBlockKey(signed: event.signed == true, paused: event.paused, status: event.status,
+                                         hasLocation: projected != nil, sessionID: sessionID) {
+            feedback = LocalizedStringKey(key); return
         }
+        guard let projected, let sessionID else { return }
         guard let identity = deps.actions?.identity else { feedback = "roam.official.feedback.signup"; return }
         let key = "\(event.id):\(mission.code)"
         let requestID = requestIDs[key] ?? "arrival-\(key)-\(Int(Date().timeIntervalSince1970 * 1000))"
@@ -181,6 +180,17 @@ extension EnvironmentValues {
                                            latitude: projected.coordinate.latitude, longitude: projected.coordinate.longitude,
                                            accuracyM: projected.accuracyMeters,
                                            expiresAt: projected.measuredAt.addingTimeInterval(30))
+    }
+
+    /// MP `verifyEventArrival` guards (pages/roam/index.js:1953-1973), in the MP order: 报名 → 暂停 → 进行中 → 实时定位
+    /// (`_realOn`) → 本次会话 (`_roamSid`). nil = every guard passed.
+    static func verifyBlockKey(signed: Bool, paused: Bool, status: Int?, hasLocation: Bool, sessionID: Int?) -> String? {
+        if !signed { return "roam.official.feedback.signup" }
+        if paused { return "roam.official.feedback.paused" }
+        if status != 3 { return "roam.official.feedback.notLive" }
+        if !hasLocation { return "roam.official.feedback.location" }
+        guard let sessionID, sessionID > 0 else { return "roam.official.feedback.session" }
+        return nil
     }
 
     /// MP `_reportEvent`: V1 only, after something was explored; V2 never completes from the session end.

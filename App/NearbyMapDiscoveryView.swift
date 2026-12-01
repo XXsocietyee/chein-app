@@ -192,7 +192,7 @@ struct NearbyMapDiscoveryControls: View {
         VStack(alignment: .leading, spacing: 8) {
             Picker(selection: $filter.layer) {
                 Text("nearby.map.all", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.all)
-                Text("nearby.map.teams", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.team)
+                G8JS.text("g8js.nearby.teamsChip").tag(NearbyMapDiscoveryLayer.team) // MP nearby wxml:34 主题队伍
                 Text("nearby.map.places", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.place)
                 Text("nearby.map.shops", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.shop)
             } label: { Text("nearby.map.layers", tableName: "NearbyMapDiscovery") }
@@ -203,14 +203,14 @@ struct NearbyMapDiscoveryControls: View {
                 let options = NearbyMapDiscoveryFilter.options(items: items, layer: filter.layer)
                 if filter.tag.isEmpty || options.contains(filter.tag) {
                     Picker(selection: $filter.tag) {
-                        Text("nearby.map.allTags", tableName: "NearbyMapDiscovery").tag("")
+                        G8JS.text(filter.layer == .shop ? "g8js.nearby.allShops" : "g8js.nearby.allPlaces").tag("") // MP map-layers.js:30
                         ForEach(options, id: \.self) { value in Text(verbatim: value).tag(value) }
                     } label: { Text("nearby.map.category", tableName: "NearbyMapDiscovery") }
                         .accessibilityIdentifier("nearby.discovery.category")
                 } else {
                     HStack {
                         Text(verbatim: filter.tag)
-                        CYPillButton(verbatim: String(localized: LocalizedStringResource("nearby.map.allTags", table: "NearbyMapDiscovery", locale: locale)), style: .secondary, fullWidth: false) { filter.tag = "" }
+                        CYPillButton(verbatim: G8JS.string(filter.layer == .shop ? "g8js.nearby.allShops" : "g8js.nearby.allPlaces", locale: locale), style: .secondary, fullWidth: false) { filter.tag = "" }
                     }
                     Text("nearby.map.selectedCondition", tableName: "NearbyMapDiscovery").cyText(.meta)
                 }

@@ -229,7 +229,9 @@ import SwiftUI
                     NearbyMapDiscoveryStatusView(model: discovery, filter: discoveryFilter) { reloadDiscovery(force: true) }
                 }
                 if discoverySources == nil || discoveryFilter.includesTeams {
-                NearbyTeamCountLine(loaded: discoverySources == nil ? (coordinator.authenticated && !model.running && coordinator.context != nil && coordinator.messageKey == nil) : nearbyCurrentReadSucceeded, count: visibleTeams.count)
+                NearbyTeamCountLine(loaded: discoverySources == nil ? (coordinator.authenticated && !model.running && coordinator.context != nil && coordinator.messageKey == nil) : nearbyCurrentReadSucceeded, count: visibleTeams.count,
+                                   places: G8JSNearbyHeader.counts(discoveryItems).places, shops: G8JSNearbyHeader.counts(discoveryItems).shops,
+                                   layersLoaded: discoverySources == nil || (discovery.placesPhase == .loaded && discovery.eventsPhase == .loaded))
                 if model.running { CYLoadingStateView(rows: 1, label: "nearby.loading") }
                 if let issue = NearbyLoadIssue(messageKey: coordinator.messageKey), !model.running {
                     NearbyLoadIssueCard(issue: issue, onSignIn: onSignIn) { Task { await refresh() } }
@@ -242,7 +244,7 @@ import SwiftUI
                     ForEach(orderedTeams) { team in teamCard(team) }
                 } else {
                     if discoverySources == nil || discoveryFilter.includesTeams && nearbyCurrentReadSucceeded {
-                        NearbyTeamListHeader(radius: displayedRadius, count: visibleTeams.count)
+                        NearbyTeamListHeader(radius: displayedRadius, count: visibleTeams.count + discoveryItems.count)
                     }
                     ForEach(visibleTeams) { team in
                         NearbyTeamListRow(team: team, expanded: focusedTeamID == team.id) { focusedTeamID = focusedTeamID == team.id ? nil : team.id }
@@ -282,7 +284,9 @@ import SwiftUI
     }
     /// Collapsed panel line: the same 附近的队伍 · N 支在招募 count the list shows.
     private var mapPeek: some View {
-        NearbyTeamCountLine(loaded: discoverySources == nil ? (coordinator.authenticated && !model.running && coordinator.context != nil && coordinator.messageKey == nil) : nearbyCurrentReadSucceeded, count: visibleTeams.count)
+        NearbyTeamCountLine(loaded: discoverySources == nil ? (coordinator.authenticated && !model.running && coordinator.context != nil && coordinator.messageKey == nil) : nearbyCurrentReadSucceeded, count: visibleTeams.count,
+                                   places: G8JSNearbyHeader.counts(discoveryItems).places, shops: G8JSNearbyHeader.counts(discoveryItems).shops,
+                                   layersLoaded: discoverySources == nil || (discovery.placesPhase == .loaded && discovery.eventsPhase == .loaded))
             .padding(.horizontal, CYSpacing.xl).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
     private var discoveryInput: NearbyMapDiscoveryInput { .init(sources: discoverySources, query: submittedContext) }

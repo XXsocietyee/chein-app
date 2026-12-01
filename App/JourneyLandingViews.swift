@@ -949,6 +949,8 @@ private struct JourneyInviteSheet: View {
 
     var body: some View {
         VStack(spacing: CYSpacing.lg) {
+            // G8-J: MP share-card `sc-h` heading 邀请好友 (subpackageRoam/components/cy/share-card/index.js:98).
+            G8JJ.text("g8jj.invite.heading").font(.headline).accessibilityAddTraits(.isHeader)
             inviteCard
             if let url = content.inviteShareURL {
                 // wave2: a system share with a completion, so a sent link is spent and the next empty seat gets a new one.
@@ -961,7 +963,8 @@ private struct JourneyInviteSheet: View {
             } else if let error = content.actionError {
                 MPInlineError(text: Text(verbatim: error))
             } else {
-                ProgressView { Text("mp.seats.invite.preparing") }
+                // G8-J: MP share-card wxml:55 — no unused seat link yet reads 正在准备下一席.
+                ProgressView { G8JJ.text("g8jj.invite.preparing") }
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("journeySeats.invite.preparing")
             }
@@ -989,6 +992,14 @@ private struct JourneyInviteSheet: View {
         .cyPlayerSheetGlass()
     }
 
+    /// MP share-card `inviterLine(inviter, seatsLeft)`.
+    private var inviterLine: Text {
+        if let me = content.me?.name.trimmingCharacters(in: .whitespacesAndNewlines), !me.isEmpty {
+            return G8JJ.text("g8jj.invite.inviterSeats \(me) \(content.openCount)")
+        }
+        return Text("mp.seats.invite.left \(content.openCount)")
+    }
+
     @MainActor private func renderInviteImage() {
         let renderer = ImageRenderer(content: inviteCard.environment(\.locale, locale).frame(width: 340))
         renderer.scale = 3
@@ -1000,9 +1011,13 @@ private struct JourneyInviteSheet: View {
                 Image(systemName: "envelope.open.fill").font(CYTypography.display).foregroundStyle(CYNight.lanternHot)
                     .background { Circle().fill(CYNight.glow(radius: 40)).frame(width: 140, height: 140) }
                     .accessibilityHidden(true)
+                // G8-J: MP share-card invite `sc-inv-eb` 邀请 · 和我一起走这条路, the title, then `inviterLine`
+                // (「X 邀请你 · 还有 N 个席位」) and the 城瘾 mark (share-card/index.js:41-53, wxml:17-23).
+                G8JJ.text("g8jj.invite.eyebrow").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 (content.headName.map { Text(verbatim: $0) } ?? Text("mp.seats.invite.fallbackTitle")).cyText(.sectionTitle)
-                if let me = content.me?.name, !me.isEmpty { Text("mp.seats.invite.from \(me)").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-                Text("mp.seats.invite.left \(content.openCount)").cyText(.bodyMedium).foregroundStyle(CYColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                inviterLine.cyText(.bodyMedium).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
+                G8JJ.text("g8jj.brand").cyText(.label, weight: .semibold).foregroundStyle(CYNight.lanternHot)
             }
             .padding(CYSpacing.xl)
             .frame(maxWidth: .infinity)
@@ -1118,7 +1133,8 @@ struct JourneyPromoView: View {
             Section {
                 ForEach(content.buckets) { bucket in
                     LabeledContent {
-                        (bucket.amountText.map { Text(verbatim: LocaleDisplay.yuanAmounts(in: $0, locale: locale)) } ?? (bucket.multiCurrency ? Text("mp.promo.multiCurrency") : Text(verbatim: MPText.unknown)))
+                        // MP journey-view.js:373-377 `money`: an unreadable amount is 未知 (UNKNOWN), not a dash.
+                        (bucket.amountText.map { Text(verbatim: LocaleDisplay.yuanAmounts(in: $0, locale: locale)) } ?? (bucket.multiCurrency ? Text("mp.promo.multiCurrency") : Text("mp.promo.unknown")))
                             .monospacedDigit()
                     } label: {
                         Text(bucket.title)
