@@ -24,6 +24,23 @@ private extension KeyedDecodingContainer where Key == TopicKey {
         return value.flatMap { $0.isFinite ? $0 : nil }
     }
     func money(_ key: String) -> Decimal? { try? decode(Decimal.self, forKey: TopicKey(key)) }
+    /// MP wave2 5b29f5a7 `topicLikeFlag`: the first of isLike / isLiked / liked that is present and not null or "";
+    /// true or 1 is liked, anything else is not. None present → unknown (nil).
+    func likeFlag() -> Bool? {
+        for key in ["isLike", "isLiked", "liked"] {
+            let k = TopicKey(key)
+            guard contains(k), (try? decodeNil(forKey: k)) != true else { continue }
+            if let b = try? decode(Bool.self, forKey: k) { return b }
+            if let n = try? decode(Double.self, forKey: k) { return n == 1 }
+            if let t = try? decode(String.self, forKey: k) {
+                let trimmed = t.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty { continue }
+                return Double(trimmed) == 1
+            }
+            return false
+        }
+        return nil
+    }
     func flag(_ key: String) -> Bool {
         if let b = try? decode(Bool.self, forKey: TopicKey(key)) { return b }
         return (try? decode(Int.self, forKey: TopicKey(key))) == 1
@@ -334,6 +351,8 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
     public let contentPublisherType: String?
     /// Source `userStatus` / `status` / `rejectReason` for the owner review chip. Nil stays unknown.
     public let userStatus: Int?
+    /// The viewer's 收藏 state from the detail payload (MP wave2 5b29f5a7); nil = the payload did not say.
+    public let likedFlag: Bool?
     public let status: Int?
     public let rejectReason: String?
     public let betaFlag: Int
@@ -409,6 +428,7 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
             publisher = TopicPublisher(name: publisherName, avatar: (avatar?.isEmpty == false) ? avatar : nil)
         } else { publisher = nil }
         userStatus = c.int("userStatus")
+        likedFlag = c.likeFlag()
         status = c.int("status")
         rejectReason = c.text("rejectReason")
         betaFlag = c.int("betaFlag") ?? 0

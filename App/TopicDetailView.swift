@@ -138,6 +138,7 @@ struct TopicDetailView: View {
         .cyPushedChrome(domain: .player)
         .task(id: key) { await loads.run { await load() } }
         .task(id: key) { await seedFavorite() }
+        .onChange(of: detail?.likedFlag) { _, _ in applyDetailLikeFlag() }
         .onDisappear { loads.cancel(); generation += 1; settleLoading() }
         .cySheet(isPresented: $showsReview) {
             NavigationStack { ContextualReviewComposer(target: .topic(id), owner: reviewOwner) { loads.start { await load() } } }
@@ -746,14 +747,18 @@ struct TopicDetailView: View {
         if let prompt = guestSignIn { prompt(); return }
         action()
     }
+    /// MP wave2 5b29f5a7 (`topicLikeFlag`, `_loadFav(data.id, data)`): the 收藏 state comes from the detail payload's
+    /// isLike / isLiked / liked; there is no `like_list` read on entry. No flag leaves it unknown.
     private func seedFavorite() async {
         guard guestSignIn == nil else { favoriteHost = nil; favorited = nil; return }
         guard let host = favoriteHostFactory?() else { favoriteHost = nil; favorited = nil; return }
         favoriteHost = host; favorited = nil
-        let topicID = id
-        _ = try? await host.controller.performReadback(topicID: topicID, using: host.readLiked)
-        guard topicID == id, !favoriteBusy else { return }
-        if let liked = host.controller.confirmedLiked(topicID: topicID) { favorited = liked }
+        applyDetailLikeFlag()
+    }
+    /// A tap made after the detail request started wins over the late flag.
+    private func applyDetailLikeFlag() {
+        guard favoriteHost != nil, !favoriteBusy, favorited == nil, let value = detail, value.id == id, let liked = value.likedFlag else { return }
+        favorited = liked
     }
     /// MP `toggleFav`: optimistic flip, `api/topic/like {id, type}`, roll back with a toast on failure.
     private func toggleFavorite(topicID: Int) {

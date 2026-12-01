@@ -99,6 +99,16 @@ final class TopicXcxFactsTests: XCTestCase {
         XCTAssertLessThanOrEqual(lineup.filter { $0.kind == .merchant }.count, 1)
     }
 
+    /// MP wave2 5b29f5a7 topicLikeFlag: first present of isLike / isLiked / liked; none → unknown.
+    func testDetailLikeFlagSeedsFavorite() throws {
+        XCTAssertEqual(try topic(["isLike": 1]).likedFlag, true)
+        XCTAssertEqual(try topic(["isLike": 0]).likedFlag, false)
+        XCTAssertEqual(try topic(["isLike": NSNull(), "isLiked": true]).likedFlag, true)
+        XCTAssertEqual(try topic(["isLiked": "", "liked": "1"]).likedFlag, true)
+        XCTAssertEqual(try topic(["liked": false]).likedFlag, false)
+        XCTAssertNil(try topic([:]).likedFlag)
+    }
+
     /// MP wave2 8a7e1589 canReportTopic: only public topics the viewer does not own.
     func testTopicReportableOnlyWhenPublicAndNotOwned() throws {
         XCTAssertTrue(try topic(["userStatus": 1, "status": 1]).reportableTopic)
