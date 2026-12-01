@@ -25,7 +25,7 @@ extension EnvironmentValues {
             VStack(alignment: .leading, spacing: 10) {
                 if stage.ordinal != nil || stage.stationName != nil || stage.chapterTitle != nil {
                     VStack(alignment: .leading, spacing: 2) {
-                        stationLine.font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
+                        stationLine.font(.subheadline.weight(.semibold)).foregroundStyle(.primary) // MP `.st__head-s` ink, not the accent
                         if let chapter = stage.chapterTitle {
                             Text(verbatim: chapter).font(.footnote).foregroundStyle(.secondary)
                         }

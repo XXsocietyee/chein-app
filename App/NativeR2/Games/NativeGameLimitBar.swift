@@ -8,6 +8,8 @@ import SwiftUI
     let deadlineAt: Int64
     /// Seconds left when the bar first appeared: the full bar (MP `limitSeconds` at mount).
     @State private var total: Int?
+    /// G8-kits: MP `.st__limit-fill` is the skin ink on the soft track — no colour change near the end.
+    @Environment(\.nativeGameSkin) private var skin
 
     private func left(at date: Date) -> Int {
         let millis = Double(deadlineAt) - date.timeIntervalSince1970 * 1000
@@ -21,7 +23,7 @@ import SwiftUI
             HStack(spacing: CYSpacing.sm) {
                 Text("playkit.limit.label").font(.footnote.weight(.semibold))
                 ProgressView(value: Double(min(remaining, full)), total: Double(full))
-                    .tint(remaining <= 5 ? CYColor.dangerText : CYColor.brand)
+                    .tint(skin?.ink.swiftUIColor ?? CYColor.brand)
                 if remaining > 0 {
                     Text(verbatim: "\(remaining)s").font(.footnote).monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
