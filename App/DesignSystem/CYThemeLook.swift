@@ -172,7 +172,7 @@ extension View {
     func cyThemeLook(_ look: CYThemeLook?) -> some View {
         modifier(CYThemeLookScope(look: look))
     }
-    /// `.lk-card` / `.lk-pop`: card face, hairline ink border, look corner radius; stardust gets glass.
+    /// `.lk-card` / `.lk-pop`: card face in the look corner radius, no border (owner verdict §6.7).
     func cyLookCard(pop: Bool = false, padding: CGFloat = CYSpacing.lg) -> some View {
         modifier(CYLookCardModifier(pop: pop, padding: padding))
     }
@@ -206,10 +206,8 @@ private struct CYLookCardModifier: ViewModifier {
             content
                 .padding(padding)
                 .foregroundStyle(colors.ink.swiftUIColor)
-                // Native r2: no glass, gradient or shadow; the look's own card colour (creator theme content).
+                // The look's own card colour. G11 v2 (§6.7): theme play cards and pop-ups carry NO outline or stroke.
                 .background((pop ? colors.pop : colors.card).swiftUIColor, in: shape)
-                // MP look-tokens.wxss:49-50: `.lk-card` / `.lk-pop` 1rpx ink border at 20 %.
-                .overlay(shape.strokeBorder(colors.ink.swiftUIColor.opacity(0.2), lineWidth: 0.5))
         } else {
             content.cyCardSurface(padding: padding)
         }
@@ -235,7 +233,8 @@ private struct CYLookTitleModifier: ViewModifier {
     }
 }
 
-/// `.lk-btn--primary / --accent / --ghost / --text`. Falls back to CYNight capsule colours outside a look.
+/// `.lk-btn--primary / --accent / --ghost / --text`, pre-G11 name. Outside a look it is the plain player button.
+/// New code uses `CYButton` inside `cyThemePlay(_:)`.
 struct CYLookButtonStyle: ButtonStyle {
     enum Kind { case primary, accent, ghost, text }
     var kind: Kind = .primary
@@ -243,36 +242,24 @@ struct CYLookButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// G11: drawn by the one design-system button (L size), which takes the look from the environment.
+    /// `accent` and `primary` are the primary kind, `ghost` the secondary kind.
     func makeBody(configuration: Configuration) -> some View {
-        let colors = look?.colors ?? CYThemeLook.legacyColors
-        let radius = look?.buttonRadius ?? CYRadius.pill
-        let shape = CYLookShape(style: look?.style, radius: radius)
-        let primaryFill = look?.style == .cyber ? colors.a : colors.ink
-        let fill: Color = switch kind {
-        case .primary: primaryFill.swiftUIColor
-        case .accent: colors.a.swiftUIColor
-        case .ghost: colors.ink.swiftUIColor.opacity(0.07)
-        case .text: .clear
+        CYDSButtonBody(
+            configuration: configuration,
+            kind: dsKind,
+            size: .l,
+            fullWidth: true,
+            isLoading: false
+        )
+    }
+
+    private var dsKind: CYButtonVariant {
+        switch kind {
+        case .primary, .accent: return .primary
+        case .ghost: return .secondary
+        case .text: return .text
         }
-        let text: Color = switch kind {
-        case .primary, .accent: colors.bg.swiftUIColor
-        case .ghost: colors.ink.swiftUIColor
-        case .text: colors.mute.swiftUIColor
-        }
-        configuration.label
-            .cyText(.label)
-            // MP look-tokens.wxss:65: cyber sets only the primary button in mono; survival keeps mono for all kinds.
-            .fontDesign(look?.style == .cyber && kind != .primary ? .default : (look?.buttonDesign ?? .default))
-            .tracking(look?.buttonTracking(primary: kind == .primary) ?? 0)
-            .foregroundStyle(text)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .padding(.horizontal, CYSpacing.xl)
-            .background(fill, in: shape)
-            .overlay(shape.strokeBorder(kind == .ghost ? colors.ink.swiftUIColor.opacity(0.2) : .clear, lineWidth: 0.5))
-            .opacity(enabled ? 1 : 0.5)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .animation(CYMotion.resolve(configuration.isPressed ? CYMotion.press : CYMotion.release, reduceMotion: reduceMotion), value: configuration.isPressed)
-            .contentShape(shape)
     }
 }
 

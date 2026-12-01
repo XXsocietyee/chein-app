@@ -16,8 +16,8 @@ public enum CYSheetDetent: Sendable, Hashable {
     }
 }
 
-/// Sheet content container (native iOS restyle r1): system drag indicator and system sheet corners, domain
-/// sheet surface, optional title row with a system-style close button (44pt target).
+/// Sheet content container, pre-G11 name. It sits in the native sheet like `CYSheet` and still shows a ✕ when
+/// given `onClose` (its call sites rely on it); new code uses `CYSheet`, which has none.
 public struct CYSheetContainer<Content: View>: View {
     private let title: String?
     private let closeIdentifier: String?
@@ -41,7 +41,7 @@ public struct CYSheetContainer<Content: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            // Native restyle r1: the system drag indicator replaces the drawn grabber.
+            // Room for the system drag indicator.
             Color.clear
                 .frame(height: CYSpacing.xl)
                 .accessibilityHidden(true)
@@ -57,17 +57,8 @@ public struct CYSheetContainer<Content: View>: View {
                     }
                     Spacer(minLength: CYSpacing.sm)
                     if let onClose {
-                        Button(action: onClose) {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.title2)
-                                .symbolRenderingMode(.hierarchical)
-                                .foregroundStyle(palette.textSecondary)
-                                .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("action.close"))
-                        .modifier(CYOptionalAccessibilityIdentifier(identifier: closeIdentifier))
+                        CYPopCloseButton(action: onClose)
+                            .modifier(CYOptionalAccessibilityIdentifier(identifier: closeIdentifier))
                         .pageTemplateControl(label: Text("action.close"), traits: .isButton)
                         .pageTemplateReadingOrder(1)
                     }
@@ -81,8 +72,8 @@ public struct CYSheetContainer<Content: View>: View {
                 .padding(.bottom, CYSpacing.lg)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(palette.sheetGlass.ignoresSafeArea(edges: .bottom))
-        .presentationDragIndicator(.visible)
+        // Native first (§7): the system sheet (Liquid Glass on iOS 26), or the look surface in theme play.
+        .cyNativeSheetSurface()
     }
 }
 
@@ -230,7 +221,9 @@ public struct CYOptionSheet<ID: Hashable>: View {
     }
 
     public var body: some View {
-        CYSheetContainer(title: title, closeIdentifier: closeIdentifier, onClose: onClose) {
+        // Older action list drawn in a sheet (no ✕, Cancel closes it). New code uses the native
+        // `.cyOptionDialog(...)` (`confirmationDialog`) or `CYOptionMenu` (`Menu`), per §7.
+        CYSheet(verbatim: title) {
             let sheetTokens = CYSheetModalTokens.sheet(in: palette)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -267,7 +260,6 @@ public struct CYOptionSheet<ID: Hashable>: View {
                                     .accessibilityHidden(true)
                             }
                         }
-                        .padding(.horizontal, CYSpacing.lg)
                         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                         .contentShape(Rectangle())
                     }
@@ -282,12 +274,12 @@ public struct CYOptionSheet<ID: Hashable>: View {
                         Rectangle()
                             .fill(sheetTokens.divider)
                             .frame(height: 0.5)
-                            .padding(.leading, CYSpacing.lg)
                     }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(sheetTokens.card))
-            .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+        } footer: {
+            CYButton("action.cancel", variant: .secondary, action: onClose)
+                .modifier(CYOptionalAccessibilityIdentifier(identifier: closeIdentifier))
         }
     }
 }
@@ -467,8 +459,8 @@ public struct CYModal: View {
         }
         .padding(CYSpacing.xl)
         .frame(maxWidth: 320, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(modalTokens.panel))
-        .shadow(color: modalTokens.shadow, radius: 20, x: 0, y: 10)
+        // G11: the one pop-up surface (scheme card, or the route look's pop-up inside theme play).
+        .cyPopSurface(.modal)
     }
 
     @ViewBuilder private func identified<V: View>(_ identifier: String?, @ViewBuilder content: () -> V) -> some View {

@@ -77,18 +77,17 @@ public struct CYConfirmSheet: View {
                 Text("action.cancel").frame(maxWidth: .infinity)
             }
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(CYDSButtonStyle(kind: .secondary, fullWidth: false))
         .pageTemplateControl(label: cancelTitle.map { Text($0) } ?? Text("action.cancel"), traits: .isButton)
         .cyOptionalAccessibilityIdentifier(cancelIdentifier)
     }
 
     @ViewBuilder private func styled(_ label: some View) -> some View {
         if isDestructive {
-            label.buttonStyle(.borderedProminent).tint(CYColor.actionDangerBg).controlSize(.large)
+            label.buttonStyle(CYDSButtonStyle(kind: .destructive, fullWidth: false))
                 .pageTemplateControl(label: Text(verbatim: confirmTitle), traits: .isButton)
         } else {
-            label.buttonStyle(.borderedProminent).controlSize(.large)
+            label.buttonStyle(CYDSButtonStyle(kind: .primary, fullWidth: false))
                 .pageTemplateControl(label: Text(verbatim: confirmTitle), traits: .isButton)
         }
     }

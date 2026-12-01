@@ -79,14 +79,9 @@ struct CYEmptyState: View {
     }
 
     @ViewBuilder private func actionButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        let button = Button(action: action) { Text(title, tableName: tableName) }
-            .controlSize(.large)
+        Button(action: action) { Text(title, tableName: tableName) }
+            .buttonStyle(CYDSButtonStyle(kind: actionStyle.kind, fullWidth: false))
             .cyIdentifier(actionIdentifier)
-        switch actionStyle {
-        case .primary: button.buttonStyle(.borderedProminent)
-        case .secondary: button.buttonStyle(.bordered)
-        case .tertiary: button.buttonStyle(.borderless)
-        }
     }
 }
 

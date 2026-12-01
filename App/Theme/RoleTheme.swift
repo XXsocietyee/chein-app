@@ -1,7 +1,11 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The two app roles and the appearance each one owns.
-/// Player surfaces are dark, merchant surfaces are light, regardless of the device appearance.
+/// Player surfaces are dark, merchant surfaces are light, regardless of the device appearance (G11: forced at the
+/// role root for the whole window, sheets included).
 /// This is a thin, additive layer over `ThemeDomain` (see `Theme.swift`); it adds no colours.
 enum RoleTheme: String, CaseIterable, Equatable {
     case player, merchant
@@ -59,13 +63,29 @@ extension View {
 private struct RoleThemeRootModifier: ViewModifier {
     let role: RoleTheme
     @State private var arbiter = CYShellSchemeArbiter()
+    @Environment(\.cyInsideRoleRoot) private var insideRoleRoot
 
     func body(content: Content) -> some View {
+        let scheme = arbiter.requestedScheme ?? role.colorScheme
         content
             .environment(\.roleTheme, role)
             .themeDomainRoot(role.domain)
             .environment(\.cyShellSchemeArbiter, arbiter)
-            .preferredColorScheme(arbiter.requestedScheme ?? role.colorScheme)
+            .environment(\.cyInsideRoleRoot, true)
+            .environment(\.colorScheme, scheme)
+            .preferredColorScheme(scheme)
+            #if canImport(UIKit)
+            // G11: the player is always dark and the merchant always light. `preferredColorScheme` stops at this
+            // presentation, so sheets and covers used to follow the device appearance; the outermost role root
+            // therefore also sets the window's own style, which every presentation in the window inherits.
+            .background {
+                if !insideRoleRoot {
+                    CYRoleWindowSchemeHost(scheme: scheme)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            #endif
             #if canImport(UIKit)
             // Bar buttons (the system back chevron) follow UINavigationBar.tintColor, which the role root set for its
             // own domain. When a page of the other scheme is on top, tint them for that scheme, and back on pop.
@@ -78,13 +98,66 @@ private struct RoleThemeRootModifier: ViewModifier {
     }
 }
 
+private struct CYInsideRoleRootKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True below a `roleTheme(_:)` root. A nested role root does not touch the window's style.
+    var cyInsideRoleRoot: Bool {
+        get { self[CYInsideRoleRootKey.self] }
+        set { self[CYInsideRoleRootKey.self] = newValue }
+    }
+}
+
+#if canImport(UIKit)
+/// Sets the hosting window's interface style to the role's scheme while its view is in that window.
+private struct CYRoleWindowSchemeHost: UIViewRepresentable {
+    let scheme: ColorScheme
+
+    func makeUIView(context: Context) -> CYRoleWindowSchemeView {
+        let view = CYRoleWindowSchemeView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        view.backgroundColor = .clear
+        view.scheme = scheme
+        return view
+    }
+
+    func updateUIView(_ uiView: CYRoleWindowSchemeView, context: Context) {
+        uiView.scheme = scheme
+    }
+}
+
+private final class CYRoleWindowSchemeView: UIView {
+    var scheme: ColorScheme = .dark {
+        didSet { apply() }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        apply()
+    }
+
+    private func apply() {
+        guard let window else { return }
+        let style: UIUserInterfaceStyle = scheme == .dark ? .dark : .light
+        if window.overrideUserInterfaceStyle != style {
+            window.overrideUserInterfaceStyle = style
+        }
+    }
+}
+#endif
+
 private struct RoleThemedPresentationModifier: ViewModifier {
     @Environment(\.roleTheme) private var role
 
     func body(content: Content) -> some View {
         content
             .themeDomain(role.domain)
-            // Native restyle (native-ios-r1 §3.4): system sheet corners and background in the role appearance.
+            // G11: a sheet never follows the device appearance; it keeps the role's scheme.
+            .environment(\.colorScheme, role.colorScheme)
+            .preferredColorScheme(role.colorScheme)
     }
 }
 

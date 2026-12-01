@@ -62,14 +62,15 @@ final class DesignR1FoundationTests: XCTestCase {
     // MARK: Tab bar (PL-01)
 
     func testSelectedTabIsNeutralInkWithA12PercentCapsule() {
-        // Native iOS r2 (82bcf2c2d): player and merchant follow the system appearance, and the selected tab uses the
-        // system accent like Apple's own tab bars; the capsule stays that tint at 12%.
+        // G11: the selected tab is the neutral primary ink (white in dark, black in light); the capsule is that ink
+        // at 12%.
         for domain in [ThemeDomain.player, .merchant] {
             let palette = CYDomainPalette(domain)
             XCTAssertTrue(palette.followsSystem, "\(domain)")
-            XCTAssertEqual(palette.tabSelectedTint, CYDomainPalette.systemAccent, "\(domain) selected tab ink")
+            assertHex(palette.tabSelectedTint, 0xF8F8F8, scheme: .dark, "\(domain) selected tab ink (dark)")
+            assertHex(palette.tabSelectedTint, 0x000000, scheme: .light, "\(domain) selected tab ink (light)")
             for scheme in [ColorScheme.light, .dark] {
-                assertSame(palette.tabSelectedCapsule, Color.accentColor.opacity(0.12), scheme: scheme, "\(domain) capsule 12%")
+                assertSame(palette.tabSelectedCapsule, palette.tabSelectedTint.opacity(0.12), scheme: scheme, "\(domain) capsule 12%")
             }
         }
     }
@@ -84,13 +85,13 @@ final class DesignR1FoundationTests: XCTestCase {
     // MARK: Player/Button (PL-10, PL-12)
 
     func testPlayerPrimaryIsAWhitePillAndSecondaryADarkPill() {
-        // Native iOS r2 (82bcf2c2d): the player is no longer forced dark. The primary pill is the system accent with a
-        // white label; secondary and tertiary use the light/dark-adaptive secondary tokens. Only the play stage stays dark.
+        // G11: the player root forces dark for the window. The primary pill is white with a near-black label there;
+        // secondary and tertiary use the secondary tokens.
         let player = CYDomainPalette(.player)
         XCTAssertFalse(player.isDarkDomain)
         let primary = CYPillButtonStyle.tokens(style: .primary, isEnabled: true, in: player)
-        XCTAssertEqual(primary.fill, CYDomainPalette.systemAccent, "primary accent pill")
-        XCTAssertEqual(primary.foreground, .white, "primary white label")
+        assertHex(primary.fill, 0xF8F8F8, scheme: .dark, "primary white pill")
+        assertHex(primary.foreground, 0x0A0A0A, scheme: .dark, "primary near-black label")
         let secondary = CYPillButtonStyle.tokens(style: .secondary, isEnabled: true, in: player)
         let onSheet = CYPillButtonStyle.tokens(style: .secondary, isEnabled: true, in: player, onSheet: true)
         let tertiary = CYPillButtonStyle.tokens(style: .tertiary, isEnabled: true, in: player)
@@ -101,11 +102,11 @@ final class DesignR1FoundationTests: XCTestCase {
             assertSame(tertiary.foreground, player.textSecondary, scheme: scheme, "tertiary text (\(scheme))")
         }
         let merchant = CYPillButtonStyle.tokens(style: .primary, isEnabled: true, in: CYDomainPalette(.merchant))
-        XCTAssertEqual(merchant.fill, CYDomainPalette.systemAccent, "merchant primary accent pill")
+        assertHex(merchant.fill, 0x000000, scheme: .light, "merchant primary black pill")
         // The play stage keeps the forced-dark white pill.
         let game = CYPillButtonStyle.tokens(style: .primary, isEnabled: true, in: CYDomainPalette(.game))
         XCTAssertTrue(CYDomainPalette(.game).isDarkDomain)
-        XCTAssertNotEqual(game.fill, CYDomainPalette.systemAccent)
+        assertHex(game.fill, 0xF8F8F8, scheme: .dark, "game stage white pill")
     }
 
     // MARK: Status tag (PL-14)

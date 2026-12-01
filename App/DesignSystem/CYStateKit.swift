@@ -244,28 +244,16 @@ struct CYStateActions<Content: View>: View {
     }
 }
 
-/// System button for state actions: `.borderedProminent` for the screen's one primary, `.bordered` for a retry or
-/// secondary, borderless for a quiet link. 44 pt minimum target.
+/// Button for state actions (G11: the design-system M button): primary for the screen's one primary, secondary
+/// for a retry, text for a quiet link. 44 pt target.
 struct CYStateActionButton<ButtonLabel: View>: View {
     let style: CYPillStyle
     let action: () -> Void
     @ViewBuilder let label: () -> ButtonLabel
 
     var body: some View {
-        switch style {
-        case .primary:
-            Button(action: action, label: label)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-        case .secondary:
-            Button(action: action, label: label)
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-        case .tertiary:
-            Button(action: action, label: label)
-                .buttonStyle(.borderless)
-                .controlSize(.large)
-        }
+        Button(action: action, label: label)
+            .buttonStyle(CYDSButtonStyle(kind: style.kind, fullWidth: false))
     }
 }
 

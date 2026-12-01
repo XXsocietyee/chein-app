@@ -359,7 +359,7 @@ public enum CYToastTone: Sendable, Hashable {
     }
 }
 
-/// Floating pill toast (native r2: system secondary background, no shadow).
+/// Floating pill toast (`cy-toast`; also named `CYToast`). `undoTitle` + `onUndo` is `toast.undo`.
 public struct CYToastPill: View {
     private let messageKey: LocalizedStringKey?
     private let verbatim: String?
@@ -415,16 +415,15 @@ public struct CYToastPill: View {
                 Button(action: onUndo) {
                     Text(undoTitle)
                 }
-                .buttonStyle(.borderless)
-                .font(.subheadline.weight(.semibold))
+                .buttonStyle(CYDSButtonStyle(kind: .text, fullWidth: false))
             }
         }
         .padding(.horizontal, CYSpacing.lg)
         .padding(.vertical, CYSpacing.s2_5)
         .frame(maxWidth: 300)
-        // Native r2: no Apple toast control exists; the closest is a plain secondary-background capsule
-        // (no shadow, no blur), like the system "Copied" HUD.
-        .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
+        // G11 toast: a raised pill of the scheme (no shadow, no blur).
+        .foregroundStyle(CYDS.Tone.text)
+        .background(CYDS.Tone.raised, in: Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
     }

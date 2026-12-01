@@ -573,9 +573,9 @@ import SwiftUI
     private var resultScopeChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYSpacing.sm) {
-                CYFilterChip("searchMap.all", isSelected: searchModel.scope == nil) { searchModel.scope = nil }
+                CYFilterChip("searchMap.all", systemImage: CYChipIcons.all, isSelected: searchModel.scope == nil) { searchModel.scope = nil }
                 ForEach(searchModel.kinds, id: \.self) { kind in
-                    CYFilterChip(kind.titleKey, count: Int(searchModel.scopeCounts[kind] ?? ""),
+                    CYFilterChip(kind.titleKey, systemImage: CYChipIcons.generic, count: Int(searchModel.scopeCounts[kind] ?? ""),
                                  isSelected: searchModel.scope == kind) { searchModel.scope = kind }
                 }
             }

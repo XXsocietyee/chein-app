@@ -5305,6 +5305,76 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "A56FDAE8E37436D90F4FB870";
 		};
+		"19CE19413BA04CE86B650E7C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYDS.swift";
+			"sourceTree" = "<group>";
+		};
+		"A65EB4A1996187C1FBEE7692" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "19CE19413BA04CE86B650E7C";
+		};
+		"8A21F94D31DEBB6CA08E7DDB" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYDSButton.swift";
+			"sourceTree" = "<group>";
+		};
+		"D43E8BAD90D8CF04D583F994" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8A21F94D31DEBB6CA08E7DDB";
+		};
+		"05F921A5EAAC9CF7E9F4A0FB" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYDSControls.swift";
+			"sourceTree" = "<group>";
+		};
+		"8366ED4470EF1DCCDEBBC006" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "05F921A5EAAC9CF7E9F4A0FB";
+		};
+		"F21870DCEE5E5D6DDC70B39E" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYDSPageTemplates.swift";
+			"sourceTree" = "<group>";
+		};
+		"73849C6162A6CAE40913737B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "F21870DCEE5E5D6DDC70B39E";
+		};
+		"8308C387A2E35BA3B475963C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYDSPhotoCard.swift";
+			"sourceTree" = "<group>";
+		};
+		"A0FA5FEEB3841F56B0483E94" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8308C387A2E35BA3B475963C";
+		};
+		"4C441AF8CA83331C84E314E5" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYDSPopups.swift";
+			"sourceTree" = "<group>";
+		};
+		"866325B16AAFFF7842FB659F" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "4C441AF8CA83331C84E314E5";
+		};
+		"4C64DA67AA8989391C5E9741" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYDSTabBar.swift";
+			"sourceTree" = "<group>";
+		};
+		"F02C50083A53504C020FD8AD" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "4C64DA67AA8989391C5E9741";
+		};
 		"4C3CE38B1CDC1ACB29A48B31" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -45793,6 +45863,13 @@
 				"C849C69C0EB8A9794173B6E0",
 				"5297BD1904B8C3275CF1C7A0",
 				"A56FDAE8E37436D90F4FB870",
+				"19CE19413BA04CE86B650E7C",
+				"8A21F94D31DEBB6CA08E7DDB",
+				"05F921A5EAAC9CF7E9F4A0FB",
+				"F21870DCEE5E5D6DDC70B39E",
+				"8308C387A2E35BA3B475963C",
+				"4C441AF8CA83331C84E314E5",
+				"4C64DA67AA8989391C5E9741",
 				"4C3CE38B1CDC1ACB29A48B31",
 				"1F9F31C354D82CBDE16666DB",
 				"1786A32ED568AB757F9569BF",
@@ -51644,6 +51721,13 @@
 				"6CB5A967159932A8BB2B189A",
 				"418630EAA32AE3C803F8299B",
 				"D788340890050DFFEB7DDEF1",
+				"A65EB4A1996187C1FBEE7692",
+				"D43E8BAD90D8CF04D583F994",
+				"8366ED4470EF1DCCDEBBC006",
+				"73849C6162A6CAE40913737B",
+				"A0FA5FEEB3841F56B0483E94",
+				"866325B16AAFFF7842FB659F",
+				"F02C50083A53504C020FD8AD",
 				"75052B0C26A137F3CE8141B8",
 				"6A9224C98EA785A6714F504A",
 				"7A91C0FBCEBFB2304E218626",

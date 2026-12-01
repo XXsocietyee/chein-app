@@ -397,6 +397,18 @@
     "App/NativeR2/Games/NativeGameTimedKit.swift": {
       "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
       "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/DesignSystem/CYDSButton.swift": {
+      "tracking": "G11: the one button takes the route look letter spacing inside theme play (look.js --lk-ls); 0 outside a look"
+    },
+    "App/DesignSystem/CYDesignComponents.swift": {
+      "all caps": "G11 owner spec (DESIGN-SYSTEM.md §2): section headers are small grey caps; one place, CYSectionHeader"
+    },
+    "App/DesignSystem/CYDSPageTemplates.swift": {
+      "hidden nav": "G11 L3 full-screen flow template (DESIGN-SYSTEM.md §2b): no navigation bar, a glass close button instead; the one place that hides it"
+    },
+    "App/DesignSystem/CYDSPopups.swift": {
+      "card shadow": "G11 v2 owner verdict (DESIGN-SYSTEM.md §6.8): the PAPER look pop-up has a corner curl with a soft shadow; theme play only"
     }
   },
   "baseline": {

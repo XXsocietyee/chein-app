@@ -1,17 +1,21 @@
 import SwiftUI
 
-/// Standalone filter chip (native r2: system bordered capsule button).
+/// Filter chip (G11 name: `CYChip`). A 32 pt pill that ALWAYS carries an icon (owner verdict §6.5, as in the
+/// mini-program filters). Selected = accent fill (white on the player, black on the merchant), unselected =
+/// raised fill. Inside theme play it takes the look's radius, cut and colours. The touch target stays 44 pt.
 public struct CYFilterChip: View {
     private let titleKey: LocalizedStringKey?
     private let verbatim: String?
-    private let systemImage: String?
+    private let systemImage: String
     private let count: Int?
     private let isSelected: Bool
     private let action: () -> Void
 
+    @Environment(\.cyThemeLook) private var look
+
     public init(
         _ titleKey: LocalizedStringKey,
-        systemImage: String? = nil,
+        systemImage: String,
         count: Int? = nil,
         isSelected: Bool,
         action: @escaping () -> Void
@@ -26,7 +30,7 @@ public struct CYFilterChip: View {
 
     public init(
         verbatim title: String,
-        systemImage: String? = nil,
+        systemImage: String,
         count: Int? = nil,
         isSelected: Bool,
         action: @escaping () -> Void
@@ -49,62 +53,92 @@ public struct CYFilterChip: View {
         return (palette.textSecondary, palette.bgElevated, palette.textTertiary)
     }
 
-    /// Native r2: a system capsule button (`.borderedProminent` when selected, `.bordered` otherwise), the
-    /// filter-chip pattern Apple Maps uses. No colours or heights of our own.
     public var body: some View {
-        styled(
-            Button(action: action) {
-                HStack(spacing: CYSpacing.xs) {
-                    if let systemImage {
-                        Image(systemName: systemImage)
-                    }
-                    if let verbatim {
-                        Text(verbatim: verbatim)
-                    } else if let titleKey {
-                        Text(titleKey)
-                    }
-                    if let count {
-                        Text(verbatim: "\(count)")
-                            .monospacedDigit()
-                    }
+        let surface = CYDSSurface(look: look)
+        let shape = surface.controlShape
+        return Button(action: action) {
+            HStack(spacing: CYSpacing.xs) {
+                Image(systemName: systemImage)
+                    .accessibilityHidden(true)
+                if let verbatim {
+                    Text(verbatim: verbatim)
+                } else if let titleKey {
+                    Text(titleKey)
+                }
+                if let count {
+                    Text(verbatim: "\(count)")
+                        .monospacedDigit()
                 }
             }
-        )
-        .buttonBorderShape(.capsule)
+            .cyText(.label, weight: .semibold)
+            .foregroundStyle(isSelected ? surface.onAccent : surface.text)
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.chip)
+            .background(isSelected ? surface.accent : surface.raised, in: shape)
+            .frame(minHeight: CYDS.Size.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CYListRowButtonStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+}
 
-    @ViewBuilder private func styled<B: View>(_ button: B) -> some View {
-        if isSelected {
-            button.buttonStyle(.borderedProminent)
-        } else {
-            button.buttonStyle(.bordered)
+/// Default chip symbols for call sites that had no icon before §6.5. Screen lanes replace them with the
+/// mini-program filter's own icon.
+enum CYChipIcons {
+    static let all = "square.grid.2x2"
+    static let generic = "tag"
+
+    /// Home topic filter (`HomeTopicChip` raw values).
+    static func homeTopic(_ rawValue: String) -> String {
+        switch rawValue {
+        case "light": return "figure.walk"
+        case "movie": return "film"
+        case "hardcore": return "puzzlepiece"
+        case "solo": return "person"
+        case "shanghai": return "building.2"
+        default: return all
         }
     }
 }
 
-/// Horizontal scrollable category/filter chip rail (native r2: system capsule buttons, no fade scrim).
+/// G11 name of the chip.
+public typealias CYChip = CYFilterChip
+
+/// Horizontal scrollable category/filter chip rail of `CYChip`s.
 public struct CYChipRow<Item: Identifiable>: View where Item.ID == Int {
     private let allTitle: LocalizedStringKey
     private let items: [Item]
     private let name: (Item) -> String
+    private let allSystemImage: String
+    private let icon: (Item) -> String
     @Binding private var selection: Int?
 
-    public init(allTitle: LocalizedStringKey, items: [Item], selection: Binding<Int?>, name: @escaping (Item) -> String) {
+    /// `icon` returns the SF Symbol of an item's chip; every chip carries one.
+    public init(
+        allTitle: LocalizedStringKey,
+        allSystemImage: String = "square.grid.2x2",
+        items: [Item],
+        selection: Binding<Int?>,
+        icon: @escaping (Item) -> String = { _ in "tag" },
+        name: @escaping (Item) -> String
+    ) {
         self.allTitle = allTitle
+        self.allSystemImage = allSystemImage
         self.items = items
         self._selection = selection
+        self.icon = icon
         self.name = name
     }
 
     public var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYSpacing.sm) {
-                CYFilterChip(allTitle, isSelected: selection == nil) {
+                CYFilterChip(allTitle, systemImage: allSystemImage, isSelected: selection == nil) {
                     selection = nil
                 }
                 ForEach(items) { item in
-                    CYFilterChip(verbatim: name(item), isSelected: selection == item.id) {
+                    CYFilterChip(verbatim: name(item), systemImage: icon(item), isSelected: selection == item.id) {
                         selection = item.id
                     }
                 }

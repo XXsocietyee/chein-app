@@ -27,7 +27,9 @@ struct CYDomainPalette {
     /// Native iOS r2: nil = the palette follows the system Light/Dark trait at draw time (player, merchant, editor);
     /// true = forced dark (play stage, explicit dark surfaces).
     private var forcedDark: Bool? { domain.forcedColorScheme.map { $0 == .dark } }
-    /// Follows the system appearance and uses the system accent, like Apple's own apps.
+    /// The palette resolves at draw time from the Light/Dark trait. G11: the role root forces that trait for the
+    /// whole window (player dark, merchant light), and the accent is neutral (white on dark, black on light), not
+    /// the system blue.
     var followsSystem: Bool { forcedDark == nil }
     /// System accent as a concrete colour. `.accentColor` resolves through the view's tint, and the app root sets
     /// `.tint(CYColor.brand)` (= this value), so a bar button image resolving it recursed until the stack overflowed
@@ -200,17 +202,17 @@ struct CYDomainPalette {
 
     /// `--cy-color-brand`: `#F8F8F8` (player) / `#33363C` (merchant).
     /// This is also the primary CTA fill. Merchant does not use `--cy-color-action-primary-bg` (`#000000`).
-    var brand: Color { followsSystem ? Self.systemAccent : token("--cy-color-brand", dark: CYRGB(hex: 0xF8F8F8), light: CYRGB(hex: 0x33363C)) }
+    var brand: Color { token("--cy-color-brand", dark: CYRGB(hex: 0xF8F8F8), light: CYRGB(hex: 0x33363C)) }
     /// `--cy-color-brand-strong`: pressed brand (`#B7B7B7` / `#33363C`).
-    var brandStrong: Color { followsSystem ? Self.systemAccent : token("--cy-color-brand-strong", dark: CYRGB(hex: 0xB7B7B7), light: CYRGB(hex: 0x33363C)) }
+    var brandStrong: Color { token("--cy-color-brand-strong", dark: CYRGB(hex: 0xB7B7B7), light: CYRGB(hex: 0x33363C)) }
     /// `--cy-color-brand-soft`: `rgba(248,248,248,.12)` / `#EAEBEE`.
     var brandSoft: Color { token("--cy-color-brand-soft", dark: CYRGB(hex: 0xF8F8F8, alpha: 0.12), light: CYRGB(hex: 0xEAEBEE)) }
     /// `--cy-color-selection`: same pair as brand (`#F8F8F8` / `#33363C`).
-    var selection: Color { followsSystem ? Self.systemAccent : token("--cy-color-selection", dark: CYRGB(hex: 0xF8F8F8), light: CYRGB(hex: 0x33363C)) }
+    var selection: Color { token("--cy-color-selection", dark: CYRGB(hex: 0xF8F8F8), light: CYRGB(hex: 0x33363C)) }
     /// `--cy-color-action-primary-bg`: `#F8F8F8` / `#000000`.
-    var actionPrimaryBg: Color { followsSystem ? Self.systemAccent : token("--cy-color-action-primary-bg", dark: CYRGB(hex: 0xF8F8F8), light: CYRGB(hex: 0x000000)) }
+    var actionPrimaryBg: Color { token("--cy-color-action-primary-bg", dark: CYRGB(hex: 0xF8F8F8), light: CYRGB(hex: 0x000000)) }
     /// `--cy-color-action-primary-fg`: `#0A0A0A` / `#FFFFFF`.
-    var actionPrimaryFg: Color { followsSystem ? .white : token("--cy-color-action-primary-fg", dark: CYRGB(hex: 0x0A0A0A), light: CYRGB(hex: 0xFFFFFF)) }
+    var actionPrimaryFg: Color { token("--cy-color-action-primary-fg", dark: CYRGB(hex: 0x0A0A0A), light: CYRGB(hex: 0xFFFFFF)) }
     /// `--cy-color-action-secondary-bg`: `rgba(255,255,255,.08)` / `#EEEEEE`.
     var actionSecondaryBg: Color { token("--cy-color-action-secondary-bg", dark: CYRGB(hex: 0xFFFFFF, alpha: 0.08), light: CYRGB(hex: 0xEEEEEE)) }
     /// `--cy-color-action-danger-bg`: `#D0323B` both domains (white text 5.0:1).
@@ -321,7 +323,7 @@ struct CYDomainPalette {
     /// Selected tab icon/label tint. Neutral since the design hand-off r1 (owner ruling, PL-01): the selected tab is the
     /// primary ink at full opacity (white on the player bar, black on the merchant bar); unselected items stay at 60%.
     /// The MP tab ink (`#F8F8F8` / `#000000`), kept as the brand selected state while body text moves to `label`.
-    var tabSelectedTint: Color { followsSystem ? Self.systemAccent : token("--cy-color-text-primary", dark: CYRGB(hex: 0xF8F8F8), light: CYRGB(hex: 0x000000)) }
+    var tabSelectedTint: Color { token("--cy-color-text-primary", dark: CYRGB(hex: 0xF8F8F8), light: CYRGB(hex: 0x000000)) }
     /// Selected tab capsule behind the icon and label: ink at 12% (PL-01; was a violet pill, then a blank white one).
     var tabSelectedCapsule: Color { tabSelectedTint.opacity(0.12) }
     /// Profile hero avatar ring (`--cy-comp-profile-avatar-ring` `#7A5CFF`).

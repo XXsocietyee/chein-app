@@ -24,11 +24,9 @@ import SwiftUI
             if let detail { detail }
         } actions: {
             if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                Button(action: signIn) {
+                CYStateActionButton(style: .primary, action: signIn) {
                     Text("mp.common.signIn")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
                 .accessibilityIdentifier(identifier + ".action")
             }
         }
