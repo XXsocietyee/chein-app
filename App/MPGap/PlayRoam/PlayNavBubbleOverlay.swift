@@ -34,12 +34,15 @@ private struct PlayNavBubbleHost: ViewModifier {
                         Text(verbatim: PlayNavBubbleText.short(line))
                             .lineLimit(1)
                     } icon: {
-                        Image(systemName: "sparkle")
+                        Image(systemName: "star.fill")
                     }
                     .font(.subheadline.weight(.semibold))
+                    // MP index.wxss:330-334 `.navbubble`: accent fill with inverse text (a high-contrast mono pill).
+                    // It stays at the top: on the city run the bottom is the sheet's peek, which would cover it.
+                    .foregroundStyle(Color(uiColor: .systemBackground))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(.regularMaterial, in: .capsule)
+                    .background(Color.primary, in: .capsule)
                     .padding(.top, 56)
                     .transition(.opacity)
                     .allowsHitTesting(false)

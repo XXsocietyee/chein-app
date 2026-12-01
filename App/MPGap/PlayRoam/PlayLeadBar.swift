@@ -59,7 +59,9 @@ struct PlayLeadBar: View {
         let barLayout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         return barLayout {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Circle().fill(lead.ended ? Color.secondary : Color.green).frame(width: 8, height: 8)
+                // MP index.wxss:275 `.lb-dot`: the play accent (mono ink) with a soft glow, the same in both states.
+                Circle().fill(Color.primary).frame(width: 8, height: 8)
+                    .shadow(color: Color.primary.opacity(0.35), radius: 3)
                     .accessibilityHidden(true)
                 left(lead)
                     .font(.footnote.weight(.semibold))

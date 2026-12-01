@@ -356,3 +356,126 @@ struct PlayHUDBar<Team: View>: View {
         .onChange(of: scenePhase) { _, phase in if phase == .active { heading.start() } else { heading.stop() } }
     }
 }
+
+// MARK: - Reader top stack
+
+/// What the play screen hands the chapter reader for its top stack. Nil (the default) keeps the reader as it was, so
+/// readers opened outside the city run (free exploration, previews) are unchanged.
+struct PlayReaderHUDContext {
+    /// The theme backpack the play screen already read (never read again here).
+    var backpack: PlayThemeBackpackCoordinator?
+    /// The play screen's own backpack page (theme or team); nil hides the 背包 entry.
+    var backpackDestination: (() -> AnyView)?
+    /// The play screen's 游玩工具 menu (MP `wxml:229` `more`); nil hides it.
+    var tools: (() -> AnyView)?
+}
+
+private struct PlayReaderHUDContextKey: EnvironmentKey { static let defaultValue: PlayReaderHUDContext? = nil }
+extension EnvironmentValues {
+    var playReaderHUD: PlayReaderHUDContext? {
+        get { self[PlayReaderHUDContextKey.self] }
+        set { self[PlayReaderHUDContextKey.self] = newValue }
+    }
+}
+
+/// MP `pages/play/index.wxml` top stack over the story flow: the lead bar (`:135-157`, outside `.chfull`), then the
+/// `theme-story-hud` row (`:202`): heart + 「{{names.hp}} {{hp}}/{{hpMax}}」, 「归零挑战」 while HP is at zero, the bag
+/// with 「used/capacity」, and the 「d/t」 progress pill with its fill bar; the 游玩工具 menu sits at the top right
+/// (`:229`). Reads only what the play screen already holds; it sends nothing.
+@MainActor struct PlayReaderHUD: View {
+    @Bindable var model: PlayExperienceCoordinator
+    @Environment(\.playReaderHUD) private var context
+
+    var body: some View {
+        if let context {
+            VStack(spacing: 0) {
+                PlayLeadBar(model: model)
+                row(context)
+            }
+            .toolbar {
+                if let tools = context.tools {
+                    ToolbarItem(placement: .topBarTrailing) { tools() }
+                }
+            }
+        }
+    }
+
+    private var progress: (done: Int, total: Int)? {
+        guard model.hasCurrentMediaSnapshot, let snapshot = model.snapshot, let total = snapshot.result.total, total > 0 else { return nil }
+        return (min(max(snapshot.displayedDoneCount ?? 0, 0), total), total)
+    }
+
+    @ViewBuilder private func row(_ context: PlayReaderHUDContext) -> some View {
+        let bag = context.backpack?.displayedBackpack
+        let hp = bag?.values.first { $0.key == "hp" }
+        let zero = hp?.zero == true || bag?.zeroHP != nil
+        if hp != nil || context.backpackDestination != nil || progress != nil {
+            HStack(spacing: CYSpacing.sm) {
+                if let hp {
+                    Label {
+                        Text(verbatim: "") + valueName(hp.name) + Text(verbatim: " \(hp.value)")
+                            + Text(verbatim: hp.max.map { "/\($0)" } ?? "").foregroundStyle(.secondary)
+                    } icon: {
+                        Image(systemName: "heart.fill").foregroundStyle(CYColor.dangerText)
+                    }
+                    .monospacedDigit()
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("playReaderHUD.hp")
+                }
+                if let destination = context.backpackDestination {
+                    if zero {
+                        NavigationLink { destination() } label: {
+                            Text(LocalizedStringKey("playx.backpack.zeroPolicy." + zeroPolicyKey(bag?.zeroHP?.policy)))
+                                .foregroundStyle(CYColor.dangerText)
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("playReaderHUD.zeroHP")
+                    }
+                    NavigationLink { destination() } label: {
+                        Label {
+                            if let bag, bag.capacity > 0, bag.used > 0 || !bag.items.isEmpty || !bag.clues.isEmpty {
+                                Text(verbatim: "\(bag.used)/\(bag.capacity)").monospacedDigit()
+                            }
+                        } icon: { Image(systemName: "bag") }
+                        .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel(Text("playx.backpack.title"))
+                    .accessibilityIdentifier("playReaderHUD.backpack")
+                }
+                Spacer(minLength: 0)
+                if let progress {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(verbatim: "\(progress.done)/\(progress.total)").monospacedDigit()
+                        ProgressView(value: Double(progress.done), total: Double(progress.total))
+                            .frame(width: 48)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("a11y.value.ofTotal \(progress.done) \(progress.total)"))
+                    .accessibilityIdentifier("playReaderHUD.progress")
+                }
+            }
+            .font(.footnote.weight(.semibold))
+            .buttonStyle(.plain)
+            .padding(.horizontal, CYSpacing.lg)
+            .frame(maxWidth: .infinity)
+            .background(.regularMaterial)
+        }
+    }
+
+    /// `zeroHpView.title || '归零挑战'`: the policy's own title, else CHALLENGE (归零挑战).
+    private func zeroPolicyKey(_ policy: String?) -> String {
+        guard let policy, ["WAIT", "CHALLENGE", "STEPS", "BLOCK_HP_COST", "BLOCK_PAID", "THEME_FAIL"].contains(policy) else { return "CHALLENGE" }
+        return policy
+    }
+
+    private func valueName(_ value: PlayThemeBackpack.ValueName) -> Text {
+        switch value {
+        case .server(let text): return Text(verbatim: text)
+        case .hp: return Text("playx.themeRecords.hp")
+        case .luck: return Text("playx.themeRecords.luck")
+        case .actions: return Text("playx.themeRecords.actions")
+        case .genericNumber: return Text("playx.backpack.genericNumber")
+        case .genericSupply: return Text("playx.backpack.genericSupply")
+        }
+    }
+}

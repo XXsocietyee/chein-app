@@ -295,6 +295,7 @@ import UIKit
     private var chapterStoryChrome: some View {
         chapterStoryCovers
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .top, spacing: 0) { PlayReaderHUD(model: model) } // G8 map_hud: MP top stack over the story
             .cyPageTitle("chapterStory.title")
             // Unsaved answers: the one exit guard (system-look back + confirm), swipe back blocked while dirty.
             .cyGuardedBack(when: !dirtyNodes.isEmpty, onBack: leave)

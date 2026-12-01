@@ -179,6 +179,7 @@ struct PlayThemeMusicKey: Equatable {
         .onChange(of: selectedNode) { _, id in if id == nil { hintNode = nil } }
         .navigationDestination(item: $nr2ReaderChapter) { chapterID in
             nr2ReaderDestination(chapterID)
+                .environment(\.playReaderHUD, model.gameplayMode == .cityOrientation ? readerHUDContext : nil)
         }
         .navigationDestination(isPresented: $showBackpack) {
             backpackDestination.cyPushedChrome(domain: screenDomain)
@@ -1141,6 +1142,20 @@ struct PlayThemeMusicKey: Equatable {
         } else {
             runPrimary
         }
+    }
+    /// G8 map_hud: the reader's top stack (MP `wxml:135-229`) reuses this screen's backpack read, backpack page and
+    /// 游玩工具 menu.
+    private var readerHUDContext: PlayReaderHUDContext {
+        PlayReaderHUDContext(
+            backpack: backpackModel,
+            backpackDestination: backpackModel == nil && teamBackpackModel == nil ? nil : {
+                AnyView(backpackDestination.cyPushedChrome(domain: screenDomain))
+            },
+            tools: {
+                AnyView(PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: model.snapshot != nil,
+                                      openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
+                                      openPreferences: openPlayTools))
+            })
     }
     @ViewBuilder private var backpackDestination: some View {
         if let teamBackpackModel, model.snapshot?.result.teamID ?? 0 > 0 {
