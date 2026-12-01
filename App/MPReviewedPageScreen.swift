@@ -294,7 +294,8 @@ import SwiftUI
             if let id = reviewedID(query) {
                 // PC-C-4-5: guests get a working 登录; THEME missions open their topic (same wiring as 首页).
                 OfficialEventDetailView(id: id, reader: session.officialEventReader, actions: session.officialActionCoordinator, onLogin: signIn,
-                                        topicLinks: OfficialTopicLinks(reader: session.topicReader, destination: { AnyView(SessionTopicDetailView(id: $0, session: session)) }))
+                                        topicLinks: OfficialTopicLinks(reader: session.topicReader, destination: { AnyView(SessionTopicDetailView(id: $0, session: session)) }),
+                                        viewerDomain: session.account?.userType == 2 ? .merchant : .player)
             } else { unavailable }
         case "pages/activity/official-inbox/index":
             // R7-PC-C5-1: guests get a 登录 button, as on the MP.

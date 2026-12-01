@@ -200,6 +200,8 @@ public struct OfficialEvent: Decodable, Equatable, Identifiable {
     }
     public var statusKey: String {
         guard let status else { return "official.status.unknown" }
+        // MP utils/activity-status.js STATUS[9]: 已下线 (it still files under 已结束 in the list buckets).
+        if status == 9 { return "official.status.offline" }
         if hasEndedListStatus { return "official.status.ended" }
         switch status {
         case 1: return "official.status.upcoming"

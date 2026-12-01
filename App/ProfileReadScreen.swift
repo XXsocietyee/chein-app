@@ -83,7 +83,9 @@ struct ProfileReadScreen<Value, Content: View>: View {
                 ContentUnavailableView {
                     Label(LocalizedStringKey(issueCopy?.signInTitleKey ?? "profile.signInRequired"), systemImage: "person.crop.circle.badge.exclamationmark")
                 } description: {
-                    Text(LocalizedStringKey(issueCopy?.signInDetailKey ?? "auth.expired"))
+                    // G8 wallet-orders: an empty detail key (MP 我的订单) draws no description line.
+                    let detail = issueCopy?.signInDetailKey ?? "auth.expired"
+                    if !detail.isEmpty { Text(LocalizedStringKey(detail)) }
                 } actions: {
                     if let signIn {
                         Button("auth.signIn", action: signIn)

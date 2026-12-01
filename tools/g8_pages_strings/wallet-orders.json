@@ -1,0 +1,8 @@
+{
+  "ticketPass.loading": ["Loading your tickets", "正在加载我的票"],
+  "g8.wo.order.total": ["Total", "合计"],
+  "g8.wo.order.wechatPending": ["WeChat due", "微信待付"],
+  "g8.wo.order.pointDeduction": ["Points deduction", "积分抵扣"],
+  "g8.wo.order.pointDeduction.count %lld": ["Points deduction (%lld points)", "积分抵扣（%lld 积分）"],
+  "g8.wo.order.refund": ["Refund", "退款"]
+}

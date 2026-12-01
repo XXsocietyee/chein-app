@@ -45,7 +45,8 @@ struct ProfileAccountLinks: View {
             if let collectionAlbumHost { collectionAlbumHost(.medal, nil) } else { ObjectBadgeWallView(reader: reader) }
         } label: {
             // MP cy-profile index.wxml:336 收集册 · 勋章 pile: `/subpackageMember/images/album/medal-3d.png`.
-            Label { Text("profile.badges.title") } icon: { AccountPublishMPGlyph(MPAsset.BadgeMedal.medal3d, side: 22) }
+            // G8 mine-settings: inside 我的 → 收集册 the MP pile reads 勋章 (index.wxml:340); other hosts keep 我的徽章.
+            Label { Text(LocalizedStringKey(part == .collection ? "g8.mine.collection.medals" : "profile.badges.title")) } icon: { AccountPublishMPGlyph(MPAsset.BadgeMedal.medal3d, side: 22) }
         }.accessibilityIdentifier("profile.open.badges")
     }
 }

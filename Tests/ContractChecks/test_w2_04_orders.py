@@ -25,7 +25,9 @@ class W204OrderParityChecks(unittest.TestCase):
         self.assertIn('ForEach(ProfileOrderHistoryFilter.allCases)', self.ui)
         self.assertIn('.accessibilityIdentifier("profile.orderFilter.chip.\\(filter.rawValue)")', self.ui)
         self.assertIn('.accessibilityIdentifier("profile.orderFilter.picker")', self.ui)
-        self.assertIn('Text("profile.orderParity.filterEmptyHint")', self.ui)
+        # G8 wallet-orders: MP filtered-empty is 当前筛选暂无订单 alone; the hint line is gone, the title stays.
+        self.assertNotIn('Text("profile.orderParity.filterEmptyHint")', self.ui)
+        self.assertIn('Text("profile.orderFilter.empty")', self.ui)
         for banned in ['Task {', '.profileOrders(', '.profileOrder(', '.refreshable', 'await ']:
             self.assertNotIn(banned, self.ui)
 

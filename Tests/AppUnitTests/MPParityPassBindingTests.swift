@@ -55,7 +55,8 @@ import FoundationNetworking
         XCTAssertEqual(card?.covers, ["老城"])
         XCTAssertNil(MPParityBindings.exploreCard(products: [gift]))
         let both = MPParityBindings.exploreCard(products: [city, cheaper])
-        XCTAssertEqual(both?.covers, ["外滩", "老城"])
+        // G8-pages club (MP discover-store-card.js:31): chips come from the cheapest pass only.
+        XCTAssertEqual(both?.covers, ["外滩"])
         let fromPrice = both?.priceText ?? ""
         XCTAssertTrue(fromPrice.contains("¥39") || fromPrice.contains("mp.pass.store.from"), fromPrice)
 

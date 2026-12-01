@@ -38,12 +38,7 @@ struct ProfileOrderSourceDetailSections: View {
                 } else {
                     ProfileOptionalRow(key: "profile.orders.paymentType", value: order.paymentTypeLabel)
                 }
-                if order.showsSourceWechatPay, let amount = order.wechatPaymentAmount {
-                    LabeledContent("profile.orderParity.wechatPaid") { Text(verbatim: OwnedOrderMoneyText.string(amount)).monospacedDigit() }
-                }
-                if order.showsSourcePointPay, let amount = order.pointPaymentAmount {
-                    LabeledContent("profile.orderParity.pointsPaid") { Text(verbatim: OwnedOrderMoneyText.string(amount)).monospacedDigit() }
-                }
+                // G8 wallet-orders (MP L09-085, wxml:191): 微信实付 and points are said once, under 支付明细, not again here.
                 ProfileOptionalRow(key: "profile.orderParity.transactionID", value: order.detailFacts.transactionID, spellsOut: true)
             }.accessibilityIdentifier("profile.order.detail.paymentInfo")
         }
@@ -55,20 +50,22 @@ struct ProfileOrderSourceDetailSections: View {
                 ProfileOptionalRow(key: "profile.orderParity.registrationDate", value: civil(order.sourceParticipateDateText))
             }
         }
-        if order.sourceVerificationTimeText != nil || order.sourceExpiresAtText != nil {
+        // G8 wallet-orders: MP 凭证与有效期 is one card (wxml:254-275): 亲子票, 核销时间, 可玩至 (self-play pass) or 权益到期,
+        // and 票夹 已过期，票夹不再显示 — not three separate sections.
+        let party = ProfileOrderSettlementCopy.party(order.party)
+        if order.sourceVerificationTimeText != nil || order.sourceExpiresAtText != nil || order.walletExpired || party != nil {
             Section("profile.orderParity.section.voucher") {
+                if let party {
+                    LabeledContent { party } label: { Text("orderDetail.partyTicket") }
+                        .accessibilityIdentifier("profile.order.party")
+                }
                 ProfileOptionalRow(key: "profile.orderParity.verifiedAt", value: civil(order.sourceVerificationTimeText))
-                ProfileOptionalRow(key: "profile.orderParity.entitlementExpires", value: civil(order.sourceExpiresAtText))
-            }
-        }
-        if let party = ProfileOrderSettlementCopy.party(order.party) {
-            Section("profile.order.party") {
-                party.accessibilityIdentifier("profile.order.party")
-            }
-        }
-        if order.walletExpired {
-            Section {
-                Text("profile.order.walletExpired").accessibilityIdentifier("profile.order.walletExpired")
+                ProfileOptionalRow(key: order.isSelfPlayPass ? "topicReveal.until" : "profile.orderParity.entitlementExpires",
+                                   value: civil(order.sourceExpiresAtText))
+                if order.walletExpired {
+                    LabeledContent { Text("orderDetail.ticketExpired") } label: { Text("ticketWallet.title") }
+                        .accessibilityIdentifier("profile.order.walletExpired")
+                }
             }
         }
     }

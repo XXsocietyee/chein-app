@@ -1,0 +1,11 @@
+{
+  "official.status.offline": ["Offline", "已下线"],
+  "official.informationReasonUnknown": ["Key partner missing; awaiting a replacement", "关键承接方缺失，待补位"],
+  "official.card.collectiveUnknown": ["City lit up --%", "全城已点亮 --%"],
+  "activity.clubRequired": ["From a club event. Join to view it.", "来自俱乐部的活动，加入后查看"],
+  "activity.hero.whenTbd": ["Time to be announced", "时间待定"],
+  "activity.ticket.left %lld": ["%lld left", "剩余 %lld 张"],
+  "activity.ticket.priceTbd": ["Price unavailable", "价格待定"],
+  "activityAssociated.meta.players %@": ["%@ players", "%@人"],
+  "activityAssociated.meta.minutes %@": ["%@ min", "%@ 分钟"]
+}

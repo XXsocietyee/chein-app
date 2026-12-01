@@ -3971,13 +3971,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Club membership required"
+            "value": "From a club event. Join to view it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要俱乐部成员身份"
+            "value": "来自俱乐部的活动，加入后查看"
           }
         }
       }
@@ -15860,13 +15860,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stops"
+            "value": "Nodes"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "站点"
+            "value": "节点"
           }
         }
       }
@@ -15894,13 +15894,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In progress"
+            "value": "Started"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "进行中"
+            "value": "已开始"
           }
         }
       }
@@ -15911,13 +15911,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recruiting"
+            "value": "Not started"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "招募中"
+            "value": "未开始"
           }
         }
       }
@@ -16222,13 +16222,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shorten your message before reviewing."
+            "value": "Your message can be up to 60 characters"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请缩短留言后再确认。"
+            "value": "申请留言最多 60 字"
           }
         }
       }
@@ -18358,7 +18358,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 转发"
+            "value": "%@ 转发了"
           }
         }
       }
@@ -18657,13 +18657,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading club details…"
+            "value": "Loading club details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在加载俱乐部详情…"
+            "value": "正在加载俱乐部详情"
           }
         }
       }
@@ -35870,13 +35870,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Topics: %@"
+            "value": "Recent outings: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "主题 %@"
+            "value": "%@ 个近期团"
           }
         }
       }
@@ -154074,13 +154074,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City lit up —"
+            "value": "City lit up --%"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "全城已点亮 —"
+            "value": "全城已点亮 --%"
           }
         }
       }
@@ -156563,13 +156563,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reason not provided by the source"
+            "value": "Key partner missing; awaiting a replacement"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "来源未提供原因"
+            "value": "关键承接方缺失，待补位"
           }
         }
       }
@@ -243139,13 +243139,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply"
+            "value": "Search"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用"
+            "value": "搜索"
           }
         }
       }
@@ -243556,13 +243556,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "End date (YYYY-MM-DD)"
+            "value": "End date"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结束日期（YYYY-MM-DD）"
+            "value": "结束日期"
           }
         }
       }
@@ -244763,13 +244763,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start date (YYYY-MM-DD)"
+            "value": "Start date"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始日期（YYYY-MM-DD）"
+            "value": "开始日期"
           }
         }
       }
@@ -333630,13 +333630,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To be added"
+            "value": "—"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "待补充"
+            "value": "—"
           }
         }
       }
@@ -351623,13 +351623,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Projects"
+            "value": "Mine"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "项目"
+            "value": "我的"
           }
         }
       }
@@ -378817,13 +378817,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opening your pass"
+            "value": "Loading your tickets"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在打开票券"
+            "value": "正在加载我的票"
           }
         }
       }
@@ -382203,7 +382203,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剩余 %lld"
+            "value": "剩余 %lld 张"
           }
         }
       }
@@ -395018,6 +395018,669 @@
           "stringUnit": {
             "state": "translated",
             "value": "还没到开放时间"
+          }
+        }
+      }
+    },
+    "g8.wo.order.total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合计"
+          }
+        }
+      }
+    },
+    "g8.wo.order.wechatPending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat due"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "微信待付"
+          }
+        }
+      }
+    },
+    "g8.wo.order.pointDeduction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points deduction"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "积分抵扣"
+          }
+        }
+      }
+    },
+    "g8.wo.order.pointDeduction.count %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points deduction (%lld points)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "积分抵扣（%lld 积分）"
+          }
+        }
+      }
+    },
+    "g8.wo.order.refund": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款"
+          }
+        }
+      }
+    },
+    "g8.im.chat.sendBlocked.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading messages…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "消息加载中…"
+          }
+        }
+      }
+    },
+    "g8.im.chat.sendBlocked.closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This meetup has ended, so you can't keep chatting."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "组局已结束，不能继续聊天"
+          }
+        }
+      }
+    },
+    "g8.im.chat.sendBlocked.denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't send messages in this conversation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不能在这个会话发消息"
+          }
+        }
+      }
+    },
+    "g8.im.chat.sendBlocked.error": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages didn't load. Tap Retry above to try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "消息加载失败，点上方「重试」再试"
+          }
+        }
+      }
+    },
+    "g8.square.detail.ageHoursMinutes %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld h %2$lld min ago"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld时%2$lld分前"
+          }
+        }
+      }
+    },
+    "g8.square.detail.ageHours %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld h ago"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld时前"
+          }
+        }
+      }
+    },
+    "g8.square.detail.ageMinutes %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min ago"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld分前"
+          }
+        }
+      }
+    },
+    "searchMap.partialFailureNoResults": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some searches didn't finish. Try again before trusting these results."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分搜索没有完成，请重试后再确认结果"
+          }
+        }
+      }
+    },
+    "searchMap.unified.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Content search didn't finish. Retry this page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容搜索未完成，重试本页"
+          }
+        }
+      }
+    },
+    "club.detail.inviteMembers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite members"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请成员"
+          }
+        }
+      }
+    },
+    "club.detail.safety.report": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report club"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报俱乐部"
+          }
+        }
+      }
+    },
+    "club.detail.join.capsule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入"
+          }
+        }
+      }
+    },
+    "club.quit.alt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only mute group chat alerts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只关掉群聊提醒"
+          }
+        }
+      }
+    },
+    "club.quit.altHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can turn off message alerts at the top right of the group chat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在群聊右上角可以关掉消息提醒"
+          }
+        }
+      }
+    },
+    "club.quit.altOK": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "知道了"
+          }
+        }
+      }
+    },
+    "club.welcome.merchantNoSignup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchant accounts can't sign up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家身份不能报名"
+          }
+        }
+      }
+    },
+    "club.welcome.perk.priority": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Members sign up first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成员优先报名"
+          }
+        }
+      }
+    },
+    "club.welcome.perkSeparator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、"
+          }
+        }
+      }
+    },
+    "club.detail.leaderboard.sortTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort by"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序方式"
+          }
+        }
+      }
+    },
+    "club.detail.leaderboard.sort.duration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成用时"
+          }
+        }
+      }
+    },
+    "club.card.memberCount %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Members: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 位成员"
+          }
+        }
+      }
+    },
+    "club.tab.prioritySignup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Members sign up first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成员优先报名"
+          }
+        }
+      }
+    },
+    "club.detail.applySubmitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Application sent. Waiting for review — once approved you can see the member list and use member features."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申请已提交。等待审核。通过后才能查看成员名单和使用成员功能。"
+          }
+        }
+      }
+    },
+    "club.detail.typeFallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City exploration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "城市探索"
+          }
+        }
+      }
+    },
+    "official.status.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已下线"
+          }
+        }
+      }
+    },
+    "activity.hero.whenTbd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time to be announced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间待定"
+          }
+        }
+      }
+    },
+    "activity.ticket.priceTbd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价格待定"
+          }
+        }
+      }
+    },
+    "activityAssociated.meta.players %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ players"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@人"
+          }
+        }
+      }
+    },
+    "activityAssociated.meta.minutes %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ min"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 分钟"
+          }
+        }
+      }
+    },
+    "welcome.events.normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign up for the club's games"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名俱乐部的局"
+          }
+        }
+      }
+    },
+    "welcome.events.priority": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign up for the club's games · members sign up first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名俱乐部的局 · 成员优先报名"
+          }
+        }
+      }
+    },
+    "g8.mine.collection.medals": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medals"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "勋章"
+          }
+        }
+      }
+    },
+    "g8.settings.invoice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invoices"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发票"
+          }
+        }
+      }
+    },
+    "g8.marketing.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载…"
           }
         }
       }

@@ -189,11 +189,14 @@ public enum AccountCollectionReadFailure: Error, Equatable {
     case rejected(code: Int, message: String?)
 }
 public enum AccountCollectionIssue: Equatable {
-    case login, notConfigured, unavailable, network, failure, server(String)
+    /// `forbidden`: HTTP or envelope 403 (G8 wallet-orders, MP scene-game-coupon-wallet `failureStatus === 403`).
+    case login, notConfigured, unavailable, network, failure, server(String), forbidden
     public init(_ error: Error) {
         switch error {
         case APIError.unauthorized: self = .login
         case APIError.notConfigured: self = .notConfigured
+        case APIError.httpStatus(403): self = .forbidden
+        case AccountCollectionReadFailure.rejected(403, _): self = .forbidden
         case AccountCollectionReadFailure.unavailable: self = .unavailable
         case AccountCollectionReadFailure.rejected(_, let message): self = message.map(Self.server) ?? .failure
         case is URLError: self = .network
@@ -206,7 +209,7 @@ public enum AccountCollectionIssue: Equatable {
         case .notConfigured: return "accountCollection.notConfigured"
         case .unavailable: return "accountCollection.unavailable"
         case .network: return "accountCollection.network"
-        case .failure, .server: return "accountCollection.failed"
+        case .failure, .server, .forbidden: return "accountCollection.failed"
         }
     }
 }

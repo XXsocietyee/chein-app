@@ -79,9 +79,9 @@ import SwiftUI
         return Text("activity.people.unnamed")
     }
 
+    /// MP wxml:55 `{{registrationCountText || 0}} 人已报名` (countText UI-04): an unread count is 0, never another title.
     private var participantsTitle: Text {
-        if let count = people.registrationCount { return Text("activity.pinned.going \(count)") }
-        return Text("activity.people.participants")
+        Text("activity.pinned.going \(people.registrationCount ?? 0)")
     }
 
     @ViewBuilder private func personRow(_ person: ActivityPerson, identifier: String, role: LocalizedStringKey? = nil) -> some View {

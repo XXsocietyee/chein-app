@@ -316,7 +316,8 @@ extension EnvironmentValues {
                     if failed {
                         // mp-states r3: the failed page says what failed, with its retry inside the same row.
                         CYSectionFailure {
-                            Text("searchMap.failed")
+                            // MP search2/result contentError (index.js:321-322): 内容搜索未完成，重试本页.
+                            Text("searchMap.unified.failed")
                         } actions: {
                             Button("searchMap.retryPage") { Task { await load(max(page, 0) + 1) } }
                                 .disabled(loading)

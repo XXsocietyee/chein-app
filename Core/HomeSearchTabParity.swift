@@ -419,19 +419,18 @@ public enum HomeIndexParityPresentation {
         return isEnglish(locale) ? "Select city" : defaultCityFallback
     }
 
-    /// Formats the mini-program hero greeting (`"Hi, {昵称‖旅人}!"` / `"Hi, {Nickname‖Traveler}!"`).
+    /// Formats the mini-program hero greeting (`你好` / `你好，{昵称}`; English `Hi` / `Hi, {nickname}`).
     public static func greetingText(
         nickname: String?,
         locale: Locale = Locale(identifier: "zh-Hans")
     ) -> String {
         let trimmed = nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        // Design hand-off r1 PL-54: the greeting is the 首页 subtitle, not a title ("Hi, 玩家小城!" → "小城，今天去哪").
-        // MP `utils/index/home-greeting.js`: guests and system default nicknames (城瘾用户 / 微信用户 / 旅人 / 用户123)
-        // are not addressed by name. ADA 11-28: the Chinese question ends with "？" like the English one.
+        // G8-pages home-search: MP `utils/index/home-greeting.js` verbatim — `你好` for guests and system default
+        // nicknames (城瘾用户 / 微信用户 / 旅人 / 用户123), otherwise `你好，{昵称}`.
         if isPlaceholderNickname(trimmed) {
-            return isEnglish(locale) ? "Where to today?" : "今天去哪？"
+            return isEnglish(locale) ? "Hi" : "你好"
         }
-        return isEnglish(locale) ? "Where to today, \(trimmed)?" : "\(trimmed)，今天去哪？"
+        return isEnglish(locale) ? "Hi, \(trimmed)" : "你好，\(trimmed)"
     }
 
     /// MP `home-greeting.js` `isPlaceholderNickname`: empty, a default nickname, or a generated `用户<digits>`.

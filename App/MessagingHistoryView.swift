@@ -132,6 +132,18 @@ struct MessagingHistoryView: View {
         if let block = replyBlock, block != .systemNotice, currentHistoryReady { return false }
         return replyPolicy.permitsReply && sender != nil
     }
+    /// G8 messages-square (MP im/chat/index.js:93-99 `sendBlockedMap`, index.wxml:184): why the composer is off while the
+    /// conversation is not ready — loading, closed, refused or a failed read; a missing link has no line.
+    private var sendBlockedReasonKey: LocalizedStringKey? {
+        if isLoading { return "g8.im.chat.sendBlocked.loading" }
+        guard let issue else { return nil }
+        switch issue.titleKey {
+        case "messaging.missing", "messaging.signInRequired", "messaging.unavailable": return nil
+        case "messaging.closed": return "g8.im.chat.sendBlocked.closed"
+        case "messaging.accessDenied": return "g8.im.chat.sendBlocked.denied"
+        default: return "g8.im.chat.sendBlocked.error"
+        }
+    }
     private var replyPolicy: IMConversationReplyPolicy {
         .init(conversationID: conversationID, conversation: conversation)
     }
@@ -207,6 +219,7 @@ struct MessagingHistoryView: View {
             } else if replyPolicy.permitsReply, let sender {
                 MessageActionComposer(coordinator: sender, identity: reader.identity,
                     conversationReady: currentHistoryReady,
+                    blockedReasonKey: sendBlockedReasonKey,
                     canReply: { authority.permitsReply(lease) },
                     createPoll: canCreatePoll ? { showingPollComposer = true } : nil,
                     flight: sendFlight,
@@ -352,8 +365,9 @@ struct MessagingHistoryView: View {
     private var transcript: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CYSpacing.sm) {
-                // Mini-program chat-hero: the conversation name sits large under the bar.
-                if conversation != nil {
+                // Mini-program chat-hero: the conversation name sits large under the bar. G8 messages-square (MP
+                // im/chat/index.wxml:9,16): the 城瘾小助手 notice conversation has no hero; its name is the bar title.
+                if conversation != nil, !replyPolicy.isSystemNotice {
                     MessagingConversationName(conversation: conversation)
                         .font(.title3.weight(.semibold)).foregroundStyle(.primary)
                         .cyWrapText().padding(.bottom, 4)
@@ -389,7 +403,7 @@ struct MessagingHistoryView: View {
                     if sessionPage?.phase == .unknown {
                         ChatHistoryUnknown()
                     } else {
-                        ChatHistoryEmpty(hint: emptyHintKey)
+                        ChatHistoryEmpty()
                     }
                 }
                 let dividers = IMInboxTime.dividers(for: history.messages, now: Date())
@@ -400,18 +414,21 @@ struct MessagingHistoryView: View {
                     let blockedSenderName = message.senderID == accountID ? nil : message.senderName
                     UGCBlockedFilterContainer(memberID: blockedSenderID, authorName: blockedSenderName) {
                         VStack(spacing: CYSpacing.sm) {
-                            // Time is grouped: one divider per burst, not a stamp on every bubble.
-                            if let divider = dividers[message.id] {
+                            let isOwnRow = message.senderID == accountID && accountID > 0
+                            let isNoticeRow = (conversation?.kind == .system || message.senderID == 0) && !isOwnRow
+                            // G8 messages-square (MP im/chat/index.wxml:62,146,162): one time per 5-minute burst. Cards and
+                            // notices keep the centred divider; a text / image bubble carries it in its own line above
+                            // (「对方名 · 时间」 / my time, right-aligned). The 城瘾小助手 notice cards show their own time.
+                            let isCardRow = message.type == 3 || isNoticeRow
+                            if let divider = dividers[message.id], isCardRow, conversation?.kind != .system {
                                 IMChatDividerLabel(divider: divider).font(.caption).foregroundStyle(.secondary)
                                     .frame(maxWidth: .infinity).accessibilityIdentifier("im.chat.divider.\(message.id)")
                             }
                             let answersInline = expanded != nil && MessagingInlineCardAnswers.hasAnswers(message)
                             messageRowLink(message, accountID: accountID, position: positions[message.id] ?? .single,
-                                           answersInline: answersInline)
+                                           answersInline: answersInline, inlineTime: isCardRow ? nil : dividers[message.id])
                             // design-r2-social P13: the card's answers sit in the transcript, outside the row link,
                             // as the MP chat draws `genericButtons` inside the card.
-                            let isOwnRow = message.senderID == accountID && accountID > 0
-                            let isNoticeRow = (conversation?.kind == .system || message.senderID == 0) && !isOwnRow
                             if answersInline {
                                 MessagingInlineCardAnswers(message: message, isOwn: isOwnRow, isNotice: isNoticeRow,
                                                            chosenLabel: cardChoices[message.id]) { action in
@@ -571,11 +588,6 @@ struct MessagingHistoryView: View {
             && ObjectIdentifier(reader) == source && reader.isConfigured
             && history.conversationID == conversationID
     }
-    private var emptyHintKey: LocalizedStringKey {
-        if replyPolicy.isSystemNotice { return "im.chat.emptySystemHint" }
-        if sender != nil && replyBlock == nil { return "im.chat.emptyReplyHint" }
-        return "messaging.history.emptyHint"
-    }
     /// A missing earlier failure message is unknown, so the row shows an em dash.
     private var earlierValue: String? {
         guard let earlierIssue else { return nil }
@@ -623,11 +635,11 @@ struct MessagingHistoryView: View {
     /// mp-nav r3 (MP im/chat index.js:1077-1094 `onLocationTap` / `onRouteTap`): a route / signup card opens its
     /// topic and a location card opens Maps in one tap; every other message keeps the message detail push.
     @ViewBuilder private func messageRowLink(_ message: MessagingMessage, accountID: Int, position: ChatGroupPosition,
-                                             answersInline: Bool) -> some View {
+                                             answersInline: Bool, inlineTime: IMInboxTime.DividerText? = nil) -> some View {
         let topicTap: Int? = !answersInline && expanded != nil ? MessagingCardTap.topicID(message) : nil
         let opensDetail = answersInline || (topicTap == nil && MessagingCardTap.mapItem(message) == nil)
         let bubble = MessagingBubble(message: message, conversation: conversation, accountID: accountID, position: position,
-                                     answersInline: answersInline, opensDetail: opensDetail)
+                                     answersInline: answersInline, opensDetail: opensDetail, inlineTime: inlineTime)
             .environment(\.imRecipientPreview, recipientPreviewInput)
             .imSendFlight(message.id, in: sendFlight.namespace)
         if let topicID = topicTap {
@@ -711,6 +723,8 @@ private struct MessagingBubble: View {
     var answersInline = false
     /// G6-a11y: a topic / map card opens its own destination, so the "open message details" hint is dropped.
     var opensDetail = true
+    /// G8 messages-square (MP im/chat `timeDivider`, index.wxml:146,162): the burst time drawn above this bubble.
+    var inlineTime: IMInboxTime.DividerText? = nil
     @Environment(\.imRecipientPreview) private var recipientPreview
     @ScaledMetric(relativeTo: .caption) private var avatarSize: CGFloat = 28
     @ScaledMetric(relativeTo: .body) private var noticeIconSide: CGFloat = 36
@@ -723,15 +737,18 @@ private struct MessagingBubble: View {
     /// Mini-program system notice: full-width card (icon, title, body, time) instead of a narrow bubble.
     private var noticeCard: some View {
         HStack(alignment: .top, spacing: Theme.Space.s3) {
-            Image(systemName: "bell.fill").font(.body).foregroundStyle(.secondary)
+            // G8 messages-square (MP im/chat/index.wxss:266 `.notice__icon`): `--cy-info` bell on the info-soft disc.
+            Image(systemName: "bell.fill").font(.body).foregroundStyle(CYColor.infoText)
                 .frame(width: min(noticeIconSide, 60), height: min(noticeIconSide, 60))
-                .background(.quaternary, in: Circle()).accessibilityHidden(true)
+                .background(CYColor.infoSoft, in: Circle()).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.Space.s1) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("messaging.system").font(.headline).foregroundStyle(.primary)
                     Spacer(minLength: 4)
-                    let stamp = ChatDisplay.stamp(message.createdAt)
-                    Text(verbatim: stamp).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: stamp)).font(.caption).foregroundStyle(.secondary)
+                    // G8 messages-square (MP im/chat `noticeTime = fmtAbs(t)`): HH:mm / 昨天 HH:mm / M月D日 HH:mm, never the raw wire text.
+                    if let date = IMInboxTime.parse(message.createdAt) {
+                        IMChatDividerLabel(divider: IMInboxTime.dividerText(date, now: Date())).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 MessagingMessageContent(message: message, inTranscript: !answersInline).foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -760,9 +777,20 @@ private struct MessagingBubble: View {
                         .accessibilityHidden(true)
                 } else { Color.clear.frame(width: avatarSize, height: 1) }
             }
-            ChatMessageBubble(isOwn: isOwn, timestamp: position.showsTail && ChatDisplay.stamp(message.createdAt) != "—" ? ChatDisplay.stamp(message.createdAt) : nil, position: position) {
-                if isGroup && !isOwn && (position == .first || position == .single) {
-                    MessagingSenderName(message: message, conversation: conversation, accountID: accountID)
+            // G8 messages-square (MP im/chat/index.wxml:146,162): no raw wire time under the bubble. Mine: the burst time above,
+            // right-aligned; theirs: 「对方名 · 时间」 above (the name once per run, the time once per 5-minute burst).
+            ChatMessageBubble(isOwn: isOwn, timestamp: nil, position: position) {
+                if isOwn {
+                    if let inlineTime { IMChatDividerLabel(divider: inlineTime) }
+                } else if position == .first || position == .single || inlineTime != nil {
+                    HStack(spacing: 0) {
+                        if isGroup { MessagingSenderName(message: message, conversation: conversation, accountID: accountID) }
+                        else { MessagingConversationName(conversation: conversation) }
+                        if let inlineTime {
+                            Text(verbatim: " · ")
+                            IMChatDividerLabel(divider: inlineTime)
+                        }
+                    }
                 }
             } content: {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
@@ -984,14 +1012,11 @@ private struct ChatHistoryLoading: View {
     }
 }
 
-/// Empty transcript. Title and hint keys stay; the hint is the second line.
+/// Empty transcript. G8 messages-square (MP im/chat/index.wxml:43 `cy-empty kind="empty" title="还没有消息"`): one title, no sub.
 private struct ChatHistoryEmpty: View {
-    let hint: LocalizedStringKey
     var body: some View {
         ContentUnavailableView {
             Label("messaging.history.empty", systemImage: "tray")
-        } description: {
-            Text(hint)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("messaging.history.empty")
@@ -1021,7 +1046,9 @@ private struct ChatHistoryStatus: View {
     let retry: () -> Void
     @Environment(\.dismiss) private var dismiss
     private var titleKey: String {
-        issue.titleKey == "messaging.accessDenied" ? "im.chat.denied" : issue.titleKey
+        // G8 messages-square (MP im/chat/index.wxml:39 `cy-empty kind="missing-param"`): a bad link reads 链接已失效.
+        if issue.titleKey == "messaging.missing" { return "mp.common.linkExpired" }
+        return issue.titleKey == "messaging.accessDenied" ? "im.chat.denied" : issue.titleKey
     }
     private var backKey: String? {
         switch issue.titleKey {

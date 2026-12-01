@@ -230,8 +230,8 @@
     },
     {
       "key": "official.card.collectiveUnknown",
-      "en": "City lit up —",
-      "zh-Hans": "全城已点亮 —"
+      "en": "City lit up --%",
+      "zh-Hans": "全城已点亮 --%"
     },
     {
       "key": "official.countdown.start",

@@ -40,6 +40,8 @@ struct OfficialIssueView: View {
     var onBack: (() -> Void)? = nil
     /// Round 4 copy: a page may name an issue in its own MP words (nil keeps `issue.key`).
     var label: LocalizedStringKey? = nil
+    /// MP activity/list/index.wxml:33: the 我的 tab's 403 empty state carries 重试 (cta="重试").
+    var retriesForbidden = false
     // R9-PC-CN-2: system ContentUnavailableView (label, description, one action).
     var body: some View {
         ContentUnavailableView {
@@ -59,6 +61,10 @@ struct OfficialIssueView: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("official.signIn")
             } else if case .failed = issue, let retry {
+                Button("official.retry", action: retry)
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("official.retry")
+            } else if retriesForbidden, case .forbidden = issue, let retry {
                 Button("official.retry", action: retry)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("official.retry")
@@ -94,6 +100,8 @@ struct OfficialIssueView: View {
     var issueLabel: ((OfficialScreenIssue) -> LocalizedStringKey?)? = nil
     /// Page wording for the refresh line (MP official-inbox 正在同步最新邀约…); nil keeps official.refreshing.
     var refreshingLabel: LocalizedStringKey? = nil
+    /// MP activity/list 我的 403 (当前身份不能查看这些活动) offers 重试; other hosts keep the plain label.
+    var retriesForbidden = false
     let load: () async throws -> Value
     @ViewBuilder let content: (Value) -> Content
     @StateObject private var sourceObservation = OfficialReadInvalidationObserver()
@@ -136,7 +144,7 @@ struct OfficialIssueView: View {
                         .accessibilityIdentifier("official.loading")
                 }
                 else if let issue { OfficialIssueView(issue: issue, onLogin: onLogin, retry: { Task { await refresh() } }, copy: copy, onBack: onBack,
-                                                     label: issueLabel?(issue)) }
+                                                     label: issueLabel?(issue), retriesForbidden: retriesForbidden) }
                 else if let value {
                     VStack(alignment: .leading, spacing: 0) {
                         if refreshing || refreshFailed {
@@ -202,12 +210,15 @@ struct OfficialReadOnlyNotice: View {
 }
 struct OfficialEventCard: View {
     let event: OfficialEvent
+    /// MP activity/list/index.wxml:54-72 draws no 已暂停 line on the public list card; other hosts keep it.
+    var showsPaused = true
     var body: some View {
         QuestifyImageEntityCard(imageSource: event.coverImage, title: event.title, subtitle: event.subtitle,
                                 fallbackTitle: "official.untitled", fallbackSymbol: "sparkles") {
             // R7-PC-C3-2 (MP list/index.wxml:57 `cy-badge type="status"`): tone follows the status, `play` when live.
-            OfficialEventStatusLabel(status: event.status, key: event.statusKey)
-            if event.paused { Label("official.status.paused", systemImage: "pause.circle").foregroundStyle(CYColor.warningText) }
+            // MP activity-status.js STATUS[0] publicText '': a draft (我的 tab) carries no status text.
+            if event.status != 0 { OfficialEventStatusLabel(status: event.status, key: event.statusKey) }
+            if showsPaused && event.paused { Label("official.status.paused", systemImage: "pause.circle").foregroundStyle(CYColor.warningText) }
             if event.recruitmentBlocked == true {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("official.informationIncomplete", systemImage: "exclamationmark.triangle")
@@ -215,11 +226,17 @@ struct OfficialEventCard: View {
                     if let reason = event.recruitmentWarningReason { Text(verbatim: reason) }
                     else { Text("official.informationReasonUnknown") }
                 }
+                // MP list/index.wxss .oe-gap: the gap label and reason read in the warning colour.
+                .foregroundStyle(CYColor.warningText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
             }
             // Source card meta (list/index.wxml:66-70): time · city · "N 人参与", then "全城已点亮 N%" — mp-home r3 keeps that order.
-            if let countdown = event.countdown(now: Date()) { OfficialCountdownText(value: countdown, target: event.countdownTarget) }
+            // MP list/index.wxss .oe-time: the countdown is warning-coloured, weight 600.
+            if let countdown = event.countdown(now: Date()) {
+                OfficialCountdownText(value: countdown, target: event.countdownTarget)
+                    .foregroundStyle(CYColor.warningText).fontWeight(.semibold)
+            }
             if let city = event.city, !city.isEmpty {
                 QuestifyImageEntityMetadata(label: "official.city", value: city, systemImage: "mappin")
             }

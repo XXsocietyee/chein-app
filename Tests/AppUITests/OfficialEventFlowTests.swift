@@ -147,8 +147,8 @@ final class OfficialEventFlowTests: XCTestCase {
         let row = app.buttons["official.event.71"]
         reveal(row)
         XCTAssertTrue(row.label.contains("信息不全"), row.label)
-        XCTAssertTrue(row.label.contains("来源未提供原因"), row.label)
-        XCTAssertFalse(row.label.contains("关键承接方"), row.label)
+        // G8-pages: MP utils/merchant-official-channel.js:66 GAP_REASON_FALLBACK.
+        XCTAssertTrue(row.label.contains("关键承接方缺失，待补位"), row.label)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Official information warning - Chinese large text dark reduced motion synthetic"
         attachment.lifetime = .keepAlways; add(attachment)
@@ -161,7 +161,7 @@ final class OfficialEventFlowTests: XCTestCase {
             let row = app.buttons["official.event.71"]
             XCTAssertTrue(row.waitForExistence(timeout: 10), scenario)
             XCTAssertFalse(row.label.contains("Information incomplete"), row.label)
-            XCTAssertFalse(row.label.contains("Reason not provided by the source"), row.label)
+            XCTAssertFalse(row.label.contains("Key partner missing; awaiting a replacement"), row.label)
             XCTAssertFalse(row.label.contains("Synthetic reason"), row.label)
             row.tap()
             XCTAssertTrue(app.navigationBars["Official event details"].waitForExistence(timeout: 5), scenario)

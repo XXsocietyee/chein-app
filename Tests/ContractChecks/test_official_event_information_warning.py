@@ -50,7 +50,7 @@ class OfficialEventInformationWarningChecks(unittest.TestCase):
         strings = json.loads(read("Resources/Localizable.xcstrings"))["strings"]
         expected = {
             "official.informationIncomplete": ("Information incomplete", "信息不全"),
-            "official.informationReasonUnknown": ("Reason not provided by the source", "来源未提供原因"),
+            "official.informationReasonUnknown": ("Key partner missing; awaiting a replacement", "关键承接方缺失，待补位"),  # MP merchant-official-channel.js:66 GAP_REASON_FALLBACK
         }
         for key, values in expected.items():
             for language, value in zip(["en", "zh-Hans"], values):

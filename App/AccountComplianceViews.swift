@@ -300,7 +300,8 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             if model.state.busy, model.state.status == nil {
                 // k60 #97 (P42): the first status read is the form's own skeleton. The MP names what is loading
                 // (cy-empty kind loading 正在核验注销条件) on the deregister page, 加载中… elsewhere.
-                CYSkeleton(variant: .formSection, label: destination == .cancellation ? "fixr3.deregister.loading" : "compliance.loading")
+                // G8 mine-settings: MP marketing-consent/index.wxml:2 says 正在加载… while the list loads.
+                CYSkeleton(variant: .formSection, label: destination == .cancellation ? "fixr3.deregister.loading" : destination == .marketing ? "g8.marketing.loading" : "compliance.loading")
                     .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
             } else if model.state.busy {
                 // B-DR-09-r7: later reads over a known status keep one labelled inline loader.
@@ -881,11 +882,15 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 }
                 .padding(.vertical, 4)
             }
-            Button("compliance.refresh") {
-                guard scenePhase == .active, let intent = model.marketingRead() else { return }
-                marketingChange = nil
-                Task { await model.coordinator.loadMarketing(intent: intent) }
-            }.accessibilityIdentifier("compliance.marketing.refresh")
+            // G8 mine-settings: MP has no standing refresh row (重试 lives in the failure state above, marketing-consent
+            // /index.wxml:4); the read-only re-check stays only while an earlier change is unconfirmed.
+            if !model.state.marketingUnresolved.isEmpty {
+                Button("compliance.refresh") {
+                    guard scenePhase == .active, let intent = model.marketingRead() else { return }
+                    marketingChange = nil
+                    Task { await model.coordinator.loadMarketing(intent: intent) }
+                }.accessibilityIdentifier("compliance.marketing.refresh")
+            }
         } footer: {
             // r10 N-15: MP shezhi/marketing has no banner row; queued consent writes are the section footer.
             CYScreenOfflineWriteBanner(

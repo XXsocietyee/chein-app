@@ -35,10 +35,9 @@ struct ProfileOrderFilterSection: View {
                         // Round 4: MP filtered-empty is cy-empty kind=empty (empty_state_bg + figure).
                         CYEmptyIllustration(kind: .generic, size: 96)
                     }
-                } description: {
-                    Text("profile.orderParity.filterEmptyHint")
-                        .accessibilityIdentifier("profile.orderFilter.emptyHint")
                 } actions: { CYStateActions {
+                    // G8 wallet-orders: MP filtered-empty is the title alone (scene-member-order-history wxml:24-25),
+                    // no hint line. The reset stays: the menu Picker hides the chip row the MP keeps on screen.
                     Button("profile.orderFilter.clear") { selection = .all }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("profile.orderFilter.clear")

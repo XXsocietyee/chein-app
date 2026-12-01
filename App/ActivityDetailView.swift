@@ -66,7 +66,8 @@ struct ActivityDetailView: View {
         .onChange(of: session.account == nil) { _, signedOut in if !signedOut { showsGuestLogin = false } }
         .appNavigationTitle("activity.details")
         .navigationBarTitleDisplayMode(.inline)
-        .cyPushedChrome(domain: .player)
+        // MP pages/activity/detail/index.wxml:2: a merchant viewer gets `theme-merchant`, everyone else `theme-dark`.
+        .cyPushedChrome(domain: session.account?.userType == 2 ? .merchant : .player)
         .cyHideTabBar()
     }
 
@@ -135,6 +136,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     @State private var signUpToast: LocalizedStringKey?
     /// MP `app.getUserType() == 2` (scene-play-activity-detail/index.js:400): merchant accounts never open registration.
     private var isMerchantViewer: Bool { (reader as? AppSession)?.account?.userType == 2 }
+    /// MP detail shell class: `isMerchantViewer ? 'theme-merchant' : 'theme-dark'`.
+    private var viewerDomain: ThemeDomain { isMerchantViewer ? .merchant : .player }
     @Environment(\.locale) private var locale
     @QuestifyReduceMotion private var reduceMotion
     /// Collapsed by default: the 12 secondary sections live behind one disclosure row.
@@ -394,18 +397,17 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             .frame(maxHeight: .infinity, alignment: .top)
     }
 
+    /// MP scene-play-activity-detail/index.wxml:10 + index.js:256: the gate is titled with the server `message`,
+    /// else 来自俱乐部的活动，加入后查看; no second line.
     private func clubGate(_ message: String?) -> some View {
         ContentUnavailableView {
             Label {
-                Text("activity.clubRequired")
-                    .accessibilityIdentifier("activity.detail.clubGate")
+                Group {
+                    if let message = ActivityPresentation.nonempty(message) { Text(verbatim: message) }
+                    else { Text("activity.clubRequired") }
+                }
+                .accessibilityIdentifier("activity.detail.clubGate")
             } icon: { Image(systemName: "lock") }
-        } description: {
-            if let message, !message.isEmpty {
-                Text(verbatim: message)
-            } else {
-                Text("activity.clubRequiredHint")
-            }
         } actions: {
             if let access { requiredClubAction(access) }
         }
@@ -432,7 +434,12 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .accessibilityIdentifier("activity.requiredClub.open")
                 .accessibilityLabel(Text("activity.requiredClub.open"))
         }
-        if requiredClubDestination == nil || renderedScope == nil || (clubID ?? 0) <= 0 {
+        if (clubID ?? 0) <= 0 {
+            // MP goGateClub: no clubId → the CTA is 返回活动列表 (close), not a dead line.
+            Button { dismiss() } label: { Text("activity.cancelled.backToList") }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("activity.requiredClub.back")
+        } else if requiredClubDestination == nil || renderedScope == nil {
             Text("activity.requiredClub.unavailable").font(.footnote).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("activity.requiredClub.unavailable")
@@ -564,7 +571,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         .cyTracksHeroScroll($heroScrolledAway)
         // PC-B-1-8 / PC-C-1-9 (type-and-chrome §3): the hero is an inset list row, not a full-bleed image, so the page keeps
         // the system back and its edge swipe; share / 举报 stay in the bar beside it.
-        .cyPushedChrome(domain: .player)
+        // MP pages/activity/detail/index.wxml:2: `theme-merchant` for a merchant viewer, `theme-dark` otherwise.
+        .cyPushedChrome(domain: viewerDomain)
         // E2E-20261113b N3: the List did not inset for the pinned action, so the last section ("More info", which holds
         // the play row) ended under it. Reserve the pinned action's height below the content.
         // +36 for the going stack (design pass explore P6) above the pill.
@@ -704,12 +712,9 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                                                               people: detail.people, identity: identity, snapshotID: snapshotID)
         }
     }
-    /// A review is offered only once the activity has started; an upcoming or undated activity has nothing to review yet.
-    private func canReview(_ detail: ActivityDetail) -> Bool {
-        guard let start = HomeFeedDate.parse(detail.summary.startDate, sourceTimeZone: nil)
-                ?? HomeFeedDate.parse(detail.summary.startDate, sourceTimeZone: TimeZone(secondsFromGMT: 0)) else { return false }
-        return start <= Date()
-    }
+    /// G8-pages: MP scene-play-activity-detail/index.wxml:108 always shows 写评价 in the review head; the composer
+    /// says 未参与本次活动的评价不计首评积分 and the server decides eligibility (no start-date gate on the MP).
+    private func canReview(_ detail: ActivityDetail) -> Bool { true }
     /// Directions only when the activity has a valid coordinate; otherwise the tile is hidden.
     static func meetingPointMapPoint(_ summary: ActivitySummary) -> HomeTodayMeetingPoint? {
         guard summary.hasValidCoordinates, let latitude = summary.latitude, let longitude = summary.longitude else { return nil }

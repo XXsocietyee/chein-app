@@ -100,7 +100,8 @@ struct WelcomeView: View {
                 .accessibilityIdentifier("welcome.player")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemBackground))
+        // G8 mine-settings: MP wraps this state in `.theme-dark` (bg-page token), as every signed-in player page here.
+        .cyDomainPageBackground()
     }
 
     /// Launch welcome (guest browse available).

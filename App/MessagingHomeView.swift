@@ -120,14 +120,10 @@ private struct MessagingConversationListView: View {
                             }
                         }
                     } else {
-                        // Day groups (today / yesterday / earlier), newest first as the server orders them.
-                        ForEach(daySections(visible), id: \.id) { section in
-                            Section {
-                                ForEach(section.rows) { conversation in conversationRow(conversation) }
-                            } header: {
-                                Text(verbatim: section.title)
-                                    .accessibilityAddTraits(.isHeader)
-                            }
+                        // G8 messages-square (MP im/list/index.wxml:111-158): one flat list, newest first as the server
+                        // orders it; the MP has no 今天 / 昨天 / 更早 headers (each row carries its own time).
+                        Section {
+                            ForEach(visible) { conversation in conversationRow(conversation) }
                         }
                     }
                     if displayLimit < rows.count {
@@ -211,23 +207,6 @@ private struct MessagingConversationListView: View {
                 rowActions(for: conversation)
             }
             .contextMenu { rowActions(for: conversation) }
-        }
-    }
-    private struct DaySection { let id: Int; let title: String; let rows: [MessagingConversation] }
-    private func daySections(_ rows: [MessagingConversation]) -> [DaySection] {
-        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = IMInboxTime.chinaZone
-        let now = Date()
-        func bucket(_ row: MessagingConversation) -> Int {
-            guard let date = IMInboxTime.parse(row.lastMessageAt) else { return 2 }
-            if calendar.isDate(date, inSameDayAs: now) { return 0 }
-            if let y = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: y) { return 1 }
-            return 2
-        }
-        // R7-PC-D8-4: catalog keys, not inline literals.
-        let titles = ["messaging.day.today", "messaging.day.yesterday", "messaging.day.earlier"].map { appLocalized(String.LocalizationValue($0), locale: locale) }
-        return (0...2).compactMap { b in
-            let group = rows.filter { bucket($0) == b }
-            return group.isEmpty ? nil : DaySection(id: b, title: titles[b], rows: group)
         }
     }
     private struct ChannelSection { let id: String; let title: LocalizedStringKey?; let rows: [MessagingConversation] }

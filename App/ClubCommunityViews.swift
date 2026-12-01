@@ -672,22 +672,16 @@ struct ClubCommunityFeedView: View {
         let post = item.post
         let target = discussionTarget(post, acceptedPosts: snapshot.posts)
         VStack(alignment: .leading, spacing: CYSpacing.md) {
-            if clubID == nil {
-                let selection = feedSource(item, snapshot: snapshot)
-                ClubCommunityFeedSourceEntry(name: post.clubName, itemID: item.id,
-                    openClub: selection.map { selected in { openFeedSource(selected) } })
-            }
+            // G8 messages-square (MP cy-post-card wxml:9): 「某某 转发了」 sits above the author row, with no time of its own.
             if item.isRepost {
                 Label("club.community.repostedBy \(item.reposterName)", systemImage: "arrow.2.squarepath")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                if !item.repostTime.isEmpty {
-                    Text(verbatim: LocaleDisplay.civil(item.repostTime, locale: locale))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
             }
+            // G8 messages-square (MP cy-post-card wxml:30-35): the club name moves into the meta line under the author.
+            let selection = clubID == nil ? feedSource(item, snapshot: snapshot) : nil
+            let source: AnyView? = clubID == nil ? AnyView(ClubCommunityFeedSourceEntry(name: post.clubName, itemID: item.id,
+                openClub: selection.map { selected in { openFeedSource(selected) } })) : nil
             ClubCommunityPostTile(post: post, clubID: post.clubID ?? clubID, identity: identity, model: model,
                 commentsExpanded: discussionItemID == item.id && discussion.selection?.post.id == post.id, canOpenComments: target != nil,
                 openComments: {
@@ -698,7 +692,8 @@ struct ClubCommunityFeedView: View {
                     }
                 },
                 openHistory: { destination = .init(post: post, clubID: post.clubID ?? clubID, screen: .history) },
-                openDetail: { destination = .init(post: post, clubID: post.clubID ?? clubID, screen: .detail) })
+                openDetail: { destination = .init(post: post, clubID: post.clubID ?? clubID, screen: .detail) },
+                source: source)
             if let selected = discussion.selection, discussionItemID == item.id, selected.post == post {
                 ClubPostDiscussionPanel(target: selected, source: model, close: { discussion.close() }).id(selected.id)
             }
@@ -748,6 +743,8 @@ struct ClubCommunityPostTile: View {
     let openComments: () -> Void
     let openHistory: () -> Void
     var openDetail: (() -> Void)? = nil
+    /// G8 messages-square: the cross-club feed's club entry, drawn in the meta line before the time.
+    var source: AnyView? = nil
     @State private var editing = false
     @State private var evidence: ClubCommunityEvidence?
     @Environment(\.locale) private var locale
@@ -783,6 +780,19 @@ struct ClubCommunityPostTile: View {
                     // CLB-G10: MP cy-post-card `show-follow` (detail wxml:117-119, post-card wxml:15-17).
                     ClubGapFollowAuthorButton(isFollowing: model.followedAuthors.contains(author)) {
                         Task { await model.followAuthor(author) }
+                    }
+                }
+            }
+            // G8 messages-square (MP cy-post-card wxml:30-35 `post-card__meta`, index.js:17-30 postTimeLabel): 俱乐部名 · 刚刚 /
+            // N 分钟前 / N 小时前 / N 天前 / M月D日 under the author.
+            if source != nil || !post.createTime.isEmpty {
+                HStack(spacing: CYSpacing.xs) {
+                    if let source { source }
+                    if source != nil, !post.createTime.isEmpty { Text(verbatim: "·").foregroundStyle(.secondary).accessibilityHidden(true) }
+                    if !post.createTime.isEmpty {
+                        SquareXcxRelativeTime(createTime: post.createTime, now: Date())
+                            .cyText(.label).foregroundStyle(.secondary).monospacedDigit()
+                            .accessibilityIdentifier("club.community.time.\(post.id)")
                     }
                 }
             }

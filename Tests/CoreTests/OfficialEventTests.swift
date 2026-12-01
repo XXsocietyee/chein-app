@@ -309,7 +309,8 @@ final class OfficialEventTests: XCTestCase {
             let value = try decode(OfficialEvent.self, "{\"id\":71,\"title\":\"Synthetic\",\"status\":\(status)}")
             XCTAssertTrue(value.hasKnownListStatus); XCTAssertTrue(value.hasEndedListStatus)
             XCTAssertTrue(OfficialEventBucket.ended.includes(value)); XCTAssertFalse(OfficialEventBucket.live.includes(value))
-            XCTAssertEqual(value.statusKey, "official.status.ended")
+            // MP utils/activity-status.js: 5/6 read 已结束, 9 reads 已下线.
+            XCTAssertEqual(value.statusKey, status == 9 ? "official.status.offline" : "official.status.ended")
         }
     }
     func testUnknownNewCodesStayInspectablyUnknownAndNeverBecomeActionEligibility() throws {

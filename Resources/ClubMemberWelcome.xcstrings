@@ -70,13 +70,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "看大家的动态"
+            "value": "发帖文和大家聊"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See everyone's posts"
+            "value": "Post and chat with everyone"
           }
         }
       }

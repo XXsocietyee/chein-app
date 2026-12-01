@@ -39,6 +39,8 @@ enum OfficialDetailID {
     var topicLinks: OfficialTopicLinks? = nil
     /// Optional Roam jump callback (`goRoam(missionCode)`); falls back to `rootTabSwitch(.roam)`.
     var onOpenRoam: ((Int, String?) -> Void)? = nil
+    /// MP official-detail/index.wxml:1: `theme-merchant` for a merchant viewer, `theme-dark` otherwise.
+    var viewerDomain: ThemeDomain = .player
     @StateObject private var sourceObservation = OfficialReadInvalidationObserver()
     @State private var topicNames: [Int: String] = [:]
     @State private var topicNameFailed = false
@@ -296,7 +298,7 @@ enum OfficialDetailID {
                     }, signupFlow: signupFlow)
                 }
                 if reader.isOfflineExample { Section { OfficialReadOnlyNotice(offline: true) } }
-            }.listStyle(.insetGrouped).themeDomain(.player)
+            }.listStyle(.insetGrouped).themeDomain(viewerDomain)
             .accessibilityIdentifier("official.detail.content")
             // R7-PC-C4-2 (MP official-detail/index.wxml:199-207 `od-cta-bar`): the source CTA is pinned to the bottom.
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -320,7 +322,7 @@ enum OfficialDetailID {
             }
         }
         .appNavigationTitle("official.detail").navigationBarTitleDisplayMode(.inline)
-        .cyPushedChrome(domain: .player)
+        .cyPushedChrome(domain: viewerDomain)
         .cySheet(item: $shareEvent) { event in
             CatalogShareCardView(content: shareContent(event), tint: .sunset, link: PublicContentShareLink.officialEvent(id: event.id))
                 .themeDomain(.player)

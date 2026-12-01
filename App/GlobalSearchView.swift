@@ -470,7 +470,7 @@ import SwiftUI
                             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                                 HStack(alignment: .top, spacing: CYSpacing.md) {
                                     Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
-                                    Text(LocalizedStringKey(value.allFailed ? "searchMap.allFailed" : "searchMap.partialFailure"))
+                                    Text(LocalizedStringKey(Self.failureKey(value)))
                                         .foregroundStyle(.primary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -480,7 +480,7 @@ import SwiftUI
                         } else {
                             HStack(spacing: CYSpacing.md) {
                                 Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
-                                Text(LocalizedStringKey(value.allFailed ? "searchMap.allFailed" : "searchMap.partialFailure"))
+                                Text(LocalizedStringKey(Self.failureKey(value)))
                                     .foregroundStyle(.primary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: CYSpacing.sm)
@@ -510,7 +510,8 @@ import SwiftUI
                         Image(systemName: "magnifyingglass")
                     }
                 } description: {
-                    GlobalSearchEmptyDescription(keyword: filter.keyword)
+                    // G8-pages home-search: MP search2/result cy-empty is 没有找到 with `sub=""` (no tip line).
+                    EmptyView()
                 } actions: { CYStateActions {
                     // mp-states r3: the MP footer 刷新 sits inside the empty state (one action), not as a separate row.
                     Button("searchMap.refreshResults") { Task { await search() } }
@@ -585,6 +586,12 @@ import SwiftUI
         // Next round (motion): switching the result scope ticks like a segmented control.
         .sensoryFeedback(.selection, trigger: searchModel.scope)
         .accessibilityIdentifier("searchMap.resultScopes")
+    }
+    /// MP search2/result `publish()` (index.js:178-184): every lane failed → 搜索服务暂不可用，请重试; some failed with no
+    /// rows → 部分搜索没有完成，请重试后再确认结果; some failed beside rows → 部分搜索没有完成，结果可能不全.
+    static func failureKey(_ value: GlobalSearchResults) -> String {
+        if value.allFailed { return "searchMap.allFailed" }
+        return value.rows.isEmpty ? "searchMap.partialFailureNoResults" : "searchMap.partialFailure"
     }
     private func countText(_ value: GlobalSearchResults, _ kind: GlobalSearchKind) -> String {
         GlobalSearchEntryReadiness.countText(value, kind: kind) ?? String(value.count(kind))

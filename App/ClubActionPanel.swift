@@ -31,6 +31,8 @@ struct ClubActionPanel: View {
     /// Floating placement: MP detail js:2537-2548 asks the required note in the 申请加入 modal, so the field lives in
     /// a sheet opened by the capsule, and the sheet's 提交申请 is the one confirmation (no second dialog).
     @State private var applySheet = false
+    /// G8-pages club: 只关掉群聊提醒 → 在群聊右上角可以关掉消息提醒 (MP toast; an alert here).
+    @State private var showsQuitAltHint = false
     @State private var submitsOnPrepare = false
     /// Set only after the server acknowledges a join or apply. Leave never celebrates.
     @State private var rewardAction: ClubAction? = nil
@@ -167,9 +169,20 @@ struct ClubActionPanel: View {
                                    isPresented: confirmationPresented, titleVisibility: .visible,
                                    presenting: confirmation) { value in
             confirmButton(value, confirmIdentifier: "club.action.confirm")
+            // G8-pages club (MP danger-actions `club.quit` alt + detail js:3661): the lighter way out keeps the
+            // membership and only says where the group chat's notification switch is.
+            if value.action == .leave {
+                Button("club.quit.alt") { cancelConfirmation(); showsQuitAltHint = true }
+                    .accessibilityIdentifier("club.action.quitAlt")
+            }
             Button("action.cancel", role: .cancel) { cancelConfirmation() }
         } message: { value in
             Text(verbatim: confirmationBody(value))
+        }
+        .alert(Text("club.quit.alt"), isPresented: $showsQuitAltHint) {
+            Button("club.quit.altOK", role: .cancel) {}
+        } message: {
+            Text("club.quit.altHint")
         }
     }
     /// The action's own name ("Leave club"), as the UI tests read the dialog; the club is named in the message.
@@ -178,10 +191,13 @@ struct ClubActionPanel: View {
     }
     private func confirmationBody(_ value: ClubActionConfirmation) -> String {
         guard value.action == .leave else { return confirmationMessage(value) }
+        // G8-pages club (MP utils/danger-actions.js:41-55 `club.quit`): title 退出「name」？, content 重新进来时，{rejoin}。,
+        // then the three consequence rows. No extra generic sentence.
         let question = ChannelCopy.text("退出「\(value.clubName)」？", "Leave “\(value.clubName)”?", locale: locale)
-        let message = appLocalized(String.LocalizationValue(confirmationKey(.leave)), locale: CYKitCopy(locale: locale).resourceLocale)
-        let rows = ClubLeaveConsequences.rows(locale: locale, needsApproval: club.needsApproval).map { "· " + $0.text }
-        return ([question, message] + rows).joined(separator: "\n")
+        let rejoin = ClubPlayerCopy.quitRejoin(needsApproval: club.needsApproval, locale: locale)
+        let content = ChannelCopy.text("重新进来时，\(rejoin)。", "If you come back: \(rejoin)", locale: locale)
+        let rows = ClubLeaveConsequences.rows(locale: locale, needsApproval: club.needsApproval).prefix(3).map { "· " + $0.text }
+        return ([question, content] + rows).joined(separator: "\n")
     }
     /// The dialog's confirm action (`club.action.confirm`): 退出 reads destructive.
     private func confirmButton(_ value: ClubActionConfirmation, confirmIdentifier: String) -> some View {
@@ -220,7 +236,7 @@ struct ClubActionPanel: View {
             if !leavesAtPageEnd && placement != .floating { button }
         } else if placement == .floating {
             Button { prepare(action) } label: {
-                Label(LocalizedStringKey(actionKey(action)), systemImage: "person.badge.plus").frame(maxWidth: .infinity)
+                Label(LocalizedStringKey(floatingKey(action)), systemImage: "person.badge.plus").frame(maxWidth: .infinity)
             }
             .disabled(isWorking || state.preventsNewAction || !ClubApplicationMessage.isValid(action == .apply ? joinMessage : "", for: action))
             .accessibilityIdentifier("club.action.\(action.rawValue)")
@@ -237,7 +253,10 @@ struct ClubActionPanel: View {
                 .disabled(isWorking || !coordinator.isConfigured).accessibilityIdentifier("club.action.readback")
             readbackContent
         case .acknowledged(let receipt):
-            if let message = receipt.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // G8-pages club (MP detail js:2766-2770): an accepted 申请加入 reads 申请已提交 · 等待审核… (the MP modal).
+            if rewardAction == .apply {
+                Text("club.detail.applySubmitted").accessibilityIdentifier("club.action.applySubmitted")
+            } else if let message = receipt.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(verbatim: message).accessibilityIdentifier("club.action.serverMessage")
             } else { Text("club.action.acknowledged").accessibilityIdentifier("club.action.acknowledged") }
             readbackContent
@@ -285,7 +304,7 @@ struct ClubActionPanel: View {
             if !signedIn {
                 if let signIn = signInAction, !club.isJoined, !club.isOwner {
                     Button(action: signIn) {
-                        Label(LocalizedStringKey(actionKey(club.needsApproval ? .apply : .join)), systemImage: "person.badge.plus")
+                        Label(LocalizedStringKey(floatingKey(club.needsApproval ? .apply : .join)), systemImage: "person.badge.plus")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
@@ -434,6 +453,11 @@ struct ClubActionPanel: View {
         case .unsupportedStatus: return "club.action.unsupported"
         case .available: return "club.action.membership"
         }
+    }
+    /// G8-pages club (MP detail wxml:1039): the floating capsule reads 加入 for an open club (申请加入 / 重新申请 otherwise);
+    /// the confirmation keeps the full 加入俱乐部 name.
+    private func floatingKey(_ action: ClubAction) -> String {
+        action == .join ? "club.detail.join.capsule" : actionKey(action)
     }
     private func actionKey(_ action: ClubAction) -> String {
         if action == .apply && club.myJoinStatus == 2 { return "club.action.reapply" }

@@ -42,7 +42,8 @@ import XCTest
     func testFilterAndClearDoNotReload() {
         launch();choose("manualRefund",label:"Manual after-sales")
         XCTAssertTrue(app.staticTexts["profile.orderFilter.empty"].waitForExistence(timeout:3))
-        XCTAssertTrue(app.staticTexts["profile.orderFilter.emptyHint"].exists)
+        // G8 wallet-orders: MP filtered-empty has no hint line.
+        XCTAssertFalse(app.staticTexts["profile.orderFilter.emptyHint"].exists)
         let before=app.staticTexts["profile.orderFilter.fixture.listReads"].label
         app.buttons["profile.orderFilter.clear"].tap()
         XCTAssertTrue(app.buttons["profile.order.701"].exists)
@@ -50,13 +51,14 @@ import XCTest
     }
     func testRefunderRowOpensItsOriginalDetail() {
         launch();choose("refunded",label:"Refunded");app.buttons["profile.order.705"].tap()
-        let name = app.descendants(matching: .any).matching(identifier: "profile.order.detail.name").firstMatch
-        let nameExists = name.waitForExistence(timeout:5)
-        if !nameExists { captureFirstFailure(expected: "refunded original detail name row") }
-        XCTAssertTrue(nameExists)
-        let title = name.value as? String
-        if title != "Synthetic refunded" { captureFirstFailure(expected: "original detail title value Synthetic refunded") }
-        XCTAssertEqual(title, "Synthetic refunded")
+        // G8 wallet-orders: MP 订单明细 has no name row; the title is on the hero (scene-member-order-detail wxml:21-27).
+        let hero = app.descendants(matching: .any).matching(identifier: "profile.order.detail.hero").firstMatch
+        let heroExists = hero.waitForExistence(timeout:5)
+        if !heroExists { captureFirstFailure(expected: "refunded original detail hero") }
+        XCTAssertTrue(heroExists)
+        let title = hero.label
+        if !title.contains("Synthetic refunded") { captureFirstFailure(expected: "original detail hero title Synthetic refunded") }
+        XCTAssertTrue(title.contains("Synthetic refunded"))
         let detailReads = app.staticTexts["profile.orderFilter.fixture.detailReads"].label
         if detailReads != "1" { captureFirstFailure(expected: "exactly one original detail read") }
         XCTAssertEqual(detailReads,"1")

@@ -127,6 +127,8 @@ struct AccountCollectionIssueView: View {
     private var titleText: Text {
         if favorites && issue == .login { return Text("accountCollection.favorites.signIn") }
         if couponWallet && issue == .login { return Text("accountCollection.coupon.signIn") }
+        // G8 wallet-orders: MP scene-game-coupon-wallet wxml:4 当前身份不能查看这些优惠券 + 重试 on a 403.
+        if couponWallet && issue == .forbidden { return Text("accountCollection.coupon.permission") }
         if couponServerMessage != nil { return Text("accountCollection.coupon.errorTitle") }
         if favoritesFailed { return Text("accountCollection.favorites.failed") }
         if case .server(let message) = issue, !message.isEmpty { return Text(verbatim: message) }

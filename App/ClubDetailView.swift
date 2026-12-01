@@ -239,7 +239,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                         .accessibilityIdentifier("club.openManagement")
                     }
                 }
-                if tab == .overview { overviewNextActivity(tabs: tabs, tab: tab) }
+                // G8-pages club: the MP 概览 (detail wxml:224-360) opens on the introduction; it has no 下一场活动 card, so the
+                // next-activity card (`overviewNextActivity`) is no longer mounted here. Activities live on the 活动 tab.
                 if tab == .overview {
                     // CLB-detail-21 (MP wxml:219-250): the introduction opens 概览 with no 俱乐部介绍 header (global rule:
                     // no sub-title under a title), then the 俱乐部勋章 row. The MP no longer shows 活动偏好 / 关键词 / 风格.
@@ -254,7 +255,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     Section {
                         ClubOverviewFacts(club: club, content: facts.content)
                     }
-                    if let host = badgeHost(id) { ClubBadgeManagementNavigationEntry(host: host).id(host.id) }
+                    // G8-pages club (MP wxml:245-250): 俱乐部勋章 only for the owner and joined members; guests never see it.
+                    if club.isOwner || club.isJoined, let host = badgeHost(id) { ClubBadgeManagementNavigationEntry(host: host).id(host.id) }
                     Section {
                         // CLB-G08 (MP wxml:265-280): four member avatars and +N above 查看全部成员.
                         if club.canSeeMembers, !r8Mounts.memberAvatars.isEmpty {
@@ -301,20 +303,37 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                             Text(club.needsApproval ? "club.detail.members.lockedReview" : "club.detail.members.locked")
                                 .foregroundStyle(.secondary).accessibilityIdentifier("club.members.gated")
                         }
-                    } header: { if let count = Int(facts.raw) { Text("club.detail.membersCount \(count)") } else { Text(verbatim: facts.raw) } }
+                    } header: {
+                        // G8-pages club (MP wxml:254-262 ov-head): 成员 · N, then 邀请成员 › for the owner and administrators
+                        // only (moved here from the page header, where the MP has no invite button).
+                        HStack {
+                            if let count = Int(facts.raw) { Text("club.detail.membersCount \(count)") } else { Text(verbatim: facts.raw) }
+                            Spacer(minLength: CYSpacing.sm)
+                            if club.isOwner || club.viewerIsAdmin {
+                                ClubInviteShareLink(clubID: club.id, clubName: club.name) {
+                                    HStack(spacing: 2) {
+                                        Text("club.detail.inviteMembers")
+                                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                                    }
+                                }
+                                .textCase(nil)
+                                .accessibilityIdentifier("club.detail.inviteMembers")
+                            }
+                        }
+                    }
                     // Mini-program overview: 本团贡献榜 · 本周, gated on member visibility like the source.
                     Section("club.detail.leaderboard.title") {
                         if club.canSeeMembers, let governance = management?.governance {
                             // CLB-detail-22: the folded board inline, with the 综合 ▾ sort (MP wxml:308-345).
                             Menu {
-                                Picker("club.gov.sort", selection: Binding(get: { r8Leaderboard.sort }, set: { value in
+                                Picker("club.detail.leaderboard.sortTitle", selection: Binding(get: { r8Leaderboard.sort }, set: { value in
                                     r8Leaderboard.sort = value
                                     Task { await loadInlineLeaderboard(club: club, governance: governance, force: true) }
                                 })) {
                                     ForEach(ClubInlineLeaderboardModel.Sort.allCases) { Text($0.titleKey).tag($0) }
                                 }
                             } label: {
-                                LabeledContent("club.gov.sort") {
+                                LabeledContent("club.detail.leaderboard.sortTitle") {
                                     HStack(spacing: CYSpacing.xs) {
                                         Text(r8Leaderboard.sort.titleKey)
                                         Image(systemName: "chevron.up.chevron.down").font(.footnote)
@@ -362,6 +381,13 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                                        access: governance.access, coordinator: governance.coordinator)
                             } label: { Label("club.detail.safety.appeal", systemImage: "checkmark.shield") }
                                 .accessibilityIdentifier("club.detail.safety.appeal")
+                            // G8-pages club (MP wxml:354-355): 举报俱乐部 sits here, for an administrator who is not the owner.
+                            if club.canSeeMembers, !club.isOwner {
+                                Button(role: .destructive) { reportingClub = true } label: {
+                                    Label("club.detail.safety.report", systemImage: "flag")
+                                }
+                                .accessibilityIdentifier("club.detail.safety.report")
+                            }
                         }
                     }
                     // CLB-detail-14 (MP detail wxml:83-84, 96-158): 帖文 is the feed only; the MP dropped 进入群聊 from the club
@@ -401,7 +427,9 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     if let actionCoordinator {
                         ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
                                         placement: .pageEnd,
-                                        onReportClub: management?.governance == nil ? nil : { reportingClub = true },
+                                        // G8-pages club: the MP has no page-end 举报俱乐部 for members or guests; it is the
+                                        // administrator row in 治理与安全 above.
+                                        onReportClub: nil,
                                         onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }) { detail, identity, generation in
                             guard identity == reader.clubIdentity, detail.id == id, generation == detailGeneration else { return }
                             actionDetail = detail; actionIdentity = identity
@@ -549,7 +577,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                          facts: (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?)) -> some View {
         Section {
             ClubDetailHeader(club: club, memberText: facts.meta, content: facts.content,
-                             people: club.canSeeMembers || showsPublicFacePile(club) ? r8Mounts.memberAvatars.map { CYFacePile.Person(id: $0.id, name: $0.name, url: $0.url) } : [],
+                             // G8-pages club (MP wxml:43-88): the header ends at the two meta rows; members are on 概览 only.
+                             people: [],
                              peopleTotal: r8Mounts.memberTotal)
                 .listRowInsets(EdgeInsets())
         }
@@ -772,7 +801,8 @@ private struct ClubDetailHeader: View {
     /// its lock / check icon. mp-club r3 pass 55: one joined line wrapped mid-phrase in English (sweep 20:16 en-d4-detail).
     private var metaLine: String {
         var parts: [String] = []
-        if let typeText { parts.append(typeText) }
+        // G8-pages club (MP js:558 `club.clubType || '城市探索'`): a club without a type reads 城市探索.
+        parts.append(typeText ?? appLocalized("club.detail.typeFallback", locale: locale))
         if memberText != ClubDetailPageModel.unknownMark { parts.append(memberText) }
         return parts.joined(separator: " · ")
     }
@@ -825,13 +855,8 @@ private struct ClubDetailHeader: View {
                     }
                     Spacer(minLength: 0)
                 }
-                // MC-22 Member / Manager header: 邀请朋友加入 is the header's one full-width action (the visitor's 加入
-                // stays in the action panel right under the header).
-                // CLB-detail-24: MP gives 邀请成员 to the owner and administrators only (wxml:260, 765).
-                if club.isOwner || club.viewerIsAdmin {
-                    ClubHeaderInviteButton(clubName: club.name, clubID: club.id)
-                        .padding(.top, CYSpacing.xs)
-                }
+                // G8-pages club (MP wxml:43-88): no invite button in the header; 邀请成员 › is the owner/admin link in the
+                // 概览 成员 head (CLB-detail-24 gate kept there).
             }
             .padding(.horizontal, CYSpacing.lg)
             .padding(.bottom, CYSpacing.md)
@@ -875,11 +900,14 @@ private struct ClubDetailHeader: View {
     /// The viewer's relation to the club: role tags are neutral; pending is amber. mp-club r3 (23:20 sweep, MP detail
     /// wxml:82): a declined request has no status tag; the header shows 申请未通过：reason in secondary text only when
     /// the server sent a reason, and the one action is the floating 重新申请 capsule on 概览.
+    /// G8-pages club (MP wxml:68-82): the MP header carries no role / joined / pending tag — pending is the greyed
+    /// 等待主理人审核 capsule on 概览 — so only the declined reason line remains (`showsRoleTags` stays off).
+    private var showsRoleTags: Bool { false }
     @ViewBuilder private var statusTags: some View {
         let declinedReason = club.myJoinStatus == 2 && !club.isJoined && !club.isOwner ? club.myJoinReviewReason : nil
-        if club.isOwner || club.isJoined || club.joinPending || declinedReason != nil || club.viewerIsAdmin {
+        if (showsRoleTags && (club.isOwner || club.isJoined || club.joinPending || club.viewerIsAdmin)) || declinedReason != nil {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                if club.isOwner || club.isJoined || club.joinPending || club.viewerIsAdmin {
+                if showsRoleTags && (club.isOwner || club.isJoined || club.joinPending || club.viewerIsAdmin) {
                     // a11y-dt r3: role + administrator tags stack at accessibility sizes instead of running off the edge.
                     let tagLayout = typeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
@@ -906,7 +934,7 @@ private struct ClubDetailHeader: View {
 }
 
 /// MP detail wxml:227-243 (`ov-facts`): three cells — 主理人 / 俱乐部类型 / 所在城市 — value first, small label under it.
-/// CLB-detail-42: an unknown value reads 待补充 (never an em dash). P12: falls back to labelled rows when the three cells
+/// CLB-detail-42: an unknown value reads — (G8-pages club: MP `{{club.leaderName || '—'}}`). P12: falls back to labelled rows when the three cells
 /// do not fit side by side (long English values, accessibility sizes).
 private struct ClubOverviewFacts: View {
     let club: ClubRecord
@@ -922,7 +950,8 @@ private struct ClubOverviewFacts: View {
     private var facts: [Fact] {
         let pending = appLocalized(String.LocalizationValue(ClubDetailHeaderFact.pendingKey), locale: locale)
         let leader = ClubDetailHeaderFact.known(content?.leaderText ?? club.leaderName) ?? pending
-        let type = ClubDetailHeaderFact.known(content?.typeText ?? club.clubType ?? club.clubTypes) ?? pending
+        let type = ClubDetailHeaderFact.known(content?.typeText ?? club.clubType ?? club.clubTypes)
+            ?? appLocalized("club.detail.typeFallback", locale: locale)  // G8-pages club: MP clubTypeText falls back to 城市探索
         let city = ClubDetailHeaderFact.known(content?.cityText ?? club.city ?? club.address) ?? pending
         return [
             Fact(id: "club.detail.fact.leader", labelKey: "club.leader", value: leader),

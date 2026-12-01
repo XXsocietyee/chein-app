@@ -70,9 +70,12 @@ import SwiftUI
                         if let badge = AccountPublishLevelBadge.image(levelID: snapshot?.levelID) {
                             badge.resizable().scaledToFit().frame(height: 16).accessibilityHidden(true)
                         }
-                        Text(verbatim: levelText).monospacedDigit()
-                            .accessibilityLabel(PageTemplateVoiceOver.spoken(levelText, locale: locale))
-                        Text("member.card.levelTitle", tableName: "MemberProfile")
+                        // G8 mine-settings: MP index.wxml:69 shows `Lv.N 城市探索者` only when growthLevel > 0.
+                        if let knownLevel, knownLevel > 0 {
+                            Text(verbatim: levelText).monospacedDigit()
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(levelText, locale: locale))
+                            Text("member.card.levelTitle", tableName: "MemberProfile")
+                        }
                     }
                     .font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -94,11 +97,12 @@ import SwiftUI
             .padding(.vertical, 4)
             .modifier(MemberCardSeparatorEdge())
             // xrefs-1 Adopt 6: the streak gets its own row under the name (native r2: a plain LabeledContent row).
+            // G8 mine-settings: MP index.wxml:75 reads 连续探索：N天 (member.card.streak + member.card.days).
             if showsMetrics, let streakDays {
                 LabeledContent {
-                    Text(verbatim: "\(streakDays)").monospacedDigit()
+                    (Text(verbatim: "\(streakDays)").monospacedDigit() + Text("member.card.days", tableName: "MemberProfile"))
                 } label: {
-                    Label { Text("profile.selfGrowth.streak") } icon: { Image(systemName: "flame") }
+                    Label { Text("member.card.streak", tableName: "MemberProfile") } icon: { Image(systemName: "flame") }
                 }
                 .accessibilityIdentifier("member.card.streak")
                 .modifier(MemberCardSeparatorEdge())
@@ -601,15 +605,36 @@ import SwiftUI
 struct MemberBenefitRow: View {
     let benefit: MemberBenefit
     var body: some View {
-        Label {
-            label.foregroundStyle(benefit.unlocked ? Color.primary : Color.secondary)
-        } icon: {
-            Image(systemName: benefit.unlocked ? "checkmark.circle.fill" : "lock.fill")
-                .accessibilityHidden(true).foregroundStyle(benefit.unlocked ? CYColor.successText : Color.secondary)
+        // G8 mine-settings: MP index.wxml:550-557 (V-19 B) — one line icon per benefit, greyed with its text when locked,
+        // and a lock at the end of a locked row (no green tick).
+        HStack {
+            Label {
+                label.foregroundStyle(benefit.unlocked ? Color.primary : Color.secondary)
+            } icon: {
+                Image(systemName: Self.symbol(benefit.kind))
+                    .accessibilityHidden(true).foregroundStyle(benefit.unlocked ? Color.primary : Color.secondary)
+            }
+            if !benefit.unlocked {
+                Spacer(minLength: 8)
+                Image(systemName: "lock").foregroundStyle(.secondary).accessibilityHidden(true)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(benefit.unlocked ? Text("member.benefit.unlocked", tableName: "MemberProfile")
                                               : Text("member.benefit.locked", tableName: "MemberProfile"))
+    }
+    /// SF Symbols for the MP cy-icon names: route, scan, switch-chapter, flag, poi-shop, star, tab-club, finance.
+    static func symbol(_ kind: MemberBenefit.Kind) -> String {
+        switch kind {
+        case .publishRoutes: return "point.topleft.down.to.point.bottomright.curvepath"
+        case .redeemCoupons: return "qrcode.viewfinder"
+        case .branching: return "arrow.triangle.branch"
+        case .gameMechanics: return "flag"
+        case .openAsNode: return "storefront"
+        case .medalDesign: return "star"
+        case .createGroup: return "person.3"
+        case .earnings: return "yensign.circle"
+        }
     }
     @ViewBuilder private var label: some View {
         switch benefit.kind {
@@ -682,11 +707,12 @@ private struct MemberAssetRoll: ViewModifier {
                     }
                 }
             }
+            // G8 mine-settings: MP index.wxml:75 words the streak 连续探索：N天 (member.card.streak + member.card.days).
             if let streakDays {
                 LabeledContent {
-                    Text(verbatim: "\(streakDays)").monospacedDigit()
+                    (Text(verbatim: "\(streakDays)").monospacedDigit() + Text("member.card.days", tableName: "MemberProfile"))
                 } label: {
-                    Label { Text("profile.selfGrowth.streak") } icon: { Image(systemName: "flame") }
+                    Label { Text("member.card.streak", tableName: "MemberProfile") } icon: { Image(systemName: "flame") }
                 }
                 .accessibilityIdentifier("member.achievements.streak")
             }

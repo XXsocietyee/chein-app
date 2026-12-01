@@ -101,6 +101,12 @@ struct E1ActivityHero: View {
                             .foregroundStyle(palette.onCoverFgDim)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("activity.detail.when")
+                    } else {
+                        // MP scene-play-activity-detail/index.js:308: no start date reads 时间待定.
+                        Text("activity.hero.whenTbd")
+                            .cyText(.meta)
+                            .foregroundStyle(palette.onCoverFgDim)
+                            .accessibilityIdentifier("activity.detail.when")
                     }
                     // mp-home r3 (P28): the time carries Add to Calendar (upcoming activities only, system event editor).
                     if let draft = ActivityCalendarDraft.make(summary: summary) {

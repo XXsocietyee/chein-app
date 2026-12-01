@@ -322,17 +322,9 @@ private struct HomeActionBannerSlide: View {
                         .padding(.top, 16)
                         .accessibilityHidden(true)
                 }
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: CYSpacing.sm) {
-                    titleText
-                    Spacer(minLength: CYSpacing.sm)
-                    actionCapsule
-                }
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    titleText
-                    actionCapsule
-                }
-            }
+            // G8-pages home-search: MP `v3-hero-copy` is the title alone (home-action-banner.js R11 F-12
+            // "横幅标题就是动作,不再配一行说明"), so the slide carries no second action label.
+            titleText
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -20,7 +20,8 @@ import SwiftUI
                 NavigationLink {
                     InvoiceLaunchSessionHistory(session: session, model: invoice)
                 } label: {
-                    Label { invoiceText("history") } icon: {
+                    // G8 mine-settings: MP shezhi.wxml:32 names this row 发票 (the pushed page keeps 我的发票).
+                    Label { Text("g8.settings.invoice") } icon: {
                         AccountPublishMPGlyph(MPAsset.FeatureIcon.iconAgreement)
                     }
                 }
