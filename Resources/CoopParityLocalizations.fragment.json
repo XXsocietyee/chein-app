@@ -647,13 +647,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add the support WeChat account; the amount is checked and handled offline."
+            "value": "Add the support WeChat account; the amount is confirmed and handled offline."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加客服微信，核对金额后线下处理。"
+            "value": "添加客服微信，确认金额后线下处理"
           }
         }
       }

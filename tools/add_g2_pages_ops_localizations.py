@@ -83,6 +83,18 @@ S = {
     'merchantApply.club.status.pending': ('Under review · cannot hand over yet', '待审核，暂不能移交'),
     'merchantApply.club.status.rejected': ('Not approved · resolve first', '审核未通过，需先处置'),
     'merchantApply.club.status.unknown': ('Status unconfirmed · cannot hand over yet', '状态待确认，暂不能移交'),
+    # topic/merchantinfo chapter actions (merchantinfo.wxml:299-368)
+    'merchant.content.apply': ('Apply to host', '申请承接'),
+    'merchant.content.submitNode': ('Set up node', '配置节点'),
+    'merchant.content.applications': ('My hosting applications', '我的承接申请'),
+    'merchant.content.reconcile': ('Refresh result', '刷新结果'),
+    'merchant.content.retryOriginal': ('Retry', '重试'),
+    # merchant/ledger/batch-detail empty title (index.wxml)
+    'merchant.gate.batch.notVisible': ('Settlement batch not visible', '结算批次不可见'),
+    # merchant/aftercare/detail step-1 button
+    'merchant.business.aftercare.continue': ('Continue', '继续'),
+    # utils/withdraw-cs.js:9
+    'cooperation.withdraw.detail': ('Add the support WeChat account; the amount is confirmed and handled offline.', '添加客服微信，确认金额后线下处理'),
 }
 
 # Overrides only: never added to Localizable.xcstrings when the key lives in another table.

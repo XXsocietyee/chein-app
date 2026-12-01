@@ -41,6 +41,10 @@ struct MerchantBusinessEditorContext: Identifiable {
         guard !noteCorrectionCancelled, case .note(_, let correction) = context.kind else { return nil }
         return correction
     }
+    private var primaryReviewKey: String {
+        if case .aftercare = context.kind { return "merchant.business.aftercare.continue" }
+        return "merchant.business.reviewDraft"
+    }
     var body: some View {
         NavigationStack { editorDraftLifecycle }
     }
@@ -125,7 +129,8 @@ struct MerchantBusinessEditorContext: Identifiable {
                 }
                 if let issue { Text(LocalizedStringKey(issue)).foregroundStyle(CYColor.dangerText) }
                 let unchangedRole = roleNoChange
-                Button(unchangedRole == nil ? "merchant.business.reviewDraft" : "merchant.done") {
+                // MP aftercare/detail step 1 reads 继续; the other business editors keep 预览草稿.
+                Button(LocalizedStringKey(unchangedRole != nil ? "merchant.done" : primaryReviewKey)) {
                     if let unchangedRole {
                         guard let current = roleNoChange,
                               current.editorID == unchangedRole.editorID,

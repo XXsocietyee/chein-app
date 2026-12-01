@@ -47505,13 +47505,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add the support WeChat account; the amount is checked and handled offline."
+            "value": "Add the support WeChat account; the amount is confirmed and handled offline."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加客服微信，核对金额后线下处理。"
+            "value": "添加客服微信，确认金额后线下处理"
           }
         }
       }
@@ -99764,13 +99764,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My chapter applications"
+            "value": "My hosting applications"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我的章节申请"
+            "value": "我的承接申请"
           }
         }
       }
@@ -99780,13 +99780,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply for this chapter"
+            "value": "Apply to host"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "申请承接本章"
+            "value": "申请承接"
           }
         }
       }
@@ -102661,13 +102661,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original station receipt"
+            "value": "Refresh result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对原本站操作回执"
+            "value": "刷新结果"
           }
         }
       }
@@ -102837,13 +102837,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the frozen station request"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试原冻结的本站请求"
+            "value": "重试"
           }
         }
       }
@@ -103045,13 +103045,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configure chapter node"
+            "value": "Set up node"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "配置章节点位"
+            "value": "配置节点"
           }
         }
       }
@@ -384202,6 +384202,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "状态待确认，暂不能移交"
+          }
+        }
+      }
+    },
+    "merchant.gate.batch.notVisible": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement batch not visible"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算批次不可见"
+          }
+        }
+      }
+    },
+    "merchant.business.aftercare.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
           }
         }
       }
