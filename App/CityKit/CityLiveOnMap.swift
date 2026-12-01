@@ -158,10 +158,7 @@ struct CityLiveMapControls: View {
             .cyText(.button)
             .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
-        .tint(palette.actionPrimaryBg)
+        .buttonStyle(.cy(.primary, .l))
         .accessibilityIdentifier(id)
     }
 

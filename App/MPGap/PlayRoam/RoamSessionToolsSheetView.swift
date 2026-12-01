@@ -88,8 +88,7 @@ struct RoamSessionToolsSheetView: View {
                 } label: {
                     Text("roamTools.more.settings")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("roamTools.runners.openSettings")
             }
         }

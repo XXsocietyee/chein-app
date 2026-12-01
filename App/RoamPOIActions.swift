@@ -433,7 +433,7 @@ struct RoamPOIActionRows: View {
                 // over the map so the player returns to this place; 我的 tab only when no root sign-in exists.
                 if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
                     Button("mp.common.signIn") { signInFromSheet() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("roam.poi.signIn.action")
                 }

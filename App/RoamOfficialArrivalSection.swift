@@ -86,7 +86,7 @@ extension EnvironmentValues {
                     Image(systemName: "xmark.circle.fill")
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text("roam.official.close"))
                 .accessibilityIdentifier("roam.official.close")
             }
@@ -146,7 +146,7 @@ extension EnvironmentValues {
                 Button(sessionID == nil ? LocalizedStringKey("roam.official.needSession") : LocalizedStringKey("roam.official.verify")) {
                     verify(mission)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .disabled(evidence != nil)
                 .accessibilityIdentifier("roam.official.verify.\(mission.code)")
             } else {

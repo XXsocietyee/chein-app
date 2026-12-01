@@ -47,7 +47,7 @@ struct CityGamePanel: View {
             if let review = model.review, model.phase == .review { reviewCard(review) }
             if let snapshot = model.snapshot { boardContent(snapshot) }
             if model.phase == .unavailable || model.phase == .ready {
-                Button { Task { if model.phase == .ready { await model.refresh() } else { await model.load() } } } label: { Text("cityGame.refresh", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                Button { Task { if model.phase == .ready { await model.refresh() } else { await model.load() } } } label: { Text("cityGame.refresh", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("cityGame.refresh")
             }
             Text("cityGame.privacy", tableName: "CityGame").cyText(.meta).foregroundStyle(CYColor.textTertiary).fixedSize(horizontal: false, vertical: true)
@@ -92,7 +92,7 @@ struct CityGamePanel: View {
             Text("cityGame.points.zero", tableName: "CityGame").cyText(.bodyCompact).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityGame.zeroPoints")
         }
         if model.canRoll {
-            Button { model.prepareRoll() } label: { Label { Text("cityGame.roll", tableName: "CityGame") } icon: { Image(systemName: "dice") }.frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
+            Button { model.prepareRoll() } label: { Label { Text("cityGame.roll", tableName: "CityGame") } icon: { Image(systemName: "dice") }.frame(maxWidth: .infinity) }.buttonStyle(.cy(.primary, .m, fullWidth: false))
                 .accessibilityIdentifier("cityGame.roll")
         }
         if snapshot.properties.isEmpty { Text("cityGame.properties.empty", tableName: "CityGame").cyText(.body).foregroundStyle(CYColor.textSecondary) }
@@ -124,7 +124,7 @@ struct CityGamePanel: View {
     @ViewBuilder private func propertyActions(_ property: CityPropertyState) -> some View {
         ForEach(model.actions(for: property), id: \.rawValue) { kind in
             Button { Task { await model.prepare(kind, property: property) } } label: { actionText(kind) }
-                .buttonStyle(.bordered).controlSize(.small)
+                .buttonStyle(.cy(.secondary, .s, fullWidth: false))
                 .accessibilityIdentifier("cityGame.action.\(kind.rawValue).\(property.propertyId)")
         }
     }
@@ -153,7 +153,7 @@ struct CityGamePanel: View {
                     }
                     Spacer(minLength: 0)
                     if model.canAcceptService(offer, on: property) {
-                        Button { Task { await model.prepare(.acceptServiceVisit, property: property, service: offer) } } label: { Text("cityGame.service.accept", tableName: "CityGame") }.buttonStyle(.bordered)
+                        Button { Task { await model.prepare(.acceptServiceVisit, property: property, service: offer) } } label: { Text("cityGame.service.accept", tableName: "CityGame") }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("cityGame.service.\(offer.serviceId)")
                     }
                 }
@@ -202,9 +202,9 @@ struct CityGamePanel: View {
                 Text("cityGame.review.insufficient", tableName: "CityGame").cyText(.bodyCompact).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("cityGame.review.insufficient")
             }
-            Button { Task { await model.confirm() } } label: { Text("cityGame.review.confirm", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large)
+            Button { Task { await model.confirm() } } label: { Text("cityGame.review.confirm", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .disabled(!model.reviewAffordable).accessibilityIdentifier("cityGame.confirm")
-            Button { model.cancelReview() } label: { Text("cityGame.review.cancel", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large)
+            Button { model.cancelReview() } label: { Text("cityGame.review.cancel", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("cityGame.cancel")
         }
         .cityGameGroupBox()
@@ -216,10 +216,10 @@ struct CityGamePanel: View {
     @ViewBuilder private var unknownSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("cityGame.unknown.explain", tableName: "CityGame").cyText(.bodyCompact).fixedSize(horizontal: false, vertical: true)
-            Button { Task { await model.readBack() } } label: { Text("cityGame.unknown.readBack", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+            Button { Task { await model.readBack() } } label: { Text("cityGame.unknown.readBack", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .accessibilityIdentifier("cityGame.readBack")
             if model.canRetryExact {
-                Button { Task { await model.retryExact() } } label: { Text("cityGame.unknown.retry", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                Button { Task { await model.retryExact() } } label: { Text("cityGame.unknown.retry", tableName: "CityGame").frame(maxWidth: .infinity) }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("cityGame.retry")
             }
         }

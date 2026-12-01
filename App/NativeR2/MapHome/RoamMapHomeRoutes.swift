@@ -32,7 +32,7 @@ import QuestifyCore
                     Label("nativeR2.mapHome.routes.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                 } actions: { CYStateActions {
                     Button("roamSub.w208.poi.backToMap") { dismiss() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("officialRoute.list.empty.backToMap")
                 } }
                 .accessibilityIdentifier("officialRoute.list.empty").listRowBackground(Color.clear)
@@ -41,7 +41,7 @@ import QuestifyCore
                     Label(state == .offline ? LocalizedStringKey("nativeR2.mapHome.offline") : LocalizedStringKey("nativeR2.mapHome.routes.failed"),
                           systemImage: state == .offline ? "wifi.slash" : "exclamationmark.triangle")
                 } actions: { CYStateActions {
-                    Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
+                    Button("action.retry") { Task { await load() } }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
                 .accessibilityIdentifier("officialRoute.list.error").listRowBackground(Color.clear)
             }
@@ -150,7 +150,7 @@ import QuestifyCore
                 ContentUnavailableView {
                     Label("nativeR2.mapHome.routes.failed", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
-                    Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
+                    Button("action.retry") { Task { await load() } }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
                 .accessibilityIdentifier("officialRoute.detail.error").listRowBackground(Color.clear)
             }

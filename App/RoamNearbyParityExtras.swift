@@ -302,7 +302,7 @@ struct RoamPlaceExtrasSection: View {
                     } actions: { CYStateActions {
                         if let onRetryReviews {
                             Button { onRetryReviews() } label: { Text(verbatim: c.t("重试", "Retry")) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         }
                     } }
                     .accessibilityIdentifier("roam.place.reviewsFailed")
@@ -407,7 +407,7 @@ struct RoamPlaceExtrasSection: View {
                             Image(systemName: "doc.on.doc")
                                 .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .accessibilityLabel(Text(verbatim: c.t("复制资料链接", "Copy source link")))
                         .accessibilityValue(Text(verbatim: c.t("来源 \(index + 1)", "Source \(index + 1)")))
                     }

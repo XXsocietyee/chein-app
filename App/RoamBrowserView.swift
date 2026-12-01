@@ -522,7 +522,7 @@ struct RoamBrowserView: View {
                         NavigationLink { startDestination().cyPushedChrome() } label: {
                             Label("roam.w208.intro.start", systemImage: "figure.walk")   // ROAM-12: 走起
                         }
-                            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .accessibilitySortPriority(10)   // the one primary action is read before rules / open map
                             .accessibilityIdentifier("roam.go")
                         if let nearbyTeamsDestination {

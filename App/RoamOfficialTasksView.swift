@@ -283,7 +283,7 @@ private struct RoamTasksStaleEmpty: View {
             Text("roam.tasks.staleLine")
         } actions: { CYStateActions {
             Button("official.retry", action: retry)
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .accessibilityIdentifier("roam.tasks.staleRetry")
         } }
     }

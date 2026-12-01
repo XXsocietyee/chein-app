@@ -599,8 +599,7 @@ import QuestifyCore
                 // MP askConsent modal confirmText 同意并开启.
                 Text("roam.g1.consent.accept").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .disabled(owner.busy)
             .accessibilityIdentifier("roam.live.consent")
         }
@@ -793,7 +792,7 @@ import QuestifyCore
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(G8JR.text("g8jr.hud.rules"))
                 .accessibilityIdentifier("roam.live.hud.rules")
             }
@@ -815,8 +814,7 @@ import QuestifyCore
                     Button { owner.pause() } label: {
                         Label("roam.live.pause", systemImage: "pause.fill").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("roam.live.pause")
                 } else if canStart, owner.record == nil {
                     // PL-20 / PL-25: 开始 appears only once location use is allowed. Before that the consent card's
@@ -826,8 +824,7 @@ import QuestifyCore
                             Label("roam.w208.intro.start", systemImage: "figure.walk")
                                 .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .disabled(owner.busy || goCommitted)
                         .accessibilityIdentifier("roam.live.start")
                     }
@@ -844,8 +841,7 @@ import QuestifyCore
                     } label: {
                         Label("roam.live.resume", systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .disabled(!purposeAccepted || owner.busy).accessibilityIdentifier("roam.live.resume")
                 }
                 if canFinish {
@@ -854,8 +850,7 @@ import QuestifyCore
                         Label("roam.live.finish", systemImage: "flag.checkered")
                             .frame(minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.destructive, .l, fullWidth: false))
                     .disabled(owner.busy).accessibilityIdentifier("roam.live.finish")
                 }
             }
@@ -985,7 +980,7 @@ import QuestifyCore
                             Button { topicShop = topic } label: {
                                 Label("roam.live.topic.entry", systemImage: "map")
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text, .s, fullWidth: false))
                             .accessibilityIdentifier("roam.live.topic.entry")
                         }
                         if owner.registeredShopUnresolved(shop) { Text("roam.live.unknownVisit").cyText(.meta) }
@@ -1000,7 +995,7 @@ import QuestifyCore
                                     }
                                 }
                             }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.cy(.text, .s, fullWidth: false))
                                 .disabled(owner.busy || owner.registeredShopGap(shop) != 0)
                             if let gap = owner.registeredShopGap(shop), gap > 0 { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
                         }

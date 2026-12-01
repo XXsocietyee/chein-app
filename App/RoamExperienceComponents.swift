@@ -275,14 +275,12 @@ struct RoamExperienceNotice: View {
         } actions: {
             if canRetry, let retry {
                 Button(action: retry) { Text(retryTitle) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("roam.experience.retry")
             }
             if let signInAction {
                 Button(action: signInAction) { Text("auth.signIn") }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("roam.experience.signIn")
             }
         }
