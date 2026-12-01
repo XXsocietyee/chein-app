@@ -16,6 +16,10 @@ import UIKit
     @State private var includePlace = false
     @State private var shareTick = 0
     @State private var linkShareTick = 0
+    @State private var linkCopied = false
+    @State private var linkCopyTick = 0
+
+    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     /// Function audit P2-2: the page's https universal link, shared beside the image so the receiver can open it.
     private let link: URL?
@@ -72,12 +76,20 @@ import UIKit
                     CYTextPill("action.done") { dismiss() }.accessibilityIdentifier("share.card.done")
                 }
             }
-            .onChange(of: style) { _, _ in shareTick = 0; linkShareTick = 0; machine.send(.styleChanged) }
-            .onChange(of: caption) { _, _ in shareTick = 0; linkShareTick = 0; machine.send(.captionChanged) }
-            .onChange(of: includePlace) { _, _ in shareTick = 0; linkShareTick = 0; machine.send(.invalidate) }
+            .onChange(of: style) { _, _ in resetShareTicks(); machine.send(.styleChanged) }
+            .onChange(of: caption) { _, _ in resetShareTicks(); machine.send(.captionChanged) }
+            .onChange(of: includePlace) { _, _ in resetShareTicks(); machine.send(.invalidate) }
             .onChange(of: machine.readyTick) { _, _ in CYShareAnnouncer.announce(appLocalized("roam.share.ready", locale: locale)) }
             .cyHaptic(.impactLight, trigger: machine.readyTick)
-            .cyHaptic(.impactLight, trigger: shareTick)
+            .cyFeedback(.success, trigger: shareTick)
+            .cyFeedback(.success, trigger: linkShareTick)
+            .cyFeedback(.success, trigger: linkCopyTick)
+            .task(id: linkCopyTick) {
+                guard linkCopyTick > 0 else { return }
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                CYMotion.animate(.snappy, reduceMotion: reduceMotion) { linkCopied = false }
+            }
         }
         .cyPlayerSheetGlass()
         .cyDomainScreen(.player)
@@ -102,19 +114,37 @@ import UIKit
             ShareLink(item: Image(uiImage: rendered),
                       preview: SharePreview(Text(verbatim: base.title), image: Image(uiImage: rendered))) {
                 Label {
-                    Text("share.card.share")
-                        .cyTextSwap(value: shareTick > 0)
+                    Group {
+                        if shareTick > 0 {
+                            Text(verbatim: copy.t("已呼出分享", "Shared"))
+                        } else {
+                            Text("share.card.share")
+                        }
+                    }
+                    .cyTextSwap(value: shareTick > 0)
                 } icon: {
                     Image(systemName: (shareTick > 0 ? ShareIcon.shared : .idle).systemName)
                         .cyIconSwap(value: shareTick > 0)
+                        .cySuccessBounce(trigger: shareTick)
                 }
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.cy(.primary))
             .simultaneousGesture(TapGesture().onEnded { shareTick += 1 })
             .accessibilityIdentifier("share.card.share")
-            if let link { shareLinkButton(link) }
+            if let link {
+                copyLinkButton(link)
+                shareLinkButton(link)
+            }
         } else {
+            if machine.state.isRendering {
+                Text(verbatim: copy.t("正在生成分享卡片…", "Preparing share card…"))
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .cyShimmer(active: true)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
             if case .renderFailed = machine.state {
                 Text("roam.share.renderFailed").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -127,21 +157,55 @@ import UIKit
     /// The activity detail's https link (MP `pages/activity/detail/index?id=`), or nil when it would not parse back.
     static func activityURL(_ id: Int) -> URL? { PublicContentShareLink.activity(id: id) }
 
+    /// In-place copy-link morph (`doc.on.doc` → `checkmark` + `.cyTextSwap` + `.cySuccessBounce` + `.success` haptic).
+    private func copyLinkButton(_ link: URL) -> some View {
+        Button {
+            LocalPasteboard.copy(link.absoluteString)
+            CYMotion.animate(.snappy, reduceMotion: reduceMotion) { linkCopied = true }
+            linkCopyTick += 1
+        } label: {
+            Label {
+                Text(verbatim: linkCopied ? copy.t("已复制链接", "Link copied") : copy.t("复制链接", "Copy link"))
+                    .cyTextSwap(value: linkCopied)
+            } icon: {
+                Image(systemName: linkCopied ? "checkmark" : "doc.on.doc")
+                    .cyIconSwap(value: linkCopied)
+                    .cySuccessBounce(trigger: linkCopyTick)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.secondary))
+        .accessibilityIdentifier("share.card.copyLink")
+    }
+
     /// Secondary action: the page link alone (MP share path), for chats where an image has no way back.
     private func shareLinkButton(_ link: URL) -> some View {
         ShareLink(item: link, subject: Text(verbatim: base.title), message: Text(verbatim: base.title)) {
             Label {
-                Text("share.card.shareLink")
-                    .cyTextSwap(value: linkShareTick > 0)
+                Group {
+                    if linkShareTick > 0 {
+                        Text(verbatim: copy.t("已呼出链接分享", "Link shared"))
+                    } else {
+                        Text("share.card.shareLink")
+                    }
+                }
+                .cyTextSwap(value: linkShareTick > 0)
             } icon: {
                 Image(systemName: linkShareTick > 0 ? "checkmark" : "link")
                     .cyIconSwap(value: linkShareTick > 0)
+                    .cySuccessBounce(trigger: linkShareTick)
             }
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.cy(.secondary))
         .simultaneousGesture(TapGesture().onEnded { linkShareTick += 1 })
         .accessibilityIdentifier("share.card.shareLink")
+    }
+
+    private func resetShareTicks() {
+        shareTick = 0
+        linkShareTick = 0
+        linkCopied = false
     }
 
     /// Render off the press frame: `.rendering` commits first, the bitmap lands in the next main-actor turn.

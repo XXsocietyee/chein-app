@@ -18,6 +18,7 @@ import SwiftUI
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @QuestifyReduceMotion private var reduceMotion
     @StateObject private var model = TicketWalletScreenModel<TicketWalletTicket>()
     @State private var isVisible = false
     @State private var refreshOnActive = false
@@ -33,14 +34,22 @@ import SwiftUI
         let offeredPresentation = model.presentation
         List {
             if reader.isOfflineExample { Text("ticketWallet.offlineExample").font(.footnote).foregroundStyle(.secondary) }
-            if !reader.isAuthenticated { TicketWalletIssueView(issue: .login, signIn: rootSignIn.signedOutAction(fallback: rootTabSwitch)) }
-            else if !reader.isConfigured { TicketWalletIssueView(issue: .notConfigured) }
+            if !reader.isAuthenticated {
+                TicketWalletIssueView(issue: .login, signIn: rootSignIn.signedOutAction(fallback: rootTabSwitch))
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
+            else if !reader.isConfigured {
+                TicketWalletIssueView(issue: .notConfigured)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
             else if model.isLoading || model.loadedOwner != key {
                 CYSkeleton(variant: .detail, label: "ticketWallet.loading") // k60 #20, P42
                     .accessibilityIdentifier("ticketWallet.detail.loading").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
             else if let issue = model.issue(owner: key) {
                 TicketWalletIssueView(issue: issue, retry: { schedule(offeredPresentation) })
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if let ticket = model.value(owner: key), ticket.id == id {
                 Section {
                     TicketWalletDetailHeader(ticket: ticket)
@@ -116,7 +125,10 @@ import SwiftUI
                 }
                 if !ticket.entitlements.isEmpty {
                     Section("ticketWallet.entitlements") {
-                        LabeledContent("ticketWallet.pendingChapters", value: String(ticket.pendingCount))
+                        LabeledContent("ticketWallet.pendingChapters") {
+                            Text(verbatim: String(ticket.pendingCount))
+                                .cyNumericRoll(Double(ticket.pendingCount))
+                        }
                             .accessibilityIdentifier("ticketWallet.pendingChapters")
                         if ticket.hasUnknownEntitlementStatus { Text("ticketWallet.unknownEntitlementStatus").font(.footnote).foregroundStyle(.secondary) }
                         ForEach(Array(ticket.entitlements.enumerated()), id: \.offset) { _, entitlement in
@@ -141,6 +153,7 @@ import SwiftUI
             }
         }
         .listStyle(.insetGrouped)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
         .appNavigationTitle("ticketWallet.detail")
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
