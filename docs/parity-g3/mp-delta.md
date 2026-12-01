@@ -6,6 +6,7 @@ Owner question (2026-11-30): have the changes just made to the mini-program been
 
 - MP/backend source: XXsocietyee/chengyin `origin/feature/wave2-integrated-1130` (head 2129db13), plus `origin/fix/1130-{backend-ci,mainpkg,p1-bugs,ui-b,unit-gates,unit-misc,unit-play}`.
 - App: XXsocietyee/chein-app `origin/ui/combined-r7` (f2dec317e) → branch `parity/g3-mp-delta`.
+- Re-fetched 2026-12-01 00:50 UTC: wave2 unchanged at 2129db13; `fix/1130-backend-ci` gained 349ad851, 5d204e76, a14fec56, 613d15e2 (CI workflow time zone, IT container time zone, migration runner anchors, IT fixtures): all N/A (CI/test only, no client impact).
 - Inventory method: `git log --no-merges master..wave2` and `wave2..fix/1130-*`, with the file list per commit, grouped by area (game / merchant-coop-club-activity / member-settings / backend), then checked page by page against App/ and Core/.
 
 ## Summary (counts per status, before this lane's fixes)
@@ -18,7 +19,7 @@ Owner question (2026-11-30): have the changes just made to the mini-program been
 | N/A-MP-only | 96 | WeChat-specific: setData batching, wxss tweaks, onHide/onShow timers, main-package size, CI/tests, or MP features the app does not have at all. Each row gives the reason. |
 | BACKEND-ONLY | 32 | No client impact. New optional response fields, server rules and SQL. |
 
-### Fixed in this lane (34 items, all outside the game-view files)
+### Fixed in this lane (44 items, all outside the game-view files)
 
 | # | MP change (commit) | Was | App change | Commit |
 |---|---|---|---|---|
@@ -56,30 +57,37 @@ Owner question (2026-11-30): have the changes just made to the mini-program been
 | 32 | Coupon not yet usable: no countdown, no polling, no token churn; wake at start time (≤ 1 h segments) (138a97fc) | Polled every 5 s and re-issued tokens | `CouponCodeCoordinator` waiting branch, `waitingWake` | 54bea5dc3 |
 | 33 | N1-04 AI labels: 内容由 AI 生成，仅供参考 on store NPC and roam AI guide; media credit · AI 生成 when `aiGenerated` (d83ff472) | Not shown | `ShopNPCView`, `AIGuideSheet`, `MediaAttributionCredit` | a3a1e35ab |
 | 34 | Topic 收藏 seeded from detail isLike / isLiked / liked; no `like_list` read on entry (5b29f5a7) | Extra read on every entry | `TopicDetail.likedFlag`, `TopicDetailView.applyDetailLikeFlag` | 8da3a625d |
+| 35 | Store character avatar: only presets, `/profile/…`, `media-asset:<id>`; no http(s), `//`, `://`, `@`, space or `..` (backend a3b2b2ca NpcAvatar) | Accepted http(s) URLs the server now refuses (形象格式不支持) | `StoreCharacterAvatar.init?(code:)` | bc5fa2ab5 |
+| 36 | Medal wall topic-finish medals: `medalId: "topic:<id>"` read; numeric `getTime` no longer fails the wall (898094d2) | medalId dropped | `ProfileMedal.medalID` (the seen-key line is in a G1 view, see FOR G4) | 19e3f8f86, 0663da282 |
+| 37 | Deregister: a brief interruption (`.inactive`: banner, Control Center, one-time-code autofill) keeps the typed code, consent and in-flight SMS (9cedea3e) | Any scene change wiped the form | `AccountComplianceViews` (background still pauses, see blocked) | 2795efa9b |
+| 38 | Broadcast recover failure title 这次恢复没有完成 above the reason (0701a18d d) | Reason only | `OfficialPrivateViews` | 2795efa9b |
+| 39 | Favorites (主题): back within 60 s reads nothing; later only page 1 is re-read behind the shown rows and merged ahead of the loaded tail, page depth kept (b1025696, fa5cc747, f0bdda1f) | Full reload to page 1 on every return | `TopicPagination.replaceHead`, `AccountCollectionFavoritesModel.refreshOnReturn`, `AccountCollectionReadLifecycle.refreshingOnReturn` | 882c30f52, 504b187d1 |
+| 40 | Favorites refresh failure with cards shown keeps them and shows 收藏加载失败 / 收藏帖文加载失败 + 重试 inline (6bb7318d) | Full-page error, list lost | `refreshIssue` on both favorites models | 882c30f52, 26b9db1db |
+| 41 | Topic reviews: 5★…1★ rating bars from `ratingDistribution`; 举报 on a review reports that comment (`api/comment/report {id}`) | No bars; review report went to the topic | `TopicReviews.ratingBars`, `TopicReview.id` | 68fb57fc7 |
+| 42 | 首页 topic stream: chips 全部 / ★轻松漫游 / ★★电影剧情 / ★★★深度推理 / 单人首选 / 上海 (local filter, 没有匹配的路线), stats line `{time} · {km} · {tier} · ★{rating}` (cc2e9485, 898094d2) | Missing | `HomeTopicFeedFacts`, `HomeTopicChip`, `HomeFeedView` | 141de1e3b |
+| 43 | Club customer count without a numeric total reads 暂时读不到 (7d7f0ee9) | Blank | `ClubDetailR8Mounts` | b028704b3 |
+| 44 | 场次工具 failure shows the server's message when it sent one, else 场次没能加载，请重试 (7d7f0ee9) | Fallback only | `ClubDetailR8MountModel.topicSessionsResult` | b028704b3 |
 
 Checks: `python3 tools/check_scaffold.py` passes. The full python contract suite (6215 tests) was run; every module that fails on this branch also fails identically on `origin/ui/combined-r7` (historic byte-identity checks against git objects missing from this clone), and the 7 modules this lane broke were fixed in a39ceef80. No Swift toolchain here, so Swift unit tests are authored, not executed.
 
 New copy goes through `Resources/MPDelta1130Localizations.fragment.json` (merged into `Localizable.xcstrings` with `tools/merge_localization_fragments.py`) and, for the appeal title, `Resources/MemberScoreAppealList.xcstrings`. Each fix has a unit test in Tests/CoreTests (or an updated python contract check).
 
-### Not done in this lane: non-game NOT-IN-APP / PARTIAL still open
+### Not done in this lane: non-game items still open
 
-Each has an implementable spec in the full list below (section and spec number in brackets). Also not done from fixed items: the 场次工具 server message (fallback copy only), merging topic templates into the search 主题 tab, and the MP's second NPC line 「AI 合成语音」 (the app does not play the cloned voice).
-
-| Item | Status | Spec |
-|---|---|---|
-| Withdraw popup: no personal WeChat ID; title 联系平台客服提现, 请在小程序客服会话里确认金额。平台不直接打款。, one 知道了 (4347a881, 8326ac50) | NOT-IN-APP, **OWNER** | C row 4347a881; A_1 S8. iOS has no 小程序客服会话, so the native wording needs the owner. The app still shows and copies the WeChat ID configured in `Config/OwnerValues.xcconfig` |
-| Deregister keeps the typed code, consent and in-flight SMS when backgrounded (9cedea3e) | NOT-IN-APP | C row 9cedea3e |
-| Favorites keep loaded pages, 60 s freshness, inline refresh error (6bb7318d, b1025696, fa5cc747, f0bdda1f) | NOT-IN-APP | C rows |
-| Aftercare list keeps loaded pages on return (e0ac44d4) | NOT-IN-APP | B Spec 1 |
-| Club customers keep depth after a save (9bbbb769) | NOT-IN-APP | B Spec 2 |
-| Pin/unpin updates only that post + 已取消置顶 undo (959a0ea7) | NOT-IN-APP | B Spec 5 |
-| Topic reviews: rating bars, photos, 查看全部 N 条评价 via `/api/comment/list`, per-review 举报评价 via `/api/comment/report` | PARTIAL (markers/spoiler/badge/chips done) | A_1 S1 |
-| Home feed search box, chips, stats line (`soloPlayable`, `tier`, `difficulty`, `cityName`, `averageRating`) | NOT-IN-APP | A_1 S2 |
-| Badge wall monogram fallback (e0b7900d) | NOT-IN-APP (Badge* views are G1-owned) | A_1 S6 |
-| Store character avatar: only presets, `/profile/`, `media-asset:N` (a3b2b2ca) | PARTIAL (upload is synthetic today) | D row a3b2b2ca |
-| Medal wall topic medals (`medalId: "topic:<id>"`) seen-key fallback (898094d2) | PARTIAL (optional) | D row 898094d2 |
-| Square detail: local 刚刚 comment row, inline 评论没有刷新 (0701a18d); publish-home read failure note; broadcast 这次恢复没有完成 | NOT-IN-APP / PARTIAL | A_2 S5, S6 |
-| IM coop invite strip: merchant/club-leader accounts only, once per visit (7f78745d; debug/merchant builds only) | PARTIAL | A_2 S3 |
+| Item | State | Why / what is left | Spec |
+|---|---|---|---|
+| Withdraw popup without a personal WeChat ID: 联系平台客服提现 / 请在小程序客服会话里确认金额。平台不直接打款。 / 知道了 (4347a881, 8326ac50) | **BLOCKED-owner** | iOS has no 「小程序客服会话」; the native wording is an owner decision. The app still shows/copies the configured ID. | C row 4347a881; A_1 S8 |
+| Deregister keeps the code, consent and SMS across a real trip to the background (9cedea3e) | **BLOCKED-design** (brief interruptions done, #37) | The native flow is lease-bound and fail-closed: going to the background pauses the presentation lease and drops in-flight state by design. Keeping it needs a security review of that lease. | C row 9cedea3e |
+| Aftercare list keeps loaded pages and re-reads only after a reply (e0ac44d4) | **BLOCKED-pinned** | `App/MerchantBusinessViews.swift` is pinned by ~10 byte-identity contract modules (`test_merchant_business_access_lifetime` etc., already failing on base because their git objects are missing). A silent N-page re-read needs a merchant lane that can re-pin them. Merchant center is off in Release. | B Spec 1 |
+| Club customers keep depth after a save (9bbbb769) | NOT-IN-APP | `ClubOpsCustomerPager` needs a restore hook that can tell a post-save re-read from a keyword change. | B Spec 2 |
+| Pin/unpin updates only that post + 已取消置顶 undo (959a0ea7) | NOT-IN-APP | The shared, fail-closed write-confirm path re-reads the feed after every community write; an in-place patch needs that path split per write kind. | B Spec 5 |
+| Topic reviews: 查看全部 N 条评价 (`/api/comment/list` owner_type 1, pageSize 50) and review photos | PARTIAL | Needs a new reviewed read client and image preview; markers, spoiler, badge, chips, bars and per-review report are done. | A_1 S1 |
+| 首页 local search field 搜索路线、地标或氛围 | PARTIAL | The app's home already has a server keyword search; a second local field would duplicate it. Chips and stats are done. | A_1 S2 |
+| Square detail: local 刚刚 comment row, inline 评论没有刷新 (0701a18d a) | NOT-IN-APP | | A_2 S5 |
+| Unified search: topic templates inside the 主题 tab for players (a13a2980) | PARTIAL (labels done, #30) | `GlobalSearchView` is hash-pinned; merging the scope counts is a separate change. | C row a13a2980 |
+| Publish-home failure note 发布信息没加载出来，点此重试 (0701a18d c) | N/A | The MP shows it only to merchants (`isMerchant && publishHomeError`); the app's merchant template shelf does not read publish-home. | A_2 S6 |
+| IM coop invite strip: merchant/club-leader accounts only, once per visit (7f78745d) | N/A in Release | The strip exists only when `PlayerLaunch.merchantCenterEnabled` (off in Release). | A_2 S3 |
+| Badge wall monogram fallback (e0b7900d) | → G4 | Badge* views are G1-owned. | A_1 S6 |
 
 ## Owner decisions needed
 
@@ -117,6 +125,10 @@ Game-page changes. This lane did not edit App/Play*, App/PlayKit*, App/Roam*, Ap
 | 719bf82f | playkit-note / playkit-profile | Draft flushed to local storage immediately on close/hide (dropped when done) | NOT-IN-APP | pages/playkit/components/playkit-note/index.js, playkit-profile/index.js (`kitDraft.flush/drop`) | App/PlayKitScreen.swift:321-325 seeds only from the server segment; no local draft store | The app has no local draft at all for note/profile. Spec: persist the typed note / profile answers per (account, run, node) on every edit and on dismiss; restore on reopen; delete when the kit reports done | yes |
 | a8fd298e | seats | Re-read seats/profile on onShow (skip the first show) | NOT-IN-APP | subpackageJourney/pages/seats/index.js:36-46 | covered by the 67cc5998 row | merged into the seats spec above | yes |
 | 2ff0b2e4 | play | Player no longer sees 核验编号: the toast after submit is just 任务已提交 and the PENDING submission row drops the 核验编号 line | NOT-IN-APP | play/index.wxml:~1968-1971 (line removed); play/index.js:3395 | App/PlayPlayerSubmissionStatusView.swift:18-21 shows `LabeledContent("playerSubmission.number", …)` for `.pending` | Delete the `if record.status == .pending { LabeledContent("playerSubmission.number"…) }` block; keep the status chip, the 驳回原因 block and recordedNotice. | yes (Play*) |
+
+Also for G4 (added by this lane's later passes):
+- **Medal wall seen key (898094d2)**: `App/ObjectBadgeViews.swift:153` `ObjectBadgeAlbumItem.seenKey`: after `templateID` and `badgeCode`, fall back to `value.medalID.map { "medal.\($0)" }` (Core `ProfileMedal.medalID` is in place, 19e3f8f86).
+- **Badge wall monogram (e0b7900d)**: `App/ObjectBadgeTileArtwork.swift` and callers, per A_1 S6 below (letter = first character after leading punctuation, else 徽; hash → one of 6 enamel colours; gold ring #D6A646; faded when locked).
 
 Also for G4 (from the A_2 specs below):
 - **S2 monthly recap week bars (6b0b4bbb)**: count weeks across all pages read (dedupe by id), show once `hasMore` is false; `Core/RoamMonthlyRecapCoordinator.swift`, `Core/RoamPassportTools.swift`, plus a one-line read change in `App/RoamPassportToolsViews.swift:805`.
@@ -711,4 +723,4 @@ Statuses: BACKEND-ONLY = no client impact. BACKEND-ONLY+CLIENT-FIELD = the app c
 - BACKEND-ONLY: 18
 - N/A: 14
 
-STATUS: PARTIAL - delta inventoried (≈280 changes from 156 commits); 34 non-game fixes landed (2 were live breakages: coop withdraw clubId, host name); 13 non-game items (1 owner decision: withdraw popup) and the game delta (FOR G4) remain, with specs
+STATUS: PARTIAL - ≈280 changes from 160 commits inventoried; 44 non-game fixes landed (incl. 2 live breakages: coop withdraw clubId, host name); open: 1 BLOCKED-owner (withdraw popup wording), 2 BLOCKED (deregister background lease, pinned aftercare file), 6 not done with specs (club customers depth, pin in place, review list/photos, home local search, square local comment, search 主题 merge); game delta listed under FOR G4
