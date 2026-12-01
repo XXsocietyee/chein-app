@@ -33,3 +33,16 @@ Owner, 2026-12-01: "You don't need to refer to other apps. If there's a mini-pro
 
 ## 5. Enforcement
 tools/check_design_lint.py must fail on raw Color(hex)/Font sizes/custom button styles outside App/DesignSystem, and on light backgrounds in player views.
+
+## 6. Owner verdicts on the rules page (2026-12-01, these OVERRIDE anything above)
+Rules page: claude.ai artifact GrkPW7GYPd56JFyZ3jcsvH (owner-reviewed). Reference frames: docs/design-ref/refs-1201/*.jpg.
+1. **Buttons: ONE size.** Every button is 52 pt, pill, full width (or equal-width pair). No M/S sizes. Kinds: primary (white/black), secondary (#2C2C2E/white), destructive (red text), and **text link = blue (#0A84FF-class system blue) with no underline**, as in Revolut ("Learn more", "Download", "No fee"). Small top-right text actions are grey pills like Revolut's "Clear"/"Done". Round glass icon buttons stay 44.
+2. **Glass = Apple's native glass**: `.glassEffect()` (iOS 26 Liquid Glass) for glass buttons, the tab bar and STARDUST surfaces; `.ultraThinMaterial` only as the pre-26 fallback. No hand-drawn glass.
+3. **Floating bottom primary**: the page's single primary button floats over content with NO bar, gradient or background behind it.
+4. **Bottom sheets float**: inset from both sides and the bottom (about 8–10 pt margin, all four corners rounded ~32), dark card, grab bar, title; **no ✕** (dismiss by swipe/tap outside/Cancel). The action list (cy-option-sheet) is the same floating sheet, no ✕. Reference: refs-1201/sheetA.jpg.
+5. **Filter chips always carry an icon** (as in the MP filters), selected = white/black.
+6. **Photo cards**: text sits on a **progressive (variable) blur** that grows toward the bottom of the photo, not a plain black gradient. Reference: refs-1201/cardgrad.jpg.
+7. **Theme play cards and pop-ups have NO outline/stroke**, and their buttons follow the same rule as cards. STARDUST glass: no rim stroke.
+8. **PAPER** = aged paper: yellowed fibrous texture, stains, uneven deckle/torn edges, a slight curl at a corner with a soft shadow, tape or stamp accents allowed (refs-1201/sheetB.jpg tape/cardboard feel). **SURVIVAL** = minimal brushed metal: clean, flat, metallic gradient, no rust clutter. **CYBER** = keep, refine details.
+9. **Tab bar (player)**: two floating glass capsules. Left capsule: 首页 · 漫游 · 俱乐部 (icon + label, selected tab highlighted). Right: the user's avatar (= 我的). Tapping the avatar expands it (spring morph, like refs-1201/tabbar.jpg) into three options: 频道, 发布, 我的 (avatar); the left capsule shrinks to icons while expanded. Merchant tab bar keeps its five tabs in the same capsule style, light.
+10. Motion/component references for where they fit (do not copy wholesale): map pins with photo bubbles and a pop-out place card (refs-1201/places.jpg) for roam/free-explore maps; collapsible invite card with teammates' avatars + ETA on a mini map (invite.jpg) for team gathering before a route; checklist with progress ring + collapsible "completed" (checklist.jpg) for station/task lists; screen edge glow on success/arrival/finish (edgeglow.jpg); glowing pill toast for sent/completed (waves.jpg).
