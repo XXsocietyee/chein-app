@@ -328,6 +328,7 @@
         "NativeEnrollmentAppTests",
         "NativeFriendDirectoryNavigationHostingTests",
         "NativeFriendRequestReviewHostingTests",
+        "NativeGameSkinTests",
         "NativeGameStopwatchTriesLeftTests",
         "NativeHomeReturnCompositionTests",
         "NativeNotificationPermissionStatusPresentationTests",
