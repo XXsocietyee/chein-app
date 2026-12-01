@@ -19,7 +19,7 @@ How the app splits this one MP page:
   (sub-lane S file, not edited).
 
 Verdict words: SAME, NATIVE-EQUIVALENT (NE), FIX → fixed in `<sha>`, FIX-BLOCKED (reason). Commits: `e75564a22` (copy,
-continue, info button, arrival order, passport captions), `47a196e45` (place-card category), `c0c15ea4c` (check-in haptic).
+continue, info button, arrival order, passport captions), `47a196e45` (place-card category), `b758a8ad3` (check-in haptic).
 
 ## Roam entry map + HUD before a walk (pages/roam/index `entry-map` / `intro`)
 
@@ -136,7 +136,7 @@ App: `App/RoamLiveSessionView.swift` nearby section (:940-1080), `RoamLivePlaceC
 | Merchant layer error `cy-error` (wxml:497) | 附近商家加载失败 + 重试 (:946-963) | SAME |
 | No places | 这里暂时没有可发现的地点，继续走走看。(:965) | NE (MP shows nothing; the app explains the empty list) |
 | Visit card: catLabel / 附近商家, distance, name, desc, status 正在确认打卡 / 打卡成功 · 可拍照留邮票 (wxml:449-463) | Confirmed shop showed 到点已确认 | FIX → fixed in e75564a22 (打卡成功 · 可拍照留邮票); in-flight state is the disabled button while busy (NE) |
-| Check-in success celebration (js:4582) | none | FIX → fixed in c0c15ea4c (system success haptic on a new confirmed shop) |
+| Check-in success celebration (js:4582) | none | FIX → fixed in b758a8ad3 (system success haptic on a new confirmed shop) |
 | Place card title + ✕ 关闭地点提示 (wxml:389-392) | Place selected in the list; system sheet close | NE |
 | Gallery swiper / cover (wxml:393-394) | Cover (`RoamEntryCover`, :1379-1385) | SAME |
 | 演示点 · 仅浏览（非真实地点）(wxml:396) | n/a (no demo seeds) | NE |
