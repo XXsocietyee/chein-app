@@ -208,6 +208,16 @@ public struct RoamRecapWeek: Equatable, Identifiable {
     public let count: Int
     public let isMax: Bool
     public var id: Int { index }
+
+    /// MP 6b0b4bbb week bars: 第1–5周 from five counts; [] when every count is 0; `isMax` marks the top count(s).
+    public static func bars(_ counts: [Int]) -> [RoamRecapWeek] {
+        let top = counts.max() ?? 0
+        guard top > 0 else { return [] }
+        return counts.enumerated().map { RoamRecapWeek(index: $0.offset + 1, count: $0.element, isMax: $0.element == top) }
+    }
+
+    /// Week slot of a day of the month: days 1–7 → 0 … 29–31 → 4.
+    public static func slot(dayOfMonth: Int) -> Int { min(4, max(0, (dayOfMonth - 1) / 7)) }
 }
 
 public struct RoamMonthlyRecapPage: Equatable {
