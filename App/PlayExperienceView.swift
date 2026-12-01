@@ -2366,7 +2366,7 @@ extension PlayExperienceView {
             .cySheet(isPresented: $showingCastRoster) {
                 if let config = castModel?.config {
                     NavigationStack {
-                        CastPlaybillView(config: config, profile: castModel?.profile, routeName: model.snapshot?.result.topicName, start: { showingCastRoster = false })
+                        CastPlaybillView(config: config, profile: castModel?.profile, routeName: model.snapshot?.result.topicName, reopened: true, start: { showingCastRoster = false })
                     }
                 }
             }
