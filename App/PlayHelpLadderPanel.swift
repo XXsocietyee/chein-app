@@ -387,6 +387,7 @@ import CoreMotion
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shake = PlayHintShakeMonitor()
     @State private var tick = 0
+    @State private var fullTick = 0
     var body: some View {
         if let current = charge {
             VStack(spacing: CYSpacing.md) {
@@ -412,7 +413,8 @@ import CoreMotion
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, CYSpacing.md)
-            .sensoryFeedback(trigger: tick) { _, _ in (charge?.progress ?? 100) >= 100 ? .impact(weight: .medium) : .impact(weight: .light) }
+            .sensoryFeedback(.impact(weight: .light), trigger: tick)
+            .sensoryFeedback(.impact(weight: .medium), trigger: fullTick)
             .onAppear { shake.start { add() } }
             .onDisappear { shake.stop() }
             .accessibilityElement(children: .contain)
@@ -422,7 +424,7 @@ import CoreMotion
     private func add() {
         guard var current = charge else { return }
         let full = current.tap()
-        tick += 1
+        if full { fullTick += 1 } else { tick += 1 }
         if full {
             shake.stop(); charge = nil
             onFull(current.level)
