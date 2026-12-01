@@ -155,9 +155,8 @@ import SwiftUI
                     }
                 case .blocked(let msg):
                     Section {
-                        let shown = msg?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-                            ? c.tr(msg!)
-                            : s("activity.hostCancel.blockedFallback")
+                        let shown = msg.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : c.tr($0) }
+                            ?? s("activity.hostCancel.blockedFallback")
                         // MP scene-play-activity-detail/index.wxml:124: cy-error 暂不能取消这场活动 · sub cancelError · 重新检查.
                         ContentUnavailableView {
                             Label {

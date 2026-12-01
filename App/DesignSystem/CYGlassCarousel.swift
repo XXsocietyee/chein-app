@@ -267,7 +267,7 @@ struct CYCarouselArt: View {
     }
     @ViewBuilder private var art: some View {
         if let imageURL, imageURL.scheme?.lowercased() == "https" {
-            AsyncImage(url: imageURL) { phase in
+            CYAsyncImage(url: imageURL) { phase in
                 if let image = phase.image { image.resizable().scaledToFill() } else { placeholder }
             }
         } else if let fallback {

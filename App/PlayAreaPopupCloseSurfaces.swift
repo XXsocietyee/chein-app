@@ -536,7 +536,7 @@ struct PlayCloseResultSheet: View {
         NavigationStack {
             VStack(spacing: CYSpacing.lg) {
                 if let qr = snapshot?.qrImage, let url = URL(string: qr), qr.hasPrefix("https://") {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image {
                             image.resizable().interpolation(.none).scaledToFit()
                         } else if phase.error != nil {

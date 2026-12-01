@@ -136,7 +136,7 @@ import SwiftUI
     private func badgeRow(_ badge: ClubBadgeRecord, flow: ClubBadgeManagementFlow) -> some View {
         HStack(alignment: .center, spacing: CYSpacing.md) {
             if let url = httpsURL(badge.iconUrl) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { Color(uiColor: .tertiarySystemFill) }
                 }

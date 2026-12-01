@@ -195,13 +195,18 @@ extension EnvironmentValues {
     let code: String
     var side: CGFloat? = nil
     var renderFailedKey: LocalizedStringKey = "verificationCode.renderFailed"
+    @State private var memo = CYQRCodeMemo()
     private var image: UIImage? {
-        let filter = CIFilter.qrCodeGenerator()
         // "H": the MP cy-qr-voucher centre logo covers the middle of the code; level H keeps it readable.
-        filter.message = Data(code.utf8); filter.correctionLevel = "H"
-        guard let output = filter.outputImage,
-              let bitmap = CIContext(options: [.cacheIntermediates: false]).createCGImage(output, from: output.extent) else { return nil }
-        return UIImage(cgImage: bitmap)
+        // G6-perf: shared context; this view re-renders only when the code changes, not on the 1 s tick.
+        memo.image(key: code) {
+            CYQRCodeRenderer.image { context in
+                let filter = CIFilter.qrCodeGenerator()
+                filter.message = Data(code.utf8); filter.correctionLevel = "H"
+                guard let output = filter.outputImage else { return nil }
+                return context.createCGImage(output, from: output.extent)
+            }
+        }
     }
     var body: some View {
         if let image {

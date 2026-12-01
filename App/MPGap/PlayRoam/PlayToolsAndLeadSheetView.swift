@@ -577,7 +577,7 @@ struct PlayJournalStoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let cover = row.coverURL, let url = URL(string: cover) {
-                    AsyncImage(url: url) { image in
+                    CYAsyncImage(url: url) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {
                         Rectangle().fill(.fill.tertiary)

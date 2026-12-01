@@ -129,7 +129,7 @@ struct CYImageCard: View {
         if let imageURL, cachesFeedImage {
             PlayerFeedRemoteImage(url: imageURL, maxPixel: style == .shelf ? 960 : 1200, placeholder: { placeholder }, failure: { placeholder })
         } else if let imageURL {
-            AsyncImage(url: imageURL) { phase in
+            CYAsyncImage(url: imageURL) { phase in
                 if let image = phase.image { image.resizable().scaledToFill() } else { placeholder }
             }
         } else {

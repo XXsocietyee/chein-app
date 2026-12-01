@@ -29,7 +29,7 @@ struct CYSquareRouteMapCard: View {
             case .idle, .empty:
                 if let snapshotURL, let url = URL(string: snapshotURL), url.scheme == "https" {
                     card {
-                        AsyncImage(url: url) { image in
+                        CYAsyncImage(url: url) { image in
                             if let loaded = image.image { loaded.resizable().scaledToFill() } else { Color(uiColor: .secondarySystemFill) }
                         }
                     } caption: { Text("route.snapshot", tableName: "SocialParity") }

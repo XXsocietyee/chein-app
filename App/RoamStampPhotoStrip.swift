@@ -56,7 +56,7 @@ enum RoamStampPhotoSource: Equatable {
             Rectangle().fill(.fill.secondary)
             switch source {
             case .remote(let url):
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url, maxPixel: 480) { phase in
                     if let loaded = phase.image { loaded.resizable().scaledToFill() } else { placeholder }
                 }
             case .local:
@@ -68,9 +68,14 @@ enum RoamStampPhotoSource: Equatable {
         .clipped()
         .task(id: path) {
             guard case .local(let url) = source else { return }
-            let data = await Self.read(url)
+            // G6-perf: the full-size photo used to be decoded on the main actor before `preparingThumbnail`.
+            // Now the file is read and downsampled off the main actor, and a scroll back reads the cached bitmap.
+            let key = CYDecodedImageCache.key(url.absoluteString, maxPixel: 480)
+            if let cached = CYDecodedImageCache.shared.image(for: key) { image = cached; return }
+            guard let data = await Self.read(url), !Task.isCancelled else { return }
+            let decoded = await CYDecodedImageCache.shared.decode(data, key: key, maxPixel: 480)
             guard !Task.isCancelled else { return }
-            image = data.flatMap { UIImage(data: $0) }?.preparingThumbnail(of: CGSize(width: 360, height: 480))
+            image = decoded
         }
     }
     private var placeholder: some View {

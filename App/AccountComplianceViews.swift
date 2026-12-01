@@ -820,7 +820,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             .accessibilityHidden(true)
         // Only a safe (https) logo URL is fetched; "" or anything else keeps the initial tile.
         if let logo = QuestifyCardArtwork.safeURL(row.merchantLogo) {
-            AsyncImage(url: logo) { phase in
+            CYAsyncImage(url: logo) { phase in
                 switch phase {
                 case .success(let image):
                     image.resizable().scaledToFill()

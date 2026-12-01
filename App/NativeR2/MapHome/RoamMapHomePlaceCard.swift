@@ -47,7 +47,7 @@ import QuestifyCore
                 }
             } else if let url = pin.imageURL {
                 Section {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image {
                             image.resizable().scaledToFill()
                         } else if phase.error != nil {
@@ -449,7 +449,7 @@ import QuestifyCore
             } else {
                 HStack(spacing: 8) {
                     ForEach(urls, id: \.self) { url in
-                        AsyncImage(url: url) { phase in
+                        CYAsyncImage(url: url) { phase in
                             if let image = phase.image {
                                 image.resizable().scaledToFill()
                             } else {

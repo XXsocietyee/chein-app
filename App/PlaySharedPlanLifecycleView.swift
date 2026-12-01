@@ -132,8 +132,9 @@ import SwiftUI
                     if p.allows(.accept) {
                         Text("sharedPlan.accept.note")
                         ForEach(p.rows.filter { $0.proposalKey != nil }) { row in
-                            Toggle(row.title, isOn: Binding(get: { acceptance.contains(row.proposalKey!) }, set: { value in
-                                if value { acceptance.insert(row.proposalKey!) } else { acceptance.remove(row.proposalKey!) }; acceptanceDirty = true; model.invalidateReview()
+                            let key = row.proposalKey ?? ""
+                            Toggle(row.title, isOn: Binding(get: { acceptance.contains(key) }, set: { value in
+                                if value { acceptance.insert(key) } else { acceptance.remove(key) }; acceptanceDirty = true; model.invalidateReview()
                             })).tint(.green).disabled(!enabled(.accept, p, row))
                         }
                         Button(LocalizedStringKey(PlaySharedPlanAction.accept.title)) { prepare(.accept) }.disabled(!enabled(.accept, p))

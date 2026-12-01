@@ -149,7 +149,7 @@ import Combine
                 Section("templateScan.preview") {
                     Button("templateScan.load", systemImage: "photo", action: editor.loadAction()).disabled(!editor.canLoad).accessibilityIdentifier("templateScan.load")
                     if let scene = editor.scene {
-                        AsyncImage(url: scene.url) { phase in
+                        CYAsyncImage(url: scene.url) { phase in
                             if let image = phase.image {
                                 GeometryReader { geometry in
                                     ZStack {

@@ -93,7 +93,7 @@ public struct CYActivityFeedCard: View {
     @ViewBuilder
     private var coverLayer: some View {
         if let imageURL {
-            AsyncImage(url: imageURL) { phase in
+            CYAsyncImage(url: imageURL) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                 } else {

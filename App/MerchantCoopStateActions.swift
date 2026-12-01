@@ -119,7 +119,7 @@ struct MerchantCoopMPThumb: View {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if case .success(let image) = phase { image.resizable().scaledToFill().accessibilityHidden(true) }
                     else { placeholder() }
                 }

@@ -129,7 +129,7 @@ import Combine
             .onChange(of: scenePhase) { _, phase in if phase != .active { editor.suspend() } }
     }
     private func preview(_ request: TemplatePhotoFrameController.Request) -> some View {
-        AsyncImage(url: request.url) { phase in
+        CYAsyncImage(url: request.url) { phase in
             if let image = phase.image {
                 VStack(alignment: .leading) {
                     ZStack {

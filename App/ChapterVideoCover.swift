@@ -44,7 +44,7 @@ struct ChapterVideoItem: Identifiable, Equatable {
                 ChapterVideoSurface(player: player).ignoresSafeArea()
             }
             if !ready {
-                AsyncImage(url: item.poster) { image in
+                CYAsyncImage(url: item.poster) { image in
                     image.resizable().scaledToFit()
                 } placeholder: { ProgressView().tint(.white) }
                 .accessibilityHidden(true)

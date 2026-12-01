@@ -215,7 +215,8 @@ import QuestifyCore
         let content = decorate(incoming, kind: descriptor.kind)
         ActiveSessionStore.shared.update(descriptor, content: content)
         if var current = running[descriptor.kind], current.key == descriptor.key {
-            guard current.content != content else { return }
+            // G6-perf: the in-app island above already has the new values; the system activity only gets visible changes.
+            guard QuestLiveActivityMapping.needsSystemUpdate(from: current.content, to: content) else { return }
             current.content = content
             running[descriptor.kind] = current
             let activity = current.activity

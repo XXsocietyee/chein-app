@@ -69,7 +69,7 @@ struct CYSquareActivityPicker: View {
         HStack(spacing: CYSpacing.md) {
             Group {
                 if let cover = activity.cover, let url = URL(string: cover), url.scheme == "https" {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { CYColor.bgRaised }
                     }
                 } else { ZStack { CYColor.bgRaised; Image(systemName: "map").foregroundStyle(CYColor.textTertiary) } }

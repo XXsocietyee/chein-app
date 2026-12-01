@@ -132,7 +132,7 @@ import SwiftUI
     }
     @ViewBuilder private var hiddenObjectCanvas: some View {
         if let url = URL(string: text("imageUrl")), url.scheme == "https" {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFit().overlay {
                         GeometryReader { geometry in
@@ -176,7 +176,7 @@ import SwiftUI
     }
     @ViewBuilder private func mediaPreview(_ raw: String) -> some View {
         if let url = URL(string: raw), url.scheme == "https" {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else { Label("creator.linkedMedia", systemImage: "photo") }
             }.frame(maxHeight: 240)

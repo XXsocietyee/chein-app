@@ -163,7 +163,7 @@ import Combine
             .onChange(of: scenePhase) { _, phase in if phase == .active { editor.reload() } else { editor.retire() } }
     }
     private func canvas(_ request: TemplateHotspotPlacementController.SceneRequest) -> some View {
-        AsyncImage(url: request.url) { phase in
+        CYAsyncImage(url: request.url) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFit().overlay {
                     GeometryReader { geometry in

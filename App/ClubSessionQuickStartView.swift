@@ -301,7 +301,7 @@ private struct ClubCloud14Banner: View {
             .overlay {
                 CYCoverArt(seed: seed, symbol: symbol)
                 if let imageURL {
-                    AsyncImage(url: imageURL) { phase in
+                    CYAsyncImage(url: imageURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() }
                     }
                 }

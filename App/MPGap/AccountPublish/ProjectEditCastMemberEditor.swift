@@ -573,7 +573,7 @@ struct ProjectEditCastFace: View {
                 .scaledToFill()
                 .accessibilityHidden(true)
         } else if let remoteURL {
-            AsyncImage(url: remoteURL) { phase in
+            CYAsyncImage(url: remoteURL) { phase in
                 if let image = phase.image {
                     image
                         .resizable()

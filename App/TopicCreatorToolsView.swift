@@ -336,7 +336,7 @@ import QuestifyCore
     private func codeImage(_ raw: String) -> some View {
         // mp-states r3: a missing or failed code image shows the qrcode glyph, never an endless spinner.
         let url = URL(string: raw).flatMap { $0.scheme == "https" ? $0 : nil }
-        return AsyncImage(url: url) { phase in
+        return CYAsyncImage(url: url) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFit()
             } else if url == nil || phase.error != nil {

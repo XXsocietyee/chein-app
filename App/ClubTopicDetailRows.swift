@@ -169,7 +169,7 @@ struct ClubTopicStoryCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: CYSpacing.md) {
             if let coverURL {
-                AsyncImage(url: coverURL) { phase in
+                CYAsyncImage(url: coverURL) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { Rectangle().fill(.quaternary) }
                 }
                 .frame(width: 96, height: 96)

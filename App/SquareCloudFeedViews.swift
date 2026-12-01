@@ -512,7 +512,7 @@ struct SquareCloudCompletedActivityPicker: View {
     private func completedRow(_ item: SquareCompletedActivity) -> some View {
         HStack {
             if let cover = item.cover, let url = URL(string: cover), cover.hasPrefix("https://") {
-                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
+                CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
                     .frame(width: 56, height: 56)
                     .clipped()
                     .accessibilityHidden(true)

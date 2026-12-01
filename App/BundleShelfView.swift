@@ -88,7 +88,7 @@ private struct BundleShelfRow: View {
     }
     /// The server cover photo when there is one; otherwise the SF Symbol (no generated art).
     private var cover: some View {
-        AsyncImage(url: coverURL) { phase in
+        CYAsyncImage(url: coverURL) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
             } else {

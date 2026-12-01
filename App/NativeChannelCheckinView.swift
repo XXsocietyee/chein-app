@@ -306,7 +306,7 @@ private struct CheckinAvatar: View {
     var body: some View {
         Group {
             if let avatar, let url = URL(string: avatar), url.scheme?.lowercased() == "https" {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { placeholder }
                 }

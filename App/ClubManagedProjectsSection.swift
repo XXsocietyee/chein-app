@@ -231,7 +231,7 @@ struct ClubManagedProjectPermissions: Equatable {
     @ViewBuilder private func cover(_ project: ClubManagedProjectRow) -> some View {
         Group {
             if let url = project.cover {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {

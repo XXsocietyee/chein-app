@@ -277,7 +277,7 @@ import CryptoKit
     var body: some View {
         if scenePhase == .active, session.isImageCurrent(generation, at: position) {
             // Preserve the existing safeHTTPS + AsyncImage rendering policy. No neighboring image is mounted.
-            AsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
+            CYAsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
                 if scenePhase == .active, session.isImageCurrent(generation, at: position) {
                     switch phase {
                     case .success(let image):

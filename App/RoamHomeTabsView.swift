@@ -301,7 +301,7 @@ struct RoamEntryCover: View {
         ZStack {
             Rectangle().fill(.secondary.opacity(0.12))
             if let source, let url = URL(string: source), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { fallback }
                 }

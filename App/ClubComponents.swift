@@ -117,7 +117,7 @@ struct ClubRow: View {
     @ViewBuilder private var logo: some View {
         Group {
             if let url = QuestifyCardArtwork.safeURL(club.logo) ?? QuestifyCardArtwork.safeURL(club.cover) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { Image(systemName: "person.3.fill").foregroundStyle(.secondary) }
                 }

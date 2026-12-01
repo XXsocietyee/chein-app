@@ -129,7 +129,7 @@ struct SearchMapCard: View {
     /// mp-home r3 (19:50 sweep; MP search2/result wxml:31-32, 67-69): no cover = the kind icon on the subtle surface,
     /// never a grey block with a generic glyph.
     private var coverImage: some View {
-        AsyncImage(url: coverURL) { phase in
+        CYAsyncImage(url: coverURL) { phase in
             if let image = phase.image { image.resizable().scaledToFill() }
             else {
                 palette.bgSurfaceSubtle

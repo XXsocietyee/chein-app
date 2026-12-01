@@ -425,7 +425,7 @@ private struct TemplateMineCover: View {
                             .font(.largeTitle.bold()).foregroundStyle(.secondary)
                     }
                 if let imageURL {
-                    AsyncImage(url: imageURL) { phase in
+                    CYAsyncImage(url: imageURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { Color.clear }
                     }
                 }

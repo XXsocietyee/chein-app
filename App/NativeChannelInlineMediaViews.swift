@@ -107,7 +107,10 @@ import ImageIO
               let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
               let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
               width.doubleValue > 0, height.doubleValue > 0, width.doubleValue * height.doubleValue <= 32_000_000,
-              let decoded = UIImage(data: data) else { image = nil; flow.unsupportedBytes(); return }
+              // G6-perf: the bubble is at most 360 pt tall, so a 1200 px thumbnail is sharp. `UIImage(data:)` kept the
+              // full bitmap (up to 32 MP, about 128 MB) per bubble and decoded it lazily on the main thread at draw.
+              // Not cached on purpose: private chat images are dropped on disappear and in the background.
+              let decoded = CYImageDownsampler.downsample(data, maxPixel: 1200) else { image = nil; flow.unsupportedBytes(); return }
         image = decoded
     }
 

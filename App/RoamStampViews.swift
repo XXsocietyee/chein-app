@@ -308,7 +308,7 @@ private struct RoamStampCollageTile: View {
             .aspectRatio(0.8, contentMode: .fit)
             .overlay {
                 if !offline, allowsRemoteImages, let url = QuestifyCardArtwork.safeURL(stamp.picUrl) {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { palette.bgRaised }
                     }
                 } else {
@@ -523,7 +523,7 @@ private struct RoamStampImage: View {
     let source: String
     var body: some View {
         if let url = URL(string: source), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else if phase.error != nil { Label("roam.experience.imageUnavailable", systemImage: "photo.badge.exclamationmark") }
                 else { CYColor.skeletonBase }

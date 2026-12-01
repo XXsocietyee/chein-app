@@ -298,7 +298,7 @@ public struct TeamDetailGapApplicantsSection: View {
     @ViewBuilder private func applicantAvatar(_ raw: String?) -> some View {
         Group {
             if let raw, let url = URL(string: raw), url.scheme == "https" {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { MPAsset.AvatarDefault.dProfile.resizable().scaledToFill() }
                 }

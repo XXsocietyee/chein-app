@@ -93,7 +93,7 @@ struct CYSquareShareSheet: View {
         HStack(spacing: CYSpacing.md) {
             Group {
                 if let image = payload.imageURL {
-                    AsyncImage(url: image) { phase in
+                    CYAsyncImage(url: image) { phase in
                         if let loaded = phase.image { loaded.resizable().scaledToFill() } else { CYColor.bgSurfaceSubtle }
                     }
                 } else {

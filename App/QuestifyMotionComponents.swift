@@ -84,7 +84,7 @@ struct QuestifyCardArtwork: View {
         return parts.url
     }
     var body: some View {
-        AsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : QuestifyMotion.content)) { phase in
+        CYAsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : QuestifyMotion.content)) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill().transition(.opacity)
             } else {

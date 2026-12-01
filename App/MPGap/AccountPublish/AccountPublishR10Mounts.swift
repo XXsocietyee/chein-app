@@ -123,7 +123,7 @@ import QuestifyCore
 
     private func row(index: Int, url: String) -> some View {
         HStack {
-            AsyncImage(url: URL(string: url)) { phase in
+            CYAsyncImage(url: URL(string: url)) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                 } else {

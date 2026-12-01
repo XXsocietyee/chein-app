@@ -35,7 +35,7 @@ import UIKit
                         }
                         .id("\(renderedReadScope)|\(index)|\(retries[index, default: 0])")
                     } else {
-                    AsyncImage(url: parsed) { phase in
+                    CYAsyncImage(url: parsed) { phase in
                         switch phase {
                         case .success(let image):
                             Button {
@@ -162,7 +162,7 @@ import UIKit
                                     if position == selection.initialIndex {
                                         ClubPostZoomableImage(image: initialImage)
                                     } else {
-                                        AsyncImage(url: URL(string: raw)) { phase in
+                                        CYAsyncImage(url: URL(string: raw), maxPixel: 2400) { phase in
                                             switch phase {
                                             case .success(let image): ClubPostZoomableImage(image: image)
                                             case .failure:

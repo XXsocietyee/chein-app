@@ -23,7 +23,7 @@ import SwiftUI
         let done = rows.filter { $0.state == .completed }.count
         Section {
             if let coverURL {
-                AsyncImage(url: coverURL) { phase in
+                CYAsyncImage(url: coverURL) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {
@@ -159,7 +159,7 @@ enum NR2StoryRoute {
     var body: some View {
         Group {
             if let url {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { placeholder }
                 }
             } else {

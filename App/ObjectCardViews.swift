@@ -360,8 +360,11 @@ extension EnvironmentValues {
                   let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
                   let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
                   width.doubleValue > 0, height.doubleValue > 0,
-                  width.doubleValue * height.doubleValue <= 32_000_000,
-                  let decoded = UIImage(data: data) else { throw ObjectCardMediaFailure.unsupportedImage }
+                  width.doubleValue * height.doubleValue <= 32_000_000 else { throw ObjectCardMediaFailure.unsupportedImage }
+            // G6-perf: downsample off the main actor (tiles and the detail card are at most a phone width) instead of
+            // `UIImage(data:)`, which kept the full bitmap and decoded it on the main thread at first draw.
+            let downsampled = await Task.detached(priority: .userInitiated) { CYImageDownsampler.downsample(data, maxPixel: 1200) }.value
+            guard let decoded = downsampled else { throw ObjectCardMediaFailure.unsupportedImage }
             guard !Task.isCancelled, run == generation, captured == key, currentScope() == expectedScope else { return }
             loadedKey = captured; image = decoded
         } catch is CancellationError { }

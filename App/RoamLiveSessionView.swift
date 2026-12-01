@@ -261,7 +261,9 @@ import QuestifyCore
                 set: { on in PlayReducedMotionPreference.set(on, in: .standard); playReducedMotion = on })
     }
     /// MP `_fetchRunners` runs only while `presenceVisible` and walking; off clears the rows (`_clearNearbyRunners`).
-    private var runnersReadKey: Bool { owner.presenceEnabled && owner.phase == .active && roamGap != nil }
+    /// G6-perf: the rows are only drawn on screen, so the 45 s read also stops while the app is in the background
+    /// (a walk holding background location kept polling for nobody); returning to the foreground reads at once.
+    private var runnersReadKey: Bool { owner.presenceEnabled && owner.phase == .active && roamGap != nil && scenePhase == .active }
     private func readRunners() async {
         guard runnersReadKey, let roamGap else { runners = []; return }
         while !Task.isCancelled {
@@ -876,9 +878,10 @@ import QuestifyCore
                     if !record.pendingTiles.isEmpty { LabeledContent("roam.live.pendingTiles", value: String(record.pendingTiles.count)) }
                     if owner.pendingActionCount > 0 { Text("roam.live.unknownVisit").foregroundStyle(.secondary) }
                 }
-                if let fact = owner.settlement, fact.hasCompleteSettlement {
-                    LabeledContent("roam.live.confirmedXP", value: String(fact.result!.totalXp!))
-                    LabeledContent("roam.live.confirmedShops", value: String(fact.result!.sessionShops!))
+                if let fact = owner.settlement, fact.hasCompleteSettlement,
+                   let totalXp = fact.result?.totalXp, let sessionShops = fact.result?.sessionShops {
+                    LabeledContent("roam.live.confirmedXP", value: String(totalXp))
+                    LabeledContent("roam.live.confirmedShops", value: String(sessionShops))
                     if owner.phase != .finished { Text("roam.live.archivePending").foregroundStyle(.secondary) }
                 }
             } header: { Text("roam.live.sessionStatus") }

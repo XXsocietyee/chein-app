@@ -1801,7 +1801,7 @@ struct ClubGovernanceReadView: View {
                     (value["imgUrl"].string?.split(separator: ",").first.map(String.init)) ?? value["cover"].string ?? value["coverUrl"].string)
                 let logoURL = QuestifyCardArtwork.safeURL(value["merchantLogo"].string)
                 if let coverURL {
-                    AsyncImage(url: coverURL) { phase in
+                    CYAsyncImage(url: coverURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { Color(uiColor: .secondarySystemFill) }
                     }
                     .frame(height: 160).frame(maxWidth: .infinity).clipped()
@@ -1810,7 +1810,7 @@ struct ClubGovernanceReadView: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     if let logoURL {
-                        AsyncImage(url: logoURL) { phase in
+                        CYAsyncImage(url: logoURL) { phase in
                             if let image = phase.image { image.resizable().scaledToFill() } else { Color(uiColor: .secondarySystemFill) }
                         }
                         .frame(width: 44, height: 44)

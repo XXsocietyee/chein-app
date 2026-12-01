@@ -301,7 +301,12 @@ struct QuestLiveActivityMetric: View {
             Text(verbatim: value).font(.body.monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                // G6 polish: distance / clues / score roll between updates instead of jumping (system-animated,
+                // so it follows Reduce Motion).
+                .contentTransition(.numericText())
         }
+        // VoiceOver reads "Distance, 1.2 km" as one element instead of two unrelated texts.
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -332,13 +337,16 @@ struct QuestLiveActivityCompactValue: View {
             // i18n r1: "0.3 mi" / "1.2 km" in the compact slot: one line, shrink the number rather than clip it.
             case .roam: Text(verbatim: QuestLiveActivityText.distance(state.distanceMeters))
                 .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: 52)
+                .contentTransition(.numericText())
             case .play:
                 if state.nextDistanceMeters != nil {
                     Text(verbatim: QuestLiveActivityText.distance(state.nextDistanceMeters))
                         .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: 52)
+                        .contentTransition(.numericText())
                 } else {
                     Text(verbatim: QuestLiveActivityText.fraction(state.cluesSolved, state.cluesTotal))
                         .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: 52)
+                        .contentTransition(.numericText())
                 }
             case .story:
                 Image(systemName: state.mediaPlaying == true ? "speaker.wave.2.fill" : "pause.fill")

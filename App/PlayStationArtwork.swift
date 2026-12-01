@@ -24,7 +24,7 @@ struct PlayStationArtwork: View {
             .aspectRatio(aspectRatio, contentMode: .fit)
             .overlay {
                 if let url {
-                    AsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : CYMotion.reduced)) { phase in
+                    CYAsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : CYMotion.reduced)) { phase in
                         if let picture = phase.image {
                             picture.resizable().scaledToFill().transition(.opacity)
                         } else { Color.clear }

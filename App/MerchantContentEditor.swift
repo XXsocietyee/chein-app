@@ -245,7 +245,7 @@ import SwiftUI
     @ViewBuilder private func applyShopSection(_ shop: MerchantApplyShop) -> some View {
         Section("merchantApply.shop.title") {
             if let cover = shop.cover {
-                AsyncImage(url: cover) { image in
+                CYAsyncImage(url: cover) { image in
                     image.resizable().scaledToFill()
                 } placeholder: { EmptyView() }
                 .frame(maxWidth: .infinity, maxHeight: 160)

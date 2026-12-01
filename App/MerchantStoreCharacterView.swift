@@ -385,7 +385,7 @@ struct StoreCharacterPreview: View {
             if let preset = avatar.preset { MerchantNPCPresetArtwork(avatar: preset) }
             else if let url = photoURL {
                 // MC7-23-3: render the saved photo avatar (MP ai-npc/index.wxml:26) instead of a grey placeholder.
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { photoPlaceholder }
                 }
             } else { photoPlaceholder }

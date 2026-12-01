@@ -756,7 +756,7 @@ struct MerchantGameNodeCivilDateField: View {
     }
     @ViewBuilder private func qrImage(_ value: String) -> some View {
         if let url = URL(string: value), url.scheme == "https" {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().interpolation(.none).scaledToFit() }
                 else if phase.error != nil { MerchantGameNodeCopy.text("merchantGameNode.checkin.imageUnavailable") }
                 else { ProgressView() }
