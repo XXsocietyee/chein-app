@@ -19,7 +19,7 @@ Owner question (2026-11-30): have the changes just made to the mini-program been
 | N/A-MP-only | 96 | WeChat-specific: setData batching, wxss tweaks, onHide/onShow timers, main-package size, CI/tests, or MP features the app does not have at all. Each row gives the reason. |
 | BACKEND-ONLY | 32 | No client impact. New optional response fields, server rules and SQL. |
 
-### Fixed in this lane (44 items, all outside the game-view files)
+### Fixed in this lane (50 items, all outside the game-view files)
 
 | # | MP change (commit) | Was | App change | Commit |
 |---|---|---|---|---|
@@ -67,24 +67,24 @@ Owner question (2026-11-30): have the changes just made to the mini-program been
 | 42 | 首页 topic stream: chips 全部 / ★轻松漫游 / ★★电影剧情 / ★★★深度推理 / 单人首选 / 上海 (local filter, 没有匹配的路线), stats line `{time} · {km} · {tier} · ★{rating}` (cc2e9485, 898094d2) | Missing | `HomeTopicFeedFacts`, `HomeTopicChip`, `HomeFeedView` | 141de1e3b |
 | 43 | Club customer count without a numeric total reads 暂时读不到 (7d7f0ee9) | Blank | `ClubDetailR8Mounts` | b028704b3 |
 | 44 | 场次工具 failure shows the server's message when it sent one, else 场次没能加载，请重试 (7d7f0ee9) | Fallback only | `ClubDetailR8MountModel.topicSessionsResult` | b028704b3 |
+| 45 | 首页 local search 搜索路线、地标或氛围 (≤ 32 characters, no clear button (the kit search row)), local over the loaded 主题 rows together with the chips (cc2e9485) | Missing | `HomeFeedView` + `HomeTopicChip.matches(_:query:)` | 989e49ba7, 987ef6d6e |
+| 46 | Unified search: for players, topic templates also list under the 主题 tab (a13a2980 PLAYER_TAB_KEY) | All-results page only | `GlobalSearchView` (hash re-pinned with reason) | aa919cdd8 |
+| 47 | Club customers: a same-filter re-read after a save loads back to the depth that was shown; a new filter starts from page 1 (9bbbb769) | Back to page 1 | `ClubOpsCustomerPager.adopt(_:filterKey:)` / `restoreDepth` | 6ac9f8af6 |
+| 48 | Club post pin / unpin moves only that post (pinned first; unpinned back before the first older unpinned post; reposts keep their place; version +1); no feed re-read (959a0ea7) | Whole feed re-read | `ClubCommunitySnapshot.applyingPin`, `ClubCommunityViewModel.confirm` | 372a1d625 |
+| 49 | Square detail: after your comment/reply the thread stays on screen while page 1 is re-read (the new comment arrives as a real server row, so like/delete work at once); a failed re-read shows 评论没有刷新 + reason + 重试 inline (0701a18d a) | Thread cleared and reloaded | `SquareDetailView.refreshAfterWrite` | f05124da6 |
+| 50 | Topic reviews: 查看全部 N 条评价 / 收起部分评价 via `api/comment/list` (owner_type 1, pageSize 50), toasts 全部评价暂未加载 / 网络异常，稍后再试; review photos (`imgList`, else `imgArr`) in the gallery, a spoiler's only after reveal | Missing | `TopicReviewListClient`, `TopicReview.photos`, `TopicDetailView.toggleAllReviews`, `AppSession.topicAllReviewsReader` | 1d5c156f7 |
 
 Checks: `python3 tools/check_scaffold.py` passes. The full python contract suite (6215 tests) was run; every module that fails on this branch also fails identically on `origin/ui/combined-r7` (historic byte-identity checks against git objects missing from this clone), and the 7 modules this lane broke were fixed in a39ceef80. No Swift toolchain here, so Swift unit tests are authored, not executed.
 
 New copy goes through `Resources/MPDelta1130Localizations.fragment.json` (merged into `Localizable.xcstrings` with `tools/merge_localization_fragments.py`) and, for the appeal title, `Resources/MemberScoreAppealList.xcstrings`. Each fix has a unit test in Tests/CoreTests (or an updated python contract check).
 
-### Not done in this lane: non-game items still open
+### Not done in this lane: non-game items still open (all remaining rows are BLOCKED, N/A or assigned to G4)
 
 | Item | State | Why / what is left | Spec |
 |---|---|---|---|
 | Withdraw popup without a personal WeChat ID: 联系平台客服提现 / 请在小程序客服会话里确认金额。平台不直接打款。 / 知道了 (4347a881, 8326ac50) | **BLOCKED-owner** | iOS has no 「小程序客服会话」; the native wording is an owner decision. The app still shows/copies the configured ID. | C row 4347a881; A_1 S8 |
 | Deregister keeps the code, consent and SMS across a real trip to the background (9cedea3e) | **BLOCKED-design** (brief interruptions done, #37) | The native flow is lease-bound and fail-closed: going to the background pauses the presentation lease and drops in-flight state by design. Keeping it needs a security review of that lease. | C row 9cedea3e |
 | Aftercare list keeps loaded pages and re-reads only after a reply (e0ac44d4) | **BLOCKED-pinned** | `App/MerchantBusinessViews.swift` is pinned by ~10 byte-identity contract modules (`test_merchant_business_access_lifetime` etc., already failing on base because their git objects are missing). A silent N-page re-read needs a merchant lane that can re-pin them. Merchant center is off in Release. | B Spec 1 |
-| Club customers keep depth after a save (9bbbb769) | NOT-IN-APP | `ClubOpsCustomerPager` needs a restore hook that can tell a post-save re-read from a keyword change. | B Spec 2 |
-| Pin/unpin updates only that post + 已取消置顶 undo (959a0ea7) | NOT-IN-APP | The shared, fail-closed write-confirm path re-reads the feed after every community write; an in-place patch needs that path split per write kind. | B Spec 5 |
-| Topic reviews: 查看全部 N 条评价 (`/api/comment/list` owner_type 1, pageSize 50) and review photos | PARTIAL | Needs a new reviewed read client and image preview; markers, spoiler, badge, chips, bars and per-review report are done. | A_1 S1 |
-| 首页 local search field 搜索路线、地标或氛围 | PARTIAL | The app's home already has a server keyword search; a second local field would duplicate it. Chips and stats are done. | A_1 S2 |
-| Square detail: local 刚刚 comment row, inline 评论没有刷新 (0701a18d a) | NOT-IN-APP | | A_2 S5 |
-| Unified search: topic templates inside the 主题 tab for players (a13a2980) | PARTIAL (labels done, #30) | `GlobalSearchView` is hash-pinned; merging the scope counts is a separate change. | C row a13a2980 |
 | Publish-home failure note 发布信息没加载出来，点此重试 (0701a18d c) | N/A | The MP shows it only to merchants (`isMerchant && publishHomeError`); the app's merchant template shelf does not read publish-home. | A_2 S6 |
 | IM coop invite strip: merchant/club-leader accounts only, once per visit (7f78745d) | N/A in Release | The strip exists only when `PlayerLaunch.merchantCenterEnabled` (off in Release). | A_2 S3 |
 | Badge wall monogram fallback (e0b7900d) | → G4 | Badge* views are G1-owned. | A_1 S6 |
@@ -723,4 +723,4 @@ Statuses: BACKEND-ONLY = no client impact. BACKEND-ONLY+CLIENT-FIELD = the app c
 - BACKEND-ONLY: 18
 - N/A: 14
 
-STATUS: PARTIAL - ≈280 changes from 160 commits inventoried; 44 non-game fixes landed (incl. 2 live breakages: coop withdraw clubId, host name); open: 1 BLOCKED-owner (withdraw popup wording), 2 BLOCKED (deregister background lease, pinned aftercare file), 6 not done with specs (club customers depth, pin in place, review list/photos, home local search, square local comment, search 主题 merge); game delta listed under FOR G4
+STATUS: DONE - ≈280 changes from 160 commits inventoried; 50 non-game fixes landed (incl. 2 live breakages: coop withdraw clubId, host name); remaining rows unchanged: BLOCKED-owner withdraw popup wording, BLOCKED deregister background lease, BLOCKED pinned aftercare file; N/A publish-home note and Release-off IM coop strip; game delta assigned via FOR G4
