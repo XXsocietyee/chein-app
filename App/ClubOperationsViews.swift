@@ -174,6 +174,14 @@ struct ClubOperationsWorkspaceView: View {
     private var originalBusy: Bool {
         switch state { case .preparing, .reviewing, .preflighting, .submitting: return true; default: return false }
     }
+    private var submitPhase: CYSubmitPhase {
+        switch state {
+        case .preparing, .preflighting, .submitting: return .working
+        case .acknowledged: return .done
+        case .rejected, .notSent, .outcomeUnknown: return .failed
+        default: return .idle
+        }
+    }
     private var title: LocalizedStringKey { target == .create ? "club.ops.create" : "club.ops.manage" }
     static func makeCreateToManageFlow(
         access: any ClubOperationsAccess,
@@ -319,7 +327,7 @@ struct ClubOperationsWorkspaceView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if target == .create, createStepBar.step != nil, snapshot?.canCreate == true {
-                ClubCreateStepBarView(bar: createStepBar, submitting: loading)
+                ClubCreateStepBarView(bar: createStepBar, submitting: loading, submitPhase: submitPhase)
                     .disabled(loading || state.locksForm || profileDraftBlocked)
             } else if target != .create, let value = snapshot, value.profile != nil {
                 // CLB-edit-01 / CLB-edit-05 (fix-r8-club): MP scene-club-edit pins 保存修改 in the bottom bar
@@ -585,16 +593,18 @@ struct ClubOperationsWorkspaceView: View {
         Task { await prepare(command, confirmsInline: target != .create) }
     }
     @ViewBuilder private func reviewProfileButton(_ value: ClubOperationsSnapshot, titleKey: LocalizedStringKey? = nil, inRow: Bool = false) -> some View {
-        let button = Button {
-            saveProfile(value)
-        } label: {
-            Text(titleKey ?? LocalizedStringKey(target == .create ? "club.ops.create" : "club.ops.reviewProfile")).frame(maxWidth: inRow ? nil : .infinity)
-        }
+        let labelKey = titleKey ?? LocalizedStringKey(target == .create ? "club.ops.create" : "club.ops.reviewProfile")
         // A Form row action keeps the Settings look; the pinned bottom bar carries the one prominent button.
         if inRow {
-            button
+            Button {
+                saveProfile(value)
+            } label: {
+                Text(labelKey)
+            }
         } else {
-            button.buttonStyle(.cy(.primary))
+            CYSubmitButton(labelKey, doneTitle: "club.ops.acknowledged", phase: submitPhase, kind: .primary, fullWidth: true) {
+                saveProfile(value)
+            }
         }
     }
     @ViewBuilder private var status: some View {
@@ -1735,17 +1745,23 @@ struct ClubCreateStepBarView: View {
     @ObservedObject var bar: ClubCreateStepBar
     /// MP create wxml:141: the last step's button reads 创建中… while the create is in flight.
     var submitting = false
+    var submitPhase: CYSubmitPhase = .idle
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var primary: some View {
-        Button { bar.advance() } label: {
-            Group {
-                if submitting && bar.step == 4 { Text("club.ops.create.submitting") } else { Text(verbatim: bar.primaryTitle) }
+    @ViewBuilder private var primary: some View {
+        if bar.step == 4 {
+            let phase: CYSubmitPhase = submitting ? .working : submitPhase
+            CYSubmitButton(LocalizedStringKey(bar.primaryTitle), doneTitle: "club.ops.acknowledged", phase: phase, kind: .primary, fullWidth: true) {
+                bar.advance()
             }
-            .frame(maxWidth: .infinity)
-        }
+            .disabled(bar.checking)
+        } else {
+            Button { bar.advance() } label: {
+                Text(verbatim: bar.primaryTitle).frame(maxWidth: .infinity)
+            }
             .buttonStyle(.cy(.primary))
             .disabled(bar.checking)
+        }
     }
 
     var body: some View {

@@ -50,6 +50,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
     @State private var managingTitles = false
     @State private var addingTitle = false
     @State private var overMax = false
+    @State private var submitPhase: CYSubmitPhase = .idle
     @State private var toastMessage: LocalizedStringKey?
     @State private var toastTone: CYToastTone = .warning
     private static let maxOrders = 50
@@ -153,19 +154,9 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                         }
                         // MP bmbottom: the inline notice and 提交申请 only; 总计 stays in 开票金额 above.
                         HStack(spacing: 12) {
-                            Button {
-                                guard let titleID, canSubmit else { return }
-                                let intent = InvoiceLaunchApplyIntent(titleID: titleID, selected: selected,
-                                    identityRevision: model.identityRevision)
-                                Task {
-                                    if await intent.submit(currentRevision: model.identityRevision, operation: { title, orders in
-                                        await model.apply(titleID: title, orderIDs: orders)
-                                    }) { dismiss() } else { keepValidSelection() }
-                                }
-                            } label: {
-                                Text("submit", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity)
+                            CYSubmitButton(LocalizedStringKey(invoiceString("submit")), phase: submitPhase, kind: .primary, fullWidth: true) {
+                                submitApply()
                             }
-                            .buttonStyle(.cy(.primary))
                             .disabled(!canSubmit).accessibilityIdentifier("invoice.submit")
                         }
                     }
@@ -177,7 +168,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         .cyPushedChrome(domain: .player)
         .cyPageTitle(verbatim: invoiceString("apply"))
         .listStyle(.insetGrouped)
-        .onChange(of: model.identityRevision) { _, _ in titleID = nil; selected = []; choosingTitle = false; dismiss() }
+        .onChange(of: model.identityRevision) { _, _ in titleID = nil; selected = []; choosingTitle = false; submitPhase = .idle; dismiss() }
         .onChange(of: model.overview?.titles) { _, _ in preselectTitle() }
         .onAppear { preselectTitle() }
         .cySheet(isPresented: $choosingTitle) {
@@ -189,10 +180,29 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         .navigationDestination(isPresented: $managingTitles) { InvoiceLaunchTitlesView(model: model, onSignIn: onSignIn) }
         .navigationDestination(isPresented: $addingTitle) { InvoiceLaunchTitleEditor(model: model, title: nil) }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { titleID = nil; selected = []; choosingTitle = false }
+            if phase != .active { titleID = nil; selected = []; choosingTitle = false; submitPhase = .idle }
             else { preselectTitle() }
         }
         .cyToast(message: $toastMessage, tone: toastTone)
+    }
+
+    private func submitApply() {
+        guard let titleID, canSubmit else { return }
+        let intent = InvoiceLaunchApplyIntent(titleID: titleID, selected: selected,
+                                              identityRevision: model.identityRevision)
+        submitPhase = .working
+        Task {
+            let ok = await intent.submit(currentRevision: model.identityRevision, operation: { title, orders in
+                await model.apply(titleID: title, orderIDs: orders)
+            })
+            if ok {
+                submitPhase = .done
+                dismiss()
+            } else {
+                submitPhase = .failed
+                keepValidSelection()
+            }
+        }
     }
 
     /// Source picks the default title, else the first one, unless an original request is pending (FIN-13-3).
@@ -203,7 +213,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
     }
     /// Source `reselect`: clear the choice and the notice, then re-read eligible orders.
     private func reselect() {
-        selected = []; overMax = false
+        selected = []; overMax = false; submitPhase = .idle
         model.dismissWriteNotice()
         Task { await model.refresh() }
     }

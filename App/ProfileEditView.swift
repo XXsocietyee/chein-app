@@ -616,7 +616,14 @@ struct ProfileEditView: View {
     /// A3-11-r7: MP 正在保存资料 → 资料已保存 → back, or an inline error with 重试保存 (gerenziliao js:743-776).
     @State private var savingProfile = false
     @State private var saveFailed = false
+    @State private var saveSucceeded = false
     @State private var savedTick = 0
+    private var submitPhase: CYSubmitPhase {
+        if savingProfile { return .working }
+        if saveSucceeded { return .done }
+        if saveFailed { return .failed }
+        return .idle
+    }
     /// A3-09: best-effort name lookup; a failed read leaves the count row alone (no chips, no error line).
     @MainActor private func loadPreferenceNames() async {
         guard let reader = categoryReader, reader.isConfigured else { preferenceNames = [:]; return }
@@ -796,15 +803,14 @@ struct ProfileEditView: View {
         .cyPushedChrome(domain: .player)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.coordinator.identity != nil, model.coordinator.isConfigured, model.coordinator.snapshot != nil {
-                Button { Task { await saveProfile() } } label: {
-                    Text("profile.edit.review").frame(maxWidth: .infinity)
+                CYSubmitButton("profile.edit.review", doneTitle: "profile.edit.saved", phase: submitPhase, kind: .primary, fullWidth: true) {
+                    Task { await saveProfile() }
                 }
-                    .buttonStyle(.cy(.primary))
-                    .disabled(model.busy || model.coordinator.isLocked || !model.draft.isValid
-                              || model.textEdit != nil || !(model.coordinator.snapshot.map { model.draft.hasChanges(comparedTo: $0) } ?? false))
-                    .accessibilityIdentifier("profile.edit.review")
-                    .sensoryFeedback(.selection, trigger: model.confirmation?.id)
-                    .padding()
+                .disabled(model.busy || model.coordinator.isLocked || !model.draft.isValid
+                          || model.textEdit != nil || !(model.coordinator.snapshot.map { model.draft.hasChanges(comparedTo: $0) } ?? false))
+                .accessibilityIdentifier("profile.edit.review")
+                .sensoryFeedback(.selection, trigger: model.confirmation?.id)
+                .padding()
             }
         }
         .background(ProfileAvatarOwnerAnchor(model: model).frame(width: 0, height: 0))
@@ -873,12 +879,13 @@ struct ProfileEditView: View {
     // 保存 prepares (fresh read + conflict fence, unchanged) and commits the prepared payload straight away.
     private func saveProfile() async {
         saveFailed = false
+        saveSucceeded = false
         await model.prepare()
         guard let value = model.confirmation else { return }
         await commitSave(value)
     }
     private func commitSave(_ value: ProfileEditConfirmation) async {
-        savingProfile = true; saveFailed = false
+        savingProfile = true; saveFailed = false; saveSucceeded = false
         let receipt = await model.save(value)
         savingProfile = false
         guard let receipt, model.consumeSavedReturn(receipt) else {
@@ -887,6 +894,7 @@ struct ProfileEditView: View {
             return
         }
         // The page's status line reads 资料已保存 for a beat before going back (MP toast then navigateBack).
+        saveSucceeded = true
         savedTick += 1
         try? await Task.sleep(for: .milliseconds(900))
         if let onSaved { onSaved() } else { dismiss() }
