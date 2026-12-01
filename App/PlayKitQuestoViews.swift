@@ -53,7 +53,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 VStack(spacing: CYSpacing.sm) {
                     PlayKitHowToButton(text: projection.howTo ?? appLocalized("playkit.hangman.howToDefault", locale: locale))
                     if let source = PlayKitReferenceImage.source(in: segment) {
-                        PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: segment), nodeID: nodeID, kit: "hangman")
+                        PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: segment), nodeID: nodeID, kit: "hangman",
+                                               title: "playkit.reference.openUnclear")
                     }
                 }
             }
@@ -81,7 +82,6 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     .accessibilityLabel(Text("playkit.hangman.wholeField"))
                     .accessibilityIdentifier("playkit.hangman.wholeField")
                 wrongLine
-                modeSwitch
             } else if !projection.solved {
                 TextField("playkit.hangman.placeholder", text: Binding(get: { text }, set: { input($0) }))
                     .focused($focused)
@@ -97,7 +97,6 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     .accessibilityLabel(Text("playkit.hangman.field"))
                     .accessibilityIdentifier("playkit.hangman.field")
                 wrongLine
-                modeSwitch
             } else {
                 Text(verbatim: projection.display.isEmpty ? "—" : projection.display)
                     .cyText(.cardTitle).foregroundStyle(CYNight.verify)
@@ -135,7 +134,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
             sent = false
             UIKitHapticsDriver.ensureInstalled()
             if !next.solved {
-                wrong = true; text = ""; typed = [:]; word = ""
+                // MP F02: a wrong answer keeps the filled cells; only the red line shows.
+                wrong = true
                 HapticsService.shared.play(.wrongAnswer)
             } else {
                 HapticsService.shared.play(.rewardOrMedal)
@@ -232,20 +232,12 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
 
     @ViewBuilder private var poolSection: some View {
-        if projection.poolRemoved > 0 {
-            Text("playkit.letterPool.removed \(projection.poolRemoved)").font(.footnote).foregroundStyle(.secondary)
-                .accessibilityIdentifier("playkit.hangman.poolRemoved")
-        }
         if let binding = Binding($pool) {
             PlayKitLetterPoolInput(state: binding, enabled: enabled && !projection.solved, identifierPrefix: "playkit.hangman",
                                    onEdit: { wrong = false; unavailable = false })
         }
-        if let reply = PlayKitWrongReply.text(segment: segment) {
-            Text(verbatim: reply).font(.footnote).foregroundStyle(.secondary)
-                .accessibilityIdentifier("playkit.qa.wrongReply")
-        }
-        if wrong { Text("playkit.hangman.notYet").font(.footnote).accessibilityIdentifier("playkit.hangman.notYet") }
-        if let howTo = projection.howTo { PlayKitHowToButton(text: howTo) }
+        // MP `hm__err`: one line, wrongFeedback || 还不对，再看看题面, only after a wrong submit (怎么填 is already above).
+        wrongLine
         PlayKitLetterPoolActions(enabled: enabled, canClear: pool?.hasPlacedCandidates == true,
             canSubmit: pool?.isComplete == true && pool?.hasPlacedCandidates == true,
             identifierPrefix: "playkit.hangman", submitIdentifier: "playkit.submit.hangman",

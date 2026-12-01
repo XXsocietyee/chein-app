@@ -86821,6 +86821,40 @@
         }
       }
     },
+    "journey.check.kicker %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检定 · %@"
+          }
+        }
+      }
+    },
+    "journey.check.kickerPlain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检定"
+          }
+        }
+      }
+    },
     "journey.close": {
       "localizations": {
         "en": {
@@ -86833,6 +86867,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续旅程"
+          }
+        }
+      }
+    },
+    "journey.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
           }
         }
       }
@@ -86874,13 +86925,251 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settlement cost"
+            "value": "Cost"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算代价"
+            "value": "代价"
+          }
+        }
+      }
+    },
+    "journey.mods.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "条件修正"
+          }
+        }
+      }
+    },
+    "journey.detailsHidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check details are hidden"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检定明细已隐藏"
+          }
+        }
+      }
+    },
+    "journey.breakdown.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检定明细"
+          }
+        }
+      }
+    },
+    "journey.breakdown.die": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "骰子"
+          }
+        }
+      }
+    },
+    "journey.breakdown.skill": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attribute"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "属性"
+          }
+        }
+      }
+    },
+    "journey.breakdown.hiddenBonus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A hidden bonus"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一项隐藏的加成"
+          }
+        }
+      }
+    },
+    "journey.breakdown.counted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已计入"
+          }
+        }
+      }
+    },
+    "journey.breakdown.bargain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devil's bargain"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "魔鬼交易"
+          }
+        }
+      }
+    },
+    "journey.breakdown.momentum": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Momentum"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动量"
+          }
+        }
+      }
+    },
+    "journey.summary.two %lld %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept %1$lld of two · total %2$lld · difficulty %3$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两颗取 %1$lld · 达成值 %2$lld · 难度 %3$lld"
+          }
+        }
+      }
+    },
+    "journey.summary.one %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total %1$lld · difficulty %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "达成值 %1$lld · 难度 %2$lld"
+          }
+        }
+      }
+    },
+    "journey.margin.over %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over by %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "过线 %lld 点"
+          }
+        }
+      }
+    },
+    "journey.margin.exact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exactly on the line"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正好过线"
+          }
+        }
+      }
+    },
+    "journey.margin.short %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Short by %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "差 %lld 点"
           }
         }
       }
@@ -86986,13 +87275,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exhausted"
+            "value": "Exhausted. Find somewhere to rest first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已耗尽"
+            "value": "力竭了，先找地方休整"
           }
         }
       }
@@ -87762,13 +88051,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review settlement recovery"
+            "value": "Look up the original result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看结算恢复"
+            "value": "查询原检定结果"
           }
         }
       }
@@ -87785,6 +88074,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "重掷"
+          }
+        }
+      }
+    },
+    "journey.rerollHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have luck left. You can reroll once."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还剩幸运，可以重掷一次"
           }
         }
       }
@@ -87837,18 +88143,35 @@
         }
       }
     },
-    "journey.settle": {
+    "journey.rolling": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settle"
+            "value": "The die is rolling"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算"
+            "value": "骰子在转"
+          }
+        }
+      }
+    },
+    "journey.settle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Judge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "判定"
           }
         }
       }
@@ -171257,6 +171580,40 @@
         }
       }
     },
+    "playCard.frameHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put the object in the frame"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把物品放进框里"
+          }
+        }
+      }
+    },
+    "playCard.tips": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centered · Bright · Sharp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "居中 · 明亮 · 清晰"
+          }
+        }
+      }
+    },
     "playCard.collectionHint": {
       "extractionState": "manual",
       "localizations": {
@@ -171325,6 +171682,40 @@
         }
       }
     },
+    "playCard.outOfTries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Out of tries"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "机会用完了"
+          }
+        }
+      }
+    },
+    "playCard.countsForNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This one counts for now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张先算过"
+          }
+        }
+      }
+    },
     "playCard.noReceiptDetail": {
       "extractionState": "manual",
       "localizations": {
@@ -171359,6 +171750,40 @@
         }
       }
     },
+    "playCard.processingTip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A cleaner background works better"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景越干净，效果越好"
+          }
+        }
+      }
+    },
+    "playCard.waitTimeout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No result this time. Take another one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次没等到结果，再拍一次"
+          }
+        }
+      }
+    },
     "playCard.received": {
       "extractionState": "manual",
       "localizations": {
@@ -171372,6 +171797,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的藏品卡已收到"
+          }
+        }
+      }
+    },
+    "playCard.success": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成功！"
           }
         }
       }
@@ -180123,6 +180565,23 @@
         }
       }
     },
+    "playkit.dice.rolling": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rolled…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掷出去了…"
+          }
+        }
+      }
+    },
     "playkit.dice.sumLine %@": {
       "extractionState": "manual",
       "localizations": {
@@ -180323,6 +180782,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的估计"
+          }
+        }
+      }
+    },
+    "playkit.estimate.submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "就这个数"
           }
         }
       }
@@ -180629,6 +181105,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "点你觉得它在的位置"
+          }
+        }
+      }
+    },
+    "playkit.hidden.allFound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Found them all"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全找到了"
           }
         }
       }
@@ -182011,7 +182504,41 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拍摄照片"
+            "value": "拍一张"
+          }
+        }
+      }
+    },
+    "playkit.photo.again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take another"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再拍一张"
+          }
+        }
+      }
+    },
+    "playkit.photo.locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo is final"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一张已定"
           }
         }
       }
@@ -182029,6 +182556,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "不拍照，继续"
+          }
+        }
+      }
+    },
+    "playkit.photo.skipConfirm.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue without a photo?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不拍照，继续？"
+          }
+        }
+      }
+    },
+    "playkit.photo.skipConfirm.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No photo for this stop; carry on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一站不留照片，直接往下走。"
+          }
+        }
+      }
+    },
+    "playkit.photo.skipConfirm.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
+      }
+    },
+    "playkit.photo.skipConfirm.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try the camera again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再试试拍照"
           }
         }
       }
@@ -182080,6 +182675,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "审核中…"
+          }
+        }
+      }
+    },
+    "playkit.photo.saving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存中…"
           }
         }
       }
@@ -182328,13 +182940,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use this photo"
+            "value": "Submit this photo"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用这张照片"
+            "value": "提交这张"
           }
         }
       }
@@ -182345,13 +182957,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preparing photo"
+            "value": "Taking a look…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在处理照片"
+            "value": "看一眼…"
           }
         }
       }
@@ -182379,13 +182991,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your prediction was incorrect"
+            "value": "Not this time"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未猜中"
+            "value": "没猜中"
           }
         }
       }
@@ -182464,13 +183076,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for the shop to reveal the answer"
+            "value": "Waiting for the shop to give the answer"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等商家揭晓答案"
+            "value": "等商家给答案"
           }
         }
       }
@@ -183219,6 +183831,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看资料图"
+          }
+        }
+      }
+    },
+    "playkit.reference.openUnclear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't see it? View the reference picture"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看不清？查看资料图"
           }
         }
       }
@@ -326574,13 +327203,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload"
+            "value": "Submit this photo"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上传"
+            "value": "提交这张"
           }
         }
       }
@@ -326608,13 +327237,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Making the card…"
+            "value": "Processing…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在制卡…"
+            "value": "处理中…"
           }
         }
       }
@@ -355790,6 +356419,40 @@
         }
       }
     },
+    "playkit.d20.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
+      }
+    },
+    "playkit.d20.rolling": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rolling…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在掷骰…"
+          }
+        }
+      }
+    },
     "playkit.random.faceDown": {
       "extractionState": "manual",
       "localizations": {
@@ -355943,6 +356606,23 @@
         }
       }
     },
+    "playkit.predict.closeLead %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closes today at %@. "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天 %@ 截止，"
+          }
+        }
+      }
+    },
     "playkit.predict.closeThenShop %@": {
       "extractionState": "manual",
       "localizations": {
@@ -356058,6 +356738,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "就选这个"
+          }
+        }
+      }
+    },
+    "playkit.predict.committed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already picked"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经选了"
           }
         }
       }
@@ -356980,6 +357677,23 @@
         }
       }
     },
+    "playkit.music.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sit down and listen to this one all the way through."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "坐下来，听完这一首"
+          }
+        }
+      }
+    },
     "playkit.silent.eyebrow": {
       "extractionState": "manual",
       "localizations": {
@@ -357044,6 +357758,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的作品"
+          }
+        }
+      }
+    },
+    "playkit.diy.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
+      }
+    },
+    "playkit.diy.useSuggestion %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the suggested name %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用备选名 %@"
           }
         }
       }
@@ -357146,6 +357894,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "留下这句"
+          }
+        }
+      }
+    },
+    "playkit.note.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已留下"
           }
         }
       }
@@ -357372,6 +358137,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已记录"
+          }
+        }
+      }
+    },
+    "playkit.photo.verdict.textConfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continued without a photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没拍照，已继续"
           }
         }
       }
@@ -359790,6 +360572,23 @@
         }
       }
     },
+    "playCard.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        }
+      }
+    },
     "playCard.savedGenerating": {
       "extractionState": "manual",
       "localizations": {
@@ -359956,6 +360755,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "生成中…"
+          }
+        }
+      }
+    },
+    "playkit.daily.saveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't make the sign card. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "签卡生成失败，再试一次"
           }
         }
       }

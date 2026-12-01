@@ -56,6 +56,21 @@ extension PlayKitScreen {
         case .diceRoll:
             // MP: 掷骰子 for d6, 掷 D20 for the D20 check.
             let d20 = raw["mode"].text == "d20"
+            // MP d20: once the result is in the button reads 继续 and closes the kit; 正在掷骰… while it rolls.
+            if d20, raw["rolled"].bool == true {
+                guard presentation != .inline else { return nil }
+                return NativeGameSubmit(title: Text("playkit.d20.continue"), enabled: true,
+                                        identifier: "playkit.d20.continue", action: { dismiss() })
+            }
+            if d20, model.phase == "submitting" {
+                return NativeGameSubmit(title: Text("playkit.d20.rolling"), enabled: false, busy: true,
+                                        identifier: "playkit.dice.roll", action: {})
+            }
+            // MP inline d6: 掷出去了… while the roll is out.
+            if !d20, presentation == .inline, model.phase == "submitting" {
+                return NativeGameSubmit(title: Text("playkit.dice.rolling"), enabled: false, busy: true,
+                                        identifier: "playkit.dice.roll", action: {})
+            }
             return NativeGameSubmit(title: Text(d20 ? LocalizedStringKey("playkit.d20.roll") : LocalizedStringKey("playkit.dice.roll")), enabled: enabled, busy: model.phase == "submitting",
                                     identifier: "playkit.dice.roll", action: { nativePrepare("ROLL_DICE") })
         case .random:
@@ -71,9 +86,9 @@ extension PlayKitScreen {
             }
             let lines = (raw["lines"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
             let revealed = profileStep >= 1 || lines.isEmpty
-            return nativeSubmit("CLAIM_DAILY_SIGN", ["text": .string(text), "photoUrl": .string(avatarURL)],
-                                valid: revealed && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                                title: Text("nativeR2.gamesB.daily.accept"))
+            // MP `ds__cta` appears only once the slip is scratched, and `dailysign:accept` sends {} (no message, no photo).
+            guard revealed else { return nil }
+            return nativeSubmit("CLAIM_DAILY_SIGN", [:], valid: true, title: Text("nativeR2.gamesB.daily.accept"))
         case .musicCorner:
             // MP 继续: the music corner is never judged, so it can always be left (walk-through A25).
             guard presentation != .inline else { return nil }
@@ -85,6 +100,11 @@ extension PlayKitScreen {
                   ChoiceBlindTasteKit.stage(raw, local: profileStep) == 2 else { return nil }
             return nativeSubmit("SUBMIT_BLIND_TASTE", ["key": .string(selected.first ?? "")], valid: !selected.isEmpty,
                                 title: Text("playkit.branch.confirmPick"))
+        case .photoCheck:
+            // MP objectcard pill: 完成 under the card, 继续 under a note; both close the kit.
+            guard raw["mode"].text == "CARD", projection.complete, presentation != .inline else { return nil }
+            return NativeGameSubmit(title: Text(LocalizedStringKey(model.objectCardReceipt != nil ? "playCard.done" : "playkit.music.continue")),
+                                    enabled: true, identifier: "playCard.finish", action: { dismiss() })
         default:
             return nil
         }
@@ -162,6 +182,14 @@ extension PlayKitScreen {
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(Text("playkit.hidden.progress \(foundCount) \(total)"))
                     .accessibilityIdentifier("playkit.hidden.progress")
+                // MP `stage.win('全找到了')` once every target is found.
+                if total > 0, foundCount >= total {
+                    Label("playkit.hidden.allFound", systemImage: "checkmark.seal.fill")
+                        .font(.headline)
+                        .foregroundStyle(CYColor.successText)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("playkit.hidden.allFound")
+                }
             } header: {
                 Text("nativeR2.gamesB.hidden.targets")
             }

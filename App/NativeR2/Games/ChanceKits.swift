@@ -155,8 +155,8 @@ private struct ChanceSymbolSize {
             // MP `dz__k`: the server `kicker`, default 掷到几就做第几件事.
             if let kicker { Text(verbatim: kicker) } else { Text("playkit.dice.kicker") }
         } footer: {
-            // MP `dz__hint`: 摇一摇手机 before the roll, 再摇一次 after it.
-            if context.enabled {
+            // MP `dz__hint`: 摇一摇手机 before the roll, 再摇一次 after it (full screen only; the inline variant has no hint row).
+            if context.enabled, !context.inline {
                 Label(values.isEmpty ? LocalizedStringKey("playkit.coin.shakeHint") : LocalizedStringKey("playkit.dice.again"), systemImage: "iphone.gen3.radiowaves.left.and.right")
             }
         }
@@ -180,9 +180,8 @@ private struct ChanceSymbolSize {
         let rolled = raw["rolled"].bool == true
         Section {
             LabeledContent("playkit.d20.rollMode") { rollModeLabel }
-            if let dc = raw["dc"].integer {
-                LabeledContent("playkit.dice.target") { Text(verbatim: String(dc)).monospacedDigit() }
-            }
+            // MP `DC {{dc}}`, default 10.
+            LabeledContent { Text(verbatim: String(raw["dc"].integer ?? 10)).monospacedDigit() } label: { Text(verbatim: "DC") }
             let modifier = raw["modifier"].integer ?? 0
             LabeledContent("playkit.d20.modifier") {
                 Text(verbatim: modifier >= 0 ? "+\(modifier)" : String(modifier)).monospacedDigit()
@@ -303,8 +302,11 @@ private struct ChanceSymbolSize {
             JourneyRoleViewSection(model: model.roleContent)
             if model.visible, let problem = model.problem {
                 Section {
-                    Text(verbatim: problem.skill).font(.title2.bold())
+                    // MP `g-kicker`: 检定 · {skill} (检定 alone without a skill).
+                    (problem.skill.isEmpty ? Text("journey.check.kickerPlain") : Text("journey.check.kicker \(problem.skill)"))
+                        .font(.title2.bold())
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("journey.check.stage")
                     if let lit = JourneyCheckTier(raw: problem.tier) {
                         ForEach(JourneyCheckTier.allCases, id: \.self) { tier in
@@ -321,7 +323,19 @@ private struct ChanceSymbolSize {
                 } header: {
                     Label("journey.check.title", systemImage: "dice.fill")
                 }
-                if !problem.mods.isEmpty { Section { modifiers(problem.mods) } }
+                if !problem.mods.isEmpty, model.receipt == nil {
+                    // MP `jc__mods-k` 条件修正: the problem's modifiers before the roll.
+                    Section { modifiers(problem.mods) } header: { Text("journey.mods.title") }
+                }
+                // MP `detailsHidden`: 检定明细已隐藏, no die, numbers or modifiers.
+                if model.receipt?.detailsHidden == true {
+                    Section {
+                        Text("journey.detailsHidden").foregroundStyle(.secondary)
+                            .accessibilityIdentifier("journey.check.detailsHidden")
+                    }
+                }
+                // MP index.wxml:28-30: once settled the die and the numbers give way to the settlement screen.
+                if model.receipt?.settled != true, model.receipt?.detailsHidden != true {
                 Section {
                     GroupBox {
                         // MP index.wxml:28-55: before the die lands the stage shows the D20 itself and no total (never "—").
@@ -351,8 +365,21 @@ private struct ChanceSymbolSize {
                                 Text(verbatim: receipt.dice.map(String.init).joined(separator: " · ")).monospacedDigit()
                             }
                         }
-                        number("journey.kept", receipt.kept)
-                        number("journey.dc", receipt.dc)
+                        // MP `jc__total-s`: 两颗取 K · 达成值 T · 难度 D.
+                        if let total = receipt.total, let dc = receipt.dc {
+                            Group {
+                                if receipt.dice.count == 2, let kept = receipt.kept {
+                                    Text("journey.summary.two \(kept) \(total) \(dc)")
+                                } else {
+                                    Text("journey.summary.one \(total) \(dc)")
+                                }
+                            }
+                            .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                            .accessibilityIdentifier("journey.check.summary")
+                        } else {
+                            number("journey.kept", receipt.kept)
+                            number("journey.dc", receipt.dc)
+                        }
                         if let dc = receipt.dc, let total = receipt.total {
                             Gauge(value: Double(min(max(total, 0), 20)), in: 0...20) {
                                 Text("journey.dc")
@@ -361,17 +388,43 @@ private struct ChanceSymbolSize {
                             }
                             .accessibilityLabel(Text("journey.track \(total) \(dc)"))
                         }
-                        if let success = receipt.success {
+                        // MP `marginOf`: 过线 N 点 / 正好过线 / 差 N 点.
+                        if let dc = receipt.dc, let total = receipt.total {
+                            let diff = total - dc
+                            Label {
+                                diff > 0 ? Text("journey.margin.over \(diff)") : (diff == 0 ? Text("journey.margin.exact") : Text("journey.margin.short \(-diff)"))
+                            } icon: {
+                                Image(systemName: diff >= 0 ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            }
+                            .accessibilityIdentifier("journey.check.margin")
+                        } else if let success = receipt.success {
                             Label(success ? "journey.success" : "journey.failure",
                                   systemImage: success ? "checkmark.circle.fill" : "xmark.circle.fill")
                         }
                         if let natKey = JourneyCheckNatTag.key(receipt.nat) { Text(natKey).font(.footnote) }
-                        number("journey.hp", receipt.hp)
-                        number("journey.luck", receipt.luck)
+                        // MP `jc__hint`: 还剩幸运，可以重掷一次.
+                        if receipt.canReroll { Text("journey.rerollHint").font(.footnote).foregroundStyle(.secondary) }
                     }
                 }
+                }
                 if let receipt = model.receipt {
-                    if !receipt.mods.isEmpty { Section { modifiers(receipt.mods) } }
+                    // MP `jc__applied`: the server breakdown rows when present, else the receipt's modifiers.
+                    if !receipt.settled, !receipt.breakdownRows.isEmpty {
+                        Section {
+                            ForEach(Array(receipt.breakdownRows.enumerated()), id: \.offset) { _, row in
+                                LabeledContent {
+                                    if row.label == .hiddenBonus { Text("journey.breakdown.counted") }
+                                    else { Text(verbatim: row.value).monospacedDigit() }
+                                } label: {
+                                    breakdownLabel(row.label)
+                                }
+                            }
+                        }
+                        .accessibilityLabel(Text("journey.breakdown.title"))
+                        .accessibilityIdentifier("journey.check.breakdown")
+                    } else if !receipt.mods.isEmpty, !receipt.settled {
+                        Section { modifiers(receipt.mods) } header: { Text("journey.mods.title") }
+                    }
                     if receipt.settled || receipt.exhausted {
                         Section {
                             if receipt.settled, let success = receipt.success {
@@ -380,11 +433,14 @@ private struct ChanceSymbolSize {
                                     .font(.headline)
                                     .accessibilityIdentifier("journey.check.settledVerdict")
                             }
-                            if receipt.exhausted { Text("journey.exhausted").foregroundStyle(.secondary) }
                             if receipt.settled {
                                 if !receipt.text.isEmpty { Text(verbatim: receipt.text) }
                                 if !receipt.failCostLabel.isEmpty { LabeledContent("journey.cost") { Text(verbatim: receipt.failCostLabel) } }
+                                // MP `jc__stats`: 生命 N · 幸运 N, on the settlement screen only.
+                                number("journey.hp", receipt.hp)
+                                number("journey.luck", receipt.luck)
                             }
+                            if receipt.exhausted { Text("journey.exhausted").foregroundStyle(.secondary) }
                         }
                     }
                 }
@@ -426,11 +482,16 @@ private struct ChanceSymbolSize {
                         .disabled(model.acting || !model.available)
                         .accessibilityIdentifier("journey.check.settle")
                     }
-                    if model.acting { ProgressView("journey.working") }
+                    // MP 骰子在转 while the roll is out.
+                    if model.acting { ProgressView(LocalizedStringKey(model.receipt == nil ? "journey.rolling" : "journey.working")) }
                     if !model.available { Text("journey.disabled").foregroundStyle(.secondary) }
-                    Button("journey.close") { model.close() }
-                        .buttonStyle(.borderless)
-                        .accessibilityIdentifier("journey.check.close")
+                    // MP: 继续 (收起检定) only on the settled screen; before that the bottom shows roll, then 重掷 + 判定.
+                    // A check whose live actions are unavailable keeps a way out so the story never locks.
+                    if model.receipt?.settled == true || !model.available {
+                        Button(LocalizedStringKey(model.receipt?.settled == true ? "journey.continue" : "journey.close")) { model.close() }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("journey.check.close")
+                    }
                 } footer: {
                     if let issue = model.issue {
                         Label { Text(verbatim: issue) } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -447,6 +508,17 @@ private struct ChanceSymbolSize {
         guard !model.acting, model.available else { return }
         rolls += 1
         try? model.prepare(.roll)
+    }
+    private func breakdownLabel(_ label: JourneyCheckBreakdownRow.Label) -> Text {
+        switch label {
+        case .die: return Text("journey.breakdown.die")
+        case .skill(let name): return name.map { Text(verbatim: $0) } ?? Text("journey.breakdown.skill")
+        case .hiddenBonus: return Text("journey.breakdown.hiddenBonus")
+        case .situational: return Text("journey.mods.title")
+        case .mod(let name): return Text(verbatim: name)
+        case .bargain: return Text("journey.breakdown.bargain")
+        case .momentum: return Text("journey.breakdown.momentum")
+        }
     }
     @ViewBuilder private func number(_ key: LocalizedStringKey, _ value: Int?) -> some View {
         if let value { LabeledContent(key) { Text(verbatim: String(value)).monospacedDigit() } }

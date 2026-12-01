@@ -1,6 +1,7 @@
 import SwiftUI
 
 private struct PlayGameStageKey: EnvironmentKey { static let defaultValue: PlayGameStage? = nil }
+private struct PlayObjectCardPlaceKey: EnvironmentKey { static let defaultValue: String? = nil }
 
 extension EnvironmentValues {
     /// The station a game is played at. The play host sets this once it knows the route.
@@ -8,6 +9,11 @@ extension EnvironmentValues {
     var playGameStage: PlayGameStage? {
         get { self[PlayGameStageKey.self] }
         set { self[PlayGameStageKey.self] = newValue }
+    }
+    /// MP `placeName` for the object card's 地点 row: 「主题名 · 节点名」 from the play page (pages/play/index.js).
+    var playObjectCardPlace: String? {
+        get { self[PlayObjectCardPlaceKey.self] }
+        set { self[PlayObjectCardPlaceKey.self] = newValue }
     }
 }
 
@@ -120,9 +126,11 @@ extension EnvironmentValues {
     var approvedHosts: Set<String> = []
     var nodeID: Int? = nil
     var kit: String? = nil
+    /// MP hangman / qa read 看不清？查看资料图.
+    var title: LocalizedStringKey = "playkit.reference.open"
     @State private var open = false
     var body: some View {
-        Button { open = true } label: { Label("playkit.reference.open", systemImage: "photo") }
+        Button { open = true } label: { Label(title, systemImage: "photo") }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("playkit.reference.open")
             .cySheet(isPresented: $open) {
