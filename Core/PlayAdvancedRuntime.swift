@@ -352,6 +352,8 @@ extension PlayExperienceService {
         }
     }
     public var isCurrent: Bool { owner != nil && owner == currentSession() }
+    /// G5: per-account scope for on-device kit drafts (note / profile). Nil when the run is not the signed-in account's.
+    public var draftAccountScope: String? { isCurrent ? owner.map { "\($0.namespace).\($0.accountID)" } : nil }
     public var canInteract: Bool {
         isCurrent && phase == "ready" && pending == nil && !modInstallationRecoveryRequired && state?.status == "RUNNING" &&
         (!modProofRequired || (modJournal != nil && state.flatMap { try? ModInstallationNativeRuntimeProof(state: $0) } != nil))

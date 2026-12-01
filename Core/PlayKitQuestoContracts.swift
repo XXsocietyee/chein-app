@@ -64,7 +64,7 @@ public struct PlayKitHangmanProjection: Equatable {
         solved = segment["solved"].bool == true
         display = solved ? (segment["display"].text ?? "") : ""
         let rawFeedback = segment["feedback"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        feedback = solved ? rawFeedback : ""
+        feedback = solved ? PlayKitHandMark.strip(rawFeedback) : ""
         caseSensitive = segment["caseSensitive"].bool == true
         let note = segment["howTo"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
         howTo = note?.isEmpty == false ? note : nil
@@ -107,7 +107,7 @@ public struct PlayKitHangmanProjection: Equatable {
         solved = segment["solved"].bool == true
         display = solved ? (segment["display"].text ?? "") : ""
         let rawFeedback = segment["feedback"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        feedback = solved ? rawFeedback : ""
+        feedback = solved ? PlayKitHandMark.strip(rawFeedback) : ""
         caseSensitive = segment["caseSensitive"].bool == true
         let note = segment["howTo"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
         howTo = note?.isEmpty == false ? note : nil
@@ -150,7 +150,7 @@ public struct PlayKitHangmanProjection: Equatable {
     public func stationFeedback(passText: String?) -> String {
         guard solved else { return "" }
         if !feedback.isEmpty { return feedback }
-        return passText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return PlayKitHandMark.strip(passText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
     }
 
     public var editable: [PlayKitHangmanSlot] { slots.filter(\.isEditable) }
@@ -357,7 +357,7 @@ public struct PlayKitAccusationProjection: Equatable {
         pending = !hasResult && qa["finished"].bool == true
         let wrong = outcome == .wrong || (!hasResult && (qa["attempts"].integer ?? 0) > 0 && qa["finished"].bool != true && qa["passed"].bool != true)
         wrongAttempt = wrong
-        retryNote = wrong ? (qa["lastFeedback"].text ?? "") : ""
+        retryNote = wrong ? PlayKitHandMark.strip(qa["lastFeedback"].text ?? "") : ""
         screen = result["terminal"].bool == true ? Self.blocks(acc["screen"]) : []
         title = qa["title"].text ?? ""
     }

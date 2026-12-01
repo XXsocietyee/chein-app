@@ -9,7 +9,8 @@ public enum PlayKitWrongReply {
               (segment["attempts"].integer ?? 0) > 0,
               let reply = segment["lastFeedback"].text?.trimmingCharacters(in: .whitespacesAndNewlines),
               !reply.isEmpty else { return nil }
-        return reply
+        let shown = PlayKitHandMark.strip(reply)
+        return shown.isEmpty ? nil : shown
     }
 }
 

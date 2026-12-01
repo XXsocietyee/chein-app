@@ -141,7 +141,8 @@ public struct PlayKitScreenProjection: Equatable {
         return PlayKitEstimateReadback(guess: guess, answer: answer, reveal: reveal?.isEmpty == false ? reveal : nil,
                                        exact: segment["tier"].text == "HIT" && guess != nil && guess == answer)
     }
-    public var feedback: String? { segment["lastFeedback"].text ?? segment["feedback"].text }
+    /// G5: MP `stripLeadingHandMark` — a leading `[手写]` marker is never shown in kit feedback.
+    public var feedback: String? { PlayKitHandMark.strip(segment["lastFeedback"].text ?? segment["feedback"].text) }
     public var options: [PlayKitOption] {
         if kind == .predict || kind == .blindTaste { return PlayKitOption.read(segment["options"], idKey: "key") }
         if kind == .branch { return PlayKitOption.read(segment["currentStep"]["options"]) }
