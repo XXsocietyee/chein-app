@@ -16,6 +16,11 @@ S = {
     'nativeR2.city.finish.medals': ('Achievements', '成就'),
     # pages/play/index.wxml:1643 (the arrow is an icon, not part of the text)
     'playx.finishRoute.action': ('See prices and tickets', '查看票价并购票'),
+    # pages/play/index.wxml:1493, 1553, 1599, 1615 finish sections
+    'playx.finish.gameEnding': ('Ending of this run', '本局结局'),
+    'playx.finish.branchPath': ('The way you went', '你走过的路'),
+    'playx.finish.photos': ('My trip photos', '我的旅途照片'),
+    'playx.finish.replayJournal': ('Look back at the journey notes', '回看旅程手记'),
     # pages/play/index.js:10465-10469 medal page stats and new-record card
     'medalScreen.stat.walkKm': ('Walk · km', '步行 · 公里'),
     'medalScreen.stat.visited': ('Visited · places', '去过 · 家'),

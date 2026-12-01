@@ -1122,6 +1122,11 @@ struct PlayThemeMusicKey: Equatable {
             scoreDestination: (snapshot?.result.allDone ?? false) || sessionStatsOff ? nil : orientScoreDestination?(),
             scoreRank: finishScoreRank,
             collectionDestination: cityCollectionDestination,
+            // MP index.wxml:1492-1505, 1614-1620: 本局结局, 他们怎么看你 and 回看旅程手记 from reads this page already holds.
+            gameEnding: playerModel.flatMap { $0.hasCurrentProjection ? PlayFinishGameEnding(story: $0.projection?.story) : nil },
+            castEnding: castModel?.config.map { AnyView(CastEndingSection(config: $0, result: CastEndingResult(raw: model.castPayload))) },
+            journalRows: snapshot.map(PlayJournal.rows(in:)),
+            journalAttributes: snapshot.map(PlayJournal.attributes(in:)) ?? [],
             onClose: { finishScreen = false })
     }
     /// Design pass roam (P8): the badge collection for the first badge this run awarded, through the same

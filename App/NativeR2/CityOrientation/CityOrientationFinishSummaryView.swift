@@ -24,6 +24,13 @@ import MapKit
     var scoreRank: CityOrientationScoreRank? = nil
     /// The MP badge collection for the first medal earned here (P8: "see the collection"); nil hides the link.
     var collectionDestination: AnyView? = nil
+    /// MP index.wxml:1492-1496 本局结局: the player game module's story ending (title + summary); nil hides it.
+    var gameEnding: PlayFinishGameEnding? = nil
+    /// MP index.wxml:1498-1505 他们怎么看你: the cast ending section (cast routes only); nil hides it.
+    var castEnding: AnyView? = nil
+    /// MP index.wxml:1614-1620 回看旅程手记 (the 旅程手记 rows); nil hides the row.
+    var journalRows: [PlayJournalRow]? = nil
+    var journalAttributes: [PlayRouteAttribute] = []
     let onClose: () -> Void
     @State private var loadingBoard = false
     /// P-059: the route draws itself on the thumbnail and the metrics roll up from zero once, on appear.
@@ -157,6 +164,20 @@ import MapKit
                         .accessibilityIdentifier("nativeR2.city.finish.metrics")
                     }
                 }
+                if let gameEnding {
+                    Section("playx.finish.gameEnding") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let title = gameEnding.title { Text(verbatim: title).font(.headline) }
+                            if let summary = gameEnding.summary {
+                                Text(verbatim: summary).font(.body).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("playx.finish.gameEnding")
+                    }
+                }
+                if let castEnding { castEnding }
                 // Motion r2 R8/R11/R12: mood hero + completion flame at the finish line (P7 moment, under the record).
                 MotionR2FinishHeroSection(walkedMeters: walkedMeters, elapsedSeconds: model.clock.elapsedSeconds,
                                           doneCount: doneCount, total: totalCount)
@@ -181,6 +202,19 @@ import MapKit
                 rankingSection
                 // MP pages/play/index.wxml:1457-1474 城市探索: the cumulative-theme milestone rail; no read, no rail.
                 if let milestone = model.milestone { PlayMilestoneSection(milestone: milestone) }
+                branchPathSection
+                photosSection
+                if let journalRows, journalRows.contains(where: { $0.opensStory }), doneCount > 0 {
+                    // MP index.wxml:1614-1620, recap.js:8: shown once a stop is done.
+                    Section {
+                        NavigationLink {
+                            PlayJournalListView(rows: journalRows, attributes: journalAttributes)
+                        } label: {
+                            Label("playx.finish.replayJournal", systemImage: "book.pages")
+                        }
+                        .accessibilityIdentifier("playx.finish.replayJournal")
+                    }
+                }
                 if let scoreDestination {
                     Section {
                         NavigationLink { scoreDestination } label: {
@@ -230,6 +264,57 @@ import MapKit
         .cyHaptic(.success, trigger: revealed, where: CYHapticTransition.turnedOn)
         .task { await reveal() }
         .task { await loadBoardOnce() }
+    }
+
+    /// MP index.wxml:1552-1566 你走过的路: the branch decisions of this run (from → to, time); no record, no block.
+    @ViewBuilder private var branchPathSection: some View {
+        if let snapshot = model.snapshot {
+            let path = PlayBranchHistoryPresentation(snapshot: snapshot)
+            if path.state == .recorded {
+                Section("playx.finish.branchPath") {
+                    ForEach(path.rows) { row in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                if let from = row.fromName {
+                                    Text(verbatim: from)
+                                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                                }
+                                Text(verbatim: row.toName ?? "—")
+                            }
+                            if let time = row.time { Text(verbatim: time).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .accessibilityIdentifier("playx.finish.branchPath")
+            }
+        }
+    }
+
+    /// MP index.wxml:1599-1605, recap.js:4-7 我的旅途照片: the done stops' photos (at most 12), each with a check.
+    @ViewBuilder private var photosSection: some View {
+        let photos = model.snapshot.map { Array(PlayRunKeepsakes.photos(in: $0).prefix(12)) } ?? []
+        if !photos.isEmpty {
+            Section("playx.finish.photos") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CYSpacing.sm) {
+                        ForEach(photos) { photo in
+                            PlayStationArtwork(image: PlayStationImage(source: photo.url, tier: .station), title: photo.title ?? "",
+                                               aspectRatio: 1, cornerRadius: CYRadius.sm)
+                                .frame(width: 88, height: 88)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.multicolor)
+                                        .padding(4).accessibilityHidden(true)
+                                }
+                                .accessibilityElement()
+                                .accessibilityLabel(Text(verbatim: photo.title ?? ""))
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .accessibilityIdentifier("playx.finish.photos")
+            }
+        }
     }
 
     /// fix-1128b #16: one automatic ranking read per open; the retry row covers a failure.
@@ -438,5 +523,19 @@ struct CityOrientationScoreRank: Equatable {
             .accessibilityLabel(Text(verbatim: appJoinedPair(milestone.title, milestone.nextText, locale: locale)))
             .accessibilityIdentifier("playMilestone.rail")
         }
+    }
+}
+
+/// MP pages/play/index.wxml:1492-1496 `gameModule.story.ending`: the 本局结局 title and summary.
+struct PlayFinishGameEnding: Equatable {
+    let title: String?
+    let summary: String?
+    init?(story: PlayWireValue?) {
+        guard let ending = story?["ending"].object else { return nil }
+        let title = ending["title"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let summary = (ending["summary"]?.text ?? ending["text"]?.text)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.title = title?.isEmpty == false ? title : nil
+        self.summary = summary?.isEmpty == false ? summary : nil
+        if self.title == nil && self.summary == nil { return nil }
     }
 }
