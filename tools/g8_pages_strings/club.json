@@ -1,0 +1,90 @@
+{
+  "club.detail.factPending": [
+    "—",
+    "—"
+  ],
+  "club.detail.loading": [
+    "Loading club details",
+    "正在加载俱乐部详情"
+  ],
+  "club.detail.inviteMembers": [
+    "Invite members",
+    "邀请成员"
+  ],
+  "club.detail.safety.report": [
+    "Report club",
+    "举报俱乐部"
+  ],
+  "club.detail.join.capsule": [
+    "Join",
+    "加入"
+  ],
+  "club.application.messageTooLong": [
+    "Your message can be up to 60 characters",
+    "申请留言最多 60 字"
+  ],
+  "club.quit.alt": [
+    "Only mute group chat alerts",
+    "只关掉群聊提醒"
+  ],
+  "club.quit.altHint": [
+    "You can turn off message alerts at the top right of the group chat",
+    "在群聊右上角可以关掉消息提醒"
+  ],
+  "club.quit.altOK": [
+    "Got it",
+    "知道了"
+  ],
+  "club.welcome.merchantNoSignup": [
+    "Merchant accounts can't sign up",
+    "商家身份不能报名"
+  ],
+  "club.welcome.perk.priority": [
+    "Members sign up first",
+    "成员优先报名"
+  ],
+  "club.welcome.perkSeparator": [
+    ", ",
+    "、"
+  ],
+  "club.detail.leaderboard.sortTitle": [
+    "Sort by",
+    "排序方式"
+  ],
+  "club.detail.leaderboard.sort.duration": [
+    "Finish time",
+    "完成用时"
+  ],
+  "club.activityList.status.recruiting": [
+    "Not started",
+    "未开始"
+  ],
+  "club.activityList.status.live": [
+    "Started",
+    "已开始"
+  ],
+  "club.activityList.stations": [
+    "Nodes",
+    "节点"
+  ],
+  "club.card.memberCount %lld": [
+    "Members: %lld",
+    "%lld 位成员"
+  ],
+  "club.tab.topicCount %@": [
+    "Recent outings: %@",
+    "%@ 个近期团"
+  ],
+  "club.tab.prioritySignup": [
+    "Members sign up first",
+    "成员优先报名"
+  ],
+  "club.detail.applySubmitted": [
+    "Application sent. Waiting for review — once approved you can see the member list and use member features.",
+    "申请已提交。等待审核。通过后才能查看成员名单和使用成员功能。"
+  ],
+  "club.detail.typeFallback": [
+    "City exploration",
+    "城市探索"
+  ]
+}

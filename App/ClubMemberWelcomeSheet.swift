@@ -119,13 +119,27 @@ import SwiftUI
     /// MP `buildWelcomeItems` (club/detail js:2604-2611): the member price is the events item's sub-line, never its own
     /// row, and a merchant viewer gets no perks. The old extra Section printed Core's 「成员价 …」 verbatim, so English
     /// showed Chinese and the perk appeared twice.
+    /// G8-pages club (MP js:2807-2822): the title is 报名俱乐部的局 (merchant: 看看俱乐部的局); the sub-line is the merchant
+    /// rule 商家身份不能报名, or the real perks joined with 、 — 成员优先报名、成员价 ¥X.
+    private var eventsTitleKey: String {
+        value.eventsKey == "welcome.events.priority" ? "welcome.events.normal" : value.eventsKey
+    }
+    private var eventsSub: Text? {
+        if value.role == "merchant" { return Text("club.welcome.merchantNoSignup") }
+        var parts: [Text] = []
+        if value.club.prioritySignupEnabled == true { parts.append(Text("club.welcome.perk.priority")) }
+        if let memberPriceText { parts.append(Text("club.welcome.memberPrice \(memberPriceText)")) }
+        guard var line = parts.first else { return nil }
+        for part in parts.dropFirst() { line = line + Text("club.welcome.perkSeparator") + part }
+        return line
+    }
     private var eventsStep: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(value.eventsKey), tableName: "ClubMemberWelcome")
+                Text(LocalizedStringKey(eventsTitleKey), tableName: "ClubMemberWelcome")
                     .fixedSize(horizontal: false, vertical: true)
-                if value.role != "merchant", let memberPriceText {
-                    Text("club.welcome.memberPrice \(memberPriceText)")
+                if let eventsSub {
+                    eventsSub
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

@@ -363,7 +363,10 @@ enum ClubDetailR8Route: Hashable, Identifiable {
     enum Sort: String, CaseIterable, Identifiable {
         case composite, mileage, duration
         var id: String { rawValue }
-        var titleKey: LocalizedStringKey { LocalizedStringKey("club.gov.sort." + rawValue) }
+        /// G8-pages club (MP detail js:17-21 RANK_TABS): 综合 / 里程 / 完成用时.
+        var titleKey: LocalizedStringKey {
+            self == .duration ? "club.detail.leaderboard.sort.duration" : LocalizedStringKey("club.gov.sort." + rawValue)
+        }
         var emptyKey: LocalizedStringKey { LocalizedStringKey("clubR8.lb.empty." + rawValue) }
     }
     struct Row: Identifiable, Equatable {

@@ -15860,13 +15860,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stops"
+            "value": "Nodes"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "站点"
+            "value": "节点"
           }
         }
       }
@@ -15894,13 +15894,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In progress"
+            "value": "Started"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "进行中"
+            "value": "已开始"
           }
         }
       }
@@ -15911,13 +15911,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recruiting"
+            "value": "Not started"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "招募中"
+            "value": "未开始"
           }
         }
       }
@@ -16222,13 +16222,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shorten your message before reviewing."
+            "value": "Your message can be up to 60 characters"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请缩短留言后再确认。"
+            "value": "申请留言最多 60 字"
           }
         }
       }
@@ -18657,13 +18657,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading club details…"
+            "value": "Loading club details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在加载俱乐部详情…"
+            "value": "正在加载俱乐部详情"
           }
         }
       }
@@ -35870,13 +35870,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Topics: %@"
+            "value": "Recent outings: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "主题 %@"
+            "value": "%@ 个近期团"
           }
         }
       }
@@ -333630,13 +333630,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To be added"
+            "value": "—"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "待补充"
+            "value": "—"
           }
         }
       }
@@ -392859,6 +392859,261 @@
           "stringUnit": {
             "state": "translated",
             "value": "内容搜索未完成，重试本页"
+          }
+        }
+      }
+    },
+    "club.detail.inviteMembers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite members"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请成员"
+          }
+        }
+      }
+    },
+    "club.detail.safety.report": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report club"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报俱乐部"
+          }
+        }
+      }
+    },
+    "club.detail.join.capsule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入"
+          }
+        }
+      }
+    },
+    "club.quit.alt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only mute group chat alerts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只关掉群聊提醒"
+          }
+        }
+      }
+    },
+    "club.quit.altHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can turn off message alerts at the top right of the group chat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在群聊右上角可以关掉消息提醒"
+          }
+        }
+      }
+    },
+    "club.quit.altOK": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "知道了"
+          }
+        }
+      }
+    },
+    "club.welcome.merchantNoSignup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchant accounts can't sign up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家身份不能报名"
+          }
+        }
+      }
+    },
+    "club.welcome.perk.priority": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Members sign up first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成员优先报名"
+          }
+        }
+      }
+    },
+    "club.welcome.perkSeparator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、"
+          }
+        }
+      }
+    },
+    "club.detail.leaderboard.sortTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort by"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序方式"
+          }
+        }
+      }
+    },
+    "club.detail.leaderboard.sort.duration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成用时"
+          }
+        }
+      }
+    },
+    "club.card.memberCount %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Members: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 位成员"
+          }
+        }
+      }
+    },
+    "club.tab.prioritySignup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Members sign up first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成员优先报名"
+          }
+        }
+      }
+    },
+    "club.detail.applySubmitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Application sent. Waiting for review — once approved you can see the member list and use member features."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申请已提交。等待审核。通过后才能查看成员名单和使用成员功能。"
+          }
+        }
+      }
+    },
+    "club.detail.typeFallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City exploration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "城市探索"
           }
         }
       }

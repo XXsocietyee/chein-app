@@ -78,10 +78,10 @@ public struct ClubDetailTabPolicy: Equatable, Sendable {
 }
 
 /// CLB-detail-42: MP `pages/club/detail` header shows 主理人 and 城市 even when the server left them out; a missing
-/// value reads 待补充 (catalog key below). The old dead overview-grid type had no App caller and is gone again.
+/// value reads — (catalog key below; G8-pages club, MP wxml:229-240). The old dead overview-grid type had no App caller and is gone again.
 /// Unknown counts stay on `ClubDetailPageModel.unknownMark` and are not rewritten here.
 public enum ClubDetailHeaderFact {
-    /// zh-Hans 待补充 / en "To be added".
+    /// zh-Hans and en: — (MP default).
     public static let pendingKey = "club.detail.factPending"
     /// The trimmed value, or nil when it is blank or the unknown mark (the header then shows `pendingKey`).
     public static func known(_ value: String?) -> String? {
