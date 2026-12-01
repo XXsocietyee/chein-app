@@ -387,6 +387,10 @@ import CoreMotion
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shake = PlayHintShakeMonitor()
     @State private var tick = 0
+    /// Typed haptic condition (design lint `untyped haptic`): a light tap per charge, a firmer one when it is full.
+    private func chargeFeedback(_ old: Int, _ new: Int) -> SensoryFeedback? {
+        (charge?.progress ?? 100) >= 100 ? .impact(weight: .medium) : .impact(weight: .light)
+    }
     var body: some View {
         if let current = charge {
             VStack(spacing: CYSpacing.md) {
@@ -412,7 +416,7 @@ import CoreMotion
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, CYSpacing.md)
-            .sensoryFeedback(trigger: tick) { _, _ in (charge?.progress ?? 100) >= 100 ? .impact(weight: .medium) : .impact(weight: .light) }
+            .sensoryFeedback(trigger: tick, chargeFeedback)
             .onAppear { shake.start { add() } }
             .onDisappear { shake.stop() }
             .accessibilityElement(children: .contain)
