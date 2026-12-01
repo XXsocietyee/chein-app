@@ -5,6 +5,7 @@ import SwiftUI
     var deviceModel: ((Int) -> PlayDeviceCaptureCoordinator)? = nil
     @State private var evidenceTarget: PlayerTaskEvidenceTarget?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @StateObject private var actionReview: PlayPlayerActionReviewController
     @FocusState private var focusedNode: Int?
     private var sameModel: Bool { actionReview.model === model }
@@ -14,6 +15,8 @@ import SwiftUI
         _actionReview = StateObject(wrappedValue: .init(model: model))
     }
     @State private var issue: PlayExperienceError?
+    /// MP f945f086: after an applied PLAYER_SUBMIT, a toast 任务已提交 (证据已记录 for an evidence-only photo task).
+    @State private var submitToast: String?
     @State private var submissionReadback: PlayPlayerSubmissionReadback?
     @State private var teamReadback: PlayPlayerTeamReadback?
     @State private var leaderboardReadback: PlayPlayerLeaderboardReadback?
@@ -151,6 +154,13 @@ import SwiftUI
             }
             if actionReview.working { CYSkeleton(label: "playerEvidence.working") }
         }.cyGroupedSurface().privacySensitive().cyPageTitle("playx.player.title").accessibilityIdentifier("playx.player.view")
+            .onChange(of: model.receipt) { _, receipt in
+                guard let receipt, receipt.action == "PLAYER_SUBMIT", receipt.outcome == "APPLIED" else { return }
+                let node = receipt.result["nodeId"].integer.flatMap { id in model.projection?.nodes.first { $0.id == id } }
+                let evidenceOnly = node?.task["inputType"].text == "PHOTO" && node?.task["completionPolicy"].text == "EVIDENCE_ONLY"
+                submitToast = appLocalized(evidenceOnly ? "playerSubmission.toast.recorded" : "playerSubmission.toast.submitted", locale: locale)
+            }
+            .cyToast(verbatimMessage: $submitToast)
             .task {
                 guard !Task.isCancelled else { return }
                 submissionReadback?.dismiss()

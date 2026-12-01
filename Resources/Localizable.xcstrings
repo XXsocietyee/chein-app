@@ -385395,6 +385395,40 @@
           }
         }
       }
+    },
+    "playerSubmission.toast.submitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task submitted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务已提交"
+          }
+        }
+      }
+    },
+    "playerSubmission.toast.recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidence recorded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "证据已记录"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
