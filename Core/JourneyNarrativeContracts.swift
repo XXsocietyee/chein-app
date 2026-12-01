@@ -23,7 +23,7 @@ public enum JourneyNarrativeQuery: Equatable, Hashable {
         switch self { case .casebook: return "casebook"; case .backpack: return "backpack"; case .stage(let id): return "stage:\(id)"; case .ending: return "ending"; case .questions(let id): return "questions:\(id)" }
     }
     public var titleKey: String {
-        switch self { case .casebook: return "journey.record.casebook"; case .backpack: return "journey.record.backpack"; case .stage: return "journey.record.stage"; case .ending: return "journey.record.ending"; case .questions: return "journey.record.questions" }
+        switch self { case .casebook: return "journey.record.casebook"; case .backpack: return "playTools.rewards"; case .stage: return "journey.record.stage"; case .ending: return "journey.record.ending"; case .questions: return "journey.record.questions" }
     }
     var path: String {
         switch self { case .casebook: return "api/play/journey/casebook"; case .backpack: return "api/play/journey/backpack"; case .stage: return "api/play/journey/stage-end"; case .ending: return "api/play/journey/ending"; case .questions: return "api/play/encounter" }

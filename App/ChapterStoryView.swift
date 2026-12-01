@@ -344,6 +344,7 @@ import UIKit
             }
             .overlay { if let bootStage { CYBootSweep(stage: bootStage) } }
             .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
+            .modifier(PlayWave2DockHost(model: model, chapterID: chapterID, hidden: showGate || chapterVideo != nil || zoomedImage != nil || !visible, onMap: leave, nodeDestination: nodeDestination)) // G8 tools_popups #18-#20
     }
 
     private var chapterStartState: some View {

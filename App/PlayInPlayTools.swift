@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import CoreMotion
 
 // MARK: - Emergency help (紧急求助)
 
@@ -211,8 +212,13 @@ struct PlayChapterPickRow: Identifiable, Equatable {
         if showsChapters || showsEmergency || openScanArrival != nil || openPreferences != nil {
             Menu {
                 if let openScanArrival {
-                    Button(action: openScanArrival) { Label("play.tools.scanArrive", systemImage: "qrcode.viewfinder") }
-                        .accessibilityHint(Text("play.tools.scanArrive.hint"))
+                    // G8 tools_popups #11 (MP index.wxml:448-452): the subtitle 到站后扫现场的码 is visible, as a menu subtitle.
+                    Button(action: openScanArrival) {
+                        Label {
+                            Text("play.tools.scanArrive")
+                            Text("play.tools.scanArrive.hint")
+                        } icon: { Image(systemName: "qrcode.viewfinder") }
+                    }
                         .accessibilityIdentifier("play.tools.scanArrive")
                 }
                 if showsChapters {
@@ -232,5 +238,518 @@ struct PlayChapterPickRow: Identifiable, Equatable {
             }
             .accessibilityIdentifier("play.tools")
         }
+    }
+}
+
+// MARK: - 游玩工具 facts (G8 tools_popups)
+
+/// Pure reads of what the run already loaded, for the 游玩工具 sheet rows. Nothing here reads the network.
+enum PlayToolsFacts {
+    /// MP index.wxml:420-426 伏笔: only the thoughts the server already sent (named ones).
+    static func thoughts(_ raw: [PlayWireValue]) -> [PlayStoryThoughtItem] {
+        raw.compactMap { item in
+            guard let name = item["name"].text, !name.isEmpty else { return nil }
+            return PlayStoryThoughtItem(id: item["key"].text ?? name, name: name, isDone: item["done"].bool == true,
+                                        progress: item["progress"].tolerantInteger ?? 0, needed: item["need"].tolerantInteger ?? 0)
+        }
+    }
+
+    /// MP index.js:5264 `hasTemplate`: an enabled advanced section, or a validation method that opens a node task (1/2/3/4/6).
+    static func hasGameTemplate(_ node: PlayNode) -> Bool {
+        if let method = node.validationMethod, [1, 2, 3, 4, 6].contains(method) { return true }
+        guard var config = node.advancedConfig else { return false }
+        if case .string(let encoded) = config {
+            guard let decoded = try? JSONDecoder().decode(PlayJSONValue.self, from: Data(encoded.utf8)) else { return false }
+            config = decoded
+        }
+        guard case .object(let sections) = config else { return false }
+        return sections.contains { key, section in
+            guard key != "schemaVersion", case .object(let fields) = section else { return false }
+            switch fields["enabled"] {
+            case .bool(let on)?: return on
+            case .number(let value)?: return value != 0
+            case .string(let text)?: return !text.isEmpty
+            default: return false
+            }
+        }
+    }
+
+    /// MP index.js:5570-5573 本局读数: 已完成 = finished stations, 还有游戏 = game stations not yet done.
+    static func stationCounts(_ snapshot: PlaySnapshot) -> (done: Int, remainingGames: Int) {
+        let nodes = snapshot.visibleNodes
+        return (nodes.filter { snapshot.isDone($0) }.count,
+                nodes.filter { hasGameTemplate($0) && !snapshot.isDone($0) }.count)
+    }
+
+    /// MP index.js:60 `hasMusic`: the topic or a chapter has a music file.
+    static func musicAvailable(_ snapshot: PlaySnapshot?) -> Bool {
+        guard let result = snapshot?.result else { return false }
+        func present(_ text: String?) -> Bool { !(text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
+        return present(result.topicAudioURL) || result.chapters.contains { present($0.audioURL) }
+    }
+
+    /// MP index.js:56 `hasVoice` + story-narration.js `hasStoryVoice`: a station recording, or a text / cap / line block
+    /// with its own `voice`.
+    static func narrationAvailable(extras: [Int: PlayNodeExtras], stories: [Int: ChapterStoryDocument]) -> Bool {
+        if extras.values.contains(where: { !($0.audioURL?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }) { return true }
+        return stories.values.contains { story in
+            story.blocks.contains { block in
+                guard let type = block["type"].text, ["text", "cap", "line"].contains(type) else { return false }
+                return !(block["voice"].text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            }
+        }
+    }
+
+    /// MP index.wxml:376-405 captain rows. The app has no director-run flag on the play read, so 解锁下一章节 stays.
+    static func leadTools(_ lead: PlayLeadProgress?, snapshot: PlaySnapshot?) -> PlayLeadToolsState {
+        guard let lead else { return PlayLeadToolsState() }
+        let requests = lead.skipRequests.map { request in
+            PlayLeadSkipRequest(
+                memberID: request.memberID, nodeID: request.nodeID,
+                nickname: request.nickname ?? String(localized: "lead.release.member", table: "PlayCreatorTail"),
+                nodeName: snapshot?.visibleNodes.first { $0.id == request.nodeID }?.name.flatMap { $0.isEmpty ? nil : $0 }
+                    ?? String(localized: "lead.release.station", table: "PlayCreatorTail"))
+        }
+        return PlayLeadToolsState(exists: lead.exists, isLeader: lead.isLeader, isDirectorRun: false, skipRequests: requests)
+    }
+
+    /// MP index.wxml:416 背包与任务 status line: zero-HP message, 有待领取物品, else 「{hp} N · {luck} N · {action} N」.
+    static func backpackSubtitle(_ bag: PlayThemeBackpack?, locale: Locale) -> String? {
+        guard let bag else { return nil }
+        func name(_ value: PlayThemeBackpack.ValueName) -> String {
+            switch value {
+            case .server(let text): return text
+            case .hp: return appLocalized("playx.themeRecords.hp", locale: locale)
+            case .luck: return appLocalized("playx.themeRecords.luck", locale: locale)
+            case .actions: return appLocalized("playx.themeRecords.actions", locale: locale)
+            case .genericNumber: return appLocalized("playx.backpack.genericNumber", locale: locale)
+            case .genericSupply: return appLocalized("playx.backpack.genericSupply", locale: locale)
+            }
+        }
+        if let zero = bag.zeroHP {
+            if let message = zero.message, !message.isEmpty { return message }
+            let hp = bag.values.first { $0.key == "hp" }.map { name($0.name) } ?? name(.hp)
+            return hp + appLocalized("playx.backpack.zero", locale: locale)
+        }
+        if !bag.pending.isEmpty { return appLocalized("playTools.bag.pending", locale: locale) }
+        let line = bag.values.map { "\(name($0.name)) \($0.value)" }.joined(separator: " · ")
+        return line.isEmpty ? nil : line
+    }
+}
+
+// MARK: - Captain rows from 游玩工具 (G8 tools_popups #2)
+
+/// MP `leadUnlockFromTools` / `leadReleaseStation` / `leadSettleFromTools`: the sheet closes first, then the same review
+/// the page's captain section uses asks once and runs the existing coordinator write. No new write path.
+enum PlayToolsLeadIntent: Identifiable, Equatable {
+    case unlock, settle
+    case release(PlayLeadProgress.SkipRequest)
+    var id: String {
+        switch self {
+        case .unlock: return "unlock"
+        case .settle: return "settle"
+        case .release(let request): return "release." + request.id
+        }
+    }
+}
+
+@MainActor struct PlayToolsLeadConfirm: ViewModifier {
+    let model: PlayExperienceCoordinator
+    @Binding var intent: PlayToolsLeadIntent?
+    @State private var context: PlayInteractionContext?
+    /// The intent being confirmed, kept apart from the binding the alert clears when it dismisses.
+    @State private var pending: PlayToolsLeadIntent?
+
+    private static let tail = "PlayCreatorTail"
+    private func tail(_ key: String) -> String { String(localized: String.LocalizationValue(key), table: Self.tail) }
+
+    private var title: String {
+        switch intent {
+        case .unlock?: return tail("lead.unlock.confirm.title")
+        case .release?: return tail("lead.release.confirm.title")
+        default: return String(localized: "playx.review")
+        }
+    }
+    private var message: String {
+        switch intent {
+        case .unlock?: return tail("lead.unlock.confirm.body")
+        case .release(let request)?:
+            let member = request.nickname ?? tail("lead.release.member")
+            let station = model.snapshot?.visibleNodes.first { $0.id == request.nodeID }?.name.flatMap { $0.isEmpty ? nil : $0 }
+                ?? tail("lead.release.station")
+            return String(format: tail("lead.release.confirm.body"), member, station)
+        case .settle?: return String(localized: "playx.lead.settle.consequence")
+        case nil: return ""
+        }
+    }
+    private var confirmTitle: String {
+        switch intent {
+        case .unlock?: return tail("lead.unlock.confirm.action")
+        case .release?: return tail("lead.release.confirm.action")
+        default: return String(localized: "playx.submit")
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: intent) { _, next in
+                guard let next else { return }
+                pending = next
+                context = model.interactionContext
+                // A kept unknown unlock is re-sent or read back as is, without asking again (PlayLeadChapterTools).
+                if next == .unlock, model.pendingUnlock != nil {
+                    intent = nil
+                    let context = model.interactionContext
+                    Task { await model.unlockChapter(context: context) }
+                }
+            }
+            .alert(Text(verbatim: title), isPresented: Binding(get: { intent != nil }, set: { if !$0 { intent = nil } })) {
+                Button(role: .cancel) { pending = nil; intent = nil } label: { Text("playx.cancel") }
+                Button(role: intent == .settle ? .destructive : nil) { perform() } label: { Text(verbatim: confirmTitle) }
+                    .accessibilityIdentifier("playTools.lead.confirm")
+            } message: {
+                Text(verbatim: message)
+            }
+    }
+
+    private func perform() {
+        guard let current = pending ?? intent else { return }
+        pending = nil
+        intent = nil
+        let context = context
+        switch current {
+        case .unlock: Task { await model.unlockChapter(context: context) }
+        case .settle: Task { await model.performLead(.settle, text: nil, context: context) }
+        case .release(let request): Task { await model.releaseStation(request, context: context) }
+        }
+    }
+}
+
+// MARK: - Wave2 dock, clue drawer, face-down ritual (G8 tools_popups #18-#20)
+
+private struct PlayClueBackpackKey: EnvironmentKey { static let defaultValue: PlayThemeBackpackCoordinator? = nil }
+extension EnvironmentValues {
+    /// The run's personal backpack, set by the play page so the reader's 线索册 can show the collected clues.
+    var playClueBackpack: PlayThemeBackpackCoordinator? {
+        get { self[PlayClueBackpackKey.self] }
+        set { self[PlayClueBackpackKey.self] = newValue }
+    }
+}
+
+/// MP wave2 拇指操作坞 (index.wxml:2066-2077), 半高线索抽屉 (:2079-2111) and 三十秒留白仪式 (:2112-2126) on the chapter
+/// story. One additive hook on the reader; everything here is a read of what the run already loaded.
+@MainActor struct PlayWave2DockHost: ViewModifier {
+    let model: PlayExperienceCoordinator
+    let chapterID: Int
+    /// The reader hides the dock while its gate, film or image viewer covers the flow (MP: no game / gate / sheet up).
+    let hidden: Bool
+    /// MP `onDockMap`: back to the route map (the reader's guarded Back).
+    let onMap: () -> Void
+    let nodeDestination: (Int) -> AnyView
+    @Environment(\.playClueBackpack) private var backpack
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawer = false
+    @State private var hintNode: Int?
+    @State private var showBackpack = false
+    @State private var toast: LocalizedStringKey?
+    @State private var ritual: PlayFaceDownRitualTarget?
+
+    /// MP `onDockHint`: the chapter's current playable stop with a hint, else nil (当前关卡暂无提示).
+    private var hintNodeID: Int? {
+        guard let snapshot = model.snapshot,
+              let node = snapshot.visibleNodes.first(where: { $0.chapterID == chapterID && !snapshot.isDone($0) && !snapshot.isLocked($0) })
+        else { return nil }
+        let extras = model.extras[node.id]
+        let hasHint = [extras?.hint1, extras?.hint2].contains { !($0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
+            || (extras?.hintCount ?? 0) > 0
+        return hasHint ? node.id : nil
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !hidden && !drawer && ritual == nil { dock }
+            }
+            .sheet(isPresented: $drawer) {
+                PlayClueDrawer(model: model, backpack: backpack, openBackpack: backpack == nil ? nil : {
+                    drawer = false
+                    showBackpack = true
+                })
+            }
+            .navigationDestination(item: $hintNode) { id in nodeDestination(id) }
+            .navigationDestination(isPresented: $showBackpack) {
+                if let backpack { PlayThemeBackpackView(model: backpack) }
+            }
+            .cyToast(message: $toast)
+            .fullScreenCover(item: $ritual) { target in
+                PlayFaceDownRitualView(ritual: target.ritual) { ritual = nil }
+            }
+            .task(id: ritualKey) { openRitualIfNeeded() }
+    }
+
+    private var dock: some View {
+        HStack(spacing: CYSpacing.xs) {
+            dockButton("play.dock.map", symbol: "map", id: "play.dock.map", action: onMap)
+            dockButton("play.dock.clues", symbol: "doc.text", id: "play.dock.clues") { drawer = true }
+                .accessibilityHint(Text("play.dock.clues.a11y"))
+            dockButton("play.dock.hint", symbol: "info.circle", id: "play.dock.hint") {
+                if let id = hintNodeID { hintNode = id } else { toast = "play.dock.noHint" }
+            }
+        }
+        .padding(.horizontal, CYSpacing.sm)
+        .padding(.vertical, CYSpacing.xxs)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        .padding(.bottom, CYSpacing.sm)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("play.dock.label"))
+        .accessibilityIdentifier("play.dock")
+        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func dockButton(_ title: LocalizedStringKey, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, CYSpacing.sm)
+                .frame(minHeight: CYSpacing.minTouchTarget)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    // MARK: Ritual
+
+    /// MP index.js:4232-4235: the chapter's ritual opens on the first live open of that chapter, once per run.
+    private var ritualKey: String? {
+        guard let identity = model.identity, model.hasCurrentMediaSnapshot,
+              model.snapshot?.availability == .active,
+              model.chapterStories[chapterID]?.faceDownRitual != nil else { return nil }
+        return identity + "|" + String(chapterID)
+    }
+
+    private func openRitualIfNeeded() {
+        guard let key = ritualKey, let config = model.chapterStories[chapterID]?.faceDownRitual,
+              PlayFaceDownRitualSeen.claim(key) else { return }
+        ritual = PlayFaceDownRitualTarget(id: key, ritual: config)
+    }
+}
+
+/// In-memory, like MP `_faceDownShownKey`: once per run and chapter for this app launch.
+@MainActor enum PlayFaceDownRitualSeen {
+    private static var keys = Set<String>()
+    static func claim(_ key: String) -> Bool { keys.insert(key).inserted }
+}
+
+struct PlayFaceDownRitualTarget: Identifiable {
+    let id: String
+    let ritual: PlayFaceDownRitual
+}
+
+/// MP 半高线索抽屉: 线索册 · 背包 pill · 已收集线索 (clue cards) · 证据卡 · empty line. Opening re-reads the backpack.
+@MainActor struct PlayClueDrawer: View {
+    let model: PlayExperienceCoordinator
+    let backpack: PlayThemeBackpackCoordinator?
+    let openBackpack: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+
+    private var clues: [PlayThemeBackpack.Clue] { backpack?.displayedBackpack?.clues ?? [] }
+    private var evidence: [PlayEvidenceCard] { model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [] }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if clues.isEmpty && evidence.isEmpty {
+                    ContentUnavailableView {
+                        Label("play.clues.empty", systemImage: "doc.text.magnifyingglass")
+                    }
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("play.clues.empty")
+                }
+                if !clues.isEmpty {
+                    Section("play.clues.collected") {
+                        ForEach(clues) { clue in
+                            VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                                if let name = clue.name { Text(verbatim: name).cyText(.cardTitle) }
+                                else { Text("playx.backpack.clue").cyText(.cardTitle) }
+                                if let content = clue.content { Text(verbatim: content).textSelection(.enabled) }
+                                ForEach(Array(clue.blocks.enumerated()), id: \.offset) { _, block in
+                                    if let text = block.text { Text(verbatim: text).textSelection(.enabled) }
+                                }
+                            }
+                            .accessibilityIdentifier("play.clues.clue")
+                        }
+                    }
+                }
+                if !evidence.isEmpty {
+                    Section("playTools.evidence") {
+                        ForEach(evidence) { card in
+                            VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                                if let title = card.title { Text(verbatim: title).cyText(.cardTitle) }
+                                Text(verbatim: card.text).textSelection(.enabled)
+                            }
+                            .accessibilityIdentifier("play.clues.evidence.\(card.id)")
+                        }
+                    }
+                }
+            }
+            .navigationTitle(Text("play.clues.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if let openBackpack {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("playx.backpack.title", action: openBackpack)
+                            .accessibilityIdentifier("play.clues.backpack")
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel(Text("play.clues.close"))
+                        .accessibilityIdentifier("play.clues.close")
+                }
+            }
+        }
+        .task { await backpack?.refresh() }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .cyPlayerSheetGlass()
+        .accessibilityIdentifier("play.clues.sheet")
+    }
+}
+
+/// MP 三十秒留白仪式: the count runs only while the phone lies face down (gravity z > 0.72), or on the 30 s fallback
+/// timer after 静默凝视 30 秒. A medium haptic marks the end; Reduce Motion keeps the ring still.
+@MainActor struct PlayFaceDownRitualView: View {
+    let ritual: PlayFaceDownRitual
+    let onClose: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var left: Int
+    @State private var sensor = PlayFaceDownSensor()
+    @State private var fallback = false
+    @State private var done = false
+    private var faceDown: Bool { sensor.faceDown }
+
+    init(ritual: PlayFaceDownRitual, onClose: @escaping () -> Void) {
+        self.ritual = ritual
+        self.onClose = onClose
+        _left = State(initialValue: ritual.seconds)
+    }
+
+    private var active: Bool { !done && (faceDown || fallback) }
+
+    private var hint: Text {
+        if done { return Text("play.ritual.done") }
+        if fallback { return Text("play.ritual.fallbackActive") }
+        if faceDown { return Text("play.ritual.sensed") }
+        if let prompt = ritual.prompt { return Text(verbatim: prompt) }
+        return Text("play.ritual.prompt \(ritual.seconds)")
+    }
+
+    var body: some View {
+        ZStack {
+            Color(red: 8 / 255, green: 8 / 255, blue: 8 / 255).opacity(0.94).ignoresSafeArea()
+            VStack(spacing: CYSpacing.lg) {
+                Group {
+                    if let title = ritual.title { Text(verbatim: title) } else { Text("play.ritual.title") }
+                }
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.white)
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.18), lineWidth: 6)
+                    Circle()
+                        .trim(from: 0, to: CGFloat(ritual.seconds - left) / CGFloat(max(ritual.seconds, 1)))
+                        .stroke(Color.white, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Group {
+                        if done { Text("play.ritual.complete") } else { Text(verbatim: "\(left)s") }
+                    }
+                    .font(.largeTitle.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                }
+                .frame(width: 168, height: 168)
+                .scaleEffect(active && !reduceMotion ? 1.04 : 1)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: active)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.updatesFrequently)
+                hint
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white.opacity(0.82))
+                    .padding(.horizontal, CYSpacing.lg)
+                VStack(spacing: CYSpacing.sm) {
+                    if done {
+                        Button(action: onClose) { Text("play.ritual.continue").frame(maxWidth: .infinity) }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("play.ritual.continue")
+                    } else {
+                        if !active {
+                            Button { fallback = true } label: { Text("play.ritual.fallback").frame(maxWidth: .infinity) }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("play.ritual.fallback")
+                        }
+                        Button(action: onClose) { Text("play.ritual.skip").frame(maxWidth: .infinity) }
+                            .buttonStyle(.bordered)
+                            .tint(.white)
+                            .accessibilityIdentifier("play.ritual.skip")
+                    }
+                }
+                .controlSize(.large)
+                .padding(.horizontal, CYSpacing.xl)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .sensoryFeedback(.impact(weight: .medium), trigger: done) { _, now in now }
+        .onAppear { sensor.start() }
+        .onDisappear { sensor.stop() }
+        .onChange(of: fallback) { _, on in if on { sensor.stop() } }
+        .task(id: active) {
+            // One second per tick while active (face down, or the fallback timer).
+            while active, !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard active, !Task.isCancelled else { return }
+                if left <= 1 {
+                    left = 0; done = true
+                    sensor.stop()
+                    return
+                }
+                left -= 1
+            }
+        }
+        .accessibilityIdentifier("play.ritual")
+    }
+}
+
+/// MP `wx.onAccelerometerChange` with z > 0.72 = face down. Raw accelerometer data needs no Motion & Fitness grant.
+/// No sensor (Simulator) leaves the player on the 静默凝视 30 秒 fallback.
+@MainActor @Observable final class PlayFaceDownSensor {
+    private(set) var faceDown = false
+    @ObservationIgnored private var manager: CMMotionManager?
+
+    func start() {
+        guard manager == nil else { return }
+        let manager = CMMotionManager()
+        guard manager.isAccelerometerAvailable else { return }
+        manager.accelerometerUpdateInterval = 0.2
+        self.manager = manager
+        manager.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
+            guard let z = data?.acceleration.z else { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let down = z > 0.72
+                if down != self.faceDown { self.faceDown = down }
+            }
+        }
+    }
+
+    func stop() {
+        manager?.stopAccelerometerUpdates()
+        manager = nil
+        faceDown = false
     }
 }

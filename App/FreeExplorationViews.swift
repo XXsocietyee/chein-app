@@ -243,6 +243,10 @@ struct FreeExplorationStoreName: View {
     /// Cast ending for this run. Nil config draws nothing. The read gate is not this view's.
     var castConfig: CastConfig? = nil
     var castEnding: PlayWireValue = .null
+    /// G8 tools_popups #17: the host's 联系主办 / 联系商家 (`PlayContactReader` on the play page) and 入场码 registration.
+    var contact: PlayContact? = nil
+    var entryCodeRegistrationID: Int? = nil
+    @State private var toolsLeadIntent: PlayToolsLeadIntent?
     @State private var selectedStore: Int?
     @State private var packOpen = false
     @State private var chapterFilter: Int?
@@ -363,14 +367,27 @@ struct FreeExplorationStoreName: View {
                 .presentationDetents([.medium])
         }
         .sheet(isPresented: $showPlayTools) {
+            // G8 tools_popups #1, #8, #17: the same data-guarded rows as city orientation (MP mode 2 shares them).
             PlayToolsAndLeadSheetView(
+                lead: PlayToolsFacts.leadTools(model.lead, snapshot: model.snapshot),
+                thoughts: PlayToolsFacts.thoughts(model.storyThoughts),
                 bgmEnabled: PlaySoundSettings.shared.musicBinding,
                 narrationAutoplay: PlaySoundSettings.shared.voiceBinding,
                 reduceMotionOverride: freeReducedMotionBinding,
+                onUnlockNextChapter: { showPlayTools = false; toolsLeadIntent = .unlock },
+                onReleaseStation: { request in
+                    showPlayTools = false
+                    if let skip = model.lead?.skipRequests.first(where: { $0.memberID == request.memberID && $0.nodeID == request.nodeID }) {
+                        toolsLeadIntent = .release(skip)
+                    }
+                },
+                onLeadSettle: { showPlayTools = false; toolsLeadIntent = .settle },
                 onClose: { showPlayTools = false },
                 showsContentRows: false,
+                evidenceCards: model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [],
                 locationOn: Self.freeLocationAuthorized,
                 onLocationRow: Self.openFreeLocationSettings,
+                teamLead: model.lead,
                 journalRows: model.snapshot.map(PlayJournal.rows(in:)),
                 rights: freeRights,
                 onRights: {
@@ -378,9 +395,19 @@ struct FreeExplorationStoreName: View {
                     showPlayTools = false
                     packOpen = true
                 },
-                freeTrackPerkOnly: model.snapshot.map { FreeExplorationStoryFacts(snapshot: $0).isPerkOnly } ?? false
+                freeTrackPerkOnly: model.snapshot.map { FreeExplorationStoryFacts(snapshot: $0).isPerkOnly } ?? false,
+                entryCodeRegistrationID: entryCodeRegistrationID,
+                contact: contact
             )
+            .configured { sheet in
+                sheet.showsMusic = PlayToolsFacts.musicAvailable(model.snapshot)
+                sheet.showsNarration = PlayToolsFacts.narrationAvailable(extras: model.extras, stories: model.chapterStories)
+                sheet.leadBusy = model.leadToolBusy || !model.canWrite || model.leaderOutcomeUnknown
+                sheet.leadUnlockReady = model.lead?.allArrived == true
+            }
+            .cyPlayerSheetGlass()
         }
+        .modifier(PlayToolsLeadConfirm(model: model, intent: $toolsLeadIntent))
         .cySheet(isPresented: $showChapterPicker) {
             if let snapshot = model.snapshot {
                 PlayChapterPickerSheet(rows: PlayChapterPickRow.rows(snapshot), current: chapterFilter) { picked in

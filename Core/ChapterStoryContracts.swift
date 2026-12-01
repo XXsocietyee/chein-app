@@ -9,6 +9,8 @@ public struct ChapterStoryDocument: Equatable {
     public let blocks: [PlayWireValue]
     /// The route's own chapter colour, painted flat behind the reading column. Nil keeps the page colour.
     public let atmosphere: ProjectChapterAtmosphere?
+    /// G8 tools_popups #20: MP wave2 `faceDownRitual` / `face_down_ritual` (pages/play/index.js:5347). Nil when absent or off.
+    public let faceDownRitual: PlayFaceDownRitual?
     /// `cap` blocks (open / end): the chapter's opening line and closing line, shown on the
     /// chapter gate and end card rather than in the flow (mini-program l-editor v2).
     public var openingLine: String? { capLine("open") }
@@ -29,10 +31,48 @@ public struct ChapterStoryDocument: Equatable {
         cover = ParticipationRecord.text(raw["imgArr"]).flatMap { $0.components(separatedBy: ",").first }.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         description = ParticipationRecord.text(raw["description"])
         atmosphere = ProjectChapterAtmosphere.forRead(raw["atmospherePreset"])
+        faceDownRitual = PlayFaceDownRitual(raw: raw["faceDownRitual"] == .null ? raw["face_down_ritual"] : raw["faceDownRitual"])
         if raw["blocks"] == .null { blocks = [] }
         else {
             guard let blocks = raw["blocks"].array, blocks.allSatisfy({ $0.object != nil }) else { throw APIError.malformedResponse }
             self.blocks = blocks
+        }
+    }
+}
+
+/// MP wave2 `_openFaceDownRitual(cfg)` (pages/play/index.js:4152-4166): `true`, a number of seconds, or
+/// `{enabled, seconds | durationSeconds, title, prompt | hint}`. `enabled: false`, `false`, 0 and missing mean no ritual.
+/// Seconds default to 30 and are held to 5…120; title / prompt stay nil when the author left them empty.
+public struct PlayFaceDownRitual: Equatable, Sendable {
+    public let seconds: Int
+    public let title: String?
+    public let prompt: String?
+
+    public init?(raw: PlayWireValue) {
+        func clamp(_ value: Double?) -> Int {
+            guard let value, value.isFinite, value != 0 else { return 30 }
+            return max(5, min(120, Int(value.rounded(.down))))
+        }
+        func nonEmpty(_ value: PlayWireValue) -> String? {
+            guard let text = value.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return text
+        }
+        switch raw {
+        case .bool(true):
+            seconds = 30; title = nil; prompt = nil
+        case .string(let text) where !text.isEmpty:
+            seconds = 30; title = nil; prompt = nil
+        case .integer, .number:
+            guard let value = raw.double, value != 0 else { return nil }
+            seconds = clamp(value); title = nil; prompt = nil
+        case .object:
+            if raw["enabled"] == .bool(false) { return nil }
+            let rawSeconds = raw["seconds"] == .null ? raw["durationSeconds"] : raw["seconds"]
+            seconds = clamp(rawSeconds.double ?? rawSeconds.text.flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) })
+            title = nonEmpty(raw["title"])
+            prompt = nonEmpty(raw["prompt"]) ?? nonEmpty(raw["hint"])
+        default:
+            return nil
         }
     }
 }

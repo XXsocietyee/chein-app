@@ -80,6 +80,8 @@ struct PlayThemeMusicKey: Equatable {
     @State private var showEmergencyHelp = false
     /// PLAY-6a: MP 游玩工具 preferences sheet (pages/play/index.wxml 游玩工具).
     @State private var showPlayTools = false
+    /// G8 tools_popups #2: a captain row tapped in 游玩工具 (the sheet closes first, then the review asks).
+    @State private var toolsLeadIntent: PlayToolsLeadIntent?
     /// MP `playContact` (联系主办 / 联系商家) for the 游玩工具 row; nil hides it.
     @State private var playContact: PlayContact?
     /// mp-journey r3: MP 游玩工具 `sessStats` (本局用时 · 当前得分 · 同行者榜 第 N 名), read when the sheet opens.
@@ -138,7 +140,8 @@ struct PlayThemeMusicKey: Equatable {
                                              makeExternalMaps: makeExternalMaps, mediaScope: mediaScope,
                                              arrivalLocation: RuntimeNativeLocationProvider(enabled: true))
                 } else {
-                    FreeExplorationExperienceView(model: model, storeDestination: { AnyView(freeStoreDestination($0)) }, rewardCollectionDestination: rewardCollectionDestination, castConfig: castModel?.config, castEnding: model.castPayload)
+                    FreeExplorationExperienceView(model: model, storeDestination: { AnyView(freeStoreDestination($0)) }, rewardCollectionDestination: rewardCollectionDestination, castConfig: castModel?.config, castEnding: model.castPayload,
+                                                  contact: playContact, entryCodeRegistrationID: entryCode?.registrationID)
                 }
             } else if model.gameplayMode == .cityOrientation {
                 if NativeR2Flags.cityOrientation { cityOrientationNative } else { orientationContent.cyThemeLook(themeFacts?.look) }
@@ -146,7 +149,8 @@ struct PlayThemeMusicKey: Equatable {
                 if model.phase == .loading {
                     // design-r2-play P10: the first frame says what is happening. One loading indicator (P42): the
                     // page's own words sit in the skeleton's spinner label, never a second line above it.
-                    CYSkeleton(label: "designR2Play.run.loading")
+                    // G8 tools_popups #26 (MP pages/play/index.wxml:1682): the skeleton reads 正在加载路线.
+                    CYSkeleton(label: "topic.loading")
                         .padding(CYSpacing.lg)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .accessibilityIdentifier("playMode.loading")
@@ -155,7 +159,7 @@ struct PlayThemeMusicKey: Equatable {
                         if model.available, let pass = PlayEmptyKind.failure(model.issue) {
                             PlayEmptyStateCard(kind: pass, topicID: { if case .topic(let id) = model.scope { return id }; return nil }())
                         } else if model.available {
-                            CYEmptyState(systemImage: "exclamationmark.triangle", "playx.error.title", actionTitle: "playx.refresh") {
+                            CYEmptyState(systemImage: "exclamationmark.triangle", "playx.error.mp", actionTitle: "action.reload") {
                                 if model.phase != .submitting { Task { await model.load() } }
                             }
                             if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
@@ -251,7 +255,10 @@ struct PlayThemeMusicKey: Equatable {
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])
         }
-        .sheet(isPresented: $showPlayTools) { playToolsSheet }
+        .sheet(isPresented: $showPlayTools) { playToolsSheet.cyPlayerSheetGlass() }
+        .modifier(PlayToolsLeadConfirm(model: model, intent: $toolsLeadIntent))
+        // G8 tools_popups #19: the reader's 线索册 reads the run's personal backpack clues.
+        .environment(\.playClueBackpack, backpackModel)
         .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
         .modifier(PlayGuideJournalFeed(journal: guideJournal, stop: guideStop?.name, greeting: guideStop?.npc?.greeting))
         .modifier(PlayContactReader(
@@ -731,7 +738,7 @@ struct PlayThemeMusicKey: Equatable {
                     if PrefabPreviewState.isPrefabTopic(name: model.snapshot?.result.topicName), let prefabModel {
                         NavigationLink("playx.prefab.title") { PlayPrefabRuntimeView(model: prefabModel) }
                     }
-                    if let playerModel { NavigationLink("playx.player.title") { PlayPlayerSessionView(model: playerModel, deviceModel: deviceModel) } }
+                    if let playerModel { NavigationLink("playx.player.entry") { PlayPlayerSessionView(model: playerModel, deviceModel: deviceModel) } }
                     if case .activity(let activityID) = model.scope, model.hasCurrentMediaSnapshot {
                         NavigationLink("共同方案") {
                             PlaySharedPlanLifecycleEntry(activityID: activityID,
@@ -838,14 +845,26 @@ struct PlayThemeMusicKey: Equatable {
         sessionStatsOff = read == nil
         sessionStats = read
     }
-    /// PLAY-6a: lead actions already sit in `PlayLeadSection` on the page, so the sheet carries stats + preferences.
+    /// PLAY-6a / G8 tools_popups #2, #7-#10, #12, #14: the MP 游玩工具 rows, the captain rows first (f-play2).
     private var playToolsSheet: some View {
-        PlayToolsAndLeadSheetView(
+        let counts = model.snapshot.map(PlayToolsFacts.stationCounts) ?? (done: 0, remainingGames: 0)
+        return PlayToolsAndLeadSheetView(
+            lead: PlayToolsFacts.leadTools(model.lead, snapshot: model.snapshot),
+            thoughts: PlayToolsFacts.thoughts(model.storyThoughts),
             chapterCount: model.snapshot?.result.chapters.count ?? 0,
-            completedCount: doneChapterIDs.count,
+            completedCount: counts.done,
+            remainingGamesCount: counts.remainingGames,
             bgmEnabled: PlaySoundSettings.shared.musicBinding,
             narrationAutoplay: PlaySoundSettings.shared.voiceBinding,
             reduceMotionOverride: playReducedMotionBinding,
+            onUnlockNextChapter: { showPlayTools = false; toolsLeadIntent = .unlock },
+            onReleaseStation: { request in
+                showPlayTools = false
+                if let skip = model.lead?.skipRequests.first(where: { $0.memberID == request.memberID && $0.nodeID == request.nodeID }) {
+                    toolsLeadIntent = .release(skip)
+                }
+            },
+            onLeadSettle: { showPlayTools = false; toolsLeadIntent = .settle },
             onClose: { showPlayTools = false },
             showsContentRows: false,
             evidenceCards: model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [],
@@ -864,6 +883,33 @@ struct PlayThemeMusicKey: Equatable {
             contact: playContact,
             onTeamBroadcast: teamBroadcast
         )
+        .configured { sheet in
+            sheet.showsMusic = PlayToolsFacts.musicAvailable(model.snapshot)
+            sheet.showsNarration = PlayToolsFacts.narrationAvailable(extras: model.extras, stories: model.chapterStories)
+            sheet.lowAccuracy = PlayArrivalAccuracy.isLow(Self.locationAuthorized ? CLLocationManager().location?.horizontalAccuracy : nil)
+            sheet.leadBusy = model.leadToolBusy || !model.canWrite || model.leaderOutcomeUnknown
+            sheet.leadUnlockReady = model.lead?.allArrived == true
+            if case .activity(let activityID) = model.scope, activityID > 0 {
+                sheet.leadTicketScan = AnyView(LeadMemberTicketScanButton(activityID: activityID, titleKey: "playTools.lead.scanMemberTicket"))
+                sheet.leadGroupCodeDestination = {
+                    AnyView(MPReviewedPageScreen(page: "pages/club/group-code/index", query: ["activityId": String(activityID)]).cyPushedChrome())
+                }
+            }
+            if let topicID = model.snapshot?.result.topicID, topicID > 0,
+               let snapshot = model.snapshot, !PlayJournal.attributes(in: snapshot).isEmpty {
+                // MP 我的角色 (`hudChar`, routes with visible attributes): the native character card for this topic.
+                let route = MPParityRoute.screen(page: "subpackageMember/character/index", query: ["topicId": String(topicID)])
+                sheet.characterDestination = { AnyView(MPParityDestination(route: route)) }
+            }
+            if let backpackModel, backpackModel.displayedBackpack?.sessionID != nil {
+                let open = ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession?.baseURL)
+                let records = themeRecordsModel, topicName = model.snapshot?.result.topicName
+                let result: (() -> AnyView)? = records.map { records in { AnyView(PlayThemeRecordsView(model: records, title: topicName)) } }
+                sheet.backpackRow = PlayToolsBackpackRow(
+                    subtitle: PlayToolsFacts.backpackSubtitle(backpackModel.displayedBackpack, locale: locale),
+                    destination: { AnyView(PlayThemeBackpackView(model: backpackModel, externalGamesEnabled: open, resultDestination: result)) })
+            }
+        }
     }
     /// mp-journey-b r3: MP `leadBroadcast` from 游玩工具 队伍位置 — `POST /api/club/lead/broadcast {activityId, text}`,
     /// then the team progress is read again (MP `loadTeamProgress`); the line shown is the server's, else 已广播.
