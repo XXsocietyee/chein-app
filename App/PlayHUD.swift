@@ -411,6 +411,7 @@ extension EnvironmentValues {
         let zero = hp?.zero == true || bag?.zeroHP != nil
         if hp != nil || context.backpackDestination != nil || progress != nil {
             HStack(spacing: CYSpacing.sm) {
+                if model.gameplayMode == .cityOrientation { PlayReaderCompass(model: model) }
                 if let hp {
                     Label {
                         Text(verbatim: "") + valueName(hp.name) + Text(verbatim: " \(hp.value)")
@@ -476,6 +477,49 @@ extension EnvironmentValues {
         case .actions: return Text("playx.themeRecords.actions")
         case .genericNumber: return Text("playx.backpack.genericNumber")
         case .genericSupply: return Text("playx.backpack.genericSupply")
+        }
+    }
+}
+
+/// MP compass mini-map (`index.wxml:184-198`, `utils/play-topbar.js`): at the top left of the story, an arrow that
+/// turns toward the next stop with the heading, and the distance under it (`storyDistText`). Reads the session's fresh
+/// fix and the compass only when location is already allowed; it never asks. Reduce Motion snaps the arrow. The radar
+/// mode (a heading-rotated mini map) is not ported.
+@MainActor struct PlayReaderCompass: View {
+    @Bindable var model: PlayExperienceCoordinator
+    @State private var heading = PlayHUDHeadingSource()
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var node: PlayNode? {
+        guard model.hasCurrentMediaSnapshot, !model.unresolved, let snapshot = model.snapshot,
+              let id = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID else { return nil }
+        return snapshot.visibleNodes.first { $0.id == id }
+    }
+
+    var body: some View {
+        if let node, let snapshot = model.snapshot {
+            TimelineView(.periodic(from: .now, by: 2)) { _ in
+                let stop = PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: 0, heading: heading.heading,
+                                                   fix: SessionBackgroundLocationTracker.shared.freshFix(maxAge: 10),
+                                                   chinese: locale.language.languageCode?.identifier == "zh",
+                                                   unnamed: appLocalized("playRoute.unnamedStop", locale: locale))
+                if let distance = stop.distanceText {
+                    HStack(spacing: 4) {
+                        Image(systemName: stop.arrowDegrees == nil ? "location.north.circle" : "location.north.fill")
+                            .rotationEffect(.degrees(stop.arrowDegrees ?? 0))
+                            .animation(reduceMotion ? nil : CYMotion.standard, value: stop.arrowDegrees)
+                            .accessibilityHidden(true)
+                        Text(verbatim: distance).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("playReaderHUD.compass")
+                }
+            }
+            .onAppear { if scenePhase == .active { heading.start() } }
+            .onDisappear { heading.stop() }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { heading.start() } else { heading.stop() } }
         }
     }
 }
