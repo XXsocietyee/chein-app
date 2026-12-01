@@ -523,6 +523,20 @@ import SwiftUI
                     .accessibilityIdentifier("searchMap.result.\(row.id)")
             }
         }
+        // MP wave2 a13a2980 (discover-search.js PLAYER_TAB_KEY): for players a topic template is a 主题, so it also
+        // lists under the 主题 tab. Merchants keep templates on the all-results page only.
+        if selectedKind == .topic, themeDomain != .merchant, let templateResults {
+            let topicTemplates = templateResults.rows.filter { $0.kind == .topicTemplate }
+            if !topicTemplates.isEmpty {
+                Section {
+                    ForEach(topicTemplates) { row in
+                        NavigationLink { templateLanes?.destination(row) } label: { GlobalTemplateResultRow(row: row) }
+                            .disabled(row.previewOnly)
+                            .accessibilityIdentifier("searchMap.templateResult.\(row.id)")
+                    }
+                }
+            }
+        }
         if selectedKind == nil, let templateResults, !templateResults.rows.isEmpty {
             Section {
                 ForEach(templateResults.rows) { row in
