@@ -57,8 +57,8 @@ import XCTest
         XCTAssertThrowsError(try CityGameHTTPService(configuration: APIConfiguration(baseURL: URL(string: "https://other.example.test/")!),
                                                      token: "token-1", lease: lease, transport: Stub(), isCurrent: { true }))
         XCTAssertTrue(CityGameProductionLease.paths.contains("/api/city-game/game/action/{}"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/game/action/" + UUID().uuidString))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/team-participation/request/" + UUID().uuidString.lowercased()))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/game/action/" + UUID().uuidString))  // G7-routes: /api/city-game has no backend controller
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/team-participation/request/" + UUID().uuidString.lowercased()))  // G7-routes: /api/city-game has no backend controller
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/acquisition"))
     }
 

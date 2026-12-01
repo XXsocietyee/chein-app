@@ -350,9 +350,13 @@ final class PlayerCapabilityRoutesTests: XCTestCase {
 
     func testChinaGateAdmitsTheNewRoutesAndKeepsMoneyClosed() {
         for path in ChinaReviewedRouteCapability.socialRoamOwnerGrant {
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+            // G7-routes: a granted route with no backend controller is refused (public-layers, play/environment).
+            XCTAssertEqual(ChinaReviewedRouteCapability.admitsChinaProductionCall(path),
+                           !ChinaReviewedRouteCapability.isBackendMissing(path), path)
             XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: path), path)
         }
+        XCTAssertTrue(ChinaReviewedRouteCapability.isBackendMissing("/api/map/public-layers"))
+        XCTAssertTrue(ChinaReviewedRouteCapability.isBackendMissing("/api/play/environment"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/v1/community/posts/12/actions/BOOKMARK"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/template/41/market-submit"))
         for money in ["/api/registration/pay", "/api/pay/create", "/api/withdrawal/create", "/api/wallet/withdraw", "/api/asset/withdraw"] {

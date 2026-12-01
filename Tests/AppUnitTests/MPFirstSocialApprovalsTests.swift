@@ -79,9 +79,14 @@ import MapKit
         let root = try release(), ctx = try context(root)
         let grant = try XCTUnwrap(root.playerWriteGrant(ctx))
         let baseURL = try XCTUnwrap(URL(string: Self.base))
-        for path in ["api/activity/create-requests/submit", "api/project/state-requests/submit", "api/activity/info", "api/activity/update"] {
+        for path in ["api/activity/info", "api/activity/update"] {
             XCTAssertTrue(ReviewedProductionFormMutationRoute.acceptsPlayerWrite(try post(path), baseURL: baseURL, token: Self.token, context: ctx, grant: grant), path)
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
+        }
+        // G7-routes: no controller serves the create/state request writes, so production refuses them.
+        for path in ["api/activity/create-requests/submit", "api/project/state-requests/submit"] {
+            XCTAssertFalse(ReviewedProductionFormMutationRoute.acceptsPlayerWrite(try post(path), baseURL: baseURL, token: Self.token, context: ctx, grant: grant), path)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
         }
         XCTAssertFalse(ReviewedProductionFormMutationRoute.acceptsPlayerWrite(try post("api/activity/create-requests/submit", method: "GET"),
             baseURL: baseURL, token: Self.token, context: ctx, grant: grant))

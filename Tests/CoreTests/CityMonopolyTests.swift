@@ -117,10 +117,11 @@ private func monopolyDecode<T: Decodable>(_ type: T.Type, _ json: Any) throws ->
 
     // MARK: Lease and routes
 
-    func testEveryMonopolyRouteIsLeasedAndAdmitted() throws {
+    func testEveryMonopolyRouteIsLeasedAndRefusedWithoutABackend() throws {
         for path in CityMonopolyRoute.leasePaths {
             XCTAssertTrue(CityGameProductionLease.paths.contains(path), "Missing lease path: \(path)")
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), "Not admitted: \(path)")
+            // G7-routes: /api/city-game and /api/member/attributes|titles have no backend controller.
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), "Admitted without a backend: \(path)")
         }
         let evidence = CityTerritoryEvidence(capturedAt: 1, lat: 31, lng: 121, hAcc: 10, samples: [])
         let command = CityTerritoryCommandRequest(propertyId: "p1", quoteId: "q1", quoteHash: "h", evidence: evidence)

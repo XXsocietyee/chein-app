@@ -34,9 +34,11 @@ import XCTest
         XCTAssertTrue(deployment.playerWritesEnabled)
     }
 
-    func testReleaseAdmitsBothWeatherReads() async throws {
+    func testReleaseAdmitsMapWeatherAndRefusesPlayEnvironmentWithoutABackend() async throws {
+        // G7-routes: `api/play/environment` has no controller on chengyin master or wave2-1130; `api/map/weather` is served.
+        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + MapSearchPlayerService.weatherPath))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + PlayEnvironmentService.path))
         for path in [MapSearchPlayerService.weatherPath, PlayEnvironmentService.path] {
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
             XCTAssertTrue(ReviewedProductionGateLeases.capabilityReadPaths.contains(path), path)
             XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/" + path), path)
         }
@@ -55,10 +57,7 @@ import XCTest
         let client = PlayerCapabilityClient(context: player, transport: transport)
 
         _ = await PlayEnvironmentService(client: client).snapshot(topicID: 4)
-        XCTAssertEqual(recorder.lastPath, "api/play/environment")
-        XCTAssertEqual(recorder.requests.last?.httpMethod, "GET")
-        XCTAssertEqual(URLComponents(url: try XCTUnwrap(recorder.requests.last?.url), resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "topicId" })?.value, "4")
+        XCTAssertTrue(recorder.requests.isEmpty, "G7-routes: the unserved environment read never reaches the wire")
 
         _ = await MapSearchPlayerService(client: client).weather(latitude: 31.23, longitude: 121.47)
         XCTAssertEqual(recorder.lastPath, "api/map/weather")

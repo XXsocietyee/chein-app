@@ -32,7 +32,8 @@ import XCTest
         ]
         for path in expected {
             XCTAssertTrue(CityGameProductionLease.paths.contains(path), "Missing lease path: \(path)")
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), "Not admitted: \(path)")
+            // G7-routes: neither /api/city-game nor /api/roam/territory has a backend controller; the lease stays, production refuses.
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), "Admitted without a backend: \(path)")
         }
     }
 

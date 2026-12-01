@@ -60,6 +60,9 @@ public enum ChinaReviewedRouteCapability {
     /// Release switch is off, even if the path is later added to the wired catalog.
     public static func admitsChinaProductionCall(_ path: String) -> Bool {
         let key = normalized(path)
+        // G7-routes: a `.missing` route has no backend controller, so no owner grant may open it.
+        // The DEBUG/TEST E2E admission below stays possible (constant false in Release).
+        if isBackendMissing(path), !TestHostOnlyRouteAdmission.admits(key) { return false }
         // Prefix literals are not routes. Concrete children stay on their own keys.
         if key == "/api/workshop/purchased" || key == "/api/reward-pledge/versions"
             || key == "/api/friend/channel-invite" || key == "/api/friend/team-invite" { return false }
@@ -116,6 +119,95 @@ public enum ChinaReviewedRouteCapability {
         if PublishingTabRoutes.productionOwnerGrant.contains(key) { return true } // fix-1128b-social #4/#27
         return g6OwnerGrant.contains(key)
     }
+
+    /// G7-routes (lead 2026-12-01). True when `path` matches a `.missing` row or `backendAbsentGrantPaths`: no controller serves it on
+    /// chengyin master (production jar 0b535f5d) or on feature/wave2-integrated-1130, so the call would 404.
+    /// A `{}` row matches any one segment. A row ending in `/` covers every child under it.
+    /// `admitsChinaProductionCall` refuses these before any owner grant, so every gate built on it
+    /// (`offersFeature`, `isHiddenFromChinaReviewed`, the production leases) hides the feature.
+    public static func isBackendMissing(_ path: String) -> Bool {
+        if marks[literalKey(path)] == .missing { return true }
+        let key = normalized(path)
+        // An exact live row wins over a `{}` or prefix row.
+        if marks[key] == .liveInProduction { return false }
+        let parts = key.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        return missingRoutePatterns.contains { pattern in
+            if pattern.prefix {
+                guard parts.count > pattern.segments.count else { return false }
+            } else {
+                guard parts.count == pattern.segments.count else { return false }
+            }
+            return zip(pattern.segments, parts).allSatisfy { $0 == "{}" || $0 == $1 }
+        }
+    }
+
+    private static let missingRoutePatterns: [(segments: [String], prefix: Bool)] =
+        (marks.filter { $0.value == .missing }.map(\.key) + backendAbsentGrantPaths.sorted())
+        .map { key -> (segments: [String], prefix: Bool) in
+            let prefix = key.count > 1 && key.hasSuffix("/")
+            let trimmed = prefix ? String(key.dropLast()) : key
+            return (segments: trimmed.split(separator: "/", omittingEmptySubsequences: false).map(String.init), prefix: prefix)
+        }
+
+    /// G7-routes cross-check (tests only). Every catalog row, wired pattern, owner grant and lease path that
+    /// `admitsChinaProductionCall` can open. A screen on the China production composition reaches the network only
+    /// through `ChinaReviewedProductionTransport`, so this is every route a production-admitted screen can call.
+    static var admissionCandidatePaths: Set<String> {
+        var all = Set(marks.keys).union(wiredPatterns).union(backendAbsentGrantPaths)
+        let grants: [Set<String>] = [
+            memberGiftClaimOwnerGrant, journeyReferralOwnerGrant, popupCloseOwnerGrant, wp07CommerceOwnerGrant,
+            wp04OwnerGrant, wp06PartialPagesOwnerGrant, imRecipientPreviewGrant, channelsSocialOwnerGrant,
+            beGapImOwnerGrant, creatorEditorAndOrderCenterOwnerGrant, socialRoamOwnerGrant, wp09PresetGrant,
+            playRuntimeOwnerGrant, videoBountyOwnerGrant, hostTipSurfaceGrant, playerParityBOwnerGrant,
+            playerGapOwnerGrant, creatorStudioOwnerGrant, clubAndMerchantCoopOwnerGrant, playGapOwnerGrant,
+            playCreatorTailOwnerGrant, workshopModOwnerGrant, beGapMerchantOwnerGrant, merchantOpsWp03OwnerGrant,
+            externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
+            playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
+            PublishingTabRoutes.productionOwnerGrant
+        ]
+        for grant in grants { all.formUnion(grant) }
+        all.formUnion(moneyAreaOwnerGrant.keys)
+        return all
+    }
+
+    /// G7-routes. Admitted grant paths with no `marks` row that no controller serves either (chengyin master and
+    /// feature/wave2-integrated-1130). A row ending in `/` covers every child: the backend has no controller for that
+    /// family at all. Kept outside `marks` so `callSiteCount` does not move. Matched like a `.missing` row.
+    public static let backendAbsentGrantPaths: Set<String> = [
+        // Families with no controller at all.
+        "/api/approved-topic-release/", "/api/asset/", "/api/channel-platform/", "/api/channels/",
+        "/api/city-game/", "/api/city-value/", "/api/external-game/", "/api/friend/",
+        "/api/guilds/", "/api/invite/", "/api/join-request/", "/api/location-share/",
+        "/api/mod-commerce/", "/api/mod-installation/", "/api/mod-owned-report/", "/api/mod-settlement/",
+        "/api/mod-upgrade/", "/api/native/", "/api/npc/", "/api/onboarding/",
+        "/api/pay/", "/api/privacy/", "/api/progress/", "/api/reward-pledge/",
+        "/api/rewards/", "/api/space/", "/api/support/", "/api/ugc/",
+        "/api/us/", "/api/welcome-screen/",
+        // Single routes inside served families, or the bare family root.
+        "/api/channel/{}/board/{}/detail", "/api/channel/{}/board/{}/me/best", "/api/channel/{}/board/{}/me/recent",
+        "/api/channel/{}/board/{}/top", "/api/channel/{}/board/{}/version", "/api/channels",
+        "/api/club/post/operation", "/api/club/post/operation/comment", "/api/club/roles",
+        "/api/coop/candidates/reject", "/api/creator/analytics/post-game-outcome", "/api/creator/feedback",
+        "/api/creator/maintenance/requests/{}", "/api/creator/maintenance/tickets", "/api/creator/maintenance/tickets/{}",
+        "/api/creator/maintenance/tickets/{}/close", "/api/free-explore/bundle/shelf", "/api/im/appeals/{}",
+        "/api/im/chain", "/api/im/channel", "/api/im/file/delete",
+        "/api/im/file/message", "/api/im/moderation", "/api/im/notification-requests",
+        "/api/im/notification-requests/{}", "/api/im/roles/{}", "/api/im/video/delete",
+        "/api/im/video/message", "/api/im/voice/delete", "/api/im/voice/message",
+        "/api/im/webhook/endpoints", "/api/im/webhook/endpoints/{}", "/api/im/webhook/endpoints/{}/logs",
+        "/api/im/webhook/endpoints/{}/rotate-token", "/api/im/webhook/subscriptions", "/api/im/webhook/subscriptions/{}",
+        "/api/im/webhook/subscriptions/{}/deliveries", "/api/im/webhook/subscriptions/{}/deliveries/{}/retry", "/api/im/webhook/subscriptions/{}/rotate-secret",
+        "/api/im/webhook/subscriptions/{}/test", "/api/member/attributes", "/api/member/attributes/ledger",
+        "/api/member/titles/equip", "/api/merchant", "/api/merchant/crm/marketing-consents/result",
+        "/api/mod-installation", "/api/mod-owned-report", "/api/mod-upgrade",
+        "/api/official/v2/events/{}", "/api/play/environment", "/api/roam/territory/checkin",
+        "/api/roam/territory/claim", "/api/roam/territory/leaderboard", "/api/roam/territory/my",
+        "/api/roam/territory/nearby", "/api/team/pool", "/api/team/pool/hint",
+        "/api/team/pool/requests/{}", "/api/team/pool/skip", "/api/team/pool/timer/start",
+        "/api/user/deregister/result", "/api/workshop/purchased/professional-operations", "/api/workshop/purchased/professional-targets"
+    ]
+
+
 
     /// fix-r10 member MKT-3-1b. MP `subpackageMember/market/gift/index.js:101-123` claims a gift with
     /// `POST /api/marketing/product/gifts/claim {token, requestId}`. The claimer sends only the gift token:
@@ -898,9 +990,9 @@ public enum ChinaReviewedRouteCapability {
     private static let marks: [String: ChinaReviewedRouteMark] = [
         "/api/activity/cancel": .liveInProduction,
         "/api/activity/cancel_preview": .liveInProduction,
-        "/api/activity/create-requests/read": .liveInProduction,
-        "/api/activity/create-requests/resume-post-processing": .liveInProduction,
-        "/api/activity/create-requests/submit": .liveInProduction,
+        "/api/activity/create-requests/read": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/activity/create-requests/resume-post-processing": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/activity/create-requests/submit": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/activity/delete": .liveInProduction,
         "/api/activity/info": .liveInProduction,
         "/api/activity/list": .liveInProduction,
@@ -919,15 +1011,15 @@ public enum ChinaReviewedRouteCapability {
         "/api/ai/theme/draft": .liveInProduction,
         "/api/ai/theme/draft/quota": .liveInProduction,
         "/api/ai/theme/draft/request": .liveInProduction,
-        "/api/approved-topic-release/v1/prepare": .liveInProduction,
-        "/api/approved-topic-release/v1/publish": .liveInProduction,
-        "/api/approved-topic-release/v1/review/current": .liveInProduction,
-        "/api/approved-topic-release/v1/review/prepare": .liveInProduction,
-        "/api/approved-topic-release/v1/review/sources": .liveInProduction,
-        "/api/approved-topic-release/v1/review/status": .liveInProduction,
-        "/api/approved-topic-release/v1/review/submit": .liveInProduction,
-        "/api/approved-topic-release/v1/status": .liveInProduction,
-        "/api/asset/withdraw": .liveInProduction,
+        "/api/approved-topic-release/v1/prepare": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/approved-topic-release/v1/publish": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/approved-topic-release/v1/review/current": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/approved-topic-release/v1/review/prepare": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/approved-topic-release/v1/review/sources": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/approved-topic-release/v1/review/status": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/approved-topic-release/v1/review/submit": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/approved-topic-release/v1/status": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/asset/withdraw": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/badge/wall-v2": .liveInProduction,
         "/api/balance/list": .liveInProduction,
         "/api/capsules/create": .liveInProduction,
@@ -942,84 +1034,84 @@ public enum ChinaReviewedRouteCapability {
         "/api/cart/settlement": .liveInProduction,
         "/api/cart/update": .liveInProduction,
         "/api/category/list": .liveInProduction,
-        "/api/channel-platform/admission/requests/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/channel-platform/governance/moderation/requests/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/channel-platform/governance/reports/requests/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/channel-platform/governance/requests/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/channel-platform/requests/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/channel/{}/board": .liveInProduction,
-        "/api/channel/{}/board/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/channel/{}/board/{}": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/channel/{}/progress/overview": .liveInProduction,
-        "/api/channel/{}/progress/privacy": .liveInProduction,
-        "/api/channels/": .liveInProduction,
-        "/api/channels/member-state-requests/{}": .liveInProduction,
-        "/api/channels/{}": .liveInProduction,
-        "/api/channels/{}/archive": .liveInProduction,
-        "/api/channels/{}/effective/{}": .liveInProduction,
-        "/api/channels/{}/members": .liveInProduction,
-        "/api/channels/{}/op-log": .liveInProduction,
-        "/api/channels/{}/permissions": .liveInProduction,
-        "/api/channels/{}/permissions/{}/{}": .liveInProduction,
-        "/api/channels/{}/restore": .liveInProduction,
+        "/api/channel-platform/admission/requests/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channel-platform/governance/moderation/requests/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channel-platform/governance/reports/requests/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channel-platform/governance/requests/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channel-platform/requests/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channel/{}/board": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channel/{}/board/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channel/{}/board/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channel/{}/progress/overview": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channel/{}/progress/privacy": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channels/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channels/member-state-requests/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channels/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channels/{}/archive": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channels/{}/effective/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channels/{}/members": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channels/{}/op-log": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channels/{}/permissions": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channels/{}/permissions/{}/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/channels/{}/restore": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/circle-theme/instance/review": .liveInProduction,
         "/api/circle-theme/instance/{}/offers": .liveInProduction,
         "/api/circle-theme/session": .liveInProduction,
         "/api/circle-theme/session/": .liveInProduction,
         "/api/circle-theme/session/join": .liveInProduction,
         "/api/circle-theme/session/{}/card": .liveInProduction,
-        "/api/city-game/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/acquisition": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/acquisition/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/action-budget": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/action-budget/command": .liveInProduction,
-        "/api/city-game/action-budget/request/{}": .liveInProduction,
-        "/api/city-game/action-budget/state": .liveInProduction,
-        "/api/city-game/arrival-evidence": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/arrival-evidence/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/merchant/operations": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/merchant/operations/availability": .liveInProduction,
-        "/api/city-game/merchant/operations/intent": .liveInProduction,
-        "/api/city-game/merchant/operations/request/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/neutral-tasks": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/neutral-tasks/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/onsite-tasks": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/onsite-tasks/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/player-rules": .liveInProduction,
-        "/api/city-game/state/deltas": .liveInProduction,
-        "/api/city-game/state/snapshot": .liveInProduction,
-        "/api/city-game/task-history": .liveInProduction,
-        "/api/city-game/team-participation": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-game/team-participation/command": .liveInProduction,
-        "/api/city-game/team-participation/invite": .liveInProduction,
-        "/api/city-game/team-participation/state": .liveInProduction,
-        "/api/city-game/{}/request/{}": .liveInProduction,
-        "/api/city-value/visits": .liveInProduction,
-        "/api/city-value/visits/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/city-value/visits/feedback": .liveInProduction,
-        "/api/city-value/visits/services": .liveInProduction,
+        "/api/city-game/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/acquisition": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/acquisition/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/action-budget": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/action-budget/command": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/action-budget/request/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/action-budget/state": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/arrival-evidence": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/arrival-evidence/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/merchant/operations": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/merchant/operations/availability": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/merchant/operations/intent": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/merchant/operations/request/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/neutral-tasks": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/neutral-tasks/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/onsite-tasks": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/onsite-tasks/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/player-rules": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/state/deltas": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/state/snapshot": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/task-history": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/team-participation": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/team-participation/command": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/team-participation/invite": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/team-participation/state": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-game/{}/request/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-value/visits": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-value/visits/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-value/visits/feedback": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/city-value/visits/services": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/city/nodes": .liveInProduction,
         "/api/city/nodes/complete": .liveInProduction,
         "/api/city/nodes/favorite": .liveInProduction,
         "/api/city/nodes/{}": .liveInProduction,
         "/api/city/nodes/{}/complete": .liveInProduction,
         "/api/city/nodes/{}/favorite": .liveInProduction,
-        "/api/city/walking/target": .liveInProduction,
+        "/api/city/walking/target": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club-compensation/editions": .liveInProduction,
         "/api/club-compensation/hours/report": .liveInProduction,
-        "/api/club-compensation/quality/evidence": .liveInProduction,
+        "/api/club-compensation/quality/evidence": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/access/me": .liveInProduction,
-        "/api/club/activity/cancel": .liveInProduction,
-        "/api/club/activity/detail": .liveInProduction,
-        "/api/club/activity/join": .liveInProduction,
-        "/api/club/admission/receipt": .liveInProduction,
+        "/api/club/activity/cancel": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/activity/detail": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/activity/join": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/admission/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/badge/create": .liveInProduction,
         "/api/club/badge/grant": .liveInProduction,
         "/api/club/badge/list": .liveInProduction,
-        "/api/club/badge/original-receipt": .liveInProduction,
+        "/api/club/badge/original-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/become-leader": .liveInProduction,
         "/api/club/calendar/sessions": .liveInProduction,
-        "/api/club/channels": .liveInProduction,
+        "/api/club/channels": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/chat": .liveInProduction,
         "/api/club/create": .liveInProduction,
         "/api/club/crm/checkin/detail": .liveInProduction,
@@ -1045,17 +1137,17 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/event-ops/series/detail": .liveInProduction,
         "/api/club/event-ops/series/list": .liveInProduction,
         "/api/club/event-ops/series/occurrences": .liveInProduction,
-        "/api/club/event-ops/series/original-result": .liveInProduction,
+        "/api/club/event-ops/series/original-result": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/event-ops/series/update-future": .liveInProduction,
         "/api/club/event-ops/topics": .liveInProduction,
         "/api/club/event-ops/waitlist/cancel": .liveInProduction,
         "/api/club/event-ops/waitlist/join": .liveInProduction,
         "/api/club/event-ops/waitlist/status": .liveInProduction,
         "/api/club/event-ops/waitlist/{}": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/club/events": .liveInProduction,
-        "/api/club/events/Checkin": .liveInProduction,
-        "/api/club/events/proxy-enroll": .liveInProduction,
-        "/api/club/events/save": .liveInProduction,
+        "/api/club/events": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/events/Checkin": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/events/proxy-enroll": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/events/save": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/governance/ban": .liveInProduction,
         "/api/club/governance/cases/appeal": .liveInProduction,
         "/api/club/governance/cases/mine": .liveInProduction,
@@ -1063,14 +1155,14 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/governance/list": .liveInProduction,
         "/api/club/governance/owner/transfer": .liveInProduction,
         "/api/club/governance/unban": .liveInProduction,
-        "/api/club/group-code": .liveInProduction,
-        "/api/club/group-code/save": .liveInProduction,
+        "/api/club/group-code": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/group-code/save": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/home": .liveInProduction,
         "/api/club/join": .liveInProduction,
         "/api/club/join-request/approve": .liveInProduction,
         "/api/club/join-request/reject": .liveInProduction,
         "/api/club/join-requests": .liveInProduction,
-        "/api/club/join-requests/apply": .liveInProduction,
+        "/api/club/join-requests/apply": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/lead/": .liveInProduction,
         "/api/club/lead/edit-ops": .liveInProduction,
         "/api/club/lead/team-progress": .liveInProduction,
@@ -1079,37 +1171,37 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/members": .liveInProduction,
         "/api/club/merchants": .liveInProduction,
         "/api/club/my": .liveInProduction,
-        "/api/club/notices": .liveInProduction,
-        "/api/club/notices/send": .liveInProduction,
+        "/api/club/notices": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/notices/send": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/open-settings/member-post": .liveInProduction,
         "/api/club/open-settings/merchant-coop": .liveInProduction,
         "/api/club/open-settings/public-visible": .liveInProduction,
         "/api/club/open-settings/welcome-note": .liveInProduction,
-        "/api/club/open-settings/welcome-note-receipt": .liveInProduction,
+        "/api/club/open-settings/welcome-note-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/post/": .liveInProduction,
         "/api/club/post/comment/list": .liveInProduction,
         "/api/club/post/delete": .liveInProduction,
         "/api/club/post/feed": .liveInProduction,
         "/api/club/post/history": .liveInProduction,
         "/api/club/post/list": .liveInProduction,
-        "/api/club/post/operation/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/club/post/operation/comment/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/club/post/operation/receipt": .liveInProduction,
+        "/api/club/post/operation/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/post/operation/comment/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/post/operation/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/post/repost": .liveInProduction,
         "/api/club/post/repost/undo": .liveInProduction,
         "/api/club/quit": .liveInProduction,
         "/api/club/recruit/overview": .liveInProduction,
         "/api/club/remove-member": .liveInProduction,
         "/api/club/roles/assign": .liveInProduction,
-        "/api/club/roles/assign-receipt": .liveInProduction,
+        "/api/club/roles/assign-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/roles/list": .liveInProduction,
         "/api/club/roles/revoke": .liveInProduction,
-        "/api/club/roles/revoke-receipt": .liveInProduction,
+        "/api/club/roles/revoke-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/set-member-role": .liveInProduction,
-        "/api/club/settings/notify-level": .liveInProduction,
+        "/api/club/settings/notify-level": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/settlement/summary": .liveInProduction,
-        "/api/club/settlements": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/club/settlements/export": .liveInProduction,
+        "/api/club/settlements": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/settlements/export": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/topic-node-answer": .liveInProduction,
         "/api/club/topic-registrations": .liveInProduction,
         "/api/club/topic-setting/detail": .liveInProduction,
@@ -1117,7 +1209,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/topic-setting/save": .liveInProduction,
         "/api/club/topics": .liveInProduction,
         "/api/club/update-mine": .liveInProduction,
-        "/api/club/workbench": .liveInProduction,
+        "/api/club/workbench": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/comment/add": .liveInProduction,
         "/api/comment/delete": .liveInProduction,
         "/api/comment/like": .liveInProduction,
@@ -1128,14 +1220,14 @@ public enum ChinaReviewedRouteCapability {
         "/api/common/infomation_detail": .liveInProduction,
         "/api/common/infomation_list": .liveInProduction,
         "/api/common/uploadOSS": .liveInProduction,
-        "/api/common/uploadOSS/receipt": .liveInProduction,
+        "/api/common/uploadOSS/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/community-trust/reports/mine": .liveInProduction,
         "/api/community-trust/reports/submit": .liveInProduction,
         "/api/community-trust/reports/taxonomy": .liveInProduction,
         "/api/community-trust/reports/{}": .liveInProduction,
         "/api/compliance/consents": .liveInProduction,
         "/api/compliance/consents/latest": .liveInProduction,
-        "/api/compliance/usage-records": .liveInProduction,
+        "/api/compliance/usage-records": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/config/features": .liveInProduction,
         "/api/content-draft/": .liveInProduction,
         "/api/coop/": .liveInProduction,
@@ -1158,7 +1250,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/coop/pool/received": .liveInProduction,
         "/api/coop/review/summary": .liveInProduction,
         "/api/coupon/": .liveInProduction,
-        "/api/coupon/command-receipt": .liveInProduction,
+        "/api/coupon/command-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/coupon/mypublishlist": .liveInProduction,
         "/api/coupon/myrecvlist": .liveInProduction,
         "/api/coupon/publish": .liveInProduction,
@@ -1183,40 +1275,40 @@ public enum ChinaReviewedRouteCapability {
         "/api/free-explore/bundle/": .liveInProduction,
         "/api/free-explore/bundle/reservation": .liveInProduction,
         "/api/free-explore/bundle/reservation/": .liveInProduction,
-        "/api/free-explore/bundle/transfer": .liveInProduction,
-        "/api/free-explore/bundle/voucher/appeal": .liveInProduction,
-        "/api/friend/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/friend/accept": .liveInProduction,
-        "/api/friend/cancel": .liveInProduction,
-        "/api/friend/channel-invite/batch": .liveInProduction,
-        "/api/friend/channel-invite/command": .liveInProduction,
-        "/api/friend/channel-invite/landing": .liveInProduction,
-        "/api/friend/channel-invite/mine": .liveInProduction,
-        "/api/friend/channel-invite/notice": .liveInProduction,
-        "/api/friend/channel-invite/picker": .liveInProduction,
-        "/api/friend/channel-invite/receipt": .liveInProduction,
-        "/api/friend/directory": .liveInProduction,
-        "/api/friend/directory/detail": .liveInProduction,
-        "/api/friend/group/delete": .liveInProduction,
-        "/api/friend/group/list": .liveInProduction,
-        "/api/friend/group/save": .liveInProduction,
-        "/api/friend/list": .liveInProduction,
-        "/api/friend/metadata": .liveInProduction,
-        "/api/friend/metadata/receipt": .liveInProduction,
-        "/api/friend/metadata/settle": .liveInProduction,
-        "/api/friend/progress": .liveInProduction,
-        "/api/friend/receipt": .liveInProduction,
-        "/api/friend/reject": .liveInProduction,
-        "/api/friend/relationship": .liveInProduction,
-        "/api/friend/remark": .liveInProduction,
-        "/api/friend/removal/receipt": .liveInProduction,
-        "/api/friend/removal/settle": .liveInProduction,
-        "/api/friend/remove": .liveInProduction,
-        "/api/friend/request": .liveInProduction,
-        "/api/friend/requests": .liveInProduction,
-        "/api/friend/team-invite/landing": .liveInProduction,
-        "/api/friend/team-invite/mine": .liveInProduction,
-        "/api/friend/team-invite/picker": .liveInProduction,
+        "/api/free-explore/bundle/transfer": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/free-explore/bundle/voucher/appeal": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/accept": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/cancel": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/channel-invite/batch": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/channel-invite/command": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/channel-invite/landing": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/channel-invite/mine": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/channel-invite/notice": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/channel-invite/picker": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/channel-invite/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/directory": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/directory/detail": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/group/delete": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/group/list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/group/save": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/metadata": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/metadata/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/metadata/settle": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/progress": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/reject": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/relationship": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/remark": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/removal/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/removal/settle": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/remove": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/request": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/requests": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/team-invite/landing": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/team-invite/mine": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/friend/team-invite/picker": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/fund/preflight/bank-withdrawal": .liveInProduction,
         "/api/fund/preflight/{}/": .liveInProduction,
         "/api/fund/preflight/{}/confirm": .liveInProduction,
@@ -1229,118 +1321,118 @@ public enum ChinaReviewedRouteCapability {
         "/api/game/session/view": .liveInProduction,
         "/api/growth/center": .liveInProduction,
         "/api/growth/leaderboard": .liveInProduction,
-        "/api/growth/leaderboard/anonymous": .liveInProduction,
-        "/api/guilds/{}/{}/channels": .liveInProduction,
-        "/api/guilds/{}/{}/channels/manage": .liveInProduction,
-        "/api/im/appeals": .liveInProduction,
-        "/api/im/appeals/": .liveInProduction,
-        "/api/im/appeals/{}/evidence": .liveInProduction,
-        "/api/im/appeals/{}/withdraw": .liveInProduction,
-        "/api/im/audit-log": .liveInProduction,
+        "/api/growth/leaderboard/anonymous": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/guilds/{}/{}/channels": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/guilds/{}/{}/channels/manage": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/appeals": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/appeals/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/appeals/{}/evidence": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/appeals/{}/withdraw": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/audit-log": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/im/block": .liveInProduction,
-        "/api/im/chain/": .liveInProduction,
-        "/api/im/chain/close": .liveInProduction,
-        "/api/im/chain/create": .liveInProduction,
-        "/api/im/chain/info": .liveInProduction,
-        "/api/im/chain/join": .liveInProduction,
-        "/api/im/chain/withdraw": .liveInProduction,
-        "/api/im/channel/": .liveInProduction,
-        "/api/im/channel/checkin": .liveInProduction,
-        "/api/im/channel/checkin-rank": .liveInProduction,
-        "/api/im/channel/checkin-request": .liveInProduction,
-        "/api/im/channel/checkin-status": .liveInProduction,
+        "/api/im/chain/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/chain/close": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/chain/create": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/chain/info": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/chain/join": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/chain/withdraw": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/channel/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/channel/checkin": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/channel/checkin-rank": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/channel/checkin-request": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/channel/checkin-status": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/im/conversations": .liveInProduction,
         "/api/im/delete": .liveInProduction,
-        "/api/im/device/attempts": .liveInProduction,
-        "/api/im/file/message/": .liveInProduction,
-        "/api/im/file/message/{}/authorization": .liveInProduction,
-        "/api/im/file/message/{}/preview": .liveInProduction,
-        "/api/im/file/receipt": .liveInProduction,
-        "/api/im/file/scan": .liveInProduction,
-        "/api/im/file/upload": .liveInProduction,
-        "/api/im/ingame/resolve": .liveInProduction,
-        "/api/im/ingame/summary": .liveInProduction,
-        "/api/im/interaction/request": .liveInProduction,
-        "/api/im/members/{}/roles": .liveInProduction,
-        "/api/im/message": .liveInProduction,
-        "/api/im/message/": .liveInProduction,
-        "/api/im/message/context": .liveInProduction,
-        "/api/im/message/edit": .liveInProduction,
-        "/api/im/message/mutations": .liveInProduction,
-        "/api/im/message/recall": .liveInProduction,
-        "/api/im/message/request": .liveInProduction,
-        "/api/im/message/{}/attachment": .liveInProduction,
-        "/api/im/message/{}/revisions": .liveInProduction,
+        "/api/im/device/attempts": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/file/message/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/file/message/{}/authorization": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/file/message/{}/preview": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/file/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/file/scan": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/file/upload": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/ingame/resolve": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/ingame/summary": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/interaction/request": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/members/{}/roles": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/message": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/message/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/message/context": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/message/edit": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/message/mutations": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/message/recall": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/message/request": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/message/{}/attachment": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/message/{}/revisions": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/im/messages": .liveInProduction,
-        "/api/im/moderation/": .liveInProduction,
-        "/api/im/moderation/actions": .liveInProduction,
-        "/api/im/moderation/ban": .liveInProduction,
-        "/api/im/moderation/kick": .liveInProduction,
-        "/api/im/moderation/me": .liveInProduction,
-        "/api/im/moderation/timeout": .liveInProduction,
-        "/api/im/moderation/{}/revoke": .liveInProduction,
+        "/api/im/moderation/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/moderation/actions": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/moderation/ban": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/moderation/kick": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/moderation/me": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/moderation/timeout": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/moderation/{}/revoke": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/im/mute": .liveInProduction,
-        "/api/im/mute-receipt": .liveInProduction,
-        "/api/im/mute-state": .liveInProduction,
-        "/api/im/notification-requests/": .liveInProduction,
-        "/api/im/notify-log": .liveInProduction,
-        "/api/im/notify-pref": .liveInProduction,
-        "/api/im/pin": .liveInProduction,
-        "/api/im/pins": .liveInProduction,
-        "/api/im/pins/sort": .liveInProduction,
+        "/api/im/mute-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/mute-state": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/notification-requests/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/notify-log": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/notify-pref": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/pin": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/pins": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/pins/sort": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/im/poll/close": .liveInProduction,
         "/api/im/poll/create": .liveInProduction,
-        "/api/im/poll/create-receipt": .liveInProduction,
+        "/api/im/poll/create-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/im/poll/result": .liveInProduction,
         "/api/im/poll/vote": .liveInProduction,
         "/api/im/read": .liveInProduction,
-        "/api/im/read-receipt": .liveInProduction,
-        "/api/im/read-state": .liveInProduction,
+        "/api/im/read-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/read-state": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/im/report": .liveInProduction,
-        "/api/im/roles": .liveInProduction,
-        "/api/im/roles/": .liveInProduction,
-        "/api/im/roles/{}/members": .liveInProduction,
-        "/api/im/route-share-source": .liveInProduction,
-        "/api/im/search": .liveInProduction,
+        "/api/im/roles": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/roles/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/roles/{}/members": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/route-share-source": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/search": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/im/send": .liveInProduction,
         "/api/im/send-receipt": .liveInProduction,
         "/api/im/start": .liveInProduction,
         "/api/im/unblock": .liveInProduction,
-        "/api/im/unpin": .liveInProduction,
-        "/api/im/unread-summary": .liveInProduction,
+        "/api/im/unpin": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/unread-summary": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/im/unread-total": .liveInProduction,
-        "/api/im/video/message/": .liveInProduction,
-        "/api/im/video/message/{}/authorization": .liveInProduction,
-        "/api/im/video/message/{}/preview": .liveInProduction,
-        "/api/im/video/policy": .liveInProduction,
-        "/api/im/video/receipt": .liveInProduction,
-        "/api/im/video/upload": .liveInProduction,
-        "/api/im/voice/message/": .liveInProduction,
-        "/api/im/voice/message/{}": .liveInProduction,
-        "/api/im/voice/message/{}/authorization": .liveInProduction,
-        "/api/im/voice/receipt": .liveInProduction,
-        "/api/im/voice/upload": .liveInProduction,
-        "/api/im/webhook": .liveInProduction,
-        "/api/im/webhook/": .liveInProduction,
-        "/api/im/webhook/context": .liveInProduction,
+        "/api/im/video/message/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/video/message/{}/authorization": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/video/message/{}/preview": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/video/policy": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/video/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/video/upload": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/voice/message/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/voice/message/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/voice/message/{}/authorization": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/voice/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/voice/upload": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/webhook": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/webhook/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/im/webhook/context": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/im/{}": .liveInProduction,
-        "/api/invite/revoke": .liveInProduction,
+        "/api/invite/revoke": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/invoice/": .liveInProduction,
-        "/api/join-request/approve": .liveInProduction,
-        "/api/join-request/cancel": .liveInProduction,
-        "/api/join-request/reject": .liveInProduction,
-        "/api/join-request/submit": .liveInProduction,
-        "/api/location-share/personal": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
+        "/api/join-request/approve": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/join-request/cancel": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/join-request/reject": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/join-request/submit": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/location-share/personal": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/login": .liveInProduction,
         "/api/login/apple": .liveInProduction,
         "/api/login/phone": .liveInProduction,
         "/api/login/wechat/app": .liveInProduction,
         "/api/logout": .liveInProduction,
         "/api/map/nearby": .liveInProduction,
-        "/api/map/public-layers": .liveInProduction,
+        "/api/map/public-layers": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/map/reverse-geocode": .liveInProduction,
         "/api/marketing/affiliate/summary": .liveInProduction,
-        "/api/marketing/product": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
+        "/api/marketing/product": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/marketing/product/list": .liveInProduction,
         "/api/marketing/product/orders": .liveInProduction,
         "/api/medal/wall": .liveInProduction,
@@ -1352,21 +1444,21 @@ public enum ChinaReviewedRouteCapability {
         "/api/merchant/aftercare/detail": .liveInProduction,
         "/api/merchant/aftercare/list": .liveInProduction,
         "/api/merchant/aftercare/respond": .liveInProduction,
-        "/api/merchant/authoring/draft-selection/list": .liveInProduction,
-        "/api/merchant/authoring/draft-selection/resolve": .liveInProduction,
-        "/api/merchant/authoring/drafts": .liveInProduction,
-        "/api/merchant/authoring/drafts/{}": .liveInProduction,
-        "/api/merchant/authoring/environment": .liveInProduction,
-        "/api/merchant/authoring/jobs": .liveInProduction,
-        "/api/merchant/authoring/jobs/cancel": .liveInProduction,
-        "/api/merchant/authoring/main-line": .liveInProduction,
-        "/api/merchant/authoring/player": .liveInProduction,
-        "/api/merchant/authoring/player/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/merchant/authoring/player/{}/game": .liveInProduction,
-        "/api/merchant/authoring/player/{}/requests/{}": .liveInProduction,
-        "/api/merchant/authoring/public": .liveInProduction,
-        "/api/merchant/authoring/releases": .liveInProduction,
-        "/api/merchant/authoring/releases/{}/withdraw": .liveInProduction,
+        "/api/merchant/authoring/draft-selection/list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/draft-selection/resolve": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/drafts": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/drafts/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/environment": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/jobs": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/jobs/cancel": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/main-line": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/player": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/player/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/player/{}/game": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/player/{}/requests/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/public": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/releases": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/authoring/releases/{}/withdraw": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/merchant/business-status": .liveInProduction,
         "/api/merchant/business-status/update": .liveInProduction,
         "/api/merchant/chapter-application/apply": .liveInProduction,
@@ -1397,10 +1489,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/merchant/city-node/poster-code": .liveInProduction,
         "/api/merchant/city-node/save": .liveInProduction,
         "/api/merchant/city-node/template/submit": .liveInProduction,
-        "/api/merchant/city-value/event/{}/benefit": .liveInProduction,
-        "/api/merchant/city-value/events": .liveInProduction,
-        "/api/merchant/city-value/report": .liveInProduction,
-        "/api/merchant/city-value/result/{}": .liveInProduction,
+        "/api/merchant/city-value/event/{}/benefit": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/city-value/events": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/city-value/report": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/city-value/result/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/merchant/clubs": .liveInProduction,
         "/api/merchant/commerce/capabilities": .liveInProduction,
         "/api/merchant/coop-profile": .liveInProduction,
@@ -1447,25 +1539,25 @@ public enum ChinaReviewedRouteCapability {
         "/api/merchant/finance/redemptions": .liveInProduction,
         "/api/merchant/finance/settlement-entries": .liveInProduction,
         "/api/merchant/info": .liveInProduction,
-        "/api/merchant/insight": .liveInProduction,
+        "/api/merchant/insight": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/merchant/list": .liveInProduction,
         "/api/merchant/marketing-home": .liveInProduction,
         "/api/merchant/merchant_registration": .liveInProduction,
         "/api/merchant/nearby": .liveInProduction,
-        "/api/merchant/npc/avatar/generate": .liveInProduction,
-        "/api/merchant/npc/avatar/status": .liveInProduction,
-        "/api/merchant/npc/knowledge-review": .liveInProduction,
-        "/api/merchant/npc/knowledge-review/request": .liveInProduction,
+        "/api/merchant/npc/avatar/generate": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/npc/avatar/status": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/npc/knowledge-review": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/npc/knowledge-review/request": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/merchant/npc/profile": .liveInProduction,
         "/api/merchant/npc/save": .liveInProduction,
         "/api/merchant/npc/voice/enroll": .liveInProduction,
         "/api/merchant/npc/voice/reset": .liveInProduction,
-        "/api/merchant/npc/voice/revoke": .liveInProduction,
-        "/api/merchant/npc/voice/script": .liveInProduction,
+        "/api/merchant/npc/voice/revoke": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/npc/voice/script": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/merchant/npc/voice/status": .liveInProduction,
-        "/api/merchant/offer-withdrawal/request/current": .liveInProduction,
-        "/api/merchant/offer-withdrawal/request/result": .liveInProduction,
-        "/api/merchant/offer-withdrawal/request/withdraw": .liveInProduction,
+        "/api/merchant/offer-withdrawal/request/current": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/offer-withdrawal/request/result": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/merchant/offer-withdrawal/request/withdraw": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/merchant/operators/invite": .liveInProduction,
         "/api/merchant/operators/invite/accept": .liveInProduction,
         "/api/merchant/operators/invite/revoke": .liveInProduction,
@@ -1474,7 +1566,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/merchant/operators/role": .liveInProduction,
         "/api/merchant/operators/roles": .liveInProduction,
         "/api/merchant/orders": .liveInProduction,
-        "/api/merchant/poi/detail": .liveInProduction,
+        "/api/merchant/poi/detail": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/merchant/predict/inbox": .liveInProduction,
         "/api/merchant/predict/settle": .liveInProduction,
         "/api/merchant/public-detail": .liveInProduction,
@@ -1486,7 +1578,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/merchant/reviews/reply/receipt": .liveInProduction,
         "/api/merchant/reviews/report": .liveInProduction,
         "/api/merchant/reviews/{}": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/merchant/shop/apply": .liveInProduction,
+        "/api/merchant/shop/apply": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/merchant/subscription": .liveInProduction,
         "/api/merchant/todo-summary": .liveInProduction,
         "/api/merchant/upcoming-runs": .liveInProduction,
@@ -1499,19 +1591,19 @@ public enum ChinaReviewedRouteCapability {
         "/api/mod-settlement/mine/income": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/mod-upgrade/": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/monthly-recap": .liveInProduction,
-        "/api/native/blacklist/current": .liveInProduction,
-        "/api/native/blacklist/list": .liveInProduction,
-        "/api/native/blacklist/receipt": .liveInProduction,
-        "/api/native/blacklist/settle": .liveInProduction,
-        "/api/native/blacklist/unblock": .liveInProduction,
-        "/api/native/channels/read-through": .liveInProduction,
-        "/api/native/device/enroll": .liveInProduction,
-        "/api/native/device/enrollment-challenge": .liveInProduction,
-        "/api/native/device/revoke": .liveInProduction,
-        "/api/native/device/status": .liveInProduction,
-        "/api/native/home": .liveInProduction,
-        "/api/native/home/return": .liveInProduction,
-        "/api/npc/chat/delete": .liveInProduction,
+        "/api/native/blacklist/current": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/blacklist/list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/blacklist/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/blacklist/settle": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/blacklist/unblock": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/channels/read-through": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/device/enroll": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/device/enrollment-challenge": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/device/revoke": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/device/status": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/home": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/native/home/return": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/npc/chat/delete": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/object-card/list": .liveInProduction,
         "/api/official/broadcast": .liveInProduction,
         "/api/official/broadcast/{}/click": .liveInProduction,
@@ -1530,13 +1622,13 @@ public enum ChinaReviewedRouteCapability {
         "/api/official/my-events": .liveInProduction,
         "/api/official/my-published": .liveInProduction,
         "/api/official/publish": .liveInProduction,
-        "/api/official/v2/events": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
+        "/api/official/v2/events": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/official/v2/events/{}/publish-check": .liveInProduction,
         "/api/official/v2/organizer-invites/{}/{}": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
         "/api/official/v2/parties/{}/{}": .liveInProduction,
         "/api/official/v2/party-inbox": .liveInProduction,
-        "/api/onboarding/get": .liveInProduction,
-        "/api/onboarding/submit": .liveInProduction,
+        "/api/onboarding/get": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/onboarding/submit": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/orient/safety/check": .liveInProduction,
         "/api/orient/scoring/appeal": .liveInProduction,
         "/api/orient/scoring/dispute": .liveInProduction,
@@ -1553,7 +1645,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/orient/team/detail": .liveInProduction,
         "/api/orient/team/lobby": .liveInProduction,
         "/api/orient/team/ranking": .liveInProduction,
-        "/api/pay/create": .liveInProduction,
+        "/api/pay/create": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/personal-exploration-export/page": .liveInProduction,
         "/api/personal-exploration-export/prepare": .liveInProduction,
         "/api/play/": .liveInProduction,
@@ -1562,17 +1654,17 @@ public enum ChinaReviewedRouteCapability {
         "/api/play/advanced/leaderboard": .liveInProduction,
         "/api/play/advanced/start": .liveInProduction,
         "/api/play/advanced/state": .liveInProduction,
-        "/api/play/advanced/time-window": .liveInProduction,
+        "/api/play/advanced/time-window": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/play/answer": .liveInProduction,
         "/api/play/arrive": .liveInProduction,
         "/api/play/character": .liveInProduction,
         "/api/play/check/": .liveInProduction,
         "/api/play/checkin": .liveInProduction,
-        "/api/play/city-orientation/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/play/city-orientation/answer": .liveInProduction,
-        "/api/play/city-orientation/receipt": .liveInProduction,
+        "/api/play/city-orientation/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/play/city-orientation/answer": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/play/city-orientation/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/play/companionLine": .liveInProduction,
-        "/api/play/egg/collect": .liveInProduction,
+        "/api/play/egg/collect": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/play/encounter": .liveInProduction,
         "/api/play/ending": .liveInProduction,
         "/api/play/growth": .liveInProduction,
@@ -1607,7 +1699,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/play/preference/{}/submit": .liveInProduction,
         "/api/play/puzzle/hint": .liveInProduction,
         "/api/play/puzzle/reveal": .liveInProduction,
-        "/api/play/route-action": .liveInProduction,
+        "/api/play/route-action": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/play/route-state": .liveInProduction,
         "/api/play/rpg/status": .liveInProduction,
         "/api/play/run-session": .liveInProduction,
@@ -1629,19 +1721,19 @@ public enum ChinaReviewedRouteCapability {
         "/api/points/result_list": .liveInProduction,
         "/api/preset/route/info": .liveInProduction,
         "/api/preset/route/list": .liveInProduction,
-        "/api/privacy/progress": .liveInProduction,
+        "/api/privacy/progress": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/product/info": .liveInProduction,
         "/api/product/list": .liveInProduction,
-        "/api/progress/meter": .liveInProduction,
-        "/api/progress/requests": .liveInProduction,
-        "/api/progress/requests/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/progress/requests/{}": .liveInProduction,
+        "/api/progress/meter": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/progress/requests": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/progress/requests/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/progress/requests/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/project/home": .liveInProduction,
         "/api/project/my": .liveInProduction,
         "/api/project/players": .liveInProduction,
-        "/api/project/state-requests/context": .liveInProduction,
-        "/api/project/state-requests/read": .liveInProduction,
-        "/api/project/state-requests/submit": .liveInProduction,
+        "/api/project/state-requests/context": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/project/state-requests/read": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/project/state-requests/submit": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/public-catalog/city/list": .liveInProduction,
         "/api/public-catalog/filters": .liveInProduction,
         "/api/public-catalog/ids": .liveInProduction,
@@ -1669,7 +1761,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/registration/merchant/select": .liveInProduction,
         "/api/registration/merchant/update": .liveInProduction,
         "/api/registration/my-joined": .liveInProduction,
-        "/api/registration/original-event": .liveInProduction,
+        "/api/registration/original-event": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/registration/pay": .liveInProduction,
         "/api/registration/pay/app": .liveInProduction,
         "/api/registration/quote": .liveInProduction,
@@ -1677,30 +1769,30 @@ public enum ChinaReviewedRouteCapability {
         "/api/registration/scan_qr_code": .liveInProduction,
         "/api/registration/scan_qr_code_chapter": .liveInProduction,
         "/api/registration/scan_qr_code_station": .liveInProduction,
-        "/api/reward-pledge": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/reward-pledge/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/reward-pledge/awards": .liveInProduction,
+        "/api/reward-pledge": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/awards": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/reward-pledge/awards/": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`POLICY_CLOSED`), 1/1 routes; POST `/api/reward-p
-        "/api/reward-pledge/drafts": .liveInProduction,
-        "/api/reward-pledge/fulfilment/awards": .liveInProduction,
-        "/api/reward-pledge/fulfilment/expire": .liveInProduction,
-        "/api/reward-pledge/fulfilment/preview": .liveInProduction,
-        "/api/reward-pledge/fulfilment/redeem": .liveInProduction,
-        "/api/reward-pledge/fulfilment/resolve": .liveInProduction,
-        "/api/reward-pledge/ops": .liveInProduction,
-        "/api/reward-pledge/ops/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/reward-pledge/pledges": .liveInProduction,
-        "/api/reward-pledge/review": .liveInProduction,
+        "/api/reward-pledge/drafts": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/fulfilment/awards": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/fulfilment/expire": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/fulfilment/preview": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/fulfilment/redeem": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/fulfilment/resolve": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/ops": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/ops/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/pledges": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/review": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/reward-pledge/review/": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`POLICY_CLOSED`), 1/1 routes; GET `/api/reward-pl
-        "/api/reward-pledge/versions/{}/hold": .liveInProduction,
-        "/api/reward-pledge/versions/{}/withdraw": .liveInProduction,
-        "/api/rewards/noncash": .liveInProduction,
-        "/api/rewards/noncash/{}": .liveInProduction,
-        "/api/rewards/noncash/cases": .liveInProduction,
-        "/api/rewards/noncash/claims": .liveInProduction,
-        "/api/rewards/noncash/claims/recover": .liveInProduction,
-        "/api/rewards/noncash/subjects/{}": .liveInProduction,
-        "/api/rewards/noncash/versions/{}": .liveInProduction,
+        "/api/reward-pledge/versions/{}/hold": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/reward-pledge/versions/{}/withdraw": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/rewards/noncash": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/rewards/noncash/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/rewards/noncash/cases": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/rewards/noncash/claims": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/rewards/noncash/claims/recover": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/rewards/noncash/subjects/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/rewards/noncash/versions/{}": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/roam/badge/shop-streak": .liveInProduction,
         "/api/roam/checkin": .liveInProduction,
         "/api/roam/entry/nearby": .liveInProduction,
@@ -1725,10 +1817,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/roam/tiles/page": .liveInProduction,
         "/api/role/info": .liveInProduction,
         "/api/sms/send": .liveInProduction,
-        "/api/space/join-pause": .liveInProduction,
-        "/api/space/leave": .liveInProduction,
+        "/api/space/join-pause": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/space/leave": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/stats/club": .liveInProduction,
-        "/api/support/tickets": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
+        "/api/support/tickets": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/team/applications": .liveInProduction,
         "/api/team/command": .liveInProduction,
         "/api/team/command/cancel": .liveInProduction,
@@ -1744,13 +1836,13 @@ public enum ChinaReviewedRouteCapability {
         "/api/team/my": .liveInProduction,
         "/api/team/my-applications": .liveInProduction,
         "/api/team/nearby": .liveInProduction,
-        "/api/team/original-request": .liveInProduction,
+        "/api/team/original-request": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/team/quit": .liveInProduction,
         "/api/team/report": .liveInProduction,
         "/api/team/withdraw": .liveInProduction,
         "/api/team/{}": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/template/author-requests/read": .liveInProduction,
-        "/api/template/author-requests/submit": .liveInProduction,
+        "/api/template/author-requests/read": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/template/author-requests/submit": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/template/delete": .liveInProduction,
         "/api/template/draft": .liveInProduction,
         "/api/template/homeData": .liveInProduction,
@@ -1765,27 +1857,27 @@ public enum ChinaReviewedRouteCapability {
         "/api/template/topic-template/list": .liveInProduction,
         "/api/template/topic-template/use": .liveInProduction,
         "/api/template/updateLibraryStatus": .liveInProduction,
-        "/api/topic/attribute-author": .liveInProduction,
-        "/api/topic/attribute-author/references": .liveInProduction,
-        "/api/topic/attribute-author/request": .liveInProduction,
-        "/api/topic/attribute-author/validate": .liveInProduction,
+        "/api/topic/attribute-author": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/topic/attribute-author/references": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/topic/attribute-author/request": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/topic/attribute-author/validate": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/topic/beta/graduate": .liveInProduction,
         "/api/topic/cancel": .liveInProduction,
         "/api/topic/cancel_preview": .liveInProduction,
         "/api/topic/chapter/finish": .liveInProduction,
         "/api/topic/chapter/recruit": .liveInProduction,
-        "/api/topic/cover": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/topic/cover/selection": .liveInProduction,
-        "/api/topic/cover/selection/current": .liveInProduction,
-        "/api/topic/cover/selection/status": .liveInProduction,
-        "/api/topic/cover/upload": .liveInProduction,
-        "/api/topic/cover/{}/content": .liveInProduction,
+        "/api/topic/cover": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/topic/cover/selection": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/topic/cover/selection/current": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/topic/cover/selection/status": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/topic/cover/upload": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/topic/cover/{}/content": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/topic/create": .liveInProduction,
         "/api/topic/delete": .liveInProduction,
         "/api/topic/edit-detail": .liveInProduction,
-        "/api/topic/edit-requests/read": .liveInProduction,
-        "/api/topic/edit-requests/resume-post-processing": .liveInProduction,
-        "/api/topic/edit-requests/submit": .liveInProduction,
+        "/api/topic/edit-requests/read": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/topic/edit-requests/resume-post-processing": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/topic/edit-requests/submit": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/topic/host-node-answer": .liveInProduction,
         "/api/topic/info-to-merchant": .liveInProduction,
         "/api/topic/info-to-user": .liveInProduction,
@@ -1793,7 +1885,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/topic/like_list": .liveInProduction,
         "/api/topic/list": .liveInProduction,
         "/api/topic/merchant-recruitment-chapters": .liveInProduction,
-        "/api/topic/module-preflight": .liveInProduction,
+        "/api/topic/module-preflight": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/topic/pricing/confirm": .liveInProduction,
         "/api/topic/pricing/preview": .liveInProduction,
         "/api/topic/publish-check": .liveInProduction,
@@ -1806,10 +1898,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/topic/v2/create": .liveInProduction,
         "/api/topic/v2/update": .liveInProduction,
         "/api/topic/xp-budget": .liveInProduction,
-        "/api/ugc/block": .liveInProduction,
-        "/api/us/auth/apple/challenges": .liveInProduction,
-        "/api/us/auth/apple/exchange": .liveInProduction,
-        "/api/us/auth/session": .liveInProduction,
+        "/api/ugc/block": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/us/auth/apple/challenges": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/us/auth/apple/exchange": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/us/auth/session": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/user/address/": .liveInProduction,
         "/api/user/address/action": .liveInProduction,
         "/api/user/address/delete": .liveInProduction,
@@ -1822,7 +1914,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/user/deregister/cancel": .liveInProduction,
         "/api/user/deregister/precheck": .liveInProduction,
         "/api/user/deregister/status": .liveInProduction,
-        "/api/user/follow-list": .liveInProduction,
+        "/api/user/follow-list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/user/follow/action": .liveInProduction,
         "/api/user/info": .liveInProduction,
         "/api/user/invite_list": .liveInProduction,
@@ -1834,7 +1926,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/user/profile/review": .liveInProduction,
         "/api/user/public-info": .liveInProduction,
         "/api/user/setInviter": .liveInProduction,
-        "/api/user/sms/send": .liveInProduction,
+        "/api/user/sms/send": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/user/update": .liveInProduction,
         "/api/userInfo": .liveInProduction,
         "/api/v1/community/appeals": .liveInProduction,
@@ -1867,29 +1959,29 @@ public enum ChinaReviewedRouteCapability {
         "/api/verify/groupcode/issue": .liveInProduction,
         "/api/verify/groupcode/redeem": .liveInProduction,
         "/api/wallet/stages": .liveInProduction,
-        "/api/welcome-screen/get": .liveInProduction,
+        "/api/welcome-screen/get": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/withdrawal/create": .liveInProduction,
         "/api/withdrawal/list": .liveInProduction,
         "/api/workshop/creator/pending-packages": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/workshop/creator/pending-packages/": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/workshop/creator/public-theme-use": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
         "/api/workshop/creator/public-theme-use/": .missing, // intentionally closed on the backend: `ApiAppGapsWorkshopController` OFF stub (`WORKSHOP_FEATURE_NOT_ENABLED`), 2/2 routes; GET 
-        "/api/workshop/owned": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/workshop/owned/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/workshop/owned/detail": .liveInProduction,
-        "/api/workshop/owned/list": .liveInProduction,
-        "/api/workshop/owned/package": .liveInProduction,
+        "/api/workshop/owned": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/workshop/owned/": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/workshop/owned/detail": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/workshop/owned/list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/workshop/owned/package": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/workshop/purchased/detail": .liveInProduction,
-        "/api/workshop/purchased/install": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
+        "/api/workshop/purchased/install": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/workshop/purchased/install/": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
         "/api/workshop/purchased/installed-text/detail": .liveInProduction,
         "/api/workshop/purchased/list": .liveInProduction,
-        "/api/workshop/purchased/professional-operations/cancel": .liveInProduction,
-        "/api/workshop/purchased/professional-operations/history": .liveInProduction,
-        "/api/workshop/purchased/professional-operations/status": .liveInProduction,
-        "/api/workshop/purchased/professional-operations/submit": .liveInProduction,
-        "/api/workshop/purchased/professional-targets/detail": .liveInProduction,
-        "/api/workshop/purchased/professional-targets/list": .liveInProduction,
+        "/api/workshop/purchased/professional-operations/cancel": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/workshop/purchased/professional-operations/history": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/workshop/purchased/professional-operations/status": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/workshop/purchased/professional-operations/submit": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/workshop/purchased/professional-targets/detail": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/workshop/purchased/professional-targets/list": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/workshop/v2/purchased/detail": .liveInProduction,
         "/api/workshop/v2/purchased/list": .liveInProduction,
     ]

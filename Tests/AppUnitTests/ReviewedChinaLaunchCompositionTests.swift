@@ -1161,7 +1161,9 @@ import XCTest
 
     /// U06 / U08-03 / U08-04: the creator's feedback, maintenance tickets and post-game outcome report are owner-approved
     /// non-money reads and writes for a signed-in China player or creator; money stays closed.
-    func testShippedChinaAdmitsCreatorStudioAndKeepsMoneyClosed() async throws {
+    /// G7-routes: no backend serves `api/creator/*` (chengyin master and wave2-1130), so the shipped China
+    /// composition keeps the lease but the production transport sends none of it.
+    func testShippedChinaRefusesCreatorStudioWithoutABackendAndKeepsMoneyClosed() async throws {
         let recorder = PlayerWriteRecorder()
         let composition = RegionalLaunchConfiguration.shippedComposition(build: .init(
             market: "CN", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm),
@@ -1175,28 +1177,27 @@ import XCTest
         for path in ["api/creator/feedback", "api/creator/maintenance/tickets", "api/creator/maintenance/tickets/{}",
                      "api/creator/maintenance/tickets/{}/close", "api/creator/maintenance/requests/{}",
                      "api/creator/analytics/post-game-outcome"] {
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
             XCTAssertTrue(grant.play.paths.contains(path), path)
         }
         let token = player.session.token
         let service = CreatorStudioService(configuration: try APIConfiguration(baseURL: player.baseURL),
             transport: transport, token: { token })
         _ = try? await service.feedback(topicID: 992001)
-        XCTAssertEqual(recorder.paths.last, "api/creator/feedback")
+        XCTAssertTrue(recorder.paths.isEmpty)
         _ = try? await service.tickets(limit: 1)
-        XCTAssertEqual(recorder.paths.last, "api/creator/maintenance/tickets")
+        XCTAssertTrue(recorder.paths.isEmpty)
         _ = try? await service.ticket(id: 2)
-        XCTAssertEqual(recorder.paths.last, "api/creator/maintenance/tickets/2")
+        XCTAssertTrue(recorder.paths.isEmpty)
         let open = CreatorTicketOpenRequest(topicId: 992001, title: "Entrance sign", note: nil, feedbackIds: [2])
         _ = await service.openTicket(open)
-        XCTAssertEqual(recorder.paths.last, "api/creator/maintenance/tickets")
+        XCTAssertTrue(recorder.paths.isEmpty)
         _ = try? await service.openRequest(open.requestId)
-        XCTAssertEqual(recorder.paths.last, "api/creator/maintenance/requests/" + open.requestId)
+        XCTAssertTrue(recorder.paths.isEmpty)
         _ = await service.closeTicket(id: 2, .init(expectedVersion: 1, resolution: .noChange, reason: "verified"))
-        XCTAssertEqual(recorder.paths.last, "api/creator/maintenance/tickets/2/close")
+        XCTAssertTrue(recorder.paths.isEmpty)
         _ = try? await service.postGameOutcome(cohortDate: "2026-11-13", windowDays: 30)
-        XCTAssertEqual(recorder.paths.last, "api/creator/analytics/post-game-outcome")
-        XCTAssertEqual(recorder.paths.count, 7)
+        XCTAssertTrue(recorder.paths.isEmpty)
         // A ticket write carrying a money field is not this write.
         var priced = jsonRequest(player.baseURL.appendingPathComponent("api/creator/maintenance/tickets"),
             #"{"requestId":"0123456789abcdef0123456789abcdef","topicId":1,"title":"t","feedbackIds":[1],"amount":1}"#, token: token)
@@ -1206,7 +1207,7 @@ import XCTest
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(money), money)
         }
         await assertClosed { try await transport.send(self.jsonRequest(player.baseURL.appendingPathComponent("api/pay/create"), #"{"amount":1}"#, token: token)) }
-        XCTAssertEqual(recorder.paths.count, 7)
+        XCTAssertTrue(recorder.paths.isEmpty)
     }
 
     func testShippedChinaAdmitsAFreeQuoteAndSignupConsentAndRefusesAPaidQuote() async throws {

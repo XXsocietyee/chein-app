@@ -160,7 +160,7 @@ import FoundationNetworking
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/create"), .liveInProduction)
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/grant"), .liveInProduction)
         // 2026-11-13 backend-final-gaps: served on TEST r2; the app feature is still not wired (listed for follow-up).
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/original-receipt"), .liveInProduction)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/original-receipt"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/list"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/create"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/grant"))

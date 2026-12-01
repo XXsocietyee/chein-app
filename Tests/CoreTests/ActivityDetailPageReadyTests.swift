@@ -15,8 +15,8 @@ final class ActivityDetailPageReadyTests: XCTestCase {
     func testCapabilityStaysOnTheLiveReadAndKeepsWritesHidden() {
         XCTAssertEqual(ActivityDetailPageCapability.readPath, SignedInContentDetailReadRoute.activity.path)
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: ActivityDetailPageCapability.readPath), .liveInProduction)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/activity/detail"), .liveInProduction) // live on TEST r2 (club gaps)
-        XCTAssertFalse(ChinaReviewedRouteCapability.isHiddenFromChinaReviewed("/api/club/activity/detail"))
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/activity/detail"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertTrue(ChinaReviewedRouteCapability.isHiddenFromChinaReviewed("/api/club/activity/detail"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertFalse(ActivityDetailPageCapability.showsMerchantChoice)
         XCTAssertFalse(ActivityDetailPageCapability.paymentEnabled)
         XCTAssertFalse(ActivityDetailPageCapability.payoutEnabled)

@@ -160,10 +160,14 @@ final class PayoutReceiverClientTests: XCTestCase {
         }
         // Owner 2026-11-13 TEST/DEBUG derivation (payment, payout, withdrawal on; virtual goods never).
         ReleaseMoneyWriteSwitch.testDerivation = { $0 != .virtualGoods }
-        for path in ["/api/registration/pay", "/api/registration/pay/app", "/api/pay/create", "/api/asset/withdraw",
+        for path in ["/api/registration/pay", "/api/registration/pay/app",
                      "/api/withdrawal/create", "/api/fund/preflight/bank-withdrawal", "/api/fund/preflight/123/confirm",
                      "/api/club/personal-receiver/bind", "/api/registration/payment-readiness"] {
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+        }
+        // G7-routes: no controller serves /api/pay/* or /api/asset/*, so even an open money switch cannot send them.
+        for path in ["/api/pay/create", "/api/asset/withdraw"] {
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
         for path in ["/api/cart/add", "/api/cart/order/settlement", "/api/mod-commerce/orders", "/api/product/list", "/api/login",
                      "/api/club/settlement/withdraw"] {
