@@ -22,7 +22,7 @@ import SwiftUI
     @Environment(\.locale) private var locale
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     private let space = "cyPassFromCard"
-    private let grow = Animation.spring(response: 0.52, dampingFraction: 0.84)
+    private let grow = CYMotion.morph
     private let dismissDistance: CGFloat = 120
 
     /// Effective progress: the drag scrubs it back along the same path.

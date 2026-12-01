@@ -160,7 +160,7 @@ struct CYScanSweep: View {
                     graphics.fill(Path(CGRect(x: 0, y: y - 1, width: size.width, height: 2)), with: .color(palette.success))
                 }
                 .opacity(active ? 1 : 0)
-                .animation(.easeOut(duration: 0.12), value: active)
+                .animation(CYMotion.fade, value: active)
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -219,8 +219,8 @@ struct CYViewfinder<Preview: View>: View {
             } else {
                 nudge = 7
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.35)) { nudge = 0 }
-                withAnimation(.easeIn(duration: 0.12)) { flash = true }
-                Task { try? await Task.sleep(for: .milliseconds(120)); withAnimation(.easeOut(duration: 0.24)) { flash = false } }
+                withAnimation(CYMotion.fade) { flash = true }
+                Task { try? await Task.sleep(for: .milliseconds(120)); withAnimation(CYMotion.fade) { flash = false } }
             }
         }
     }
@@ -308,8 +308,8 @@ struct CYScanMark: View {
         guard new != .pending else { return }
         if reduceMotion { ring = 1; stroke = 1; bloom = 1; return }
         ring = 0; stroke = 0; bloom = 0.82
-        withAnimation(.easeOut(duration: 0.35)) { ring = 1 }
-        withAnimation(.easeInOut(duration: 0.4).delay(0.2)) { stroke = 1 }
+        withAnimation(CYMotion.smooth) { ring = 1 }
+        withAnimation(CYMotion.smooth.delay(CYMotion.Delay.afterEnter)) { stroke = 1 }
         withAnimation(CYMotion.enter) { bloom = 1 }
     }
 }
@@ -339,7 +339,7 @@ struct CYOrbitDots: View {
         .onChange(of: fire) { _, on in
             guard on, !reduceMotion else { return }
             progress = 0
-            withAnimation(.easeOut(duration: 0.6)) { progress = 1 }
+            withAnimation(CYMotion.settle(CYMotion.Duration.slow)) { progress = 1 }
         }
     }
 }
@@ -370,7 +370,7 @@ struct CYCountUp: View {
 
     private func run() {
         guard shown != Double(to) else { return }
-        if reduceMotion { shown = Double(to) } else { withAnimation(.easeOut(duration: 0.6)) { shown = Double(to) } }
+        if reduceMotion { shown = Double(to) } else { withAnimation(CYMotion.revealOver(CYMotion.Duration.slow)) { shown = Double(to) } }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(300)); CYHaptics.selection.play()
             try? await Task.sleep(for: .milliseconds(300)); CYHaptics.selection.play()
@@ -568,7 +568,7 @@ struct CYScanStage<Preview: View>: View {
     @QuestifyReduceMotion private var reduceMotion
 
     var body: some View {
-        let animation: Animation = reduceMotion ? CYMotion.fade : .spring(response: 0.42, dampingFraction: 0.86)
+        let animation: Animation = reduceMotion ? CYMotion.fade : CYMotion.morph
         let key = state.phaseKey
         let animated = stageContent.animation(animation, value: state.showsCard)
         return hapticStage(animated, key: key)

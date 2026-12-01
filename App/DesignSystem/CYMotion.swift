@@ -308,6 +308,9 @@ enum CYMotion {
     /// The light that sweeps an in-progress label. Linear, loops.
     static let shimmer = Animation.linear(duration: Duration.shimmer).repeatForever(autoreverses: false)
 
+    /// One pass of a light around or across a surface (edge glow comet, foil sheen): ease in-out, 0.45 s.
+    static let sweep = Animation.easeInOut(duration: Duration.successWave)
+
     /// Linear progress over a time the caller owns (hold ring, audio position, a timed bar).
     static func progress(_ seconds: Double) -> Animation { Animation.linear(duration: max(0, seconds)) }
     /// A long move that decelerates into its resting place over a time the caller owns (wheel, slot, route camera).
@@ -633,7 +636,7 @@ private struct CYScrollReveal: ViewModifier {
         if reduceMotion {
             content
         } else {
-            content.scrollTransition(.animated(.easeOut(duration: CYMotion.Duration.quick)).threshold(.visible(0.15))) { view, phase in
+            content.scrollTransition(.animated(CYMotion.fade).threshold(.visible(0.15))) { view, phase in
                 view
                     .opacity(phase.isIdentity ? 1 : 0.6)
                     .scaleEffect(phase.isIdentity ? 1 : 0.96)
@@ -661,7 +664,7 @@ private struct CYStickyHeader<Header: View>: ViewModifier {
                         .overlay(alignment: .bottom) { Divider().opacity(scrolled ? 1 : 0) }
                         .ignoresSafeArea(edges: .top)
                     }
-                    .cyAnimation(.easeOut(duration: CYMotion.Duration.quick), value: scrolled)
+                    .cyAnimation(CYMotion.fade, value: scrolled)
             }
     }
 
@@ -723,7 +726,7 @@ private struct CYRowTransition: ViewModifier {
     }
 }
 
-/// Skeleton to content cross-fade (`quick`, 0.20 s). Under Reduce Motion the swap is instant.
+/// Skeleton to content: a cross-blur of 2 pt on `smooth` (§6.3 "加载 → 内容"). Under Reduce Motion the swap is instant.
 struct CYContentSwap<Skeleton: View, Content: View>: View {
     let isLoading: Bool
     @ViewBuilder var skeleton: () -> Skeleton
@@ -733,12 +736,12 @@ struct CYContentSwap<Skeleton: View, Content: View>: View {
     var body: some View {
         ZStack {
             if isLoading {
-                skeleton().transition(.opacity)
+                skeleton().transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else {
-                content().transition(.opacity)
+                content().transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: CYMotion.Duration.quick), value: isLoading)
+        .animation(reduceMotion ? nil : CYMotion.smooth, value: isLoading)
     }
 }
 
@@ -892,7 +895,7 @@ private struct CYHeroZoomPageBackground: ViewModifier {
             .background(palette.bgPage.ignoresSafeArea().opacity(zooms && !settled ? 0 : 1))
             .onAppear {
                 guard zooms, !settled else { return }
-                withAnimation(.easeOut(duration: 0.2).delay(0.3)) { settled = true }
+                withAnimation(CYMotion.fade.delay(CYMotion.Duration.enter)) { settled = true }
             }
     }
 }

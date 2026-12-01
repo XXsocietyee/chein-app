@@ -255,10 +255,10 @@ private struct CYTicketFoilSheen<T: Equatable>: ViewModifier {
 
     private func sweep() {
         if reduceMotion {
-            withAnimation(.easeOut(duration: CYMotion.Duration.quick)) { glow = 0.22 }
+            withAnimation(CYMotion.fade) { glow = 0.22 }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(180))
-                withAnimation(.easeIn(duration: CYMotion.Duration.quick)) { glow = 0 }
+                withAnimation(CYMotion.fade) { glow = 0 }
             }
         } else {
             phase = -1

@@ -54,7 +54,7 @@ struct CYSegmented<ID: Hashable>: View {
         .padding(CYDS.Space.x1)
         .frame(minHeight: CYDS.Size.buttonM)
         .background(surface.raised, in: shape)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: selection)
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }
 

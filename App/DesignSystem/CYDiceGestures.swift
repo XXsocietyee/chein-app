@@ -147,7 +147,7 @@ struct CYHoldToRollButton: View {
         guard holding else { return }
         while holding, !Task.isCancelled {
             let elapsed = Date().timeIntervalSince(startedAt ?? Date())
-            withAnimation(reduceMotion ? nil : .linear(duration: 0.08)) { charge = min(1, CGFloat(elapsed / fullCharge)) }
+            withAnimation(reduceMotion ? nil : CYMotion.progress(0.08)) { charge = min(1, CGFloat(elapsed / fullCharge)) }
             tick &+= 1
             try? await Task.sleep(for: .milliseconds(80))
         }

@@ -64,7 +64,7 @@ struct CYMorphButton<DoneAccessory: View>: View {
     /// The stable test identifier lives on the Button itself, never on a container.
     func identifier(_ value: String) -> Self { var copy = self; copy.identifierValue = value; return copy }
 
-    private var morph: Animation { rm ? CYMotion.fade : .spring(response: 0.35, dampingFraction: 0.82) }
+    private var morph: Animation { CYMotion.token(.smooth, reduceMotion: rm) }
 
     var body: some View {
         let shape = Capsule(style: .continuous)

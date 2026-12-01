@@ -431,7 +431,7 @@ public struct CYToastPill: View {
 
 /// Native r2 M4: with `nativeR2.island` on, every `cyToast` is a thin shim over `IslandCenter` (a `.status`
 /// island at the top). The binding is handed to the island and cleared, exactly as the bottom pill cleared it.
-/// Flag off: the bottom pill below, unchanged.
+/// Flag off: the pill below, which grows from the same top area (`enter` in, `exit` out).
 private struct CYToastModifier: ViewModifier {
     @Binding var message: LocalizedStringKey?
     let tone: CYToastTone
@@ -454,7 +454,7 @@ private struct CYToastModifier: ViewModifier {
     }
 
     private func pill(content: Content) -> some View {
-        content.overlay(alignment: .bottom) {
+        content.overlay(alignment: .top) {
             if let message {
                 CYToastPill(message, tone: tone, undoTitle: undoTitle, onUndo: onUndo.map { action in
                     {
@@ -463,18 +463,18 @@ private struct CYToastModifier: ViewModifier {
                     }
                 })
                 .padding(.horizontal, CYSpacing.pageHorizontal)
-                .padding(.bottom, CYSpacing.xxl)
-                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                .padding(.top, CYSpacing.sm)
+                .transition(.cyIsland(reduceMotion: reduceMotion))
                 .task(id: messageKeyId(message)) {
                     try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
                     guard !Task.isCancelled else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                    withAnimation(CYMotion.token(.exit, reduceMotion: reduceMotion)) {
                         self.message = nil
                     }
                 }
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: message != nil)
+        .animation(CYMotion.token(message == nil ? .exit : .enter, reduceMotion: reduceMotion), value: message != nil)
     }
 
     private func messageKeyId(_ key: LocalizedStringKey) -> String {
@@ -504,7 +504,7 @@ private struct CYToastVerbatimModifier: ViewModifier {
     }
 
     private func pill(content: Content) -> some View {
-        content.overlay(alignment: .bottom) {
+        content.overlay(alignment: .top) {
             if let message {
                 CYToastPill(verbatim: message, tone: tone, undoTitle: undoTitle, onUndo: onUndo.map { action in
                     {
@@ -513,23 +513,23 @@ private struct CYToastVerbatimModifier: ViewModifier {
                     }
                 })
                 .padding(.horizontal, CYSpacing.pageHorizontal)
-                .padding(.bottom, CYSpacing.xxl)
-                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                .padding(.top, CYSpacing.sm)
+                .transition(.cyIsland(reduceMotion: reduceMotion))
                 .task(id: message) {
                     try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
                     guard !Task.isCancelled else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                    withAnimation(CYMotion.token(.exit, reduceMotion: reduceMotion)) {
                         self.message = nil
                     }
                 }
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: message != nil)
+        .animation(CYMotion.token(message == nil ? .exit : .enter, reduceMotion: reduceMotion), value: message != nil)
     }
 }
 
 public extension View {
-    /// Shows a short bottom toast while `message` is non-nil, then clears it.
+    /// Shows a short toast that grows out of the Dynamic Island area while `message` is non-nil, then clears it.
     func cyToast(message: Binding<LocalizedStringKey?>, duration: Double = 2.5) -> some View {
         modifier(CYToastModifier(message: message, tone: .info, undoTitle: nil, duration: duration, onUndo: nil))
     }

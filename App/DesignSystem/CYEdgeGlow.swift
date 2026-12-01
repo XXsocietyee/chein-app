@@ -96,16 +96,16 @@ private struct CYEdgeGlowDriver: View {
             if reduceMotion {
                 sweep = 0
                 CYHaptics.success.play()
-                withAnimation(.easeOut(duration: CYMotion.Duration.quick)) { ring = 1 }
+                withAnimation(CYMotion.fade) { ring = 1 }
                 try? await Task.sleep(for: .milliseconds(450))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeIn(duration: 0.45)) { ring = 0 }
+                withAnimation(CYMotion.accelerate(CYMotion.Duration.successWave)) { ring = 0 }
                 return
             }
             sweep = 0; ring = 0
             CYHaptics.impactLight.play()
-            withAnimation(.easeInOut(duration: 0.45)) { sweep = 1 }
-            withAnimation(.easeOut(duration: 0.3)) { ring = 1 }
+            withAnimation(CYMotion.sweep) { sweep = 1 }
+            withAnimation(CYMotion.enter) { ring = 1 }
             try? await Task.sleep(for: .milliseconds(130))
             guard !Task.isCancelled else { return }
             CYHaptics.impactLight.play()
@@ -114,7 +114,7 @@ private struct CYEdgeGlowDriver: View {
             CYHaptics.success.play()
             try? await Task.sleep(for: .milliseconds(190))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeIn(duration: 0.45)) { ring = 0 }
+            withAnimation(CYMotion.accelerate(CYMotion.Duration.successWave)) { ring = 0 }
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled else { return }
             sweep = 0

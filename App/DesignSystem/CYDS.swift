@@ -135,13 +135,13 @@ enum CYDS {
         static let modal = (enter: 0.22, exit: 0.14)
         static let toast = (enter: 0.22, exit: 0.15)
 
-        /// Ease-out without overshoot; nil under Reduce Motion.
+        /// The `enter` / `exit` tokens (the seconds are kept for callers; the token sets the time); nil under Reduce Motion.
         static func enter(_ seconds: Double, reduceMotion: Bool) -> Animation? {
-            reduceMotion ? nil : .easeOut(duration: seconds)
+            reduceMotion ? nil : CYMotion.enter
         }
 
         static func exit(_ seconds: Double, reduceMotion: Bool) -> Animation? {
-            reduceMotion ? nil : .easeIn(duration: seconds)
+            reduceMotion ? nil : CYMotion.exit
         }
     }
 }

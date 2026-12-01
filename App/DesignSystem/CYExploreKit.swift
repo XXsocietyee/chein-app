@@ -60,7 +60,7 @@ private struct CYSectionReveal: ViewModifier {
                 // Only the first fold staggers (70 ms apart); later sections reveal the moment they arrive.
                 let inFirstPass = now.timeIntervalSince(gate.firstPass ?? now) < 0.45
                 let delay = inFirstPass ? Double(min(order, 5)) * 0.07 : 0
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.82).delay(delay)) { visible = true }
+                withAnimation(CYMotion.enter.delay(delay)) { visible = true }
             }
     }
 }
@@ -146,7 +146,7 @@ struct CYTodayMedallion: View {
         .accessibilityHidden(true)
         .onAppear {
             guard animates, lit else { return }
-            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) { breathe = true }
+            withAnimation(CYMotion.breathe) { breathe = true }
         }
     }
 }

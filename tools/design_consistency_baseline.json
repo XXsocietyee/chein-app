@@ -406,6 +406,9 @@
     },
     "App/DesignSystem/CYDSPageTemplates.swift": {
       "hidden nav": "G11 L3 full-screen flow template (DESIGN-SYSTEM.md §2b): no navigation bar, a glass close button instead; the one place that hides it"
+    },
+    "App/DesignSystem/CYThemeMotion.swift": {
+      "card shadow": "theme text effect, not a card: the glow / neon story text effects of look.js (`.fx-glow`, `.fx-neon`) are a text-shadow in the look accent (DESIGN-MOTION-SPEC §6.4)"
     }
   },
   "baseline": {

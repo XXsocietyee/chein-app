@@ -95,8 +95,8 @@ struct CYResultMark: View {
             return
         }
         ring = 0; stroke = 0; bloom = false; nudge = 0
-        withAnimation(.easeOut(duration: CYMotion.Duration.emphasized)) { ring = 1; bloom = true }
-        withAnimation(.easeInOut(duration: 0.4).delay(0.2)) { stroke = 1 }
+        withAnimation(CYMotion.smooth) { ring = 1; bloom = true }
+        withAnimation(CYMotion.smooth.delay(CYMotion.Delay.afterEnter)) { stroke = 1 }
         if kind == .failure {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(620))

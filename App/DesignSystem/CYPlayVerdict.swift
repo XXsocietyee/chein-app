@@ -107,11 +107,11 @@ struct CYPlayVerdictOverlay: View {
                 risen = true
                 withAnimation(CYMotion.fade) { landed = true }
             } else {
-                withAnimation(.easeOut(duration: CYMotion.Duration.slow)) { risen = true }
+                withAnimation(CYMotion.smooth) { risen = true }
                 withAnimation(CYMotion.enter.delay(CYMotion.Duration.quick)) { landed = true }
                 if verdict.kind == .fail {
                     flash = true
-                    withAnimation(.easeOut(duration: CYMotion.Duration.slow).delay(0.06)) { flash = false }
+                    withAnimation(CYMotion.fade.delay(0.06)) { flash = false }
                 }
             }
         }

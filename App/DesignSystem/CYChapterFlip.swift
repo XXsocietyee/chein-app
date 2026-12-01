@@ -78,7 +78,7 @@ struct CYChapterGate: View {
 
     private func finish() {
         guard !leaving else { return }
-        withAnimation(reduceMotion ? CYMotion.fade : .easeIn(duration: CYMotion.Duration.quick)) { leaving = true }
+        withAnimation(CYMotion.token(.exit, reduceMotion: reduceMotion)) { leaving = true }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 120 : 220))
             onContinue()
@@ -273,7 +273,7 @@ struct CYPackSquashButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(enabled && configuration.isPressed ? 0.96 : 1)
-            .animation(enabled ? .spring(response: 0.26, dampingFraction: 0.45) : nil, value: configuration.isPressed)
+            .animation(enabled ? CYMotion.press : nil, value: configuration.isPressed)
     }
 }
 
@@ -313,11 +313,14 @@ struct CYNPCFigure: View {
     }
 }
 
-/// MP components/look-transition (theme-look.js TRANSITIONS): cover → swap → reveal, ≤ 350 ms in all. `coverage` 0…1
-/// is how much of the page is covered. Each kind is drawn natively; none runs under Reduce Motion.
+/// MP components/look-transition (theme-look.js TRANSITIONS) and docs/design-ref/game-proto/look.js `tx`:
+/// cover → swap → uncover. `coverage` 0…1 is how much of the page is covered; `uncovering` is the second half, where
+/// the page turn and the gust leave on the far side. Timing and the driver are in `CYThemeMotion`. Each kind is drawn
+/// natively; under Reduce Motion the driver uses the plain fade layer ("FADE").
 struct CYLookTransition: View {
     let kind: String
     let coverage: Double
+    var uncovering: Bool = false
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size, p = max(0, min(1, coverage))
@@ -332,8 +335,11 @@ struct CYLookTransition: View {
                 case "WIPE":
                     Rectangle().fill(fill).frame(width: size.width * p)
                 case "GUST":
-                    Rectangle().fill(fill).frame(width: size.width * 1.4 * p, height: size.height * 1.4)
-                        .rotationEffect(.degrees(-12)).offset(x: -size.width * 0.2)
+                    // look.js `lt--gust`: the panel blows in from the leading side and leaves on the trailing side.
+                    let travel = size.width * 1.3 * (1 - p)
+                    Rectangle().fill(fill).frame(width: size.width * 1.3, height: size.height * 1.2)
+                        .rotationEffect(.degrees(uncovering ? 6 : -6))
+                        .offset(x: -size.width * 0.15 + (uncovering ? travel : -travel), y: -size.height * 0.1)
                 case "CURTAIN":
                     HStack(spacing: 0) {
                         Rectangle().fill(fill).frame(width: size.width / 2 * p)
@@ -356,7 +362,15 @@ struct CYLookTransition: View {
                                       y: (Double(index / columns) + 0.5) * size.height / Double(rows))
                             .opacity(p > threshold ? 1 : 0)
                     }
-                case "STATIC", "GLITCH", "SURGE":
+                case "SURGE":
+                    // look.js `lt--surge`: the panel flashes in while a bolt line runs down the screen.
+                    Rectangle().fill(fill).opacity(p)
+                    Rectangle().fill(CYDS.Tone.text).frame(width: size.width, height: 3)
+                        .shadow(color: CYDS.Tone.text, radius: 9)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .offset(y: size.height * (uncovering ? 1 : p))
+                        .opacity(uncovering ? 0 : 1)
+                case "STATIC", "GLITCH":
                     VStack(spacing: 0) {
                         ForEach(0..<6, id: \.self) { band in
                             let lag = Double((band * 5) % 6) / 12
@@ -365,8 +379,10 @@ struct CYLookTransition: View {
                         }
                     }
                 case "PAGE":
+                    // look.js `lt--page`: turns in around the trailing edge, turns away around the leading edge.
                     Rectangle().fill(fill)
-                        .rotation3DEffect(.degrees((1 - p) * 90), axis: (x: 0, y: 1, z: 0), anchor: .leading)
+                        .rotation3DEffect(.degrees((1 - p) * (uncovering ? -90 : 90)), axis: (x: 0, y: 1, z: 0),
+                                          anchor: uncovering ? .leading : .trailing)
                 case "ZOOM", "WARP":
                     Rectangle().fill(fill).opacity(p).scaleEffect(1 + (1 - p) * 0.3)
                 default:

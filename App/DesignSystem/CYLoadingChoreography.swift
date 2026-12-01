@@ -169,7 +169,7 @@ struct CYSegmentedContent<Selection: Hashable, Content: View>: View {
                 .id(selection)
                 .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity))
         }
-        .animation(.easeInOut(duration: CYMotion.Duration.quick), value: selection)
+        .animation(CYMotion.fade, value: selection)
         .cyHaptic(.selection, trigger: selection, where: playsSelectionHaptic)
         .onChange(of: selection) { _, _ in UIAccessibility.post(notification: .layoutChanged, argument: nil) }
     }

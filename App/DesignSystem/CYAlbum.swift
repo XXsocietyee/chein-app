@@ -10,12 +10,12 @@ import SwiftUI
 enum CYAlbumMotion {
     /// Page turn: driven by the scroll, no duration. Max hinge angle in degrees.
     static let pageTurnAngle: Double = 42
-    /// Flip card: one spring, lands in about 0.6 s with a small overshoot.
-    static let flip = Animation.spring(response: 0.55, dampingFraction: 0.78)
+    /// Flip card: one spring (`CYMotion.morph`), small overshoot.
+    static let flip = CYMotion.morph
     /// Foil sheen sweep: 1.1 s ease-in-out after a 0.25 s hold.
     static let sheen = Animation.easeInOut(duration: 1.1).delay(0.25)
-    /// Progress ring fill and count-up: 0.9 s ease-out.
-    static let countUp = Animation.easeOut(duration: 0.9)
+    /// Progress ring fill and count-up: `CYMotion.reveal` (1 s, no bounce).
+    static let countUp = CYMotion.reveal
     /// "New" pulse: three breaths, 1.3 s each, then rest.
     static let pulse = Animation.easeOut(duration: 1.3).repeatCount(3, autoreverses: false)
     /// Foil colours (the only gold in the app; medals and rings share it).

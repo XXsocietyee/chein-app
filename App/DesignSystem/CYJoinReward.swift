@@ -60,7 +60,7 @@ struct CYJoinReward: View {
 
     private func expandRing() {
         guard showMotion, phase == .burst, ring == 0 else { return }
-        withAnimation(.easeOut(duration: 0.42)) { ring = 1 }
+        withAnimation(CYMotion.enter) { ring = 1 }
     }
 
     /// Rings stay on the landing spot. The face drops onto them.

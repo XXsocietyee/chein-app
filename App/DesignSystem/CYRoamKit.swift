@@ -81,7 +81,7 @@ struct CYRoamStatusDot: View {
             }
             .onAppear {
                 guard !reduceMotion else { return }
-                withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true }
+                withAnimation(CYMotion.pulse) { pulse = true }
             }
             .accessibilityHidden(true)
     }
@@ -117,7 +117,7 @@ struct CYGoWalkingRing: View {
             .scaleEffect(reduceMotion ? 1.12 : (breathe ? 1.3 : 1.04))
             .onAppear {
                 guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) { breathe = true }
+                withAnimation(CYMotion.breathe) { breathe = true }
             }
             .accessibilityHidden(true)
     }
@@ -131,7 +131,7 @@ struct CYGoHoldRing: View {
         Circle()
             .strokeBorder(Color.white.opacity(pressed ? 0.75 : 0), lineWidth: 3)
             .scaleEffect(pressed ? 1.04 : 1.26)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: pressed)
+            .animation(reduceMotion ? nil : CYMotion.press, value: pressed)
             .accessibilityHidden(true)
     }
 }
@@ -164,10 +164,10 @@ struct CYFogLayer: View {
         .accessibilityHidden(true)
         .onChange(of: revealTick) { _, _ in
             guard !reduceMotion else { return }
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { boost = 1.2 }
+            withAnimation(CYMotion.snappy) { boost = 1.2 }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(380))
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { boost = 1 }
+                withAnimation(CYMotion.smooth) { boost = 1 }
             }
         }
     }
@@ -240,7 +240,7 @@ struct CYRoamPlayerDot: View {
         }
         .onAppear {
             guard walking, !reduceMotion else { return }
-            withAnimation(.easeOut(duration: 2.2).repeatForever(autoreverses: false)) { ping = true }
+            withAnimation(CYMotion.pulse) { ping = true }
         }
         .accessibilityHidden(true)
     }
@@ -273,7 +273,7 @@ struct CYCountUpPercent: View {
         last = target
         if reduceMotion || !animated { shown = Double(target); return }
         shown = start
-        withAnimation(.easeOut(duration: 0.6)) { shown = Double(target) }
+        withAnimation(CYMotion.revealOver(CYMotion.Duration.slow)) { shown = Double(target) }
     }
 }
 
@@ -325,7 +325,7 @@ struct CYRoamPin: View {
             .background { CYRingPulse(trigger: selected ? 1 : 0, idle: false).opacity(selected ? 1 : 0) }
             .scaleEffect(selected && !reduceMotion ? 1.12 : 1)
             .shadow(color: .black.opacity(0.4), radius: selected ? 8 : 3, y: 2)
-            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6), value: selected)
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: selected)
             .accessibilityHidden(true)
     }
 }

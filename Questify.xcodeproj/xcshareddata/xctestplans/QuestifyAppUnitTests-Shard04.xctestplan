@@ -184,6 +184,7 @@
         "FreeExploreBundleReadHostTests",
         "FreeExploreBundleReservationTransportTests",
         "G10StoryLookTests",
+        "G11MotionTokenTests",
         "G1ProductionGatesEndToEndTests",
         "G2LaunchGuestBrowseTests",
         "G6AccessibilityCopyTests",

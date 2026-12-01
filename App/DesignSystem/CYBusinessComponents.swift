@@ -194,7 +194,7 @@ public struct CYActivityFeedCard: View {
                 }
                 .buttonStyle(.plain)
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: title)
+            .animation(reduceMotion ? nil : CYMotion.smooth, value: title)
         }
     }
 }

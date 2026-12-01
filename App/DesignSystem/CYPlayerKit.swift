@@ -15,18 +15,18 @@ import UIKit
 // MARK: - Motion values (hand-off §3.2 and PL-48)
 
 extension CYMotion {
-    /// Spring between sheet detents and for content-height changes: `spring(response: 0.38, dampingFraction: 0.86)`.
-    static let sheetDetent = Animation.spring(response: 0.38, dampingFraction: 0.86)
-    /// Full-screen cover rising from its button (play, roam, camera, dice): 400 ms, PL-41.
-    static let fullScreenRise = Animation.spring(response: 0.45, dampingFraction: 0.86)
-    /// Pin select on the map and small "lift" moments: `spring(.3, .7)`.
-    static let pinSelect = Animation.spring(response: 0.3, dampingFraction: 0.7)
+    /// Curve between sheet detents and for content-height changes: `CYMotion.smooth`.
+    static let sheetDetent = CYMotion.smooth
+    /// Full-screen cover rising from its button (play, roam, camera, dice): `CYMotion.morph`, PL-41.
+    static let fullScreenRise = CYMotion.morph
+    /// Pin select on the map and small "lift" moments: `CYMotion.snappy`.
+    static let pinSelect = CYMotion.snappy
     /// Avatar drops into a team slot, PL-31.
-    static let slotDrop = Animation.spring(response: 0.35, dampingFraction: 0.6)
+    static let slotDrop = CYMotion.snappy
     /// Flag plants on the claimed cell, PL-44.
-    static let flagPlant = Animation.spring(response: 0.4, dampingFraction: 0.55)
-    /// Content fields fade in 180 ms, 60 ms after a sheet starts to grow.
-    static let sheetFieldFade = Animation.easeOut(duration: 0.18).delay(0.06)
+    static let flagPlant = CYMotion.celebrate
+    /// Content fields fade in (`CYMotion.fade`), 60 ms after a sheet starts to grow.
+    static let sheetFieldFade = CYMotion.fade.delay(0.06)
 }
 
 // MARK: - Unknown values
@@ -800,9 +800,9 @@ struct CYHoldToStartButton: View {
         .onLongPressGesture(minimumDuration: Self.holdDuration, perform: commit) { pressing in
             guard isEnabled, !committed else { return }
             if pressing {
-                withAnimation(.linear(duration: Self.holdDuration)) { progress = 1 }
+                withAnimation(CYMotion.progress(Self.holdDuration)) { progress = 1 }
             } else {
-                withAnimation(.easeOut(duration: 0.2)) { progress = 0 }
+                withAnimation(CYMotion.press) { progress = 0 }
                 cancelTick += 1
                 nudge()
             }
@@ -819,14 +819,14 @@ struct CYHoldToStartButton: View {
         nudgeTask?.cancel()
         nudgeTask = Task { @MainActor in
             if !reduceMotion {
-                withAnimation(.easeOut(duration: 0.1)) { progress = 0.12 }
+                withAnimation(CYMotion.press) { progress = 0.12 }
                 try? await Task.sleep(for: .milliseconds(100))
-                withAnimation(.easeIn(duration: 0.1)) { progress = 0 }
+                withAnimation(CYMotion.press) { progress = 0 }
             }
-            withAnimation(CYMotion.resolve(.easeInOut(duration: 0.2), reduceMotion: reduceMotion)) { showsTapNudge = true }
+            withAnimation(CYMotion.fade) { showsTapNudge = true }
             try? await Task.sleep(for: .seconds(2))
             if Task.isCancelled { return }
-            withAnimation(CYMotion.resolve(.easeInOut(duration: 0.2), reduceMotion: reduceMotion)) { showsTapNudge = false }
+            withAnimation(CYMotion.fade) { showsTapNudge = false }
         }
     }
 
@@ -912,7 +912,7 @@ struct CYLevelUpMoment: View {
     private func finish(animated: Bool) {
         if animated {
             withAnimation(CYMotion.enter) { shown = true }
-            withAnimation(.easeOut(duration: CYMotion.Duration.slow).delay(0.2)) { level = payload.to }
+            withAnimation(CYMotion.smooth.delay(CYMotion.Delay.afterEnter)) { level = payload.to }
         } else {
             withAnimation(CYMotion.fade) { shown = true; level = payload.to }
         }

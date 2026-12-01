@@ -49,9 +49,12 @@ import UIKit
     private var storyFont: String? {
         themeLook?.storyFont
     }
+    /// The route's own transition when it names one, else the signature of its look (`CYThemeMotion`).
     private var lookTransition: String {
-        themeLook?.transition ?? "IRIS"
+        if reduceMotion || playReducedMotion { return CYThemeMotion.Transition.reducedKind }
+        return themeLook?.transition ?? "IRIS"
     }
+    @State private var transitionUncovering = false
     /// The play page's own 减少动态效果 switch (MP motion-preference.js).
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
     @State private var viewportHeight: CGFloat = 0
@@ -239,19 +242,18 @@ import UIKit
         }
     }
 
-    /// MP look-transition `run`: cover (≈140 ms) → swap → reveal (≈170 ms). Opening the reader starts covered and only
-    /// reveals. Reduce Motion (system or play setting) swaps with no layer.
+    /// The theme chapter transition (`CYThemeMotion.run`, look.js `tx`): cover → swap → uncover. Opening the reader
+    /// starts covered and only uncovers. Reduce Motion (system or play setting): a 0.2 s cross-fade layer.
     private func runLookTransition(fromCovered: Bool) {
-        guard !(reduceMotion || playReducedMotion) else { transitionCoverage = 0; return }
-        if fromCovered {
-            transitionCoverage = 1
-        } else {
-            withAnimation(.easeIn(duration: 0.14)) { transitionCoverage = 1 }
-        }
+        let reduced = reduceMotion || playReducedMotion
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: fromCovered ? 30_000_000 : 175_000_000)
-            withAnimation(.easeOut(duration: 0.17)) { transitionCoverage = 0 }
+            await CYThemeMotion.run(fromCovered: fromCovered, reduceMotion: reduced, apply: applyLookTransition)
         }
+    }
+
+    private func applyLookTransition(_ step: CYThemeMotion.Step) {
+        transitionUncovering = step.uncovering
+        transitionCoverage = step.coverage
     }
 
     /// MP index.js:4858, 4870-4877: on → line (30 ms) → open (+180 ms) → fade (+180 ms) → gone (+320 ms). Reduce Motion
@@ -263,11 +265,11 @@ import UIKit
         bootStage = .on
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 30_000_000)
-            withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.18)) { bootStage = .line }
+            withAnimation(CYMotion.exit) { bootStage = .line }
             try? await Task.sleep(nanoseconds: 180_000_000)
-            withAnimation(.easeOut(duration: 0.18)) { bootStage = .open }
+            withAnimation(CYMotion.exit) { bootStage = .open }
             try? await Task.sleep(nanoseconds: 180_000_000)
-            withAnimation(.easeOut(duration: 0.32)) { bootStage = .fade }
+            withAnimation(CYMotion.enter) { bootStage = .fade }
             try? await Task.sleep(nanoseconds: 320_000_000)
             bootStage = nil
         }
@@ -346,7 +348,7 @@ import UIKit
             .overlay { chapterGateOverlay }
             .cyFullScreenCover(isPresented: $showStartState) { chapterStartState }
             .overlay {
-                if transitionCoverage > 0 { CYLookTransition(kind: lookTransition, coverage: transitionCoverage).ignoresSafeArea() }
+                if transitionCoverage > 0 { CYLookTransition(kind: lookTransition, coverage: transitionCoverage, uncovering: transitionUncovering).ignoresSafeArea() }
             }
             .overlay { if let bootStage { CYBootSweep(stage: bootStage) } }
             .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
@@ -1336,6 +1338,6 @@ private struct ChapterReadingReveal: ViewModifier {
         let step = CYMotion.Stagger.rewrite.dropFirst().first ?? 0.04
         content
             .opacity(settled || reduceMotion ? 1 : 0)
-            .animation(reduceMotion ? nil : .easeOut(duration: CYMotion.Duration.quick).delay(Double(min(index, 6)) * step), value: settled)
+            .animation(reduceMotion ? nil : CYMotion.fade.delay(Double(min(index, 6)) * step), value: settled)
     }
 }
