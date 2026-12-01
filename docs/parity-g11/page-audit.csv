@@ -59,39 +59,39 @@ pages/club/topic-story/index,club,App/ClubGovernanceViews.swift,exists,俱乐部
 pages/club/workbench/index,club,App/ClubDetailView.swift,merged-into:pages/club/detail/index,俱乐部工作台旧版跳转壳
 pages/topic/index/index,home,App/TopicDetailView.swift,exists,主题详情页 (详情/路线节点/路线三栏与报名)
 pages/topic/merchantinfo/merchantinfo,home,App/MerchantContentViews.swift,exists,主题商家视角与章节承接
-pages/topic/merchantapply/index,merchant,App/MerchantContentEditor.swift,exists,商家报名承接主题页
+pages/topic/merchantapply/index,excluded-no-merchant-v1,App/MerchantContentEditor.swift,exists,商家报名承接主题页
 pages/topic/pricing/index,home,App/PublisherLifecycleViews.swift,exists,主题定价与分润配置
 pages/topic/pricing/partner/index,home,App/PublisherLifecycleViews.swift,exists,合作方分润预览页
 pages/topic/catalog/index,home,,UNMAPPED,
-pages/merchant/index/index,merchant,App/MerchantHomeView.swift,exists,商家工作台主页
-pages/merchant/apply/index,merchant,App/MerchantOnboardingView.swift,gated,商家入驻申请
-pages/merchant/ledger/index,merchant,App/MerchantBusinessViews.swift,exists,商家核销与退款台账
-pages/merchant/ledger/order-detail/index,merchant,App/MerchantBusinessViews.swift,exists,商家核销订单详情
-pages/merchant/ledger/batch-detail/index,merchant,App/MerchantSettlementProgressView.swift,exists,商家对公结算批次详情
-pages/merchant/aftercare/index,merchant,App/MerchantBusinessViews.swift,exists,商家退款售后列表
-pages/merchant/predict/index,merchant,App/MerchantPredictionInboxView.swift,gated,商家竞猜待答收件箱
-pages/merchant/aftercare/detail/index,merchant,App/MerchantAftercareProgressView.swift,gated,商家退款售后详情与处理
-pages/merchant/profile/index,merchant,App/PublicMerchantHomeView.swift,exists,商家公开主页
-pages/merchant/marketing/index,merchant,App/MerchantMarketingView.swift,exists,商家营销中心看板
-pages/merchant/reviews/index,merchant,App/MerchantBusinessViews.swift,partial,商家口碑评价管理
-pages/merchant/marketing/ai-insight/index,merchant,App/MerchantMarketingView.swift,exists,AI 店铺参谋经营解读
-pages/merchant/relation/index,merchant,App/CoopRelationDiscoveryView.swift,exists,商家合作发现页
-pages/merchant/citynode/index,merchant,App/MerchantCityNodeHubView.swift,partial,成为城市节点管理中心
-pages/merchant/citynode/create/index,merchant,App/MerchantCityNodeCreateView.swift,exists,报名成为城市节点
-pages/merchant/decor/index,merchant,App/MerchantOperationsViews.swift,exists,品牌中心 (门店装修与经营设置)
-pages/merchant/decor/ai-npc/index,merchant,App/MerchantStoreCharacterView.swift,exists,AI 店铺角色配置
-pages/merchant/decor/coop-setting/index,merchant,App/MerchantOperationsViews.swift,gated,商家承接设置
-pages/merchant/decor/gallery/index,merchant,App/MerchantOperationsViews.swift,gated,门店相册管理
-pages/merchant/decor/perks/index,merchant,App/MerchantOperationsViews.swift,partial,门店常备权益管理
-pages/merchant/coop-center/index,merchant,App/MerchantCoopCenterView.swift,exists,商家合作中心 (官方活动/广场商机)
-pages/merchant/customer/index,merchant,App/MerchantBusinessViews.swift,exists,商家客户名册与分群导出
-pages/merchant/game-node/index,merchant,App/MerchantGameNodeView.swift,exists,本站准备与运行工作台
-pages/merchant/customer/detail/index,merchant,App/MerchantCustomerDetailSections.swift,partial,商家客户详情与互动记录
-pages/merchant/verify-records/index,merchant,App/MerchantBusinessViews.swift,exists,商家核销记录明细
-pages/merchant/bundle-reservations/index,merchant,,UNMAPPED,
-pages/merchant/payout-account/index,merchant,,UNMAPPED,
-pages/merchant/crm-campaigns/index,merchant,App/MerchantEngagementViews.swift,exists,商家客户触达与营销活动
-pages/merchant/team/index,merchant,App/MerchantBusinessViews.swift,exists,商家经营团队与员工权限
+pages/merchant/index/index,excluded-no-merchant-v1,App/MerchantHomeView.swift,exists,商家工作台主页
+pages/merchant/apply/index,excluded-no-merchant-v1,App/MerchantOnboardingView.swift,gated,商家入驻申请
+pages/merchant/ledger/index,excluded-no-merchant-v1,App/MerchantBusinessViews.swift,exists,商家核销与退款台账
+pages/merchant/ledger/order-detail/index,excluded-no-merchant-v1,App/MerchantBusinessViews.swift,exists,商家核销订单详情
+pages/merchant/ledger/batch-detail/index,excluded-no-merchant-v1,App/MerchantSettlementProgressView.swift,exists,商家对公结算批次详情
+pages/merchant/aftercare/index,excluded-no-merchant-v1,App/MerchantBusinessViews.swift,exists,商家退款售后列表
+pages/merchant/predict/index,excluded-no-merchant-v1,App/MerchantPredictionInboxView.swift,gated,商家竞猜待答收件箱
+pages/merchant/aftercare/detail/index,excluded-no-merchant-v1,App/MerchantAftercareProgressView.swift,gated,商家退款售后详情与处理
+pages/merchant/profile/index,excluded-no-merchant-v1,App/PublicMerchantHomeView.swift,exists,商家公开主页
+pages/merchant/marketing/index,excluded-no-merchant-v1,App/MerchantMarketingView.swift,exists,商家营销中心看板
+pages/merchant/reviews/index,excluded-no-merchant-v1,App/MerchantBusinessViews.swift,partial,商家口碑评价管理
+pages/merchant/marketing/ai-insight/index,excluded-no-merchant-v1,App/MerchantMarketingView.swift,exists,AI 店铺参谋经营解读
+pages/merchant/relation/index,excluded-no-merchant-v1,App/CoopRelationDiscoveryView.swift,exists,商家合作发现页
+pages/merchant/citynode/index,excluded-no-merchant-v1,App/MerchantCityNodeHubView.swift,partial,成为城市节点管理中心
+pages/merchant/citynode/create/index,excluded-no-merchant-v1,App/MerchantCityNodeCreateView.swift,exists,报名成为城市节点
+pages/merchant/decor/index,excluded-no-merchant-v1,App/MerchantOperationsViews.swift,exists,品牌中心 (门店装修与经营设置)
+pages/merchant/decor/ai-npc/index,excluded-no-merchant-v1,App/MerchantStoreCharacterView.swift,exists,AI 店铺角色配置
+pages/merchant/decor/coop-setting/index,excluded-no-merchant-v1,App/MerchantOperationsViews.swift,gated,商家承接设置
+pages/merchant/decor/gallery/index,excluded-no-merchant-v1,App/MerchantOperationsViews.swift,gated,门店相册管理
+pages/merchant/decor/perks/index,excluded-no-merchant-v1,App/MerchantOperationsViews.swift,partial,门店常备权益管理
+pages/merchant/coop-center/index,excluded-no-merchant-v1,App/MerchantCoopCenterView.swift,exists,商家合作中心 (官方活动/广场商机)
+pages/merchant/customer/index,excluded-no-merchant-v1,App/MerchantBusinessViews.swift,exists,商家客户名册与分群导出
+pages/merchant/game-node/index,excluded-no-merchant-v1,App/MerchantGameNodeView.swift,exists,本站准备与运行工作台
+pages/merchant/customer/detail/index,excluded-no-merchant-v1,App/MerchantCustomerDetailSections.swift,partial,商家客户详情与互动记录
+pages/merchant/verify-records/index,excluded-no-merchant-v1,App/MerchantBusinessViews.swift,exists,商家核销记录明细
+pages/merchant/bundle-reservations/index,excluded-no-merchant-v1,,UNMAPPED,
+pages/merchant/payout-account/index,excluded-no-merchant-v1,,UNMAPPED,
+pages/merchant/crm-campaigns/index,excluded-no-merchant-v1,App/MerchantEngagementViews.swift,exists,商家客户触达与营销活动
+pages/merchant/team/index,excluded-no-merchant-v1,App/MerchantBusinessViews.swift,exists,商家经营团队与员工权限
 pages/coop/list/index,club,App/CooperationBrowserView.swift,exists,协作邀请列表 (收到/发出/官方/章节)
 pages/coop/invite-detail/index,club,App/CooperationInviteDetailView.swift,exists,协作邀请详情与条款
 pages/coop/invite/index,club,App/CooperationContextualViews.swift,exists,发起协作邀请与批量邀约

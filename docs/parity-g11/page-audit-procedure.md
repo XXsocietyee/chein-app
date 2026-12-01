@@ -31,3 +31,8 @@ Rules:
 - Refresh and check the CI ledger last.
 - STATUS at the end.
 - Never merge.
+
+## Owner, 2026-12-01: "The app will not be available for merchants for the time being."
+- The v1 app is PLAYER-ONLY. Rows with lane=excluded-no-merchant-v1 are not audited.
+- Merchant entry points (role switch, merchant tab bar, merchant workbench links, "apply as merchant" or merchant-onboarding entries) are hidden in the Release build. Hide them, do not delete them: the code stays, like the v1-no-IAP gate (ReleaseCommerce.v1NoPurchase).
+- Merchant pages do not need light-mode or design-system migration now.
