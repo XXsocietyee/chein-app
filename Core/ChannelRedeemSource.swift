@@ -123,16 +123,35 @@ public struct ChannelRedeemSource {
 
     /// Platform-code redeem (`market/gift` mode=code). Body `{code, requestId}` with
     /// `requestId` `code_<millis>_<8 chars>`. Host-tip redeem keeps the `cred-` prefix.
-    public func redeemPlatformCode(code: String, token: String) async throws -> ChannelRedeemEnvelope {
+    ///
+    /// MP `redeemCode` keeps one `requestId` per code (`this._reqId`, cleared only by `onCodeInput` when the
+    /// code changes), so a retry after a network failure resends the same id and the server answers with the
+    /// original grant. Pass the id from `makePlatformCodeRequestID()` back in on every retry of the same code.
+    public func redeemPlatformCode(code: String, token: String, requestID: String? = nil) async throws -> ChannelRedeemEnvelope {
         let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        let tail = entropy()
         guard !trimmed.isEmpty, trimmed.utf8.count <= 64,
               trimmed.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 127 }),
-              tail.count == 8, tail.allSatisfy({ $0.isLetter || $0.isNumber }) else {
+              let id = requestID ?? makePlatformCodeRequestID(),
+              Self.isPlatformCodeRequestID(id) else {
             throw ChannelRedeemRefusal.invalidRequest
         }
-        let fields: [String: Any] = ["code": trimmed, "requestId": "code_\(nowMillis())_\(tail)"]
+        let fields: [String: Any] = ["code": trimmed, "requestId": id]
         return try await send(try Self.json(fields), token: token, key: "channel-redeem-code")
+    }
+
+    /// `code_<millis>_<8 chars>`, the MP `'code_' + Date.now() + '_' + random(8)` shape. Nil when entropy is malformed.
+    public func makePlatformCodeRequestID() -> String? {
+        let tail = entropy()
+        guard tail.count == 8, tail.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
+        return "code_\(nowMillis())_\(tail)"
+    }
+
+    public static func isPlatformCodeRequestID(_ value: String) -> Bool {
+        let parts = value.split(separator: "_", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0] == "code", !parts[1].isEmpty, parts[1].count <= 19,
+              parts[1].allSatisfy({ $0.isASCII && $0.isNumber }),
+              parts[2].count == 8, parts[2].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return false }
+        return true
     }
 
     private static func bizOK(_ value: Any?) -> Bool {
