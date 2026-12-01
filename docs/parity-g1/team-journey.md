@@ -17,18 +17,18 @@ The copy coverage (MP Chinese literals found verbatim in the app) before → aft
 
 | MP page | before | after |
 |---|---|---|
-| pages/team/detail | 70/86 | 73/86 |
+| pages/team/detail | 70/86 | 80/86 |
 | pages/team/join | 37/39 | 39/39 |
 | pages/team/utils (applicant rows, seats, invite QR) | 19/26 | 25/26 |
-| subpackageJourney/pages/landing | 22/25 | 23/25 |
+| subpackageJourney/pages/landing | 22/25 | 25/25 |
 | subpackageJourney/pages/seats | 27/30 | 30/30 |
 | subpackageJourney/pages/settle | 45/46 | 45/46 |
 | subpackageJourney/pages/report | 28/30 | 29/30 |
 | subpackageJourney/pages/promo | 12/13 | 12/13 |
 | subpackageJourney/components/rank-board | 4/8 | 7/8 |
-| pages/play/circle | 50/71 | 54/71 (+ interaction titles and prompts from circle-theme.js) |
-| pages/play/merchant | 94/115 | 94/115 (+ new perk-only layout) |
-| pages/play/poi-challenge | 29/34 | 30/34 (+ distance/location copy in Core) |
+| pages/play/circle | 50/71 | 65/71 (+ interaction titles and prompts from circle-theme.js) |
+| pages/play/merchant | 94/115 | 100/115 (+ perk-only layout) |
+| pages/play/poi-challenge | 29/34 | 33/34 (+ distance/location copy in Core) |
 
 Several "missing" items are script artefacts (`>名次</text>`, `{{…}}` fragments, WXML attribute text) or are present
 under different punctuation; the rows below list the real gaps only.
@@ -44,20 +44,20 @@ through `G1TJ.text(_:)` / `G1TJ.string(_:)` (`App/ParityG1TeamJourneyText.swift`
 
 | MP file | App file(s) | Gaps found | Status |
 |---|---|---|---|
-| pages/team/detail | `TeamHomeView.swift` (`TeamDetailView`), `TeamOrientBoardView.swift`, `TeamReformFlowViews.swift`, `MPGap/AccountPublish/AccountPublishGapViews.swift` + `R8Mounts`, `PlayerGapViews.swift` (`TeamInviteQRSection`) | **Fixed:** the 入队申请 row had no sub line: now 持本场票 · N 分钟前申请 · X 后失效 from `appliedAt` / `applyExpireTime` (MP `team-applicant-rows.js`), and the message is shown in quotes. The 队伍二维码 sheet: the 加入码 row now copies on tap with the 加入码已复制 toast and reads 复制加入码 X; the code image reads 队伍小程序码; a network failure says 网络不太好，稍后再试; a reply without a code says 邀请已失效. **Open:** the per-cause load-error titles (账号状态已变化，请重新加载队伍 / 当前队伍无法查看 / 队伍成员资格暂未确认…) and the 队伍进度 login state (请重新登录后查看定向进度 + 登录) still use the app's shared team states; the kick confirmation's 这名队员 fallback; the invite share card title 来和我一起组队出发. | PARTIAL |
+| pages/team/detail | `TeamHomeView.swift` (`TeamDetailView`), `TeamComponents.swift`, `TeamOrientBoardView.swift`, `TeamPageParityViews.swift`, `Core/TeamPagePresentation.swift`, `Core/TeamOrientBoard.swift`, `MPGap/AccountPublish/*`, `PlayerGapViews.swift` | **Fixed:** 入队申请 sub line 持本场票 · N 分钟前申请 · X 后失效 and quoted message (MP `team-applicant-rows.js`). 队伍二维码 sheet: tap-to-copy 加入码 with 加入码已复制, VoiceOver 复制加入码 X / 队伍小程序码, failures 网络不太好，稍后再试 / 邀请已失效. An auth-denied read is 当前队伍无法查看 (no sub line) + 重新加载. 队伍进度 follows MP `_boardFailure`: hidden for ORIENT_DISABLED / NOT_ORIENTEERING / TEAM_NOT_MEMBER, 请重新登录后查看定向进度 + 登录 for ORIENT_LOGIN_REQUIRED or 401, 队伍关联信息不完整，请重新加载 when the team has no valid owner, otherwise 队伍进度加载失败; orient reads no longer treat a refused reply as empty data. Member fallback 城瘾玩家, kick confirmation fallback 这名队员, 移出 reads 移出队员 X; the invite card falls back to 来和我一起组队出发 with 邀请 · 来和我一起组队出发. Note: MP 账号状态已变化，请重新加载队伍 has no reachable state in the app, which resets and re-reads the team for the new account automatically (`TeamCoordinator.synchronizeSession`). | DONE |
 | pages/team/join | `TeamHomeView.swift` (`TeamDetailView` with `.invitation`), `TeamPageParityViews.swift`, `AccountPublishGapViews.swift` (`TeamJoinGapManualCodeSection`) | Sections, states, the buy-ticket CTA and the bottom bar already matched. **Fixed:** the VoiceOver labels 用加入码查找队伍 (下一步) and 查看已加入的队伍 (查看队伍). | DONE |
-| subpackageJourney/pages/landing | `JourneyLandingViews.swift`, `PlayerJourneyReadBindings.swift` | **Fixed:** a refused gift or seat claim without a server sentence now shows 领取失败 (MP `res.msg \|\| '领取失败'`) instead of nothing. **Open:** the sign-in prompt reasons 登录后领取礼物 / 登录后领取席位 (the app's sign-in route has no reason text). | PARTIAL |
+| subpackageJourney/pages/landing | `JourneyLandingViews.swift`, `PlayerJourneyReadBindings.swift` | **Fixed:** a refused claim without a server sentence shows 领取失败. A signed-out claim no longer does nothing: it opens sign-in with the MP reason 登录后领取礼物 / 登录后领取席位 (MP `requireLogin`). Claim writes stay behind `MPCommerceGate` as before. | DONE |
 | subpackageJourney/pages/seats | `JourneyLandingViews.swift` (`JourneySeatsView`), `PlayerJourneyReadBindings.swift` | **Fixed:** VoiceOver labels 以 X 身份游玩，编辑 and 撤回第N席邀请 (the app keeps 撤回 in a row menu, per the earlier MC-20 decision). | DONE |
 | subpackageJourney/pages/settle | `JourneyReportViews.swift` (`JourneySettleView`) | The four steps (overview → board → rate → share), copy, tags, the 谢谢 pop and the finish offer already matched. The board step uses the rank board below, so its 队内 fix applies here too. | DONE |
-| subpackageJourney/pages/report | `JourneyReportViews.swift` (`JourneyReportView`), `PlayerJourneyReadBindings.swift` | **Fixed:** the share button reads 分享本局. Sections and states already matched. | DONE |
+| subpackageJourney/pages/report | `JourneyReportViews.swift` (`JourneyReportView`), `PlayerJourneyReadBindings.swift` | **Fixed:** the share button reads 分享本局, and report and settle share with the MP title 主题名 · 我通关了，一起来玩 (一起来玩 when not cleared). Sections and states already matched; `choices` is used only for the team id of the board, as in the MP. | DONE |
 | subpackageJourney/pages/promo | `PlayerJourneyPromoBinding.swift` and promo views | Content and copy matched; the only miss is a script artefact (待核算 inside markup). | DONE |
 | subpackageJourney/components/rank-board | `JourneyReportViews.swift` (`JourneyRankBoardView`), `PlayerJourneyReadBindings.swift` | **Fixed (API + flow):** the 队内 tab read `/api/rank/list?scope=team`; the MP reads `GET /api/orient/team/detail?teamId=` (`teamRankView`): ranked members in rank order, then unranked ones without a rank; score `doneTaskCount`; basis 完成任务数 only for `COMPLETED_TASK_COUNT`; laurel hero and 前 N% among the ranked; 队内还没有名次 when nobody is ranked. **Fixed:** 累计 / 本周 is hidden on 队内 as well as 队伍 (MP `rb-period`). **Fixed:** failure copy 队伍榜暂未加载, 队内榜暂未加载, 队内榜仅本队成员可看 (403). | DONE |
-| pages/play/circle | `PlayPlayerAndCircleViews.swift` (`PlayCircleView`), `PlayCircleProduction.swift`, `Core/PlayCircleRuntime.swift` | **Fixed:** read-only now follows the MP (`completed \|\| offers < 3`); it was keyed on server fields the MP never reads, so with fewer than 3 merchants the app still offered record/answer/invite. The read-only note 当前有效商家不足3家，本次记录暂不可继续；已有记录仍会保留。, the closed text 当前有效商家不足3家，城市实例暂不开放, the loading label and the footer disclaimer are now MP verbatim. **Open (flow):** the MP opens or joins the session automatically on load (stored session → join by link code → create); the app still shows an invite-code field and a 开始或加入探索 button. The per-step load errors (探索卡暂时不可用 / 商家信息暂时不可用 / 无法加入同行探索 / 无法开始本次探索 / 圈层主题配置无法识别), the write toasts (已加入私人记录卡 / 轻互动已保存 / 请先自助记录一家商家 / 请为每家已记录商家选一个词 / 请先填写或选择) and the receipt line (还是没确认上…) use the shared play issue view. **Fixed:** each 轻互动 now shows the MP `circle-theme.js` title and prompt (出发前 / 今天最想长期坚持哪一项？ …; the app had its own titles and no prompt). The 共同记忆卡 is now built from the card's `answers` like MP `decorateCard` (上海: 商家 · 关键词; others: [成员 · ]阶段：选择, de-duplicated), titled 主题名共同记忆卡. The app had read a server `memoryLines` field that the MP API does not send, so the card was always empty. | PARTIAL |
-| pages/play/merchant | `PlayStoreDayMerchantView.swift`, `Core/PlayStoreDayPresentation.swift`, `Core/PlayStoreDayCoordinator.swift` | **Fixed (MISSING-SECTION):** the FIXA 2026-11-25 perk-only store (a merchant with no game and no advanced play) had no layout. It now leads with 本店权益 and the 核销码 card (before arrival the card runs 我已到店, after it shows the code), has no photo step (商家核销 becomes step 2), and opens the code right after arrival. **Fixed (flow):** after arrival the main button is 出示核销码, as in the MP; the photo proof stays in the task card and 更多. 更多 now shows only before arrival, or while a non-perk-only store still lacks its photo; 扫描门店码 only before arrival; 拍摄到店凭证 only after it. The UI test expectation changed with it. **Open:** the JS toasts 暂时没有收到结果, 网络异常，现场记录暂未同步, 扫码失败，请对准门店二维码重试, 原到店命令结果待确认，请稍后查询, 门店调整中，暂不能出示核销码, 门店授权失败，核销码未打开 and the 更多到店方式 / 关闭更多 VoiceOver labels. | PARTIAL |
-| pages/play/poi-challenge | `ChallengePOIView.swift`, `ChallengePOIPhotoCapture.swift`, `Core/ChallengePOI.swift`, `Core/PlayerGapRoutes.swift` | **Fixed:** with no location, the message is 需要定位才能确认你到了这里; when too far, it is 还差 N 米 (MP `gapText(away - radius)`) instead of the app's own 距离地标过远… sentence. When the server sends no radius, the default is now 80 m (MP `radiusM \|\| 80`), not 100. **Open:** 照片已保存，接下来答一道题 after the photo on a quiz node, 请重新拍摄照片 when the photo is rejected at the quiz step, and the 地点勋章 medal-name fallback. | PARTIAL |
+| pages/play/circle | `PlayPlayerAndCircleViews.swift` (`PlayCircleView`), `Core/PlayCircleRuntime.swift` | **Fixed (flow):** the page opens the session itself on load like MP `loadOnce` (offers → stored session's card → create when ≥3 merchants); the invite-code field and 开始或加入探索 button, which the MP page does not have, are gone (MP invites land on the play page, as the app's share link already does). Before a card exists the MP state shell shows 当前有效商家不足3家，城市实例暂不开放 / 无法开始本次探索 (请稍后重试) / 商家信息暂时不可用 / 探索卡暂时不可用 (请稍后重新加载) with 重新加载. **Fixed:** read-only follows `completed \|\| offers < 3`, with 当前有效商家不足3家，本次记录暂不可继续；已有记录仍会保留。; each 轻互动 shows the `circle-theme.js` title and prompt; 我们的上海 picks one keyword (味道/穿搭/声音/夜色/人情) per recorded merchant and saves `code:keyword,…`; the 共同记忆卡 is built from `answers` like `decorateCard`, titled 主题名共同记忆卡. Write feedback: 已加入私人记录卡, 轻互动已保存, 请先填写或选择, 请先自助记录一家商家, 请为每家已记录商家选一个词, 还是没确认上，网络恢复后点这里再试 · 期间请勿重复提交 and 刚才那一笔已经记下了. Writes still go through the existing `.circle` capability gate. | DONE |
+| pages/play/merchant | `PlayStoreDayMerchantView.swift`, `Core/PlayStoreDayPresentation.swift`, `Core/PlayStoreDayCoordinator.swift`, `Resources/PlayStoreDay.xcstrings` | **Fixed (missing section):** the FIXA 2026-11-25 perk-only store: 本店权益 + 核销码 card first, no photo step (商家核销 is step 2), the code opens after arrival. **Fixed (flow):** after arrival the main button is 出示核销码; 更多 shows only before arrival or while a non-perk-only store lacks its photo, 扫描门店码 only before arrival, 拍摄到店凭证 only after. **Fixed (copy):** 扫码失败，请对准门店二维码重试, 门店调整中，暂不能出示核销码, 门店授权失败，核销码未打开, 还是没确认上… (was 还是没核对上), VoiceOver 更多到店方式. One UI test and one contract check were updated to the MP copy. Note: MP 原到店命令结果待确认，请稍后查询 belongs to the play page's route-intent journal, which this page does not have in the app; 暂时没有收到结果 / 网络异常，现场记录暂未同步 are transport messages that the app routes to its 结果待确认 readback line. | DONE |
+| pages/play/poi-challenge | `ChallengePOIView.swift`, `Core/ChallengePOI.swift`, `Core/ChallengePOISubmission.swift` | **Fixed:** 需要定位才能确认你到了这里 without a location; 还差 N 米 when too far; default radius 80 m; 照片已保存，接下来答一道题 before the question on a photo + quiz node; a photo refused after the answer (照片未上传成功或不属于当前账号… / 照片校验暂不可用…) says 请重新拍摄照片 and returns to the photo step; the medal name falls back badgeName → template title → place name → 地点勋章, with the place name as its sub line. | DONE |
 
 No page in scope is missing entirely (`MISSING-PAGE`: none). No production gate, payment flag or live write gate was
-changed. The circle auto-open was left as it is, because it would start a session write on page load.
+changed; the circle auto-open uses the existing coordinator and its `.circle` capability gate.
 
 ## Commits
 
@@ -70,5 +70,13 @@ changed. The circle auto-open was left as it is, because it would start a sessio
 - `feat: 对齐小程序 商家节点 纯权益店（FIXA）与主按钮、更多面板`
 - `fix: 对齐小程序 加入队伍 读屏文案（用加入码查找队伍 / 查看已加入的队伍）`
 - `fix: 对齐小程序 自由探索 轻互动标题与提示、共同记忆卡内容`
+- `feat: 对齐小程序 自由探索 进入即开局、加载状态、城市关键词与写入反馈`
+- `fix: 对齐小程序 商家节点 扫码失败、门店调整中与未确认文案`
+- `fix: 对齐小程序 队伍详情 无权查看与队伍进度失败分类`
+- `fix: 对齐小程序 队伍详情 成员名兜底、移出读屏与邀请卡标题`
+- `fix: 对齐小程序 地点挑战 照片后提示、照片被拒重拍与勋章名兜底`
+- `fix: 对齐小程序 旅程落地页 未登录领取先登录并说明原因`
+- `fix: 对齐小程序 战报/结算 分享标题`
+- `fix: 对齐小程序 队伍进度 关联信息不完整状态`
 
-STATUS: PARTIAL - 队内榜 API, applicant sub-line, circle read-only, interaction copy and memory card, merchant perk-only layout and primary, POI distance copy, and QR and landing copy now match the MP; circle auto-open, the per-cause team error states and the merchant/circle JS toasts remain open
+STATUS: DONE - every in-scope page matches the MP in content, copy, states and flow (Swift not compiled here; CI compile still needed)
