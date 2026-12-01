@@ -521,7 +521,7 @@ struct DiscoveryTopicTemplatePreview: View {
                 // the name and the chapter description on one line each. No recruitment block on this page.
                 ForEach(Array(item.chapters.enumerated()), id: \.element.id) { index, chapter in
                     HStack(alignment: .top, spacing: CYSpacing.sm) {
-                        if !(chapter.name ?? "").hasPrefix("第") {
+                        if !(chapter.name ?? "").hasPrefix(TemplateShelfCardCopy.selfOrdinalPrefix) {
                             Text(verbatim: String(index + 1))
                                 .font(.subheadline.weight(.semibold)).monospacedDigit()
                                 .frame(minWidth: 28, minHeight: 28)
@@ -712,7 +712,7 @@ struct DiscoveryTopicTemplatePreview: View {
                         VStack(alignment: .leading, spacing: CYSpacing.sm) {
                             // MP `cap-ch__hd`: a bare chapter number (unless the name starts with 第) + the name.
                             HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                                if !(chapter.name ?? "").hasPrefix("第") {
+                                if !(chapter.name ?? "").hasPrefix(TemplateShelfCardCopy.selfOrdinalPrefix) {
                                     Text(verbatim: String(index + 1)).monospacedDigit()
                                 }
                                 Text(verbatim: chapter.name ?? "")

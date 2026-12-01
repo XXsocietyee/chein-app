@@ -18,6 +18,11 @@ import SwiftUI
     @StateObject private var audioPreview: ProjectEditorAudioPreviewController
     @Environment(\.locale) private var storyImageLocale
     @Environment(\.scenePhase) private var audioPreviewScenePhase
+    @State private var showsPlayChoice = false
+    @State private var showsGalleryLayouts = false
+    @State private var showsSpeakers = false
+    @State private var storyGameCreateRequest = false
+    @State private var pendingSingleImage = false
     init(model: ProjectEditModel, chapterID: String, starterLease: ProjectEditStarterController.Destination? = nil,
          chapterOverride: Binding<ProjectEditChapter>? = nil, chapterIsCurrent: (() -> Bool)? = nil,
          mediaScope: ProjectStoryMediaChapterScope? = nil,
@@ -182,25 +187,84 @@ import SwiftUI
                             c.blocks?.removeAll { removedIDs.contains($0.id) }; chapter.wrappedValue = c
                         }
                         if let pendingGap { pendingGap(nil) }
-                        HStack {
-                            Button("projectEdit.addText") { appendBlock(.text) }.disabled(blocks.count >= 200).accessibilityIdentifier("projectStarter.addText")
-                            Button("projectEdit.addImage") {
-                                guard let imageOpening, exists else { return }; openImage(imageOpening)
-                            }.disabled(imageOpening == nil).accessibilityIdentifier("projectStoryImage.add")
-                            Button("projectEdit.addAudio") {
-                                guard exists, storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
-                                if !usesRealMediaChapter { appendBlock(.audio) }
-                                else if let audioInsertion { _ = storyAudios.insertEmpty(chapterID: chapterID, captured: audioInsertion) }
-                            }.disabled(blocks.count >= 200).accessibilityIdentifier("projectStoryAudio.add")
-                        }.buttonStyle(.bordered)
+                        // parity/g1-template — MP fabu index.js:115-118 + theme-cast.js:68-74: one 「添加」 bar in MP order:
+                        // 段落 / [对白 while the cast switch is on] / 图片 (layout first) / 音频 / 玩法 / 分支 / 分割线.
+                        let isOpening = chapter.wrappedValue.preserved["opening"] == .bool(true)
+                        let full = blocks.count >= 200
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                ForEach(ProjectEditStoryAddBar.items(castOn: ProjectEditStoryAddBar.castOn(model.draft)), id: \.self) { item in
+                                    Button(LocalizedStringKey(item.labelKey)) {
+                                        addFromBar(item, isOpening: isOpening, imageOpening: imageOpening, audioInsertion: audioInsertion)
+                                    }
+                                    .disabled(full || (item == .play && !isOpening && (pendingGap != nil || chapter.wrappedValue.preserved["ending"]?.object != nil)))
+                                    .accessibilityLabel(Text("projectEdit.add.a11y \(appLocalized(String.LocalizationValue(item.labelKey), locale: storyImageLocale))"))
+                                    .accessibilityIdentifier(Self.barIdentifier(item))
+                                }
+                            }.buttonStyle(.bordered)
+                        }
+                        .confirmationDialog(Text("projectEdit.add.playChoice"), isPresented: $showsPlayChoice, titleVisibility: .visible) {
+                            Button("projectEdit.add.playPick") {
+                                guard let templateInsertion, exists, storyImages.presentation == nil, storyAudios.presentation == nil else { return }
+                                _ = storyTemplates.open(templateInsertion)
+                            }
+                            .disabled(templateInsertion == nil)
+                            .accessibilityIdentifier("projectStoryTemplate.add")
+                            Button("projectEdit.add.playCreate") { storyGameCreateRequest = true }
+                                .accessibilityIdentifier("projectEdit.add.playCreate")
+                        }
+                        .sheet(isPresented: $showsGalleryLayouts, onDismiss: {
+                            // The single-image upload opens only after the layout sheet has gone.
+                            guard pendingSingleImage else { return }
+                            pendingSingleImage = false
+                            if let imageOpening { openImage(imageOpening) }
+                        }) {
+                            NavigationStack {
+                                List(ProjectEditStoryAddBar.galleryLayouts, id: \.cells) { option in
+                                    Button {
+                                        showsGalleryLayouts = false
+                                        // 单图 keeps the reviewed single-image upload (crop / recovery); 双图–四图 drop an image
+                                        // group whose cells each pick a photo (MP onStoryGalleryLayout → fillStoryGalleryCell).
+                                        if option.cells == 1, imageOpening != nil {
+                                            pendingSingleImage = true
+                                        } else {
+                                            appendRawBlock(ProjectEditStoryAddBar.galleryBlock(layout: option.cells))
+                                        }
+                                    } label: {
+                                        Label { Text(verbatim: storyImageLocale.pick(option.zh, option.en)) } icon: {
+                                            Image(systemName: option.cells == 1 ? "photo" : "square.grid.2x2")
+                                        }
+                                    }
+                                    .accessibilityIdentifier("projectEdit.add.galleryLayout.\(option.cells)")
+                                }
+                                .navigationTitle(Text("projectEdit.add.gallery")).navigationBarTitleDisplayMode(.inline)
+                                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsGalleryLayouts = false } } }
+                            }
+                            .presentationDetents([.medium])
+                        }
+                        .sheet(isPresented: $showsSpeakers) {
+                            NavigationStack {
+                                List(ProjectEditStoryAddBar.speakers(model.draft)) { speaker in
+                                    Button(storyImageLocale.pick(speaker.zh, speaker.en)) {
+                                        showsSpeakers = false
+                                        // MP onStorySpeakerPick: 旁白 is a plain paragraph; anyone else is a 对白 block.
+                                        if speaker.isNarrator { appendBlock(.text) }
+                                        else { appendRawBlock(ProjectEditStoryAddBar.lineBlock(speaker: speaker.value)) }
+                                    }
+                                    .accessibilityIdentifier("projectEdit.add.speaker.\(speaker.value)")
+                                }
+                                .navigationTitle(Text("projectEdit.add.speakerTitle")).navigationBarTitleDisplayMode(.inline)
+                                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsSpeakers = false } } }
+                            }
+                            .presentationDetents([.medium, .large])
+                        }
+                        if isOpening {
+                            ProjectStoryGameCreationHost(model: model, chapterID: chapterID, request: $storyGameCreateRequest)
+                        }
                         if imageOpening == nil && imagePresentation == nil {
                             Text(imageText("projectStoryImage.unavailable", "Image upload is not configured for this account or this chapter has not yet been saved in the editor. Existing references are preserved."))
                                 .cyText(.meta).accessibilityIdentifier("projectStoryImage.unavailable")
                         }
-                        Button("projectStoryTemplate.add") {
-                            guard let templateInsertion, exists, storyImages.presentation == nil, storyAudios.presentation == nil else { return }
-                            _ = storyTemplates.open(templateInsertion)
-                        }.disabled(templateInsertion == nil).accessibilityIdentifier("projectStoryTemplate.add")
                         if storyTemplates.state == .saveRequired {
                             Text("projectStoryTemplate.saveRequired").cyText(.meta)
                                 .accessibilityIdentifier("projectStoryTemplate.saveRequired")
@@ -209,16 +273,26 @@ import SwiftUI
                             Text("projectStoryTemplate.unavailable").cyText(.meta).foregroundStyle(.secondary)
                                 .accessibilityIdentifier("projectStoryTemplate.unavailable")
                         }
+                        // Block kinds the MP inserts from elsewhere (思维阁 念头, 氛围, 内心声音, 梦境相册 …) stay reachable
+                        // without duplicating the bar.
                         Menu("projectEdit.rich.addBlock") {
-                            ForEach(ProjectEditRichStoryContract.richKinds, id: \.self) { kind in
+                            ForEach(ProjectEditRichStoryContract.richKinds.filter { ![.gallery, .branch, .line, .divider].contains($0) }, id: \.self) { kind in
                                 Button(LocalizedStringKey("projectEdit.rich.kind." + kind.rawValue)) { appendBlock(kind) }
                             }
-                        }.disabled(blocks.count >= 200).accessibilityIdentifier("projectEdit.rich.addBlock")
-                        Button("projectEdit.rich.addNarrative") {
-                            guard let node = chapter.wrappedValue.nodes.last else { return }
-                            var block = ProjectEditBlock(kind: .text); block.selectBeat(.outcome); block.setField("field", .string("line")); block.nodeID = node.id
-                            var c = chapter.wrappedValue; c.blocks?.append(block); chapter.wrappedValue = c
-                        }.disabled(blocks.count >= 200 || chapter.wrappedValue.nodes.isEmpty)
+                            // Outside an opening chapter the existing story-template pick (play or album drafts) stays here.
+                            if !isOpening {
+                                Button("projectStoryTemplate.add") {
+                                    guard let templateInsertion, exists, storyImages.presentation == nil, storyAudios.presentation == nil else { return }
+                                    _ = storyTemplates.open(templateInsertion)
+                                }
+                                .disabled(templateInsertion == nil).accessibilityIdentifier("projectStoryTemplate.add")
+                            }
+                            Button("projectEdit.rich.addNarrative") {
+                                guard let node = chapter.wrappedValue.nodes.last else { return }
+                                var block = ProjectEditBlock(kind: .text); block.selectBeat(.outcome); block.setField("field", .string("line")); block.nodeID = node.id
+                                var c = chapter.wrappedValue; c.blocks?.append(block); chapter.wrappedValue = c
+                            }.disabled(chapter.wrappedValue.nodes.isEmpty)
+                        }.disabled(full).accessibilityIdentifier("projectEdit.rich.addBlock")
                     }.id("project-issue-anchor-storyFlow")
                 }
                 if handlesPendingRemoval {
@@ -351,6 +425,39 @@ import SwiftUI
             guard let index = c.blocks?.firstIndex(where: { $0.id == id }) else { return }
             c.blocks?[index] = value; chapter.wrappedValue = c
         })
+    }
+    /// One MP 「添加」 bar tap. 玩法 is a located node, except in an opening chapter where it is a story game picked or
+    /// created from play templates (MP fabu index.js:2096-2097).
+    private func addFromBar(_ item: ProjectEditStoryAddBar.Item, isOpening: Bool,
+                            imageOpening: ProjectStoryImagePresentation.Opening?,
+                            audioInsertion: ProjectStoryAudioPresentation.Insertion?) {
+        guard exists else { return }
+        switch item {
+        case .text: appendBlock(.text)
+        case .line: showsSpeakers = true
+        case .gallery: showsGalleryLayouts = true
+        case .audio:
+            guard storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
+            if !usesRealMediaChapter { appendBlock(.audio) }
+            else if let audioInsertion { _ = storyAudios.insertEmpty(chapterID: chapterID, captured: audioInsertion) }
+        case .play:
+            if isOpening { showsPlayChoice = true } else { addNode() }
+        case .branch: appendBlock(.branch)
+        case .divider: appendBlock(.divider)
+        }
+    }
+    /// Bar items keep the identifiers the existing flows use (text / image / audio / story template).
+    private static func barIdentifier(_ item: ProjectEditStoryAddBar.Item) -> String {
+        switch item {
+        case .text: return "projectStarter.addText"
+        case .gallery: return "projectStoryImage.add"
+        case .audio: return "projectStoryAudio.add"
+        default: return "projectEdit.add." + item.rawValue
+        }
+    }
+    private func appendRawBlock(_ block: ProjectEditBlock) {
+        var c = chapter.wrappedValue; guard let count = c.blocks?.count, count < 200 else { return }
+        c.blocks?.append(block); chapter.wrappedValue = c
     }
     private func appendBlock(_ kind: ProjectEditBlock.Kind) {
         var c = chapter.wrappedValue; guard let count = c.blocks?.count, count < 200 else { return }

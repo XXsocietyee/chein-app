@@ -33,10 +33,13 @@ class StoryImageCapacityRecoveryContracts(unittest.TestCase):
     def test_end_recovery_is_not_disabled_by_a_parent_capacity_modifier(self):
         s=self.read('App/ProjectEditDetailForms.swift')
         footer=s.split('if let pendingGap { pendingGap(nil) }',1)[1].split('if imageOpening == nil',1)[0]
-        self.assertIn('Button("projectEdit.addText") { appendBlock(.text) }.disabled(blocks.count >= 200)',footer)
-        self.assertIn('}.disabled(blocks.count >= 200).accessibilityIdentifier("projectStoryAudio.add")',footer)
-        self.assertIn('}.disabled(imageOpening == nil).accessibilityIdentifier("projectStoryImage.add")',footer)
-        self.assertNotIn('}.buttonStyle(.bordered).disabled(blocks.count >= 200)',footer)
+        # parity/g1-template: one MP-ordered 「添加」 bar; capacity disables each item, never the bar container.
+        self.assertIn('ProjectEditStoryAddBar.items(castOn: ProjectEditStoryAddBar.castOn(model.draft))',footer)
+        self.assertIn('.disabled(full || (item == .play',footer)
+        self.assertIn('case .gallery: return "projectStoryImage.add"',s)
+        self.assertIn('case .audio: return "projectStoryAudio.add"',s)
+        self.assertIn('if option.cells == 1, imageOpening != nil {',footer)
+        self.assertNotIn('}.buttonStyle(.bordered).disabled(',footer)
     def test_real_model_capacity_and_negative_controls_are_debug_only(self):
         s=self.read('Tests/AppUnitTests/ProjectStoryImageCapacityRecoveryTests.swift')
         self.assertIn('#if DEBUG\n@MainActor final class',s);self.assertTrue(s.rstrip().endswith('#endif'))

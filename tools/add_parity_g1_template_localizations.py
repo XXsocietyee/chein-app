@@ -38,6 +38,19 @@ S = {
     'projectEdit.rich.kind.divider': ('Divider', '分割线'),
     'projectEdit.addText': ('Paragraph', '段落'),
     'projectEdit.validation.storyGameTemplate': ('Choose or create a game template first.', '请先选择或创建玩法模板'),
+    # MP publish editor 「添加」 bar (fabu index.js:115-118, theme-cast.js:9, wxml:487 aria 「添加{{label}}」, 827-845).
+    'projectEdit.add.text': ('Paragraph', '段落'),
+    'projectEdit.add.line': ('Dialogue', '对白'),
+    'projectEdit.add.gallery': ('Images', '图片'),
+    'projectEdit.add.audio': ('Audio', '音频'),
+    'projectEdit.add.play': ('Game', '玩法'),
+    'projectEdit.add.branch': ('Branch', '分支'),
+    'projectEdit.add.divider': ('Divider', '分割线'),
+    'projectEdit.add.a11y %@': ('Add %@', '添加%@'),
+    'projectEdit.add.playChoice': ('Choose or create a game template', '选择或创建玩法模板'),
+    'projectEdit.add.playPick': ('Choose a game template', '选择玩法模板'),
+    'projectEdit.add.playCreate': ('Create a game template', '创建玩法模板'),
+    'projectEdit.add.speakerTitle': ('Who is speaking', '谁在说话'),
     'passLibrary.network': ('Network error. Please try again.', '网络异常，请重试'),
 }
 

@@ -57,7 +57,7 @@ import XCTest
         tapEditorMenuItem("projectEdit.saveLocal", menu: "projectEdit.more", in: app); let before = try snapshot(app), materialID = try material(before)
         tap("projectPending.newChapter." + materialID, app)
         XCTAssertTrue(app.buttons["projectPending.close"].waitForExistence(timeout: 5))
-        tap("projectStoryImage.add", app); tap("projectStoryImage.choose", app); tap("template.imageCrop.cancel", app)
+        tap("projectStoryImage.add", app); tap("projectEdit.add.galleryLayout.1", app) /* parity/g1-template: 图片 → 单图 */; tap("projectStoryImage.choose", app); tap("template.imageCrop.cancel", app)
         XCTAssertFalse(app.buttons["projectStoryImage.upload"].exists)
         tap("projectStoryImage.choose", app); tap("template.imageCrop.confirm", app)
         XCTAssertTrue(app.images["projectStoryImage.localPreview"].exists); XCTAssertTrue(app.staticTexts["projectStoryImage.notUploaded"].exists)

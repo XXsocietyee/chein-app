@@ -97,7 +97,16 @@ import XCTest
         if let anchor {
             tap("projectStoryMedia.gap." + anchor, app)
             tap("projectStoryTemplate.insertBefore." + anchor, app, fixed: true)
-        } else { tap("projectStoryTemplate.add", app) }
+        } else {
+            // parity/g1-template: an opening chapter's 玩法 asks 选择或创建玩法模板; elsewhere the pick is in 添加故事块.
+            tap("projectEdit.rich.addBlock", app)
+            if app.buttons["projectStoryTemplate.add"].waitForExistence(timeout: 2) {
+                app.buttons["projectStoryTemplate.add"].tap()
+            } else {
+                app.tap() // close the menu; the opening chapter offers the pick under 玩法
+                tap("projectEdit.add.play", app); tap("projectStoryTemplate.add", app)
+            }
+        }
         XCTAssertTrue(app.buttons["projectStoryTemplate.refresh"].waitForExistence(timeout: 5))
     }
     private func preview(_ kind: Kind, _ app: XCUIApplication) {

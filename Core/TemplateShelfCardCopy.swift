@@ -11,6 +11,9 @@ public enum TemplateShelfCardCopy {
         public func text(chinese: Bool) -> String { chinese ? zh : en }
     }
 
+    /// MP topic-detail `chapterNo` (index.js:27): a chapter name starting with 「第」 carries its own number.
+    public static let selfOrdinalPrefix = "第"
+
     // MARK: Topic cards (shelf/index.js:45-68)
 
     /// `typeName`: `productType === 1` is 城市定向, anything else 自由探索.
