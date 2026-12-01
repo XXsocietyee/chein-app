@@ -186,11 +186,11 @@ struct OfficialOrganizerConsoleView: View {
                 } actions: { CYStateActions {
                     if rootSignIn.isAvailable {
                         Button { rootSignIn() } label: { Text("action.goSignIn") }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                             .accessibilityIdentifier("official.organizer.signIn")
                     }
                     Button { Task { await model.load() } } label: { Text("action.retry") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
                     .accessibilityIdentifier("official.organizer.signedOut")
             case .denied(let reason):
@@ -201,7 +201,7 @@ struct OfficialOrganizerConsoleView: View {
                     if let reason { Text(verbatim: c.tr(reason)) } else { Text("activityR3.official.organizer.deniedDefault") }
                 } actions: { CYStateActions {
                     Button { dismissConsole() } label: { Text("action.back") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
                     .accessibilityIdentifier("official.organizer.denied")
             case .error:
@@ -211,7 +211,7 @@ struct OfficialOrganizerConsoleView: View {
                     Text("activityR3.official.organizer.errorDetail")
                 } actions: { CYStateActions {
                     Button { Task { await model.load() } } label: { Text("action.retry") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
                     .accessibilityIdentifier("official.organizer.error")
             case .ready: content
@@ -659,8 +659,7 @@ struct OfficialOrganizerEntryRow: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("official.detail.cta.roam")
             }
         }
@@ -709,8 +708,8 @@ struct OfficialOrganizerEntryRow: View {
 private struct OfficialOrganizerActionButtonStyle: ViewModifier {
     let prominent: Bool
     @ViewBuilder func body(content: Content) -> some View {
-        if prominent { content.buttonStyle(.borderedProminent).controlSize(.large) }
-        else { content.buttonStyle(.bordered).controlSize(.large) }
+        if prominent { content.buttonStyle(.cy(.primary)) }
+        else { content.buttonStyle(.cy(.secondary)) }
     }
 }
 

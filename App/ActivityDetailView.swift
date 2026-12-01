@@ -577,7 +577,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         // the play row) ended under it. Reserve the pinned action's height below the content.
         // +36 for the going stack (design pass explore P6) above the pill.
         .contentMargins(.bottom, showsFooter(detail) ? 148 : 0, for: .scrollContent)
-        .safeAreaInset(edge:.bottom,spacing:0) {
+        .cyFloatingPrimary {
             // This view exists only for .allowed details. Preserve the caller's
             // existing gate; the unchanged registration sheet owns further checks.
             if showsFooter(detail) { registrationAction(detail) }
@@ -801,7 +801,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         let hostID: Int? = hostCancelAccess?.accountID ?? viewerAccountID
         return !detail.isCancelled && ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: hostID)
     }
-    private func registrationAction(_ detail: ActivityDetail) -> some View { CYFooterBar {
+    private func registrationAction(_ detail: ActivityDetail) -> some View {
         // mp-home r3 (MP scene-play-activity-detail index.wxml:147-153): the footer is the one main button (share is in
         // the toolbar). Price lives on 票种 and the going count on 已报名 + the people section, so neither repeats here.
         VStack(spacing: 8) {
@@ -872,7 +872,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .accessibilityLabel(Text(LocalizedStringKey(action.titleKey)))
             }
         }
-    } }
+    }
     /// fix-1128b-social #27: the editor's server-acknowledged save re-reads this activity.
     private func reloadAfterEdit(_ note: Notification) {
         guard (note.userInfo?["id"] as? Int) == id else { return }

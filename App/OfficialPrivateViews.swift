@@ -345,8 +345,7 @@ private extension Decimal {
             // R10-PC-C6-2: MP official-mine/index.wxml:30 `安全恢复原投递` when the stats say `canRecoverInapp`.
             if case .loaded(let stats) = phase, stats.canRecoverInapp {
                 Button("official.broadcast.recover") { confirmsRecover = true }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(recovering)
                     .accessibilityIdentifier("official.broadcast.recover")
             }

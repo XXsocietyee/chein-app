@@ -562,7 +562,7 @@ import SwiftUI
             HStack(spacing: CYSpacing.sm) {
                 CYFilterChip("searchMap.all", systemImage: CYChipIcons.all, isSelected: searchModel.scope == nil) { searchModel.scope = nil }
                 ForEach(searchModel.kinds, id: \.self) { kind in
-                    CYFilterChip(kind.titleKey, systemImage: CYChipIcons.generic, count: Int(searchModel.scopeCounts[kind] ?? ""),
+                    CYFilterChip(kind.titleKey, systemImage: Self.scopeIcon(for: kind), count: Int(searchModel.scopeCounts[kind] ?? ""),
                                  isSelected: searchModel.scope == kind) { searchModel.scope = kind }
                 }
             }
@@ -573,6 +573,14 @@ import SwiftUI
         // Next round (motion): switching the result scope ticks like a segmented control.
         .sensoryFeedback(.selection, trigger: searchModel.scope)
         .accessibilityIdentifier("searchMap.resultScopes")
+    }
+    private static func scopeIcon(for kind: GlobalSearchKind) -> String {
+        switch kind {
+        case .topic: return "map"
+        case .activity: return "calendar"
+        case .club: return "person.3"
+        case .merchant: return "storefront"
+        }
     }
     /// MP search2/result `publish()` (index.js:178-184): every lane failed → 搜索服务暂不可用，请重试; some failed with no
     /// rows → 部分搜索没有完成，请重试后再确认结果; some failed beside rows → 部分搜索没有完成，结果可能不全.

@@ -134,6 +134,7 @@ struct DiscoveryTemplateDetailView: View {
                         .listRowInsets(EdgeInsets(top: CYSpacing.sm, leading: CYSpacing.lg, bottom: CYSpacing.sm, trailing: CYSpacing.lg))
                         TemplateAdoptEntry(sourceTemplateID: id) // server adopt-draft; hidden without the G5 bundle
                         TemplateXbTabs(selection: $tab)
+                            .cyHaptic(.selection, trigger: tab)
                             .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.lg, bottom: 0, trailing: CYSpacing.lg))
                     }
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
@@ -452,6 +453,7 @@ struct DiscoveryTopicTemplatePreview: View {
                             }
                         }
                         TemplateXbTabs(selection: $tab)
+                            .cyHaptic(.selection, trigger: tab)
                             .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.lg, bottom: 0, trailing: CYSpacing.lg))
                     }
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)

@@ -184,8 +184,7 @@ struct MessagingHistoryView: View {
                     // This is the one primary action on the closed screen. Retry stays secondary.
                     if issue.titleKey == "messaging.closed" {
                         Button("im.chat.returnToList") { dismissHistory() }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("im.chat.returnToList")
                     }
                 }
@@ -351,7 +350,7 @@ struct MessagingHistoryView: View {
             var next = history
             guard try next.mergeLatest(page) else { return true }
             if page.blocked != pageBlocked || page.blockedByMe != pageBlockedByMe { replyAuthority.invalidate() }
-            withAnimation(CYMotion.resolve(.easeInOut(duration: CYMotion.Duration.standard), reduceMotion: reduceMotion)) {
+            withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) {
                 history = next
                 pageBlocked = page.blocked; pageBlockedByMe = page.blockedByMe
                 sessionPage = IMChatSessionWire.fromReader(conversation: conversation, page: page)
@@ -394,7 +393,7 @@ struct MessagingHistoryView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .accessibilityIdentifier("messaging.history.earlier")
                         }
                     }
@@ -504,7 +503,7 @@ struct MessagingHistoryView: View {
             }
             // An earlier-page read started meanwhile would prepend onto the old cursor: drop it, as reload() does.
             if isLoadingEarlier { generation &+= 1 }
-            withAnimation(CYMotion.resolve(.easeInOut(duration: CYMotion.Duration.standard), reduceMotion: reduceMotion)) {
+            withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) {
                 history = next
                 pageBlocked = page.blocked; pageBlockedByMe = page.blockedByMe
                 sessionPage = IMChatSessionWire.fromReader(conversation: conversation, page: page)
@@ -1066,19 +1065,17 @@ private struct ChatHistoryStatus: View {
             } else if backKey == nil {
                 Text(LocalizedStringKey(issue.detailKey))
             }
-        } actions: {
+        } actions: { CYStateActions {
             if issue.canRetry {
                 Button("messaging.retry", action: retry)
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".retry")
             } else if let backKey {
                 Button(LocalizedStringKey(backKey)) { dismiss() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier(identifier + ".back")
             }
-        }
+        } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }

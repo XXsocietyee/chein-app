@@ -258,6 +258,8 @@ import UIKit
             }
             .cyAdaptiveSegmented()
             .accessibilityIdentifier("homeFeed.kind")
+            .cyHaptic(.selection, trigger: topicChip)
+            .cyHaptic(.selection, trigger: kind)
             .accessibilityLabel(Text("homeFeed.content"))
             ForEach(visibleStreamItems) { item in
                 row(item, section: "stream")
