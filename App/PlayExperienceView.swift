@@ -1160,11 +1160,13 @@ struct PlayThemeMusicKey: Equatable {
     /// G8 map_hud: the reader's top stack (MP `wxml:135-229`) reuses this screen's backpack read, backpack page and
     /// 游玩工具 menu.
     private var readerHUDContext: PlayReaderHUDContext {
-        PlayReaderHUDContext(
+        var backpackPage: (() -> AnyView)?
+        if backpackModel != nil || teamBackpackModel != nil {
+            backpackPage = { AnyView(backpackDestination.cyPushedChrome(domain: screenDomain)) }
+        }
+        return PlayReaderHUDContext(
             backpack: backpackModel,
-            backpackDestination: backpackModel == nil && teamBackpackModel == nil ? nil : {
-                AnyView(backpackDestination.cyPushedChrome(domain: screenDomain))
-            },
+            backpackDestination: backpackPage,
             tools: {
                 AnyView(PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: model.snapshot != nil,
                                       openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
