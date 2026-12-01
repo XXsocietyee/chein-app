@@ -2818,8 +2818,7 @@ struct ClubGovernanceEventView: View {
                         ClubStoryChapterTitle(chapter: chapter)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
-                    .tint(selected ? CYColor.brand : Color.secondary)
+                    .buttonStyle(.cy(selected ? .primary : .secondary, .m, fullWidth: false))
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("club.story.chapter.\(chapter.id)")
                 }

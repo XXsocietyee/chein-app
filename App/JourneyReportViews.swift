@@ -236,8 +236,7 @@ struct JourneyRankBoardView: View {
                         .cyText(.label)
                         .frame(minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
-                    .tint(scopeInMore ? nil : Color.secondary)
+                    .buttonStyle(.cy(scopeInMore ? .primary : .secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("rankBoard.more")
                 }
             }

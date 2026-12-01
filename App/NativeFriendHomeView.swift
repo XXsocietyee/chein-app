@@ -407,10 +407,15 @@ import SwiftUI
         }
         .accessibilityIdentifier("friend.row.\(item.peerID)")
     }
+    /// G11: reject is the destructive kind, accept the primary, the rest secondary.
+    private func friendActionKind(_ kind: NativeFriendAction) -> CYButtonVariant {
+        if kind == .reject { return .destructive }
+        if kind == .accept { return .primary }
+        return .secondary
+    }
     private func action(_ key: String, _ kind: NativeFriendAction, _ item: NativeFriendItem) -> some View {
         return Button { flow.reviewAction(kind, item: item) } label: { Text(verbatim: localized(key)) }
-        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
-        .tint(kind == .reject ? Color.red : (kind == .accept ? CYColor.brand : Color.secondary))
+        .buttonStyle(.cy(friendActionKind(kind), .m, fullWidth: false))
         .disabled(!flow.canWrite)
         .accessibilityIdentifier("friend.\(kind.rawValue).\(item.peerID)")
     }
