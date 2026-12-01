@@ -89,7 +89,7 @@ import Foundation
     private func matches(field: MerchantImageField, draft: MerchantOperationsDraft) -> Bool {
         guard draft.destination == destination else { return false }
         switch (field, draft, destination) {
-        case (.logo, .profile(let value), .profile): return value.id == access?.identity.merchantID
+        case (.logo, .profile(let value), .profile), (.wechatQrcode, .profile(let value), .profile): return value.id == access?.identity.merchantID
         case (.coverImage, .decor, .decor), (.gallery, .gallery, .gallery), (.avatar, .character, .character): return true
         case (.imgUrl, .template(let value), .template(let id)): return value.id == id && (id == nil || id! > 0)
         default: return false

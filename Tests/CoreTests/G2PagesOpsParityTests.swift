@@ -89,5 +89,15 @@ final class G2PagesOpsParityTests: XCTestCase {
         decor.locationLng = nil
         XCTAssertThrowsError(try decor.fields())
     }
+
+    /// MP decor chooseQrcode → /api/merchant/update {wechatQrcode}; unchanged QR stays out of the body.
+    func testProfileSendsWechatQrcodeOnlyWhenChanged() throws {
+        var profile = try JSONDecoder().decode(MerchantStoreProfile.self, from: Data(#"{"id":31,"name":"Shop","wechatQrcode":"https://example.invalid/old.png"}"#.utf8))
+        XCTAssertNil(profile.fields["wechatQrcode"])
+        profile.wechatQrcode = "https://example.invalid/new.png"
+        XCTAssertEqual(profile.fields["wechatQrcode"] as? String, "https://example.invalid/new.png")
+        XCTAssertEqual(MerchantImageField(rawValue: "wechatQrcode"), .wechatQrcode)
+        XCTAssertNil(MerchantImageCropAspect.forDestination(.merchant(merchantRowID: 31, field: .wechatQrcode)))
+    }
 }
 #endif

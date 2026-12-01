@@ -118,6 +118,8 @@ struct MerchantOperationsEditor: View {
             MerchantBrandImagesEntry(document: model)
             MerchantStoreHoursEditor(model: model)
             mediaSection("merchant.operations.logo", field: .logo)
+            // G2 pages-ops (MP decor chooseQrcode): 门店二维码 upload, saved with the profile update.
+            mediaSection("merchant.operations.wechatQrcode", field: .wechatQrcode)
         case .decor(let value):
             MerchantOperationsMediaPreview(source: value.coverImage, title: "merchant.operations.cover", isExample: isExample)
             Section("merchant.operations.decor") {

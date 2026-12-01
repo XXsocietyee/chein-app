@@ -74,7 +74,7 @@ public struct MerchantStoreProfile: Decodable, Equatable {
     /// Parity decor P0 (owner 2026-10-22: contact is merchant self-service). nil = absent; sent only when edited.
     public var phone: String?
     public var wechat: String?
-    public let wechatQrcode: String?
+    public var wechatQrcode: String?
     public let address: String?
     private var contactBaseline: [String: String] = [:]
     private enum CodingKeys: String, CodingKey { case id, logo, name, description, derivatives, derivativeBenefits, businessTime, website, preference, phone, wechat, wechatQrcode, address }
@@ -94,7 +94,7 @@ public struct MerchantStoreProfile: Decodable, Equatable {
         wechat = try? c.decodeIfPresent(String.self, forKey: .wechat)
         wechatQrcode = try? c.decodeIfPresent(String.self, forKey: .wechatQrcode)
         address = try? c.decodeIfPresent(String.self, forKey: .address)
-        contactBaseline = ["phone": phone ?? "", "wechat": wechat ?? ""]
+        contactBaseline = ["phone": phone ?? "", "wechat": wechat ?? "", "wechatQrcode": wechatQrcode ?? ""]
     }
     /// Server rules (ApiMerchantController /update): 11-digit mainland mobile; WeChat id [A-Za-z0-9_-]{1,20} or empty.
     public var contactBlocker: String? {
@@ -115,6 +115,7 @@ public struct MerchantStoreProfile: Decodable, Equatable {
         if let businessTimeReplacement { fields["businessTime"] = businessTimeReplacement }
         if let phone, phone != contactBaseline["phone"] { fields["phone"] = phone }
         if let wechat, wechat != contactBaseline["wechat"] { fields["wechat"] = wechat }
+        if let wechatQrcode, wechatQrcode != contactBaseline["wechatQrcode"] { fields["wechatQrcode"] = wechatQrcode }
         return fields
     }
     public var hoursBlocker: String? {
