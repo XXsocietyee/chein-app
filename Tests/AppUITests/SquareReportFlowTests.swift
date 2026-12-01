@@ -54,7 +54,7 @@ final class SquareReportFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["squareReport.boundary"].waitForExistence(timeout: 5), app.debugDescription)
     }
     private func keepDraft() {
-        let dialog = app.sheets.matching(NSPredicate(format: "label == %@", "Discard this draft?")).firstMatch
+        let dialog = app.otherElements.matching(identifier: "cy.dialogSheet").matching(NSPredicate(format: "label == %@", "Discard this draft?")).firstMatch
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), app.debugDescription)
         let keep = dialog.buttons["squareReport.keepEditing"]
         if keep.exists && keep.isHittable { keep.tap() }

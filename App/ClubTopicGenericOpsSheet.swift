@@ -46,7 +46,7 @@ struct ClubTopicGenericOpsSelection: Identifiable, Equatable {
         }
         .presentationDetents([.medium, .large])
         .task(id: action) { await readLedger() }
-        .alert(Text(title), isPresented: $confirming, presenting: pendingPayload) { payload in
+        .cyDialogSheet(Text(title), isPresented: $confirming, presenting: pendingPayload) { payload in
             Button("common.cancel", role: .cancel) {}
             Button("club.topic.genericOps.confirmSubmit") { Task { await submit(payload) } }
         } message: { payload in

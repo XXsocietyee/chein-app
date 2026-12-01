@@ -119,7 +119,7 @@ struct ClubOperatingRulesView: View {
         }
         .navigationTitle(Text("context.ops.title"))
         .navigationBarTitleDisplayMode(.inline)
-        .alert(Text("context.ops.confirm"),
+        .cyDialogSheet(Text("context.ops.confirm"),
                isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil; captured = nil } }),
                presenting: review) { pending in
             Button("action.cancel", role: .cancel) {

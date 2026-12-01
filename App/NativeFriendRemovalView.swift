@@ -103,7 +103,7 @@ import SwiftUI
             if !current { cancelOperation() }
         }
         // The dialog only presents the flow's own review; Cancel clears it.
-        .confirmationDialog(localized("d7.friendRemoval.confirmTitle"), isPresented: $confirmingRemoval, titleVisibility: .visible) {
+        .cyDialogSheet(localized("d7.friendRemoval.confirmTitle"), isPresented: $confirmingRemoval, titleVisibility: .visible) {
             Button(localized("friendRemoval.confirm"), role: .destructive) {
                 guard flow.canConfirm, let confirmed = flow.review else { return }
                 perform { await flow.confirm(confirmed: confirmed) }
@@ -114,7 +114,7 @@ import SwiftUI
         } message: {
             Text(verbatim: localized("friendRemoval.impact"))
         }
-        .confirmationDialog(localized("friendRemoval.retryTitle"), isPresented: $confirmingRetry, titleVisibility: .visible) {
+        .cyDialogSheet(localized("friendRemoval.retryTitle"), isPresented: $confirmingRetry, titleVisibility: .visible) {
             Button(localized("friendRemoval.retryConfirm"), role: .destructive) {
                 guard let confirmed = retryCommand else { return }
                 retryCommand = nil

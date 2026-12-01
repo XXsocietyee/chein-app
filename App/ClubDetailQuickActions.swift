@@ -63,12 +63,12 @@ import SwiftUI
                     Task { await handle(raw) }
                 }
             }
-            .alert(Text("club.scan.wrongEntry"), isPresented: Binding(get: { wrongEntry != nil }, set: { if !$0 { wrongEntry = nil } })) {
+            .cyDialogSheet(Text("club.scan.wrongEntry"), isPresented: Binding(get: { wrongEntry != nil }, set: { if !$0 { wrongEntry = nil } })) {
                 Button("club.scan.gotIt", role: .cancel) {}
             } message: {
                 if let wrongEntry { Text(wrongEntry) }
             }
-            .alert(resultTitle.map { Text($0) } ?? Text(verbatim: ""), isPresented: $showsResult) {
+            .cyDialogSheet(resultTitle.map { Text($0) } ?? Text(verbatim: ""), isPresented: $showsResult) {
                 Button("club.scan.ok", role: .cancel) {}
             } message: {
                 if let resultMessage { Text(verbatim: resultMessage) }

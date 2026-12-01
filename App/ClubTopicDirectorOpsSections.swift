@@ -71,7 +71,7 @@ import SwiftUI
         .sheet(item: $editing) { selection in
             sheet(selection)
         }
-        .confirmationDialog("parityB.shared.offlineStart", isPresented: $confirmingAnchor, titleVisibility: .visible) {
+        .cyDialogSheet("parityB.shared.offlineStart", isPresented: $confirmingAnchor, titleVisibility: .visible) {
             Button("parityB.shared.offlineConfirm") { Task { await startOfflineRecord() } }
             Button("parityB.shared.offlineLater", role: .cancel) {}
         } message: {
@@ -243,7 +243,7 @@ import SwiftUI
             }
             .presentationDetents([.medium, .large])
         }
-        .alert(Text("club.topic.planFallback.confirmTitle"), isPresented: $confirming) {
+        .cyDialogSheet(Text("club.topic.planFallback.confirmTitle"), isPresented: $confirming) {
             Button("common.cancel", role: .cancel) {}
             Button("club.topic.planFallback.confirm", role: .destructive) { Task { await submit() } }
         } message: {

@@ -175,7 +175,7 @@ import SwiftUI
             if phase != .active { confirmation.leave(); actions.retire(); draft = nil; showsConfirmation = false }
         }
         .refreshable { confirmation.invalidate(); showsConfirmation = false; await model.loadPrivacy() }
-        .confirmationDialog(Text("d7.channelProgress.confirmPrivacy", tableName: "NativeChannelProgress"),
+        .cyDialogSheet(Text("d7.channelProgress.confirmPrivacy", tableName: "NativeChannelProgress"),
                             isPresented: $showsConfirmation, titleVisibility: .visible) {
             Button { confirmSave() } label: { Text("d7.channelProgress.save", tableName: "NativeChannelProgress") }
             Button(role: .cancel) { confirmation.invalidate() } label: { Text("cancel", tableName: "NativeChannelProgress") }
