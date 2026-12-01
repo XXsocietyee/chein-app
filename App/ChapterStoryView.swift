@@ -37,6 +37,12 @@ import UIKit
     @State private var castCard: ChapterStoryCastCard?
     /// MP story-narration.js: one narrator per open reader; read lines are remembered for this visit.
     @State private var narrator: PlayStoryNarrator?
+    /// MP look-transition: how much of the reader the chapter transition covers (0 = none).
+    @State private var transitionCoverage: Double = 0
+    @Environment(\.playThemePresentationReader) private var themeReader
+    private var lookTransition: String {
+        model.snapshot?.result.topicID.flatMap { themeReader?.facts(topicID: $0)?.look?.transition } ?? "IRIS"
+    }
     /// The play page's own 减少动态效果 switch (MP motion-preference.js).
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
     @State private var viewportHeight: CGFloat = 0
@@ -184,7 +190,8 @@ import UIKit
             .onChange(of: nodeID) { _, _ in audioPresentationID = UUID(); audioURL = nil; zoomedImage = nil }
             .onChange(of: model.identity) { _, _ in audioPresentationID = UUID(); advancedVariables = [:]; dirtyNodes = []; activeInlineNodeID = nil; audioURL = nil; resumeTried = false; readingSegmentID = nil; zoomedImage = nil }
             .onChange(of: narrator?.playbackState) { _, state in narrator?.playbackChanged(state) }
-            .onChange(of: chapterID) { _, _ in narrator?.stop() }
+            .onChange(of: chapterID) { _, _ in narrator?.stop(); runLookTransition(fromCovered: false) }
+            .onAppear { runLookTransition(fromCovered: true) }
             .onDisappear { narrator?.dispose(); narrator = nil }
             .onChange(of: sound.voiceOn) { _, on in narrator?.setOn(on) }
             .onChange(of: scenePhase) { _, phase in
@@ -209,6 +216,21 @@ import UIKit
             if index == 0, let opening = chapter?.openingVoice { narrator.reveal(opening, order: -1) }
             if let voice = segment.voice { narrator.reveal(voice, order: index) }
             if index == segments.count - 1, let closing = chapter?.closingVoice { narrator.reveal(closing, order: segments.count) }
+        }
+    }
+
+    /// MP look-transition `run`: cover (≈140 ms) → swap → reveal (≈170 ms). Opening the reader starts covered and only
+    /// reveals. Reduce Motion (system or play setting) swaps with no layer.
+    private func runLookTransition(fromCovered: Bool) {
+        guard !(reduceMotion || playReducedMotion) else { transitionCoverage = 0; return }
+        if fromCovered {
+            transitionCoverage = 1
+        } else {
+            withAnimation(.easeIn(duration: 0.14)) { transitionCoverage = 1 }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: fromCovered ? 30_000_000 : 175_000_000)
+            withAnimation(.easeOut(duration: 0.17)) { transitionCoverage = 0 }
         }
     }
 
@@ -268,6 +290,9 @@ import UIKit
             // Unsaved answers: the one exit guard (system-look back + confirm), swipe back blocked while dirty.
             .cyGuardedBack(when: !dirtyNodes.isEmpty, onBack: leave)
             .overlay { chapterGateOverlay }
+            .overlay {
+                if transitionCoverage > 0 { CYLookTransition(kind: lookTransition, coverage: transitionCoverage).ignoresSafeArea() }
+            }
             .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
     }
 

@@ -311,3 +311,70 @@ struct CYNPCFigure: View {
         .accessibilityHidden(true)
     }
 }
+
+/// MP components/look-transition (theme-look.js TRANSITIONS): cover → swap → reveal, ≤ 350 ms in all. `coverage` 0…1
+/// is how much of the page is covered. Each kind is drawn natively; none runs under Reduce Motion.
+struct CYLookTransition: View {
+    let kind: String
+    let coverage: Double
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size, p = max(0, min(1, coverage))
+            let fill = CYColor.bgPage
+            ZStack(alignment: .leading) {
+                switch kind {
+                case "IRIS", "INK":
+                    let diameter = (size.width * size.width + size.height * size.height).squareRoot() * p
+                    Circle().fill(fill).frame(width: diameter, height: diameter)
+                        .blur(radius: kind == "INK" ? 18 * (1 - p) : 0)
+                        .position(x: size.width / 2, y: size.height / 2)
+                case "WIPE":
+                    Rectangle().fill(fill).frame(width: size.width * p)
+                case "GUST":
+                    Rectangle().fill(fill).frame(width: size.width * 1.4 * p, height: size.height * 1.4)
+                        .rotationEffect(.degrees(-12)).offset(x: -size.width * 0.2)
+                case "CURTAIN":
+                    HStack(spacing: 0) {
+                        Rectangle().fill(fill).frame(width: size.width / 2 * p)
+                        Spacer(minLength: 0)
+                        Rectangle().fill(fill).frame(width: size.width / 2 * p)
+                    }
+                case "SHUTTER":
+                    VStack(spacing: 0) {
+                        ForEach(0..<8, id: \.self) { _ in
+                            Rectangle().fill(fill).frame(height: size.height / 8 * p).frame(maxHeight: size.height / 8, alignment: .top)
+                        }
+                    }
+                case "PIXEL":
+                    let columns = 6, rows = 8
+                    ForEach(0..<(columns * rows), id: \.self) { index in
+                        let threshold = Double((index * 37) % (columns * rows)) / Double(columns * rows)
+                        Rectangle().fill(fill)
+                            .frame(width: size.width / Double(columns) + 1, height: size.height / Double(rows) + 1)
+                            .position(x: (Double(index % columns) + 0.5) * size.width / Double(columns),
+                                      y: (Double(index / columns) + 0.5) * size.height / Double(rows))
+                            .opacity(p > threshold ? 1 : 0)
+                    }
+                case "STATIC", "GLITCH", "SURGE":
+                    VStack(spacing: 0) {
+                        ForEach(0..<6, id: \.self) { band in
+                            let lag = Double((band * 5) % 6) / 12
+                            Rectangle().fill(fill).frame(width: size.width * max(0, min(1, (p - lag) / (1 - lag))))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: band.isMultiple(of: 2) ? .leading : .trailing)
+                        }
+                    }
+                case "PAGE":
+                    Rectangle().fill(fill)
+                        .rotation3DEffect(.degrees((1 - p) * 90), axis: (x: 0, y: 1, z: 0), anchor: .leading)
+                case "ZOOM", "WARP":
+                    Rectangle().fill(fill).opacity(p).scaleEffect(1 + (1 - p) * 0.3)
+                default:
+                    Rectangle().fill(fill).opacity(p)
+                }
+            }
+            .frame(width: size.width, height: size.height, alignment: .leading)
+        }
+        .allowsHitTesting(coverage > 0.5)
+        .accessibilityHidden(true)
+    }
+}

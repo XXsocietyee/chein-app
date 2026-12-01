@@ -151,3 +151,13 @@ final class PlayNPCFigureTests: XCTestCase {
         XCTAssertNotEqual(front.map(\.shade), PlayNPCFigure.faces(degrees: 38, width: 200, height: 260).map(\.shade))
     }
 }
+
+/// MP pages/play/utils/theme-look.js `resolveTransition`.
+final class PlayThemeTransitionTests: XCTestCase {
+    func testAutoFollowsStyleAndUnknownFallsBack() {
+        XCTAssertEqual(PlayThemeLookTokens(style: "PAPER", palette: nil, neon: nil)?.transition, "PAGE")
+        XCTAssertEqual(PlayThemeLookTokens(style: "CYBER", palette: nil, neon: nil, transition: "AUTO")?.transition, "SURGE")
+        XCTAssertEqual(PlayThemeLookTokens(style: "SURVIVAL", palette: nil, neon: nil, transition: "curtain")?.transition, "CURTAIN")
+        XCTAssertEqual(PlayThemeLookTokens(style: "STARDUST", palette: nil, neon: nil, transition: "BOGUS")?.transition, "IRIS")
+    }
+}
