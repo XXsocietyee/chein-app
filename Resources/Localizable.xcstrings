@@ -383950,6 +383950,23 @@
           }
         }
       }
+    },
+    "merchant.workbench.manualCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter code manually"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手输核销码"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

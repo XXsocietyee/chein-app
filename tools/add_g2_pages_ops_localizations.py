@@ -65,6 +65,8 @@ S = {
     'merchant.business.field.paidAt': ('Paid on', '打款日期'),
     # club/detail 开放设置 (index.wxml:822)
     'club.ops.publicVisible': ('Club is publicly visible', '俱乐部公开可见'),
+    # merchant/index 更多 (index.js:1495-1510)
+    'merchant.workbench.manualCode': ('Enter code manually', '手输核销码'),
 }
 
 # Overrides only: never added to Localizable.xcstrings when the key lives in another table.
