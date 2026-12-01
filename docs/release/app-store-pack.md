@@ -201,11 +201,11 @@ Location. Requested after an in-app explanation card, when-in-use authorization 
 
 Payouts and withdrawals are disabled. This version has no way to withdraw money, no bank-card entry and no payout. The wallet payout switch (WalletPayoutCapability) is off in this build, and withdrawal screens are not reachable. No virtual goods, memberships or in-app purchases are sold. The app takes payment only for registration to real-world, in-person activities at a physical venue (Guideline 3.1.3(e)), through WeChat Pay, Alipay or Apple Pay.
 
-User content. Club channels and topics contain user-generated content. Report entries are in the club views. Contact: [OWNER-TO-PROVIDE].
+User content. Club channels and topics contain user-generated content. Report entries are in the club views. Contact: [OWNER-TO-PROVIDE; PROPOSED 客服电话 15229020419, see section 2].
 
 Account deletion. Me > Settings > Close account (注销账号). Accounts with a phone number confirm with an SMS code; Sign in with Apple accounts re-authenticate with Apple. The request is submitted in the app.
 
-Privacy policy: [OWNER-TO-PROVIDE]. Support: [OWNER-TO-PROVIDE].
+Privacy policy: [OWNER-TO-PROVIDE; no hosted URL exists, the in-app text is in Settings]. Support: [OWNER-TO-PROVIDE; PROPOSED 15229020419].
 ```
 
 Evidence for the claims above (not for pasting): `App/AuthChannelView.swift` and `AuthChannelAppleButton.swift` (Apple button shows only when the Apple configuration is verified); `AuthChannelCoordinator` (phone code); `AppSession.passwordLoginCompiledIn` (false outside DEBUG); `App/WalletCommerceViews.swift:91` (`WalletPayoutCapability.isOn = false`) gating every withdrawal entry; `docs/release/app-review-notes.md` for the unconfigured-build facts.
