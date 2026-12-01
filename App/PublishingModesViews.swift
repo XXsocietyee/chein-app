@@ -283,7 +283,7 @@ extension QuickPublishingView {
         .sensoryFeedback(.success, trigger: showResultSheet, condition: CYHapticTransition.isOn)
         // Next-round item 2 (motion and feedback): a stopped submit warns once, like the MP inline error appearing.
         .cyHaptic(.warning, trigger: submitFailed, where: CYHapticTransition.turnedOn)
-        .sheet(isPresented: $showResultSheet) {
+        .cySheet(isPresented: $showResultSheet) {
             PlayCloseResultSheet(
                 title: MerchantCloseCopy.text("活动已发布", "Activity published", locale),
                 message: MerchantCloseCopy.text("发布成功，活动已进入项目列表。", "Published. The activity is now in your project list.", locale),
@@ -316,12 +316,12 @@ extension QuickPublishingView {
                 }.id(original.id)
             }
         }
-        .sheet(isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } })) {
+        .cySheet(isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } })) {
             pickerSheet
                 .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
                 .themeDomain(.topicEditor)
         }
-        .sheet(isPresented: $localReview) {
+        .cySheet(isPresented: $localReview) {
             let snapshot = review
             NavigationStack {
                 List {
@@ -1024,7 +1024,7 @@ struct ActivityPublishingTimeRangeDraft {
     let apply: (ActivityPublishingTimeRangeDraft) -> Bool
     var body: some View {
         Color.clear.frame(width: 0, height: 0)
-            .sheet(item: owner.binding(original, timeZoneID: { TimeZone.autoupdatingCurrent.identifier })) { offered in
+            .cySheet(item: owner.binding(original, timeZoneID: { TimeZone.autoupdatingCurrent.identifier })) { offered in
                 Group {
                     ActivityPublishingTimeRangeSheet(owner: owner, original: offered, apply: apply)
                 }

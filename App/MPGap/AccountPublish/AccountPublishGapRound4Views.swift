@@ -132,7 +132,7 @@ public struct ProjectEditGapCastEditorSheet: View {
                     ToolbarItem(placement: .topBarLeading) { EditButton() }
                 }
             }
-            .sheet(item: $editing) { target in
+            .cySheet(item: $editing) { target in
                 ProjectEditCastMemberEditor(
                     target: target,
                     others: members.filter { $0.id != target.member.id },

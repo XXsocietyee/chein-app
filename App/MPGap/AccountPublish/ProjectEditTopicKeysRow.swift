@@ -170,7 +170,7 @@ import QuestifyCore
             .accessibilityIdentifier("projectEdit.topicDetail.keys")
         }
         .task { await store.load() }
-        .sheet(isPresented: $open) {
+        .cySheet(isPresented: $open) {
             ProjectEditTopicKeysSheet(model: model, store: store)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)

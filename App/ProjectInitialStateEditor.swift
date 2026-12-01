@@ -156,7 +156,7 @@ import SwiftUI
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .sheet(isPresented: $pickingCarry) {
+            .cySheet(isPresented: $pickingCarry) {
                 if let carryStore {
                     ProjectInitialStateCarryPicker(store: carryStore, taken: Set(buffer.carry.map { $0.key })) { picks in
                         let added = buffer.addCarry(picks)

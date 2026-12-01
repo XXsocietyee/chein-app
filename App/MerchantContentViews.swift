@@ -531,7 +531,7 @@ enum MerchantContentEnumCopy {
             ContentUnavailableView("merchant.content.noWorkspace", systemImage: "tray")
         }
         }
-        .sheet(item: $selfSupplyNode) { node in
+        .cySheet(item: $selfSupplyNode) { node in
             if let topicID, let chapterID = node.chapterID, let selfSupplyService {
                 TopicSelfSupplySheet(topicID: topicID, node: node, chapterID: chapterID, makeService: selfSupplyService,
                                      onDone: { Task { await model.load() } })

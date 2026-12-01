@@ -213,7 +213,7 @@ import SwiftUI
                             Button("projectEdit.add.playCreate") { storyGameCreateRequest = true }
                                 .accessibilityIdentifier("projectEdit.add.playCreate")
                         }
-                        .sheet(isPresented: $showsGalleryLayouts, onDismiss: {
+                        .cySheet(isPresented: $showsGalleryLayouts, onDismiss: {
                             // The single-image upload opens only after the layout sheet has gone.
                             guard pendingSingleImage else { return }
                             pendingSingleImage = false
@@ -242,7 +242,7 @@ import SwiftUI
                             }
                             .presentationDetents([.medium])
                         }
-                        .sheet(isPresented: $showsSpeakers) {
+                        .cySheet(isPresented: $showsSpeakers) {
                             NavigationStack {
                                 List(ProjectEditStoryAddBar.speakers(model.draft)) { speaker in
                                     Button(storyImageLocale.pick(speaker.zh, speaker.en)) {

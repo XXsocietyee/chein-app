@@ -90,12 +90,12 @@ import SwiftUI
             }
         }
         .disabled(!model.fullEdit)
-        .sheet(isPresented: $editingCard) {
+        .cySheet(isPresented: $editingCard) {
             ProjectEditResultCardSheet(model: model)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: $editingD20) {
+        .cySheet(isPresented: $editingD20) {
             ProjectEditD20Sheet(model: model)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)

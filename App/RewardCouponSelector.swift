@@ -106,7 +106,7 @@ private struct RewardCouponURLSessionTransport: HTTPTransport {
         .buttonStyle(.plain)
         .accessibilityIdentifier("rewardCoupon.field")
         .task(id: couponID) { await resolveName() }
-        .sheet(isPresented: $presented) {
+        .cySheet(isPresented: $presented) {
             RewardCouponSelectorSheet(source: source, selectedID: selectedID, choose: choose)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
