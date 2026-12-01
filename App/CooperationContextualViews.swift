@@ -488,7 +488,7 @@ import SwiftUI
                 // MP wxml:132-134: 附近商家 · 含未入驻商家可电话联系 closes the targets card and keeps the chosen topic.
                 if model.kind == .merchant {
                     if let topic = model.topic, let topicNearbyDestination {
-                        NavigationLink { topicNearbyDestination(CoopNearbyTopicContext(topicID: topic.id, topicName: topic.name)) } label: { Text("cooperation.invite.nearby") }
+                        NavigationLink { topicNearbyDestination(CoopNearbyTopicContext(topicID: topic.id, topicName: topic.name, merchantScope: operationScope == "MERCHANT")) } label: { Text("cooperation.invite.nearby") }
                             .accessibilityIdentifier("cooperation.invite.nearby")
                     } else if nearbyDestination != nil {
                         NavigationLink { CoopFlowNearbyGate(reader: reader) } label: { Text("cooperation.invite.nearby") }

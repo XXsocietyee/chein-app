@@ -98,7 +98,7 @@ enum MPFirstClubWriteRoute {
         "api/publisher/identity/status", "api/club/roles/list",
         // CLB-r10-gate-05 (MP pages/club/notify, group-code:93-135, event-ops, topic-detail, customer-detail):
         // the writes in `ClubMPFirstGovernance.clubOps` and their review reads.
-        "api/club/event-notification/send", "api/club/event-notification/retry", "api/verify/groupcode/issue",
+        "api/club/event-notification/send", "api/club/event-notification/retry",
         "api/club/crm/customers/tag-remark", "api/club/event-ops/series/create", "api/club/event-ops/series/update-future",
         "api/club/event-ops/attendance/correct", "api/club/topic-setting/save",
         "api/club/event-notification/preview", "api/club/event-notification/status",
@@ -147,7 +147,9 @@ enum MPFirstClubWriteRoute {
     static let badgePaths: Set<String> = ClubBadgeManagementRoute.paths
     /// MP topic-detail chapter recruit/finish post `multipart/form-data` (ClubGovernanceService form: true), and so
     /// does the issueGroupCode review read `api/topic/info-to-user` (ClubGovernanceRead.usesForm; CLB-r10-group-code-01).
-    static let formPaths: Set<String> = ["api/topic/chapter/recruit", "api/topic/chapter/finish", "api/topic/info-to-user"]
+    /// G2-api-ops: `api/verify/groupcode/issue` binds `activityId` as a request parameter, so it is a form write too.
+    static let formPaths: Set<String> = ["api/topic/chapter/recruit", "api/topic/chapter/finish", "api/topic/info-to-user",
+                                         "api/verify/groupcode/issue"]
     /// CLB-r11-checkin-detail-01: the owner refund write and its two review reads (Core/ClubOwnerRefundApprovedAccess.swift:13).
     static let ownerRefundPath = "api/registration/cancel-by-owner"
     static let ownerRefundPaths: Set<String> = [ownerRefundPath, "api/club/access/me", "api/club/crm/checkin/detail"]

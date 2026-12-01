@@ -225,6 +225,19 @@ public struct MerchantCoopCenterRoute: Equatable, Identifiable {
 /// marketing-home projection with the source normalizeMarketingHome contract.
 public struct MerchantCoopCenterPlaza: Equatable {
     public struct Scope: Equatable { public let openCount: Int, shownCount: Int }
+    /// One recruit-routes page (MP coop-center/index.js:167-195 loadMoreRoutes): `{items, hasMore, total}`.
+    public struct Page: Equatable {
+        public let routes: [MerchantCoopCenterRoute]
+        public let hasMore: Bool
+        public let total: Int
+    }
+    public static let recruitRoutesPageSize = 10
+    /// Rows go through the same card filter as the first screen; a payload without `items` is malformed.
+    public static func page(_ data: MerchantContentValue, now: Date) throws -> Page {
+        guard data.object != nil, let items = data["items"].array else { throw MerchantCoopCenterFailure.malformed }
+        return Page(routes: items.compactMap { MerchantCoopCenterRoute($0, now: now) }, hasMore: data["hasMore"] == .bool(true),
+                    total: hasCount(data, "total") ? count(data["total"]) : items.count)
+    }
     public let routes: [MerchantCoopCenterRoute]
     /// Present only when the server says open opportunities were truncated (CU-M-133).
     public let scope: Scope?

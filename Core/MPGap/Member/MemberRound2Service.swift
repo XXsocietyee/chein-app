@@ -130,12 +130,13 @@ public final class MemberRound2Service {
         return await send(req)
     }
 
-    /// `PLY-26-5`: `POST /api/template/my-list` (form `operationScope`)
+    /// `PLY-26-5`: `POST /api/template/my-list`. The backend parameter is `scope` (ApiTemplateController.myTemplateList);
+    /// MP fabu/index.js:9333 sends it only in the merchant view (`scope || undefined`).
     public func fetchMyTemplates(scope: TemplateShelfOperationScope) async -> PlayerGapReply {
         guard let req = try? makeRequest(
             "api/template/my-list",
             method: "POST",
-            form: ["operationScope": scope.rawValue]
+            form: scope == .merchant ? ["scope": scope.rawValue] : [:]
         ) else { return .unauthorized }
         return await send(req)
     }

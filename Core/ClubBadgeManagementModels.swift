@@ -218,7 +218,32 @@ public struct ClubBadgeOriginalReceipt: Codable, Equatable, Identifiable {
         default: return "原操作结果尚未确认；不会自动重复提交。"
         }
     }
+    /// G2-api-ops: the deployed backend answers `badge/create` with `{id, badgeCode}` and `badge/grant` with only the
+    /// message `已颁发` / `已颁发过` (ApiClubController.badgeCreate/badgeGrant; MP pages/club/badges/index.js:256,406).
+    /// Those code-200 answers are recorded as protocol 0 source receipts bound to the journal entry's identity.
+    static let sourceProtocolVersion = 0
+    static func source(_ entry: ClubBadgeManagementEntry, message: String?, data: [String: Any]?, appliedAt: Int64) -> ClubBadgeOriginalReceipt? {
+        guard appliedAt > 0 else { return nil }
+        if entry.operation == "CREATE" {
+            guard let id = ClubBadgeManagementRoute.positive(data?["id"]), let code = data?["badgeCode"] as? String,
+                  ClubBadgeManagementRoute.validCode(code) else { return nil }
+            return .init(protocolVersion: sourceProtocolVersion, clubId: entry.clubID, actorMemberId: entry.accountID, requestId: entry.requestID,
+                         operation: "CREATE", sourceSHA256: entry.sourceSHA256, state: "CREATED", badgeId: id, badgeCode: code,
+                         memberId: nil, appliedAt: appliedAt, auditId: nil)
+        }
+        let state: String
+        switch message?.trimmingCharacters(in: .whitespacesAndNewlines) {
+        case "已颁发": state = "GRANTED"
+        case "已颁发过": state = "ALREADY_GRANTED"
+        default: return nil
+        }
+        guard entry.operation == "GRANT", let code = entry.badgeCode, let member = entry.memberID, member > 0 else { return nil }
+        return .init(protocolVersion: sourceProtocolVersion, clubId: entry.clubID, actorMemberId: entry.accountID, requestId: entry.requestID,
+                     operation: "GRANT", sourceSHA256: entry.sourceSHA256, state: state, badgeId: nil, badgeCode: code,
+                     memberId: member, appliedAt: appliedAt, auditId: nil)
+    }
     func validate(_ entry: ClubBadgeManagementEntry) throws {
+        if protocolVersion == Self.sourceProtocolVersion { try validateSource(entry); return }
         guard protocolVersion == 1, clubId == entry.clubID, actorMemberId == entry.accountID,
               requestId == entry.requestID, operation == entry.operation, sourceSHA256 == entry.sourceSHA256 else { throw ClubBadgeManagementFailure.invalid }
         if state == "UNKNOWN" {
@@ -232,6 +257,18 @@ public struct ClubBadgeOriginalReceipt: Codable, Equatable, Identifiable {
                 guard ["GRANTED", "ALREADY_GRANTED"].contains(state), code == entry.badgeCode,
                       memberId == entry.memberID, (memberId ?? 0) > 0 else { throw ClubBadgeManagementFailure.invalid }
             }
+        }
+    }
+    /// Source receipts carry no audit id; every identity field still has to match the original entry exactly.
+    private func validateSource(_ entry: ClubBadgeManagementEntry) throws {
+        guard clubId == entry.clubID, actorMemberId == entry.accountID, requestId == entry.requestID, operation == entry.operation,
+              sourceSHA256 == entry.sourceSHA256, auditId == nil, (appliedAt ?? 0) > 0,
+              let code = badgeCode, ClubBadgeManagementRoute.validCode(code) else { throw ClubBadgeManagementFailure.invalid }
+        if operation == "CREATE" {
+            guard state == "CREATED", (badgeId ?? 0) > 0, memberId == nil else { throw ClubBadgeManagementFailure.invalid }
+        } else {
+            guard ["GRANTED", "ALREADY_GRANTED"].contains(state), badgeId == nil, code == entry.badgeCode,
+                  memberId == entry.memberID, (memberId ?? 0) > 0 else { throw ClubBadgeManagementFailure.invalid }
         }
     }
 }

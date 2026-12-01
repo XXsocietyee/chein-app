@@ -148,7 +148,7 @@ final class ClubOperationsServiceTests: XCTestCase {
             let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
             XCTAssertNil(fields["memberDiscountPrice"]); XCTAssertNil(fields["member_discount_price"])
             if path.hasSuffix("update-mine") {
-                XCTAssertEqual(fields["name"] as? String, "Updated"); XCTAssertEqual(fields["city"] as? String, fields["address"] as? String)
+                XCTAssertEqual(fields["name"] as? String, "Updated"); XCTAssertNil(fields["address"])
                 XCTAssertEqual(fields["operationConfigUpdated"] as? Bool, true); XCTAssertEqual(fields["prioritySignupEnabled"] as? Int, 1)
             }
         }
@@ -160,7 +160,7 @@ final class ClubOperationsServiceTests: XCTestCase {
             var draft = ClubOperationsDraft(profile: profile); draft.name = " Updated "
             let transport = OperationsTransport()
             let request = try service(transport).makeReviewRequest(.update(draft, original: profile), snapshot: .init(target: .club(81), profile: profile), identity: opsIdentity, token: "synthetic-token")
-            let expected: [String: Any] = ["id": 81, "name": "Updated", "logo": "", "cover": "", "description": "", "clubType": "兴趣社群", "activityPrefs": "轻社交", "city": "Fixture city", "address": "Fixture city", "keywords": "", "style": ""]
+            let expected: [String: Any] = ["id": 81, "name": "Updated", "logo": "", "cover": "", "description": "", "clubType": "兴趣社群", "activityPrefs": "轻社交", "city": "Fixture city", "keywords": "", "style": ""]
             XCTAssertEqual(request.httpBody, try JSONSerialization.data(withJSONObject: expected, options: [.sortedKeys]))
             XCTAssertEqual(request.url?.path, "/api/club/update-mine")
             XCTAssertEqual(request.httpMethod, "POST")
@@ -175,7 +175,7 @@ final class ClubOperationsServiceTests: XCTestCase {
             draft.name = " Updated "; draft.prioritySignupEnabled = false; draft.memberReservedQuota = "7"; draft.joinPolicy = 1
             let transport = OperationsTransport()
             let request = try service(transport).makeReviewRequest(.update(draft, original: profile), snapshot: .init(target: .club(81), profile: profile), identity: opsIdentity, token: "synthetic-token")
-            var expected: [String: Any] = ["id": 81, "name": "Updated", "logo": "", "cover": "", "description": "", "clubType": "兴趣社群", "activityPrefs": "轻社交", "city": "Fixture city", "address": "Fixture city", "keywords": "", "style": "", "operationConfigUpdated": true, "prioritySignupEnabled": 0, "memberReservedQuota": 7]
+            var expected: [String: Any] = ["id": 81, "name": "Updated", "logo": "", "cover": "", "description": "", "clubType": "兴趣社群", "activityPrefs": "轻社交", "city": "Fixture city", "keywords": "", "style": "", "operationConfigUpdated": true, "prioritySignupEnabled": 0, "memberReservedQuota": 7]
             if supportsJoin { expected["joinPolicy"] = 1 }
             XCTAssertEqual(request.httpBody, try JSONSerialization.data(withJSONObject: expected, options: [.sortedKeys]))
             XCTAssertTrue(transport.requests.isEmpty)
@@ -373,7 +373,7 @@ final class ClubOperationsServiceTests: XCTestCase {
         let service = try access(transport, journal: journal, session: { current })
         _ = try await service.perform(command(owner: false, admin: true), target: target, expectedIdentity: current.identity)
         XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/api/club/detail", "/api/club/update-mine"])
-        let expected: [String: Any] = ["id": 81, "name": "Updated", "logo": "", "cover": "", "description": "", "clubType": "兴趣社群", "activityPrefs": "轻社交", "city": "Fixture city", "address": "Fixture city", "keywords": "", "style": ""]
+        let expected: [String: Any] = ["id": 81, "name": "Updated", "logo": "", "cover": "", "description": "", "clubType": "兴趣社群", "activityPrefs": "轻社交", "city": "Fixture city", "keywords": "", "style": ""]
         XCTAssertEqual(transport.requests.last?.httpBody, try JSONSerialization.data(withJSONObject: expected, options: [.sortedKeys]))
         XCTAssertEqual(journal.writeCount, 2); XCTAssertNil(journal.record)
     }

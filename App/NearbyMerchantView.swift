@@ -188,6 +188,7 @@ extension EnvironmentValues {
         }.cyMiniListScreen().cyPageTitle(topicScope == nil ? "cooperation.nearby.title" : "merchantCoop.nearby.topic.title")
             .accessibilityIdentifier("nearbyMerchant.list")
             .modifier(NearbyMerchantInvitableLoader(scope: topicScope, ready: model.phase == .ready,
+                                                    coordinates: model.searchCoordinates,
                                                     rows: $invitable, failed: $invitableFailed))
             .navigationDestination(item: $replacementFocus) { option in
                 if let topicScope { NearbyMerchantReplacementDestination(scope: topicScope, option: option) }

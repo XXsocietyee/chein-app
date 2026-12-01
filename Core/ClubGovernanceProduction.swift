@@ -150,7 +150,7 @@ public struct ClubGovernanceProductionApproval {
     public func service(for command: ClubGovernanceCommand) -> ClubGovernanceService? {
         guard let approval, let captured = current(), api.baseURL == captured.baseURL, approval.permits(command, context: captured),
               let request = try? ClubGovernanceService(configuration: api, transport: transport).request(path: command.operation.path,
-                fields: command.fields, form: [.chapterRecruit, .chapterFinish].contains(command.operation), token: captured.session.token) else { return nil }
+                fields: command.fields, form: command.operation.usesForm, token: captured.session.token) else { return nil }
         let scoped = ClubGovernanceProductionTransport(approval: approval, captured: captured, command: command, expected: request, transport: transport, current: current)
         return ClubGovernanceService(productionConfiguration: api, productionTransport: scoped)
     }

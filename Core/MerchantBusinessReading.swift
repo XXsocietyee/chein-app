@@ -49,6 +49,8 @@ public struct MerchantBusinessSnapshot: Equatable {
     /// Verify-records page N (`pageSize` 50). Page 1 stays `.verificationRecords`.
     func verificationPage(_ page: Int) async throws -> MerchantBusinessSnapshot
     func manualCaseDetail(id: Int) async throws -> MerchantAftercareManualDetail
+    /// verify-records 「今天」. `.disabled` means the section is not offered here.
+    func arrivalsToday() async throws -> MerchantDeskArrivalsToday
 }
 public extension MerchantBusinessReading {
     func snapshot(_ query: MerchantBusinessQuery, isCurrent: () -> Bool) async throws -> MerchantBusinessSnapshot {
@@ -75,6 +77,7 @@ public extension MerchantBusinessReading {
     func redemptions(filter: String, page: Int, topicID: Int) async throws -> MerchantBusinessSnapshot { throw MerchantBusinessFailure.disabled }
     func verificationPage(_ page: Int) async throws -> MerchantBusinessSnapshot { throw MerchantBusinessFailure.disabled }
     func manualCaseDetail(id: Int) async throws -> MerchantAftercareManualDetail { throw MerchantBusinessFailure.disabled }
+    func arrivalsToday() async throws -> MerchantDeskArrivalsToday { throw MerchantBusinessFailure.disabled }
 }
 @MainActor public final class MerchantBusinessSessionReader: MerchantBusinessReading {
     private let service: MerchantBusinessService?
@@ -135,6 +138,14 @@ public extension MerchantBusinessReading {
         try await read { service, session in
             let access = try await service.access(token: session.token)
             return try await service.manualCaseDetail(id: id, access: access, token: session.token)
+        }
+    }
+    public func arrivalsToday() async throws -> MerchantDeskArrivalsToday {
+        // Not offered here: answer before any access read so the section never flashes.
+        guard service?.offersArrivalsToday != false else { throw MerchantBusinessFailure.disabled }
+        return try await read { service, session in
+            let access = try await service.access(token: session.token)
+            return try await service.arrivalsToday(access: access, token: session.token)
         }
     }
     public func verificationPage(_ page: Int) async throws -> MerchantBusinessSnapshot {

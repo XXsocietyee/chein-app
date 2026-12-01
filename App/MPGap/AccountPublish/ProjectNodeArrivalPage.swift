@@ -8,6 +8,8 @@ import SwiftUI
 struct ProjectNodeArrivalAlternative: Equatable {
     let topicID: Int
     let taskID: Int
+    /// Merchant-owned topic: the author readback runs under `scope=MERCHANT`.
+    var merchantScope = false
 }
 
 enum ProjectNodeArrivalCopy {
@@ -90,7 +92,7 @@ enum ProjectNodeArrivalCopy {
                 placeSection(state)
             }
             if let alternative {
-                OrientAlternativeEditorSection(topicID: alternative.topicID, taskID: alternative.taskID)
+                OrientAlternativeEditorSection(topicID: alternative.topicID, taskID: alternative.taskID, merchantScope: alternative.merchantScope)
             }
             if state.refusalKey == nil {
                 ProjectNodeArrivalFallbackSection(state: state, open: $fallbackOpen, editable: model.fullEdit) { ids in

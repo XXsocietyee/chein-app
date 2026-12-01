@@ -63,12 +63,16 @@ struct NearbyMerchantInvitableRow: Identifiable, Equatable {
     let service: any MerchantContentServing
     /// Nil when the signed-in member cannot act for the topic; 邀请补位 is then not offered.
     let replacementContext: MerchantChapterReplacementHostContext?
+    /// The candidate read's operating scope (MP `operationScope`).
+    var readScope: ChapterReplacementInvitationScope { topic.merchantScope ? .merchant : .currentMember }
 }
 
 /// Loads the invitable rows for the topic whenever the nearby result becomes ready; clears them otherwise.
 struct NearbyMerchantInvitableLoader: ViewModifier {
     let scope: NearbyMerchantTopicScope?
     let ready: Bool
+    /// The nearby search point; nil (no fix) still reads, unsorted, as in the MP.
+    var coordinates: ChapterReplacementInvitationCoordinates? = nil
     @Binding var rows: [NearbyMerchantInvitableRow]
     @Binding var failed: Bool
 
@@ -77,9 +81,10 @@ struct NearbyMerchantInvitableLoader: ViewModifier {
             rows = []; failed = false
             guard ready, let scope else { return }
             do {
-                let snapshot = try await scope.service.load(.invitable(topicID: scope.topic.topicID))
+                let request = try ChapterReplacementInvitationInvitableRequest(topicID: scope.topic.topicID, coordinates: coordinates, scope: scope.readScope)
+                let values = try await scope.service.invitableRows(request)
                 guard !Task.isCancelled else { return }
-                rows = NearbyMerchantInvitableRow.merged(snapshot.rows)
+                rows = NearbyMerchantInvitableRow.merged(values)
             } catch {
                 guard !Task.isCancelled else { return }
                 // MP fails closed when either read fails; here the nearby rows stay and the page says the
@@ -191,8 +196,9 @@ struct NearbyMerchantInvitableOnlyRows: View {
 
 extension SessionNearbyMerchantsView {
     /// MC8-33-3: the topic scope for a `pages/coop/nearby/index?topicId=&topicName=` link or a coop-list 再邀别人.
-    static func topicScope(session: AppSession, topic: CoopNearbyTopicContext?, merchantScope: Bool = false) -> NearbyMerchantTopicScope? {
+    static func topicScope(session: AppSession, topic: CoopNearbyTopicContext?, merchantScope: Bool? = nil) -> NearbyMerchantTopicScope? {
         guard let topic, topic.topicID > 0 else { return nil }
+        let merchantScope = merchantScope ?? topic.merchantScope
         let service = session.merchantContentService
         var context: MerchantChapterReplacementHostContext?
         if let actor = session.account?.id, actor > 0 {
