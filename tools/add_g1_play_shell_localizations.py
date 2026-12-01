@@ -104,6 +104,10 @@ S = {
     'playx.player.role.fallback': ("This is your identity tonight. Watch for your role's clues and move the game forward with your team.", '这是你今晚的身份。留意角色线索，和队友一起推进本局。'),
     'playx.player.role.confirmShort': ('Confirm identity', '确认身份'),
     'playx.reward.couponWithMedal': ('A coupon arrived too · show it in store to redeem', '同时到账一张券 · 到店出示核销'),
+    # play-stage.wxml 玩法开始弹窗
+    'playKitStart.station %lld': ('Stop %lld', '第%lld站'),
+    'playKitStart.arrived': ('arrived', '已到'),
+    'playKitStart.start': ('Start', '开始'),
 }
 
 

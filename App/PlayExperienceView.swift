@@ -661,7 +661,7 @@ struct PlayThemeMusicKey: Equatable {
                                     ChapterStoryView(chapterID: chapter.id, nodeID: node.id, model: model,
                                         advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,
                                         makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
-                                        castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) })
+                                        castModel: castModel, nodeDestination: { AnyView(storyGameDestination($0)) })
                                     }
                                 } label: {
                                     if let title = chapter.name { Label { Text(verbatim: title) } icon: { Image(systemName: "book") } }
@@ -1263,7 +1263,7 @@ struct PlayThemeMusicKey: Equatable {
             ChapterStoryView(chapterID: chapterID, nodeID: node.id, model: model,
                 advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,
                 makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
-                castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) })
+                castModel: castModel, nodeDestination: { AnyView(storyGameDestination($0)) })
         } else {
             ContentUnavailableView("play.nr2.reader.locked", systemImage: "lock",
                                    description: Text("play.nr2.reader.locked.detail"))
@@ -1300,6 +1300,19 @@ struct PlayThemeMusicKey: Equatable {
             } label: {
                 VStack(alignment: .leading) { Text(LocalizedStringKey(query.titleKey)); if let subtitle { Text(verbatim: subtitle).cyText(.meta) } }
             }.accessibilityIdentifier("journey.record.open." + query.key)
+        }
+    }
+    /// MP 玩法开始弹窗 (`openKitStart`): a story-stream game that is not done shows its start page first; anything else
+    /// opens the stop directly.
+    @ViewBuilder private func storyGameDestination(_ id: Int) -> some View {
+        if let snapshot = model.snapshot, let node = snapshot.visibleNodes.first(where: { $0.id == id }),
+           PlayToolsReadings.hasTemplate(node), !snapshot.isDone(node) {
+            PlayKitStartView(facts: PlayKitStartFacts.make(node: node, snapshot: snapshot, locale: locale),
+                             cover: PlayStationImageResolver.station(for: node, in: snapshot.result)) {
+                nodeDestination(id)
+            }
+        } else {
+            nodeDestination(id)
         }
     }
     @ViewBuilder private func nodeDestination(_ id: Int, opensHelp: Bool = false) -> some View {
