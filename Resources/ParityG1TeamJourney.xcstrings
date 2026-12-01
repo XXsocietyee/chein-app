@@ -1344,6 +1344,23 @@
         }
       }
     },
+    "g1tj.team.ownerIncomplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The team is missing its session link. Reload."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "队伍关联信息不完整，请重新加载"
+          }
+        }
+      }
+    },
     "g1tj.team.qrImage": {
       "extractionState": "manual",
       "localizations": {

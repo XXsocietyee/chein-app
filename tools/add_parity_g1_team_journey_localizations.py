@@ -111,6 +111,7 @@ S = {
     'g1tj.landing.signInSeat': ('Sign in to claim the seat', '登录后领取席位'),
     'g1tj.report.shareWin': ('I cleared it. Come and play', '我通关了，一起来玩'),
     'g1tj.report.sharePlay': ('Come and play', '一起来玩'),
+    'g1tj.team.ownerIncomplete': ('The team is missing its session link. Reload.', '队伍关联信息不完整，请重新加载'),
 }
 
 

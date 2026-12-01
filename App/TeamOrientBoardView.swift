@@ -26,6 +26,8 @@ extension EnvironmentValues {
     /// MP `_boardFailure`: disabled / not orienteering / not a member hide the whole section; login asks to sign in.
     @State private var notApplicable = false
     @State private var loginRequired = false
+    /// MP `_loadBoard`: no valid owner id/type → 队伍关联信息不完整，请重新加载, and the board is not read.
+    @State private var ownerIncomplete = false
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -80,6 +82,13 @@ extension EnvironmentValues {
                 // MP team/detail wxml:116 cy-skeleton loading-label 正在加载队伍进度 (k60-states #205, P42).
                 CYSkeleton(variant: .row, label: "team.orient.progressLoading")
                     .accessibilityIdentifier("team.orient.loading")
+            } else if ownerIncomplete && board == nil {
+                CYSectionFailure {
+                    G1TJ.text("g1tj.team.ownerIncomplete")
+                } actions: {
+                    Button { Task { await load() } } label: { Text("action.retry") }
+                }
+                .accessibilityIdentifier("team.orient.ownerIncomplete")
             } else if loginRequired && board == nil {
                 // MP boardState 'login': 请重新登录后查看定向进度 with 登录.
                 CYSectionFailure {
@@ -241,7 +250,9 @@ extension EnvironmentValues {
         loading = true
         loadError = false
         loginRequired = false
+        ownerIncomplete = false
         defer { loading = false }
+        guard detail.team.ownerKey != nil else { ownerIncomplete = true; return }
         do {
             board = try await access.loadBoard(teamID: detail.team.id)
             if let key = detail.team.ownerKey {
