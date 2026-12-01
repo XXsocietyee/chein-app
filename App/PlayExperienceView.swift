@@ -174,7 +174,8 @@ struct PlayThemeMusicKey: Equatable {
         .appNavigationTitle(key: model.gameplayMode == .freeExploration ? "playFree.title" : "playx.title")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $selectedNode) { id in
-            nodeDestination(id, opensHelp: hintNode == id)
+            nodeDestination(id, opensHelp: hintNode == id,
+                            openClues: (backpackModel != nil || teamBackpackModel != nil) ? { selectedNode = nil; showBackpack = true } : nil)
                 .cyPushedChrome(domain: screenDomain)
         }
         .onChange(of: selectedNode) { _, id in if id == nil { hintNode = nil } }
@@ -1015,7 +1016,10 @@ struct PlayThemeMusicKey: Equatable {
             CityOrientationPunchSheet(
                 model: model, nodeID: target.id, location: cityLocation,
                 onOpenTask: { id in cityPunchNode = nil; selectedNode = id },
-                onNext: { id in cityPunchNode = CityOrientationPunchTarget(id: id) })
+                onNext: { id in cityPunchNode = CityOrientationPunchTarget(id: id) },
+                onFinish: { cityPunchNode = nil; finishScreen = true },
+                onEnableLocation: { Self.openLocationSettings() },
+                makeExternalMaps: makeExternalMaps, mediaScope: mediaScope)
             .nativeR2SheetBackdropSource()
         }
         .nativeR2SheetBackdrop(isPresented: cityPunchNode != nil)
@@ -1288,14 +1292,14 @@ struct PlayThemeMusicKey: Equatable {
             }.accessibilityIdentifier("journey.record.open." + query.key)
         }
     }
-    @ViewBuilder private func nodeDestination(_ id: Int, opensHelp: Bool = false) -> some View {
+    @ViewBuilder private func nodeDestination(_ id: Int, opensHelp: Bool = false, openClues: (() -> Void)? = nil) -> some View {
         if model.gameplayMode == .cityOrientation {
         let configuration = try? PlayStillnessConfiguration(raw: model.extras[id]?.sensorConfig ?? .null)
         PlayExperienceNodeView(nodeID: id, model: model, device: deviceModel?(id), advanced: advancedModel.flatMap { $0(id) },
             stillness: configuration.flatMap { configuration in motionModel.flatMap { $0(id, configuration) } },
             preference: preferenceModel.flatMap { $0(id) }, journey: journeyModel.flatMap { $0(id) }, narrative: narrativeModel?(.questions(nodeID: id)), shopNPC: shopNPCModel?(id),
             mediaScope: mediaScope, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
-            makeTeamPool: teamPoolModel, openNode: { selectedNode = $0 }, opensHelp: opensHelp)
+            makeTeamPool: teamPoolModel, openNode: { selectedNode = $0 }, opensHelp: opensHelp, openClues: openClues)
         } else { Text("playMode.unavailable") }
     }
     @ViewBuilder private var finishMedalScreen: some View {
@@ -1421,7 +1425,12 @@ struct PlayThemeMusicKey: Equatable {
     /// Opened from 提示 on the play HUD: the hint ladder sheet comes up once the ladder has loaded (no ladder: the
     /// stop's own hint rows are on the page).
     var opensHelp = false
+    /// MP p03 「线索册」 (index.wxml:1261; index.js:4050-4058): the theme backpack; nil hides the entry.
+    var openClues: (() -> Void)? = nil
     @State private var helpOpenedOnce = false
+    /// MP index.js:4139-4151, 7616-7625: the wrong-answer cooldown and the count of server-judged wrong answers.
+    @State private var cooldown = PlayKitCooldownTicker()
+    @State private var wrongCount = 0
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
     @State private var answer = ""
@@ -1532,7 +1541,7 @@ struct PlayThemeMusicKey: Equatable {
     private var nodeExperienceOuter: some View {
         nodeExperienceChrome
             .onAppear { if arrival == nil { arrival = PlayArrivalService(runtime: model, location: RuntimeNativeLocationProvider(enabled: true)) } }
-            .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false }
+            .onDisappear { journey?.roleContent.close(); device?.cancel(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
     }
 
 
@@ -1543,7 +1552,8 @@ struct PlayThemeMusicKey: Equatable {
             // mp-journey r3 (MP p03 `gp2__right`, P-11): after this screen's own accepted answer, the author's
             // feedback (or 对了) and the stop's 碎片, read before moving on.
             if justSubmitted, nodeDone, let node {
-                PlayTaskRightSection(passText: node.passText, fragment: node.fragmentText)
+                PlayTaskRightSection(passText: node.passText, fragment: node.fragmentText,
+                                     reveal: model.reward?["nodeId"].tolerantInteger == nodeID ? model.reward?["answerReveal"].text : nil)
             }
             // Also shown at the top: the answer row can sit under the keyboard.
             if let refusal { Section { PlayReviewRefusalRow(refusal: refusal, identifier: "playx.review.refusal") } }
@@ -1656,8 +1666,17 @@ struct PlayThemeMusicKey: Equatable {
     private func nodeWithOutcomes(context: PlayInteractionContext?) -> some View {
         nodeList(context: context)
             .privacySensitive()
-            .navigationTitle("playx.task.title")
+            // MP p03 title (index.wxml:1259; index.js:7131): the game title, else 本站任务.
+            .navigationTitle(stopTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if let openClues {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(action: openClues) { Label("playx.task.clues", systemImage: "book.closed") }
+                            .accessibilityIdentifier("playx.task.clues")
+                    }
+                }
+            }
             .onChange(of: outcomeState) { old, new in
                 // Only this screen's own submission produces a verdict; a later read never replays one.
                 guard old == .submitting else { return }
@@ -1672,12 +1691,20 @@ struct PlayThemeMusicKey: Equatable {
                     // In place (xrefs-1 C2 / owner continuity pass): the submit button morphs to Done and the task card
                     // above updates where it is; no full-screen verdict for an ordinary stop.
                     justSubmitted = true
+                    cooldown.clear()
                     if NativeR2Flags.storyFlow { nr2Result = NR2StageResultTarget(nodeID: nodeID) }
                 } else if new == .pending || new == .failed, case .rejected(_, let message)? = model.issue {
                     UIKitHapticsDriver.ensureInstalled()
                     HapticsService.shared.play(.wrongAnswer)
                     // The answer was not accepted: the button returns to its label and the reason stays beside it.
-                    rejectionText = message
+                    // MP index.js:5293, 7627: r.msg, else 答案还没咬合，再看看四周……
+                    rejectionText = message ?? appLocalized("playx.answer.wrongDefault", locale: locale)
+                    // Only a server-judged wrong answer counts (MP `data.answerWrong`): cooldown, and 揭示 after two.
+                    if case .failed(let failedID, let refusal)? = model.submitRecovery, failedID == nodeID, refusal.answerWrong {
+                        wrongCount += 1
+                        let explicit = model.extras[nodeID]?.mistakeCooldownSec
+                        cooldown.start(PlayMistakeCooldown.seconds(explicit: explicit, difficulty: node?.difficulty, enabled: explicit != 0))
+                    }
                 }
             }
             .onChange(of: model.reward) { _, reward in
@@ -1686,6 +1713,10 @@ struct PlayThemeMusicKey: Equatable {
                     nodeToastMessage = drop.toastMessage(locale: locale)
                 } else if let dispatched = PlayRandomDispatchedTask.fromResponse(reward) {
                     nodeToastMessage = dispatched.revealTitle(locale: locale)
+                } else if let node, node.medalName?.isEmpty == false || node.medalImage?.isEmpty == false,
+                          (reward["medalRank"].tolerantInteger ?? 0) <= 0 {
+                    // MP index.js:8042: medal art configured, but this completion won no rank medal.
+                    nodeToastMessage = appLocalized("playx.medal.soldOut", locale: locale)
                 }
             }
             .cyPlayVerdict($verdict)
@@ -1769,7 +1800,8 @@ struct PlayThemeMusicKey: Equatable {
                         .accessibilityIdentifier("playx.answer.option." + key)
                     }
                 } else {
-                    TextField("playx.answer.placeholder", text: $answer, axis: .vertical)
+                    // MP index.wxml:1290.
+                    TextField("playx.answer.placeholder.find", text: $answer, axis: .vertical)
                         .foregroundStyle(palette.textPrimary)
                         .accessibilityIdentifier("playx.answer.field")
                 }
@@ -1783,14 +1815,18 @@ struct PlayThemeMusicKey: Equatable {
                     .font(CYTypography.bodyCompact).foregroundStyle(palette.textPrimary)
                     .accessibilityIdentifier("playx.answer.rejected")
                 }
-                // In place: 提交 → 正在提交 → 已完成 in the same capsule (`CYResultButton`).
-                CYResultButton("playx.review", loading: "playx.phase.submitting", done: "playx.completed",
+                // MP `.gp2__cd` (index.wxml:1374-1377): 线索核对冷却中，N 秒后可再次提交 with a draining bar.
+                if answerPhase == .idle, cooldown.active { PlayKitCooldownNotice(clock: cooldown.clock) }
+                // In place: 提交 → 正在提交 → 已完成 in the same capsule (`CYResultButton`); 确认提交？ stays the dialog title.
+                // MP index.wxml:1408: 「N 秒后重试」 while the cooldown runs.
+                let submitTitle: LocalizedStringKey = cooldown.active ? "playkit.cooldown.retryIn \(cooldown.left)" : "playx.submit"
+                CYResultButton(submitTitle, loading: "playx.phase.submitting", done: "playx.completed",
                                systemImage: "checkmark.circle.fill", phase: answerPhase) {
                     rejectionText = nil
                     prepare(.answer(answer), context: context)
                 }
                 .identifier("playx.answer.review")
-                .disabled(answerPhase == .idle && (!model.canWrite || (blocker != nil && blocker != .busy) || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                .disabled(answerPhase == .idle && (cooldown.active || !model.canWrite || (blocker != nil && blocker != .busy) || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
         }
     }
@@ -1923,6 +1959,13 @@ struct PlayThemeMusicKey: Equatable {
                     .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
                     .accessibilityIdentifier("playx.question.image")
             }
+            // MP index.wxml:1396: 现场被围挡/找不到？查看实景参考图继续 (remote fallback image, else the question image).
+            if model.hasCurrentMediaSnapshot, model.snapshot?.isLocked(node) == false,
+               let reference = [model.extras[node.id]?.remoteFallbackImage, node.questionImage].compactMap({ $0 }).first(where: { !$0.isEmpty }) {
+                PlayKitReferenceButton(source: reference, approvedHosts: approvedArtworkHosts, nodeID: node.id,
+                                       title: "playkit.reference.remoteFallback")
+                    .accessibilityLabel(Text("playkit.reference.remoteFallbackA11y"))
+            }
             if let perk = node.perk {
                 if perk.included == true { Text("playx.perk.included").cyText(.bodyCompact) }
                 if let spend = perk.extraSpendText, !spend.isEmpty { Text(verbatim: spend).cyText(.bodyCompact) }
@@ -2019,19 +2062,28 @@ struct PlayThemeMusicKey: Equatable {
                 hintLevel = extra.puzzleScoring == true ? nextLevel : nil
                 showHint = true
             } label: {
+                // MP index.js:7154-7156 `hintLabel`: n/2 (puzzle), N积分 (locked), else used/count.
                 if extra.puzzleScoring == true { Text("playx.hints.requestLevel \(nextLevel)") }
-                else { Text("playx.hints.request") }
+                else if extra.hintLocked == true { Text("playx.hints.requestCost \(extra.hintCost ?? 0)") }
+                else {
+                    let authored = (extra.hint1 == nil ? 0 : 1) + (extra.hint2 == nil ? 0 : 1)
+                    let count = (extra.hintCount ?? 0) > 0 ? (extra.hintCount ?? 0) : max(1, authored)
+                    Text("playx.hints.requestCount \(max(1, extra.usedHints.count)) \(count)")
+                }
             }
             .disabled(!model.canWrite || (extra.puzzleScoring != true && extra.hintCost == nil))
             .accessibilityIdentifier("playx.hints.request")
             // K40 J-09b: the legacy ladder's 揭晓答案. The server help ladder (ANSWER → help/use) replaces this
             // section when it is on. Same confirm pattern as the hint request; the server scores the reveal.
-            if extra.puzzleScoring == true {
+            // MP index.wxml:1395; index.js:7153, 7627: 实在解不出，揭示答案 once every hint is used, or after two
+            // server-judged wrong answers.
+            if extra.puzzleScoring == true,
+               ((extra.hintCount ?? 0) > 0 && extra.usedHints.count >= (extra.hintCount ?? 0)) || wrongCount >= 2 {
                 Button {
                     hintContext = context
                     showReveal = true
                 } label: {
-                    Text("playx.hints.reveal")
+                    Text("playx.hints.revealGiveUp")
                 }
                 .disabled(!model.canWrite)
                 .accessibilityIdentifier("playx.hints.reveal")
@@ -2059,6 +2111,10 @@ struct PlayThemeMusicKey: Equatable {
         help = next
         await next.load()
         await teamPool?.load()
+    }
+    private var stopTitle: Text {
+        if let title = node?.gameTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty { return Text(verbatim: title) }
+        return Text("playx.player.stationTask")
     }
     private var outcomeState: PlayTaskOutcomePresentation.State {
         PlayTaskOutcomePresentation(snapshot: model.snapshot, nodeID: nodeID, phase: model.phase.rawValue,
@@ -2203,8 +2259,11 @@ struct PlayExperienceIssueView: View {
                 .accessibilityIdentifier("playx.reward.dispatchedTask")
             }
             if let medal = reward["medalName"].text { Text(verbatim: medal) }
-            PlayRewardBadgeRows(targets: PlayRewardBadgeTarget.targets(in: reward), destination: collectionDestination)
-                .id(PlayRewardBadgeTarget.targets(in: reward))
+            // MP index.js:8010-8011 (g20): the completing station goes straight to the finish card, which carries the medals.
+            if reward["completed"].bool != true {
+                PlayRewardBadgeRows(targets: PlayRewardBadgeTarget.targets(in: reward), destination: collectionDestination)
+                    .id(PlayRewardBadgeTarget.targets(in: reward))
+            }
         }.accessibilityIdentifier("playx.reward")
     }
     /// Medals carried by the reward receipt: the topic medal name plus each new badge. Nothing is invented.
@@ -2608,22 +2667,28 @@ private struct PlayNightHintOverlay: ViewModifier {
 
 /// mp-journey r3: MP `.flyscore` — `+N 探索值` rises once at the completion moment and is gone after the celebrate beat.
 /// Never blocks; VoiceOver hears it once; Reduce Motion shows it in place.
-private struct PlayFlyScoreOverlay: ViewModifier {
+/// MP index.wxss:109-110: the play accent (the look accent inside a theme), large medium weight, with a soft glow.
+struct PlayFlyScoreOverlay: ViewModifier {
     let receipt: PlayWireValue?
+    /// A second copy (over the open station card) stays silent; the run scene's copy announces.
+    var announces = true
     @State private var points: Int?
     @State private var token = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cyThemeLook) private var look
 
     func body(content: Content) -> some View {
-        content
+        let accent = look?.colors.a.swiftUIColor ?? CYColor.brand
+        return content
             .overlay {
                 if let points {
                     Text("playx.flyScore \(points)")
-                        .font(.title3.weight(.semibold))
+                        .font(.largeTitle.weight(.medium))
                         .monospacedDigit()
+                        .foregroundStyle(accent)
+                        .shadow(color: accent.opacity(0.45), radius: 10)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .background(.regularMaterial, in: .capsule)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         .allowsHitTesting(false)
                         .accessibilityIdentifier("playx.flyScore")
@@ -2634,7 +2699,7 @@ private struct PlayFlyScoreOverlay: ViewModifier {
                 token += 1
                 let current = token
                 withAnimation(reduceMotion ? nil : .spring(duration: 0.35)) { points = gained }
-                AccessibilityNotification.Announcement(appLocalized("playx.flyScore \(gained)", locale: .current)).post()
+                if announces { AccessibilityNotification.Announcement(appLocalized("playx.flyScore \(gained)", locale: .current)).post() }
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(PlayFlyScore.displaySeconds))
                     guard current == token else { return }
@@ -2714,6 +2779,8 @@ private struct PlayCouponToastOverlay: ViewModifier {
 private struct PlayTaskRightSection: View {
     let passText: String?
     let fragment: String?
+    /// MP utils/answer-right-moment.js: the right receipt's `answerReveal`, under the pass line.
+    var reveal: String? = nil
 
     var body: some View {
         Section {
@@ -2723,6 +2790,10 @@ private struct PlayTaskRightSection: View {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             }
             .font(.headline)
+            if let reveal = reveal?.trimmingCharacters(in: .whitespacesAndNewlines), !reveal.isEmpty {
+                Text(verbatim: reveal).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("playx.right.reveal")
+            }
             if let fragment, !fragment.isEmpty {
                 LabeledContent {
                     Text(verbatim: fragment).multilineTextAlignment(.trailing)
