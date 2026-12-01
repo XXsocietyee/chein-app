@@ -880,8 +880,7 @@ extension PlayKitScreen {
             let value = cell.isEmpty ? appLocalized("playkit.qa.cellEmpty", locale: locale) : cell
             return appLocalized("g6a11y.labelValue \(column) \(value)", locale: locale)
         }
-        guard let first = pairs.first else { return "" }
-        return pairs.dropFirst().reduce(first) { appJoinedPair($0, $1, locale: locale) }
+        return appJoinedList(pairs, locale: locale)
     }
 
     private func toggleStrike(_ id: String) {

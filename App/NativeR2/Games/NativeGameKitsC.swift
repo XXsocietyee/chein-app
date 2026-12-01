@@ -733,10 +733,8 @@ extension PlayKitScreen {
 
     /// Name, identity and each testimony line, joined with the locale's list comma (G6-a11y).
     private func suspectSpoken(_ suspect: PlayKitAccusationProjection.Suspect) -> String {
-        var parts: [String] = [suspect.name, suspect.identity].filter { !$0.isEmpty }
-        parts += suspect.testimony.filter { !$0.isEmpty }.map { appQuoted($0, locale: locale) }
-        guard let first = parts.first else { return "" }
-        return parts.dropFirst().reduce(first) { appJoinedPair($0, $1, locale: locale) }
+        let lines: [String] = suspect.testimony.filter { !$0.isEmpty }.map { appQuoted($0, locale: locale) }
+        return appJoinedList([suspect.name, suspect.identity] + lines, locale: locale)
     }
 
     private func next() { flip(by: 1) }
