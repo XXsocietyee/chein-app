@@ -13,6 +13,8 @@ import SwiftUI
     let communityOpen: Bool
     /// `api/merchant/public-home`, used only to resolve a play node's owner to its `mms_merchant.id`.
     let merchantHome: any PublicMerchantHomeReading
+    /// Square like/bookmark actions, so a post opened from 我的收藏 can 取消收藏 like the MP detail.
+    var socialActions: SocialActionCoordinator? = nil
 }
 
 extension AppSession {
@@ -22,7 +24,8 @@ extension AppSession {
         let square = communityOpen
             ? regionalConfiguration?.apiConfiguration.map { SquareService(configuration: $0, transport: compositionTransport) } : nil
         return SocialRoamCapabilities(client: client, accountID: account.id, squareMine: square, token: token,
-                                      communityOpen: communityOpen, merchantHome: readOnlyPublicMerchantHomeContext.reader)
+                                      communityOpen: communityOpen, merchantHome: readOnlyPublicMerchantHomeContext.reader,
+                                      socialActions: socialActionCoordinator)
     }
 }
 

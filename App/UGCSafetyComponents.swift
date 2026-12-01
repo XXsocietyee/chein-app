@@ -118,7 +118,8 @@ final class UGCSafetyContext {
         target: UGCSafetyReportTarget,
         reason: UGCReportReasonOption,
         details: String,
-        policyVersion: String
+        policyVersion: String,
+        requestID: String? = nil
     ) async throws -> String? {
         guard let service = serviceProvider(), let token = tokenProvider() else {
             throw UGCContentSafetyError.signedOut
@@ -128,7 +129,8 @@ final class UGCSafetyContext {
             reason: reason,
             details: details,
             policyVersion: policyVersion,
-            token: token
+            token: token,
+            requestID: requestID
         )
     }
 
@@ -304,6 +306,8 @@ struct UGCReportSheet: View {
     @State private var details = ""
     @State private var alsoBlockAuthor = false
     @State private var submitting = false
+    /// MP report-sheet keeps one `requestId` until a definite result, so a retry after a lost response is not a second report.
+    @State private var reportRequestID = UUID().uuidString.lowercased()
     @State private var errorKey: LocalizedStringKey?
     @State private var serverErrorMessage: String?
     @State private var completedMessage: String?
@@ -579,8 +583,10 @@ struct UGCReportSheet: View {
                 target: presentation.target,
                 reason: selectedReason,
                 details: details,
-                policyVersion: policyVersion
+                policyVersion: policyVersion,
+                requestID: reportRequestID
             )
+            reportRequestID = UUID().uuidString.lowercased()
             if alsoBlockAuthor {
                 try? await safety.blockUser(
                     memberID: presentation.authorMemberID,
@@ -595,6 +601,7 @@ struct UGCReportSheet: View {
         } catch UGCContentSafetyError.signedOut {
             fail("ugc.safety.error.signedOut")
         } catch UGCContentSafetyError.serverRejected(let msg) {
+            reportRequestID = UUID().uuidString.lowercased() // a definite refusal: a new attempt is a new request
             if let msg, !msg.isEmpty {
                 serverErrorMessage = msg
                 AccessibilityNotification.Announcement(msg).post()

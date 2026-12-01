@@ -21,7 +21,7 @@ public enum SquareRevalidationTrigger: Equatable, Sendable {
 
     /// Mini-program like body: `id` then `type` (`1` like, `0` unlike), urlencoded.
     public static func miniProgramLikeRequest(baseURL: URL, topicID: Int, direction: TopicLikeDirection, token: String) throws -> URLRequest {
-        try PlayerContentMPContract.like(baseURL: baseURL, id: topicID, type: direction.rawValue)
+        try PlayerContentMPContract.onBase(PlayerContentMPContract.like(baseURL: baseURL, id: topicID, type: direction.rawValue), baseURL: baseURL)
     }
 
     public let ledger: TopicLikeLedger

@@ -172,7 +172,7 @@ import XCTest
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + write), write)
         }
         XCTAssertTrue(ReviewedProductionGateLeases.playCapabilities.contains(.leader))
-        // P1-13: the club post image upload (uploadOSS bizType=club_post_image) is issued per club, stable, picker on.
+        // P1-13: the club post image upload (uploadOSS bizType=COMMUNITY_POST) is issued per club, stable, picker on.
         let image = try XCTUnwrap(admitted.clubPostImageUploadApproval(player, 3))
         XCTAssertTrue(image.nativePicker)
         XCTAssertEqual(image.clubID, 3)

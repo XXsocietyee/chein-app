@@ -8,6 +8,18 @@ import FoundationNetworking
 /// Quote and registration create follow the payment host switch. Pricing confirm does not (R7-PC-B4-1).
 /// They refuse while no host derivation is installed. Nothing here chooses a payment provider.
 public enum PlayerContentMPContract {
+    /// The builders below set the URL path to `/api/...`, which drops a base path such as the production
+    /// `/prod-api` (MP utils/config.js API_BASE_URL). Callers that send directly must put the request back on the base.
+    public static func onBase(_ drafted: URLRequest, baseURL: URL) throws -> URLRequest {
+        guard let url = drafted.url, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw Refusal.invalidBase }
+        let relative = parts.path.hasPrefix("/") ? String(parts.path.dropFirst()) : parts.path
+        guard !relative.isEmpty, var rebuilt = URLComponents(url: baseURL.appendingPathComponent(relative), resolvingAgainstBaseURL: false) else { throw Refusal.invalidBase }
+        rebuilt.percentEncodedQuery = parts.percentEncodedQuery
+        guard let final = rebuilt.url else { throw Refusal.invalidBase }
+        var request = drafted
+        request.url = final
+        return request
+    }
     public static var moneyEnabled: Bool { ReleaseMoneyWriteSwitch.paymentEnabled }
     /// R7-PC-B4-1: pricing confirm saves the final price and waits for sale review
     /// (MP pages/topic/pricing/index.js:419-460). It is not a payment, so it does not follow the money switch.
@@ -141,15 +153,23 @@ public enum PlayerContentMPContract {
     }
 
     /// `pages/topic/index/index.js` comment add. POST form.
-    public static func commentAdd(baseURL: URL, ownerType: Int, ownerID: Int, rating: Int, contents: String, replyID: Int, images: String) throws -> URLRequest {
-        try form(baseURL, commentAddPath, [
+    /// `requestID` (MP nearby/index.js:1059 `request_id`) lets backend ApiCommentController dedup a retried review;
+    /// it is sent only when it matches the backend's `[A-Za-z0-9_-]{16,64}`.
+    public static func commentAdd(baseURL: URL, ownerType: Int, ownerID: Int, rating: Int, contents: String, replyID: Int, images: String,
+                                  requestID: String? = nil) throws -> URLRequest {
+        var fields: [(String, String)] = [
             ("owner_type", String(ownerType)),
             ("owner_id", String(ownerID)),
             ("rating", String(rating)),
             ("contents", contents),
             ("reply_id", String(replyID)),
             ("img_arr", images),
-        ])
+        ]
+        if let requestID, (16...64).contains(requestID.count),
+           requestID.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }) {
+            fields.append(("request_id", requestID))
+        }
+        return try form(baseURL, commentAddPath, fields)
     }
 
     /// `pages/topic/index/index.js` beta graduate. POST form.

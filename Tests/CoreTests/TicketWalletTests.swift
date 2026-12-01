@@ -433,4 +433,20 @@ final class TicketWalletTests: XCTestCase {
         XCTAssertNil(model.value); XCTAssertNil(model.issue); XCTAssertFalse(model.isLoading)
     }
 
+    /// `/api/registration/list` is unpaged on the backend (`startPage()` is commented out), so a second
+    /// page repeats the first. The wallet must not duplicate tickets.
+    func testUnpagedBackendRepeatingRowsDoesNotDuplicateTickets() async throws {
+        let rows = (1...10).map { "{\"id\":\($0),\"memberId\":7,\"ownerType\":1}" }.joined(separator: ",")
+        let json = "{\"code\":200,\"data\":{\"rows\":[\(rows)],\"total\":15}}"
+        let t = TicketWalletTransport(["route": .init(json: json), "activity": .init(json: json)])
+        let tickets = try await service(t).list(lane: .route, token: "synthetic-token")
+        XCTAssertEqual(tickets.map(\.id), Array(1...10))
+        let longer = (1...12).map { "{\"id\":\($0),\"memberId\":7,\"ownerType\":1}" }.joined(separator: ",")
+        let whole = "{\"code\":200,\"data\":{\"rows\":[\(longer)],\"total\":12}}"
+        let t2 = TicketWalletTransport(["route": .init(json: whole), "activity": .init(json: whole)])
+        let all = try await service(t2).list(lane: .route, token: "synthetic-token")
+        XCTAssertEqual(all.map(\.id), Array(1...12))
+        let sent = await t2.requests
+        XCTAssertEqual(sent.count, 1)
+    }
 }

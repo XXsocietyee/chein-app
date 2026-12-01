@@ -378,7 +378,7 @@ extension KeychainTokenStore: AppTokenStorage {}
     var clubOrdinaryAdmissionApproval: @MainActor (RuntimeDependencyContext) -> ClubOrdinaryAdmissionApproval? = { _ in nil }
     var clubRoleAssignmentApproval: @MainActor (RuntimeDependencyContext) -> ClubRoleAssignmentApproval? = { _ in nil }
     var clubRoleRevocationApproval: @MainActor (RuntimeDependencyContext) -> ClubRoleRevocationApproval? = { _ in nil }
-    /// 俱乐部帖子图片上传 (`api/common/uploadOSS`, `bizType=club_post_image`). Dormant until a reviewed lease exists.
+    /// 俱乐部帖子图片上传 (`api/common/uploadOSS`, `bizType=COMMUNITY_POST`). Dormant until a reviewed lease exists.
     var clubPostImageUploadApproval: @MainActor (RuntimeDependencyContext, Int) -> ClubPostImageUploadApproval? = { _, _ in nil }
     var makeClubPostImageUploadTransport: @MainActor () -> any HTTPTransport = { ResponseLimitedHTTPTransport(enabled: true, maximumResponseBytes: 64 * 1024) }
     let profileFavoriteTopicReadAccess: @MainActor (RuntimeDependencyContext) -> ProfileFavoriteTopicReadAccess?

@@ -83,8 +83,15 @@ public struct HomeFeedPage: Equatable {
     public let items: [HomeFeedItem]
     public let number: Int
     public let size: Int
-    public var hasMore: Bool { items.count >= size }
-    public init(items: [HomeFeedItem], number: Int, size: Int) { self.items = items; self.number = number; self.size = size }
+    /// List `data.total` when the server sent it (MP index.js:1156 `ceil(total/pageSize) > pageNo`).
+    public let total: Int?
+    public var hasMore: Bool {
+        if let total, total >= 0, number > 0, size > 0 { return number.multipliedReportingOverflow(by: size).partialValue < total }
+        return items.count >= size
+    }
+    public init(items: [HomeFeedItem], number: Int, size: Int, total: Int? = nil) {
+        self.items = items; self.number = number; self.size = size; self.total = total
+    }
 }
 public struct HomeFeedPagination {
     public private(set) var items: [HomeFeedItem] = []

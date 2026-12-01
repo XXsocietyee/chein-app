@@ -22,18 +22,20 @@ public struct HomeFeedService {
         let keyword = query.keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         let category = query.categoryID.map(String.init)
         let items: [HomeFeedItem]
+        let total: Int?
         switch query.kind {
         case .topics:
             let page = try await topics.list(query: TopicQuery(keyword: keyword.isEmpty ? nil : keyword, categoryID: category, pageSize: query.pageSize, sortType: "1"), pageNumber: number, token: token)
-            items = page.rows.map(HomeFeedItem.topic)
+            items = page.rows.map(HomeFeedItem.topic); total = page.total
         case .activities:
             // MP index.js:1364-1377: 活动 stream lists open activities (`status:1`) in `sort_type:1` order.
             var fields = ["is_my": "0", "status": "1", "sort_type": "1", "pageNum": String(number), "pageSize": String(query.pageSize)]
             if !keyword.isEmpty { fields["keyword"] = keyword }
             if let category { fields["category_id"] = category }
-            items = try await activities(fields: fields, token: token).map(HomeFeedItem.activity)
+            let list = try await activityList(fields: fields, token: token)
+            items = list.rows.map(HomeFeedItem.activity); total = list.total
         }
-        return HomeFeedPage(items: items, number: number, size: query.pageSize)
+        return HomeFeedPage(items: items, number: number, size: query.pageSize, total: total)
     }
     public func section(_ section: HomeFeedSection, token: String?) async throws -> [HomeFeedItem] {
         switch section {
@@ -48,6 +50,9 @@ public struct HomeFeedService {
         }
     }
     private func activities(fields: [String: String], token: String?) async throws -> [ActivitySummary] {
+        try await activityList(fields: fields, token: token).rows
+    }
+    private func activityList(fields: [String: String], token: String?) async throws -> ActivityListResponse {
         let key = InFlightReadKey.fields(method: "POST", path: "api/activity/list", fields: fields, token: token)
         let response = try await reads.join(key) {
             let request = try AuthRequestBuilder.makeFormRequest(url: self.configuration.baseURL.appendingPathComponent("api/activity/list"), fields: fields, token: token)
@@ -57,7 +62,7 @@ public struct HomeFeedService {
         let (data, status) = (response.data, response.status)
         if status == 401 { throw APIError.unauthorized }
         guard (200..<300).contains(status) else { throw APIError.httpStatus(status) }
-        do { return try await PlayerFeedJSON.perform { try JSONDecoder().decode(ActivityListResponse.self, from: data) }.rows }
+        do { return try await PlayerFeedJSON.perform { try JSONDecoder().decode(ActivityListResponse.self, from: data) } }
         catch let error as APIError { throw error }
         catch { throw APIError.malformedResponse }
     }

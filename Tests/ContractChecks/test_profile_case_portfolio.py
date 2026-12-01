@@ -23,7 +23,9 @@ class ProfileCasePortfolioContracts(unittest.TestCase):
             self.assertIn(token, s)
         self.assertNotIn('caseIntroduction = draft.normalized', s)
         self.assertNotIn('casePics.split', s)
-        self.assertNotIn('func encode(', s)  # Synthesized optional encoding omits nil.
+        # The custom encoder (name only when changed, MP gerenziliao.js:701) still omits a nil caseIntroduction.
+        self.assertIn('try c.encodeIfPresent(caseIntroduction, forKey: .caseIntroduction)', s)
+        self.assertNotIn('c.encode(caseIntroduction', s)
 
     def test_exact_readback_checks_explicit_case_before_other_fields(self):
         s = section('Core/ProfileEditContracts.swift', 'public func matches', 'public struct ProfileEditSession')

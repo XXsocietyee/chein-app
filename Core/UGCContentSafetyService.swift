@@ -130,10 +130,26 @@ public protocol UGCContentSafetyServing: Sendable {
         policyVersion: String,
         token: String
     ) async throws -> String?
+    /// Same report with a caller-held idempotency key (MP report-sheet keeps `requestId` across a retry).
+    func submitReport(
+        target: UGCSafetyReportTarget,
+        reason: UGCReportReasonOption,
+        details: String,
+        policyVersion: String,
+        token: String,
+        requestID: String?
+    ) async throws -> String?
     func blockUser(targetMemberID: Int, token: String) async throws
     func unblockUser(targetMemberID: Int, token: String) async throws
     func fetchBlockedMemberIDs(cursor: Int64, token: String) async throws -> [Int]
     func precheckContent(text: String, scene: String, token: String) async throws -> UGCPrecheckResult
+}
+
+public extension UGCContentSafetyServing {
+    func submitReport(target: UGCSafetyReportTarget, reason: UGCReportReasonOption, details: String,
+                      policyVersion: String, token: String, requestID: String?) async throws -> String? {
+        try await submitReport(target: target, reason: reason, details: details, policyVersion: policyVersion, token: token)
+    }
 }
 
 /// Shared UGC 1.2 service implementing mini-program taxonomy discovery (`/api/v1/community/capabilities`),
@@ -208,6 +224,20 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         policyVersion: String,
         token: String
     ) async throws -> String? {
+        try await submitReport(target: target, reason: reason, details: details, policyVersion: policyVersion, token: token, requestID: nil)
+    }
+
+    public func submitReport(
+        target: UGCSafetyReportTarget,
+        reason: UGCReportReasonOption,
+        details: String,
+        policyVersion: String,
+        token: String,
+        requestID: String?
+    ) async throws -> String? {
+        // Backend CommunityTrustServiceImpl requires an 8-96 character key and dedups on it; keep the caller's key on retry.
+        let reportKey = requestID.flatMap { (8...96).contains($0.count) && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } ? $0 : nil }
+            ?? UUID().uuidString.lowercased()
         guard AuthRequestBuilder.isValidToken(token) else { throw UGCContentSafetyError.signedOut }
         let trimmedReason = reason.label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedReason.isEmpty else { throw UGCContentSafetyError.invalidTarget }
@@ -224,6 +254,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 reason: reason,
                 details: reasonText,
                 policyVersion: policyVersion,
+                requestID: reportKey,
                 token: token
             )
         case .member(let memberID):
@@ -234,6 +265,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 reason: reason,
                 details: reasonText,
                 policyVersion: policyVersion,
+                requestID: reportKey,
                 token: token
             )
         case .activity(let activityID):
@@ -244,6 +276,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 reason: reason,
                 details: reasonText,
                 policyVersion: policyVersion,
+                requestID: reportKey,
                 token: token
             )
         case .topic(let id), .template(let id, _), .creativeSquarePost(let id), .comment(let id), .clubPostComment(let id):
@@ -371,6 +404,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         reason: UGCReportReasonOption,
         details: String,
         policyVersion: String,
+        requestID: String,
         token: String
     ) throws -> URLRequest {
         let payload: [String: Any] = [
@@ -380,7 +414,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
             "policyVersion": policyVersion.isEmpty ? UGCReportReasonOption.fallbackPolicyVersion : policyVersion,
             "description": String(details.prefix(500)),
             "evidenceAssetIds": [Int](),
-            "requestId": UUID().uuidString.lowercased()
+            "requestId": requestID
         ]
         // Posts and comments use the community report; every other target (member, activity, merchant, safety rating)
         // uses the trust report, which production already serves. The v1 route looked non-post targets up as posts and

@@ -128,7 +128,7 @@ public struct TicketWalletService {
             }
         }
         func hasMore(after page: Int, pageSize: Int, cap: Int) -> Bool {
-            guard paged, rows.count >= pageSize, page < cap, let total, total > 0, pageSize > 0 else { return false }
+            guard paged, rows.count == pageSize, page < cap, let total, total > 0, pageSize > 0 else { return false }
             let pages = (total + pageSize - 1) / pageSize
             return pages > page
         }

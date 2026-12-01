@@ -102,8 +102,8 @@ extension AppSession {
         }
         }
         actions.saveUserPhoneAndName = { [weak self] realName, phone in
-            guard let self, let config = self.regionalConfiguration?.apiConfiguration,
-                  let token = self.token, AuthRequestBuilder.isValidToken(token) else {
+            guard let self, self.regionalConfiguration?.apiConfiguration != nil,
+                  self.token.map(AuthRequestBuilder.isValidToken) == true else {
                 return .failure(APIError.notConfigured)
             }
             let trimmedName = realName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -111,16 +111,22 @@ extension AppSession {
             guard !trimmedName.isEmpty, !trimmedPhone.isEmpty else {
                 return .failure(APIError.invalidRequest)
             }
-            var req = URLRequest(url: config.baseURL.appendingPathComponent("api/user/update"))
-            req.httpMethod = "POST"
-            req.timeoutInterval = 15
-            req.setValue("application/json", forHTTPHeaderField: "Accept")
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.setValue(token, forHTTPHeaderField: "Authorization")
-            req.httpBody = try? JSONSerialization.data(withJSONObject: ["realName": trimmedName, "phonenumber": trimmedPhone], options: [.sortedKeys])
+            // MP topic/index.js:1796 saves the checkout participant with `/api/user/address/action`
+            // `{fullName, mobilePhone, requestId}` (backend ApiUmsMemberController.userAddressActoin). `/api/user/update`
+            // has no realName/phonenumber fields and answers `{code:400}` with HTTP 200, which used to read as success.
+            // The participant writer owns the dedicated address transport; without its capability nothing is sent.
+            let writer = self.participantWriter
+            guard writer.isConfigured, let identity = writer.identity else { return .failure(APIError.notConfigured) }
+            var draft = ParticipantFormDraft()
+            draft.fullName = trimmedName
+            draft.mobilePhone = trimmedPhone
             do {
-                let (_, status) = try await self.compositionTransport.send(req)
-                return (200..<300).contains(status) ? .success(()) : .failure(APIError.httpStatus(status))
+                _ = try await writer.performReturningParticipant(.save(draft), requestID: UUID(), expectedIdentity: identity)
+                return .success(())
+            } catch ParticipantWriteError.rejected(let failure) {
+                if failure.isUnauthorized { return .failure(APIError.unauthorized) }
+                let message = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return .failure(message.isEmpty ? APIError.malformedResponse : PublisherLifecycleError.rejected(message))
             } catch {
                 return .failure(error)
             }
