@@ -1,0 +1,134 @@
+name: Parity screenshots (MP vs app)
+# G8-shots: renders the DEBUG design fixtures listed in docs/parity-g8/shots.md on the iOS Simulator,
+# zh-Hans, light and dark, and uploads the PNGs as the `parity-shots` artifact (7 days).
+# Manual only. No secrets, no signing, no production hosts: every screen is a synthetic fixture with no network.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Optional comma list of shot ids (e.g. 01-home,06-story-stardust); empty renders all
+        required: false
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: parity-shots-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        appearance: [light, dark]
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      SHOTS_ONLY: ${{ inputs.only }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: Pick and boot one iPhone simulator
+        id: sim
+        run: |
+          udid="$(python3 -B - <<'PY'
+          import json, subprocess
+          raw = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '--json']))
+          rows = []
+          for runtime, devices in raw['devices'].items():
+              if 'iOS' not in runtime:
+                  continue
+              for device in devices:
+                  if device.get('isAvailable') and device['name'].startswith('iPhone'):
+                      rows.append((runtime, device['name'], device['udid']))
+          assert rows, 'No available iPhone simulator'
+          preferred = ('iPhone 17 Pro', 'iPhone 16 Pro', 'iPhone 17', 'iPhone 16')
+          rows.sort(key=lambda r: r[0], reverse=True)
+          for name in preferred:
+              for row in rows:
+                  if row[1] == name:
+                      print(row[2]); raise SystemExit
+          print(rows[0][2])
+          PY
+          )"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance '${{ matrix.appearance }}'
+          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          xcrun simctl list devices | grep "$udid"
+      - name: Build app and UI tests for the simulator
+        run: |
+          if ! xcodebuild -project Questify.xcodeproj -scheme Questify -configuration Debug -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" -destination-timeout 120 \
+            -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES \
+            build-for-testing > "$RUNNER_TEMP/build.log" 2>&1; then
+            grep -h -E '(error|fatal error): ' "$RUNNER_TEMP/build.log" | sort | uniq | head -300 || true
+            tail -40 "$RUNNER_TEMP/build.log"
+            exit 1
+          fi
+          tail -5 "$RUNNER_TEMP/build.log"
+      - name: Capture screenshots (zh-Hans, ${{ matrix.appearance }})
+        env:
+          TEST_RUNNER_PARITY_SHOTS_DIR: ${{ runner.temp }}/parity-shots
+          TEST_RUNNER_PARITY_SHOTS_APPEARANCE: ${{ matrix.appearance }}
+          TEST_RUNNER_PARITY_SHOTS_ONLY: ${{ inputs.only }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/parity-shots"
+          run="$(ls "$RUNNER_TEMP"/derived/Build/Products/*.xctestrun | head -1)"
+          xcodebuild -xctestrun "$run" -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -destination-timeout 120 -resultBundlePath "$RUNNER_TEMP/parity-shots.xcresult" \
+            -parallel-testing-enabled NO -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 1800 -maximum-test-execution-time-allowance 1800 \
+            -only-testing:QuestifyUITests/ParityShotsUITests/testCaptureParityShots \
+            test-without-building 2>&1 | tail -80 || echo "UI test reported failures; PNGs are still collected"
+      - name: Fallback - export screenshot attachments from the result bundle
+        if: always()
+        run: |
+          dir="$RUNNER_TEMP/parity-shots/${{ matrix.appearance }}"
+          count=$(ls "$dir"/*.png 2>/dev/null | wc -l | tr -d ' ')
+          echo "PNG files written by the test runner: $count"
+          if [ "$count" = "0" ] && [ -d "$RUNNER_TEMP/parity-shots.xcresult" ]; then
+            mkdir -p "$dir/attachments"
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/parity-shots.xcresult" --output-path "$dir/attachments" || true
+            ls -la "$dir/attachments" || true
+          fi
+      - name: Write the run summary
+        if: always()
+        run: |
+          dir="$RUNNER_TEMP/parity-shots/${{ matrix.appearance }}"
+          {
+            echo "### parity-shots ${{ matrix.appearance }}"
+            echo ""
+            echo "Simulator: $(xcrun simctl list devices | grep '${{ steps.sim.outputs.udid }}' | sed 's/(.*//' | xargs)"
+            echo ""
+            if [ -f "$dir/manifest.json" ]; then echo '```json'; cat "$dir/manifest.json"; echo '```'; else echo "No manifest written."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload PNGs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: parity-shots-${{ matrix.appearance }}
+          path: ${{ runner.temp }}/parity-shots/
+          if-no-files-found: warn
+          retention-days: 7
+  merge:
+    needs: [shots]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Combine both appearances into one artifact
+        uses: actions/upload-artifact/merge@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: parity-shots
+          pattern: parity-shots-*
+          retention-days: 7

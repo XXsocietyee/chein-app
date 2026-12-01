@@ -1,0 +1,120 @@
+import XCTest
+
+/// G8-shots: screenshot evidence for the mini-program vs app comparison (docs/parity-g8/shots.md).
+/// Runs only from `.github/workflows/parity-shots.yml`, which passes `TEST_RUNNER_PARITY_SHOTS_DIR`
+/// (xcodebuild strips the prefix). Without it every method skips, so the daily UI shards stay unchanged.
+/// Each screen launches an existing DEBUG `--design-fixture` (synthetic data, no network) in zh-Hans,
+/// saves one PNG and attaches it to the result bundle. It never taps a write, pay, or submit control.
+final class ParityShotsUITests: XCTestCase {
+    private struct Shot {
+        let id: String
+        let fixture: String
+        /// Optional best-effort step after launch (opens a sheet). A miss still saves the launch frame.
+        var tap: [String] = []
+        var swipeUp = false
+    }
+
+    private static let shots: [Shot] = [
+        Shot(id: "01-home", fixture: "d2-home"),
+        Shot(id: "02-route-detail", fixture: "e1-route-detail"),
+        Shot(id: "03-play-map-hud", fixture: "d2-play"),
+        Shot(id: "04-play-hud", fixture: "r4-play-hud"),
+        Shot(id: "05-station-half-sheet", fixture: "d2-play", tap: ["referenceTask.open", "playHUD.nextStop"], swipeUp: true),
+        Shot(id: "06-story-stardust", fixture: "shots-story-stardust"),
+        Shot(id: "07-story-paper", fixture: "shots-story-paper"),
+        Shot(id: "08-story-survival", fixture: "shots-story-survival"),
+        Shot(id: "09-story-cyber", fixture: "shots-story-cyber"),
+        Shot(id: "10-dock-clue-drawer", fixture: "shots-dock-clue"),
+        Shot(id: "11-game-qa", fixture: "shots-game-qa"),
+        Shot(id: "12-game-sort", fixture: "shots-game-sort"),
+        Shot(id: "13-game-hangman", fixture: "shots-game-hangman"),
+        Shot(id: "14-game-compass", fixture: "shots-game-compass"),
+        Shot(id: "15-game-photo-check", fixture: "shots-game-photo"),
+        Shot(id: "16-game-scratch", fixture: "shots-game-scratch"),
+        Shot(id: "17-finish-settle", fixture: "t5-settle"),
+        Shot(id: "18-finish-report", fixture: "r4-report-unscored"),
+        Shot(id: "19-ticket-wallet", fixture: "e4-tickets"),
+        Shot(id: "20-roam-home", fixture: "d2-roam"),
+        Shot(id: "21-passport", fixture: "ia-passport"),
+        Shot(id: "22-badges", fixture: "d4-badges"),
+        Shot(id: "23-club-detail", fixture: "d4-detail"),
+    ]
+
+    override func setUpWithError() throws {
+        continueAfterFailure = true
+    }
+
+    private var outputDirectory: URL? {
+        guard let raw = ProcessInfo.processInfo.environment["PARITY_SHOTS_DIR"], !raw.isEmpty else { return nil }
+        return URL(fileURLWithPath: raw, isDirectory: true)
+    }
+
+    private var appearance: String {
+        ProcessInfo.processInfo.environment["PARITY_SHOTS_APPEARANCE"] == "dark" ? "dark" : "light"
+    }
+
+    func testCaptureParityShots() throws {
+        guard let root = outputDirectory else {
+            throw XCTSkip("Parity shots run only from the parity-shots workflow (PARITY_SHOTS_DIR unset)")
+        }
+        let folder = root.appendingPathComponent(appearance, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let only = Set((ProcessInfo.processInfo.environment["PARITY_SHOTS_ONLY"] ?? "")
+            .split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+        var manifest: [[String: String]] = []
+        for shot in Self.shots where only.isEmpty || only.contains(shot.id) {
+            let row = XCTContext.runActivity(named: "shot \(shot.id)") { _ in capture(shot, into: folder) }
+            manifest.append(row)
+        }
+        let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: folder.appendingPathComponent("manifest.json"))
+    }
+
+    private func capture(_ shot: Shot, into folder: URL) -> [String: String] {
+        let app = XCUIApplication()
+        var arguments = [
+            "-AppleLanguages", "(zh-Hans)",
+            "-AppleLocale", "zh_Hans",
+            "--appstore-screenshot-language", "zh-Hans",
+            "--design-fixture", shot.fixture,
+        ]
+        arguments.append(appearance == "dark" ? "--uitesting-dark" : "--uitesting-light")
+        app.launchArguments = arguments
+        app.launch()
+        defer { app.terminate() }
+
+        var step = "launch"
+        _ = app.wait(for: .runningForeground, timeout: 20)
+        // Fixtures read their synthetic transport on the first task; give the first frame time to settle.
+        _ = app.otherElements.firstMatch.waitForExistence(timeout: 10)
+        Thread.sleep(forTimeInterval: 3)
+        for identifier in shot.tap {
+            let element = app.descendants(matching: .any)[identifier].firstMatch
+            if element.waitForExistence(timeout: 4), element.isHittable {
+                element.tap()
+                step = "tap:" + identifier
+                Thread.sleep(forTimeInterval: 2)
+                break
+            }
+        }
+        if shot.swipeUp, step == "launch" {
+            app.swipeUp()
+            step = "swipeUp"
+            Thread.sleep(forTimeInterval: 2)
+        }
+        let unknown = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Unknown design fixture")).firstMatch.exists
+
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = "\(appearance)-\(shot.id)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        let file = folder.appendingPathComponent("\(shot.id).png")
+        var saved = "yes"
+        do { try screenshot.pngRepresentation.write(to: file) } catch { saved = "no: \(error.localizedDescription)" }
+        XCTAssertFalse(unknown, "Fixture \(shot.fixture) is not registered")
+        return ["id": shot.id, "fixture": shot.fixture, "appearance": appearance, "step": step,
+                "saved": saved, "unknownFixture": unknown ? "yes" : "no"]
+    }
+}
