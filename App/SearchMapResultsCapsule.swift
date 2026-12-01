@@ -23,7 +23,7 @@ struct SearchMapResultsCapsuleView: View {
                     Text(LocalizedStringKey(state.key))
                 }
             }.fixedSize(horizontal: false, vertical: true)
-        }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+        }.buttonStyle(.cy(.secondary, fullWidth: false))
             .disabled(state == .loading || state == .empty)
             .accessibilityIdentifier("searchMap.w208.capsule")
     }
@@ -63,7 +63,7 @@ struct SearchMapAllResultsSheet: View {
                         } description: {
                             Text("searchMap.w208.sheet.failed.detail")
                         } actions: { CYStateActions {
-                            Button("searchMap.retry", action: retry).buttonStyle(.bordered)
+                            Button("searchMap.retry", action: retry).buttonStyle(.cy(.secondary, fullWidth: false))
                         } }
                         .accessibilityIdentifier("searchMap.w208.sheet.failed")
                     } else if rows.isEmpty {
@@ -120,7 +120,7 @@ struct SearchMapAllResultsSheet: View {
                                 Text("mapPagination.more")
                             }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .disabled(loadingMore)
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("searchMap.w208.sheet.more")

@@ -88,25 +88,22 @@ public struct TopicTemplateDeckPreviewView: View {
             .padding(.vertical, CYSpacing.md)
         }
         .cyPageTitle("topicPreview.title")
-        .safeAreaInset(edge: .bottom) {
+        // G11 v2 (§6.3): the page actions float over the content with no bar behind them.
+        .cyFloatingPrimary {
             // i18n r1: stacks the two actions when their English titles don't fit side by side.
             CYAdaptiveButtonRow(spacing: CYSpacing.sm) {
                 Button(action: onViewDetail) {
                     Text("topicPreview.viewDetail").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary))
 
                 if !preview.isReadonly {
                     Button(action: onUseTemplate) {
                         Text("topicPreview.useTemplate").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary))
                 }
             }
-            .controlSize(.large)
-            .padding(.horizontal, CYSpacing.md)
-            .padding(.vertical, CYSpacing.sm)
-            .background(.bar)
         }
     }
 
@@ -179,7 +176,7 @@ public struct TopicTemplateDeckPreviewView: View {
             }
             .padding(CYSpacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial)
+            .background(CYDS.Tone.card)
         }
     }
 

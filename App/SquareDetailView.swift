@@ -189,7 +189,7 @@ import SwiftUI
                         if !commentsLoading && comments.hasMore && commentIssue == nil {
                             // C-S9 (MP onReachBottom): reaching the end loads the next page; the button stays for VoiceOver.
                             Button { Task { await loadComments(operation: generation, captured: key) } } label: { Text("square.moreComments").frame(maxWidth: .infinity) }
-                                .buttonStyle(.borderless)
+                                .buttonStyle(.cy(.link))
                                 .accessibilityIdentifier("square.moreComments")
                                 .onAppear { Task { await loadComments(operation: generation, captured: key) } }
                         }
@@ -215,8 +215,7 @@ import SwiftUI
                         Label("square.xcx.commentPlaceholder", systemImage: "text.bubble")
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary))
                     .padding(.horizontal)
                     .padding(.vertical, 8)
                     .accessibilityIdentifier("square.commentBar.signIn")
@@ -236,8 +235,7 @@ import SwiftUI
                             Label("square.xcx.commentPlaceholder", systemImage: "text.bubble")
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.secondary))
                         .disabled(!post.viewerCanComment)
                         .accessibilityIdentifier("square.commentBar")
                     }
@@ -394,7 +392,7 @@ import SwiftUI
             .accessibilityHint(Text("mp.common.signIn"))
             .accessibilityIdentifier("square.detail.comment.signIn")
         }
-        .buttonStyle(.borderless).font(.body).labelStyle(.titleAndIcon)
+        .buttonStyle(.plain).font(.body).labelStyle(.titleAndIcon)
     }
     /// Mini-program `actions`: like, comment and favourite with their counts. Favourite only where it can work.
     private func postActions(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
@@ -450,7 +448,7 @@ import SwiftUI
             }
             Spacer(minLength: 0)
         }
-        .buttonStyle(.borderless).font(.body).labelStyle(.titleAndIcon)
+        .buttonStyle(.plain).font(.body).labelStyle(.titleAndIcon)
         .frame(minHeight: 44)
         .cyHaptic(.selection, trigger: post.isLiked)
         .cyHaptic(.selection, trigger: post.isBookmarked)
@@ -598,7 +596,7 @@ import SwiftUI
                 HStack(alignment: .firstTextBaseline) {
                     if let accountReader, comment.memberID > 0 {
                         NavigationLink { SocialPublicProfileView(memberID: comment.memberID, reader: accountReader, squareReader: reader, actions: actions).cyPushedChrome(domain: .player) } label: { commentAuthor(comment) }
-                            .buttonStyle(.borderless).tint(.primary)
+                            .buttonStyle(.plain).tint(.primary)
                     } else {
                         commentAuthor(comment)
                     }
@@ -617,7 +615,7 @@ import SwiftUI
                         // C-S4 (MP comment row): like and 回复 act inline; the ⋯ menu keeps block / delete.
                         Button { commentLikeTapped(comment, actions: actions) } label: { likeLabel }
                             .disabled(instantBusy)
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                             .accessibilityLabel(Text(comment.isLiked == 0 ? LocalizedStringKey("square.like") : LocalizedStringKey("square.unlike")))
                             .accessibilityValue(comment.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
@@ -627,7 +625,7 @@ import SwiftUI
                             Button { editor = .init(purpose: .comment, target: .comment(postID: id, commentID: comment.id), text: "") } label: {
                                 Text("social.reply").font(.caption).foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                             .accessibilityIdentifier("square.comment.reply.\(comment.id)")
                         }
@@ -638,7 +636,7 @@ import SwiftUI
                     // Mini-program comment row keeps 举报 visible beside the like count, not inside the overflow.
                     if let actions, actions.identity.accountID != nil, comment.generation != .unknown {
                         Button { reportComment(comment) } label: { Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report")).font(.caption).foregroundStyle(.secondary) }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .disabled(commentReported(comment))
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle()) // C-S5
                             .accessibilityLabel(Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report")))
@@ -648,14 +646,14 @@ import SwiftUI
                     if let actions, actions.identity.accountID != nil, comment.memberID == actions.identity.accountID, let post,
                        let target = SquareDeletionTarget(post: post, comment: comment), deletion?.isAllowed(target) == true {
                         Button(role: .destructive) { deletion?.prepare(target) } label: { Text("square.xcx.delete.comment").font(.caption) }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                             .accessibilityLabel(Text("square.xcx.delete.commentConfirm"))
                             .accessibilityIdentifier("square.delete.commentEntry.\(comment.id)")
                     }
                     if comment.generation == .legacySquare, let actions, let viewer = actions.identity.accountID, comment.memberID == viewer {
                         Button(role: .destructive) { legacyCommentTarget = comment } label: { Text("square.xcx.delete.comment").font(.caption) }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .disabled(legacyCommentDeleting)
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                             .accessibilityLabel(Text("square.xcx.delete.commentConfirm"))
@@ -673,7 +671,7 @@ import SwiftUI
                         } label: {
                             Label("social.actions", systemImage: "ellipsis").labelStyle(.iconOnly).frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                         .accessibilityLabel(Self.commentMoreLabel(comment.nickname))
                         .accessibilityIdentifier("social.comment.actions.\(comment.id)")
                     }
@@ -921,7 +919,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
                 case .failed:
                     Text("square.authorDelete.failed").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Button { Task { await reload() } } label: { Text("square.retry") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                 case .ready:
                     if let highlightedPostID, !ids.contains(highlightedPostID) {
                         Text("square.authorDelete.missing").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -949,8 +947,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
             Button(role: .destructive) { Task { await delete(id) } } label: {
                 Text("square.authorDelete.delete")
             }
-            .buttonStyle(.bordered)
-            .controlSize(dynamicTypeSize.isAccessibilitySize ? .regular : .small)
+            .buttonStyle(.cy(.destructive, fullWidth: false))
             .disabled(removing)
         }
     }
@@ -1060,14 +1057,14 @@ struct SquareDetailIssueView: View {
                 }
             } actions: { CYStateActions {
                 if kind == .failed {
-                    Button("square.retry", action: retry).buttonStyle(.borderedProminent).accessibilityIdentifier("square.retry")
+                    Button("square.retry", action: retry).buttonStyle(.cy(.primary, fullWidth: false)).accessibilityIdentifier("square.retry")
                 }
                 // MP gone state's CTA is 返回; every other shell says 返回上一页.
                 if kind == .gone {
-                    Button(LocalizedStringKey("common.back"), action: back).buttonStyle(.borderedProminent)
+                    Button(LocalizedStringKey("common.back"), action: back).buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("square.detail.back")
                 } else {
-                    Button("square.detail.back", action: back).buttonStyle(.bordered)
+                    Button("square.detail.back", action: back).buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("square.detail.back")
                 }
             } }

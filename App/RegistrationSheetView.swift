@@ -193,7 +193,9 @@ struct RegistrationSheetView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .modifier(G6PromotionCatalogLoader(activityID: flow.activity.summary.id))
-            .safeAreaInset(edge: .bottom, spacing: 0) { if showsCheckoutBar { checkoutBar } }
+            .cyFloatingPrimary {
+                if showsCheckoutBar { checkoutBar }
+            }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .themeDomain(.player)
@@ -302,7 +304,7 @@ struct RegistrationSheetView: View {
                     } actions: { CYStateActions {
                         if canAddParticipant {
                             Button("mpr3.baoming.addParticipant") { addAfterParticipantSheet = true; showingParticipantSheet = false }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                                 .accessibilityIdentifier("registration.participantSheet.add")
                         }
                     } }
@@ -328,21 +330,16 @@ struct RegistrationSheetView: View {
     /// MP `cy-sheet` footer 管理参与人信息 → pages/address?mode=participant; the list re-reads on the way back.
     @ViewBuilder private var participantSheetFooter: some View {
         if let participantReader {
-            VStack(spacing: 0) {
-                Divider()
-                NavigationLink {
-                    ProfileParticipantsView(reader: participantReader, coordinator: participantCoordinator)
-                        .onDisappear { Task { await flow.loadParticipants() } }
-                } label: {
-                    Text("mpr3.baoming.manageParticipants").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .accessibilityIdentifier("registration.participantSheet.manage")
-                .padding(.horizontal)
-                .padding(.vertical, 8)
+            NavigationLink {
+                ProfileParticipantsView(reader: participantReader, coordinator: participantCoordinator)
+                    .onDisappear { Task { await flow.loadParticipants() } }
+            } label: {
+                Text("mpr3.baoming.manageParticipants").frame(maxWidth: .infinity)
             }
-            .background(.bar)
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier("registration.participantSheet.manage")
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x2)
         }
     }
     @ViewBuilder private var recoveredOrderSection: some View {
@@ -445,9 +442,9 @@ struct RegistrationSheetView: View {
                         if let venue = checkout.venue, let mapURL = venueMapURL(venue) {
                             Link(destination: mapURL) {
                                 Label { Text(verbatim: venue) } icon: { Image(systemName: "mappin.and.ellipse") }
-                                    .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                                    .cyText(.meta).foregroundStyle(CYDS.Tone.link)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .accessibilityHint(Text(verbatim: appLocalized("registration.sheet.opensInMaps", locale: locale)))
                             .accessibilityIdentifier("registration.activity.venue")
                         } else {
@@ -729,7 +726,7 @@ struct RegistrationSheetView: View {
         return price > 0
     }
     private var checkoutBar: some View {
-        CYFooterBar {
+        Group {
             if paidTicketLocked {
                 Label { Text("registration.noiap.chooseAvailableTicket") } icon: { Image(systemName: "ticket") }
                     .cyText(.meta).foregroundStyle(CYColor.textSecondary)
@@ -750,6 +747,7 @@ struct RegistrationSheetView: View {
                 if flow.creationPolicy.permitsCreation {
                     Toggle(LocalizedStringKey("registration.r3.hostShareConsent"), isOn: Binding(get: { flow.consented }, set: flow.setConsent))
                         .font(.footnote)
+                        .tint(CYDS.Tone.success)
                         .disabled(!flow.canEdit).accessibilityIdentifier("registration.form.consent")
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -790,8 +788,7 @@ struct RegistrationSheetView: View {
                                 Text("registration.form.review").frame(maxWidth: .infinity, minHeight: 44)
                             }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary))
                         // MP baoming.wxml:329 `disabled="{{!canPay}}"`: blocked draws the system disabled state; the reason sits above.
                         .disabled(blocked)
                         .cyHaptic(.warning, trigger: blockedTaps)
@@ -1671,9 +1668,7 @@ private struct RegistrationPlayerSheetHeader: ViewModifier {
     }
 
     private var closeButton: some View {
-        Button("action.close", systemImage: "xmark", action: onClose)
-            .labelStyle(.iconOnly)
-            .buttonStyle(.bordered).buttonBorderShape(.circle)
+        CYGlassIconButton.close(action: onClose)
             .accessibilityIdentifier("registration.form.close")
     }
 

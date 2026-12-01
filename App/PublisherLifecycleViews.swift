@@ -61,12 +61,11 @@ import SwiftUI
                 ContentUnavailableView {
                     Label(LocalizedStringKey(failure == .incomplete ? "publisherPricing.incomplete" : "publisherPricing.loadFailed"), systemImage: "exclamationmark.triangle")
                         .accessibilityIdentifier("publisher.pricing.error")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { beginLoad() } label: { Text("topic.retry") }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("publisher.pricing.retry")
-                }.listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             case .ready(let ready) where ready.refreshFailed:
                 // MP cy-inline-error 最新定价暂未取回 with its 重试 action (pages/topic/pricing/index.wxml:13).
                 HStack {
@@ -74,7 +73,7 @@ import SwiftUI
                         .font(.footnote).foregroundStyle(CYColor.warningText).accessibilityIdentifier("publisher.pricing.stale")
                     Spacer()
                     Button { beginLoad() } label: { Text("topic.retry") }
-                        .buttonStyle(.borderless).accessibilityIdentifier("publisher.pricing.staleRetry")
+                        .buttonStyle(.cy(.link, fullWidth: false)).accessibilityIdentifier("publisher.pricing.staleRetry")
                 }
             default:
                 EmptyView()
@@ -107,7 +106,7 @@ import SwiftUI
                         Text(text("publisherPricing.guidedPricingNeedsAGroupSize")).font(.footnote).foregroundStyle(CYColor.dangerText)
                     }
                     Button { beginLoad() } label: { Text(verbatim: text("publisherPricing.recalculateFloor")) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .disabled(busy).accessibilityIdentifier("publisher.preview")
                 }
             }
@@ -204,7 +203,7 @@ import SwiftUI
                     if showsConfirm {
                         // MP topic/pricing/index.wxml:109: free explore confirms the price only (确认终价).
                         Button { beginPrepare() } label: { Text(verbatim: text(preview.productType == 2 ? "publisherPricing.confirmFinalPrice" : "publisherPricing.confirmFinalPriceAndSubmitFor")).frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.primary))
                             .disabled(busy || preview.canConfirm == false || selfPriceErrorText(preview) != nil).accessibilityIdentifier("publisher.reviewPrice")
                     } else {
                         // R7-PC-B4-1: the session issues the pricing grant; without one (no runtime config) the page is read-only — say so.
@@ -459,7 +458,7 @@ import SwiftUI
                     Text(text("publisherPricing.goBackAndOpenItAgain")).foregroundStyle(.secondary)
                 }.accessibilityIdentifier("publisher.partner.invalid")
                 Button { dismiss() } label: { Text(text("publisherPricing.goBack")) }
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("publisher.partner.invalid.back")
             } else {
                 Section {
@@ -493,7 +492,7 @@ import SwiftUI
                             Text(text("publisherPricing.partnerDetailsMissing")).font(.headline)
                                 .accessibilityIdentifier("publisher.partner.missing")
                             Button { dismiss() } label: { Text(text("publisherPricing.goBack")) }
-                                .buttonStyle(.bordered).controlSize(.large)
+                                .buttonStyle(.cy(.secondary))
                                 .accessibilityIdentifier("publisher.partner.missing.back")
                         } else {
                             // MP pr-name-row only when there is a name: name with 查看 beside it, before the profile rows (partner/index.wxml:25-32).
@@ -628,7 +627,7 @@ import SwiftUI
             Text(zh ? "主办方取消并退款，无法撤销。原因将展示给玩家。" : "Organizer cancellation and refunds are irreversible. The reason is shown to players.")
             TextField(zh ? "取消原因" : "Cancellation reason", text: $reason, axis: .vertical).accessibilityIdentifier("publisher.cancelReason")
             Button { beginPrepare() } label: { Text(verbatim: zh ? "查看退款影响" : "Preview refund impact") }
-                .buttonStyle(.bordered).controlSize(.large)
+                .buttonStyle(.cy(.secondary))
                 .disabled(busy || reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityIdentifier("publisher.refundPreview")
             if let review, review.session == coordinator.currentSession, review.action == currentAction, let count = review.paidPlayers {
                 Text(zh ? "将给 \(count) 位已付款玩家全额退款。" : "Full refunds will be issued to \(count) paid players.").accessibilityIdentifier("publisher.paidPlayers")
@@ -786,7 +785,7 @@ import SwiftUI
             } else if failed {
                 Text(verbatim: zh ? "经验值暂时读不到。" : "Couldn't load XP.").foregroundStyle(.secondary)
                 Button { failed = false; attempt += 1 } label: { Text(verbatim: zh ? "重试" : "Try again") }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cy(.link, fullWidth: false))
                     .accessibilityIdentifier("publisher.xpBudget.retry")
             } else {
                 Text(verbatim: zh ? "正在读取经验值…" : "Loading XP…").foregroundStyle(.secondary)

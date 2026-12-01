@@ -29,7 +29,7 @@ struct TopicXcxThemeBadgeCell: View {
                 CYBadgeMedal(seed: seed, symbol: Self.symbol(productType: topic.productType), size: 44)
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("topicXcx.badge.label"))
         .accessibilityValue(Text(verbatim: Self.medalName(topic) ?? ""))

@@ -106,8 +106,9 @@ struct E1TicketCard: View {
             case .ready, .pending:
                 Image(systemName: "qrcode").resizable().scaledToFit()
                     .frame(width: glyph, height: glyph)
-                    .foregroundStyle(.black).padding(CYSpacing.md)
-                    .background(.white, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+                    .foregroundStyle(CYDS.Tone.onAccent).padding(CYSpacing.md)
+                    // The scan tile is the DS accent fill (white on the player side), so the code stays dark on light.
+                    .background(CYDS.Tone.accent, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
                     .accessibilityHidden(true)
                 Text(verbatim: ticket.status == .ready ? c.t("到场出示", "Show at the venue") : c.t("支付后可出示", "Available after payment"))
                     .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)

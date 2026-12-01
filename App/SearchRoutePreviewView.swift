@@ -34,8 +34,7 @@ import Observation
                     NavigationLink {
                         WalkingNavigationView(reference: navigationReference, factory: walkingFactory, offline: offline)
                     } label: { Label("walking.title", systemImage: "figure.walk").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary))
                         .accessibilityIdentifier("walking.open")
                 }
                 if let walkingFactory, walkingFactory.available, !offline {
@@ -114,11 +113,11 @@ import Observation
                     WalkingNavigationView(reference: saved.record.reference, factory: factory,
                                           restoringDestination: saved)
                 } label: { Label("walking.saved.open", systemImage: "bookmark") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("walking.saved.open")
                 Text("walking.saved.notice").font(.footnote).foregroundStyle(.secondary)
                 Button(role: .destructive) { confirmsRemoval = true } label: { Text("walking.saved.remove") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.destructive, fullWidth: false))
                     .accessibilityIdentifier("walking.saved.remove")
                     .confirmationDialog(Text("walking.saved.remove"), isPresented: $confirmsRemoval, titleVisibility: .visible) {
                         Button(role: .destructive) {

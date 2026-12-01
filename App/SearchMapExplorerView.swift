@@ -100,7 +100,7 @@ import SwiftUI
                 if let area, !area.label.isEmpty { Text(verbatim: area.label).font(.headline).accessibilityAddTraits(.isHeader) }
                 if mode == .city { layerControls }
                 Button { startLoad() } label: { Text("searchMap.searchArea").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .disabled(area == nil || !reader.isConfigured || loading)
                     .accessibilityIdentifier("searchMap.searchArea")
                 if visibleCityResults != nil { refreshControls }
@@ -117,7 +117,7 @@ import SwiftUI
                         if !reader.isOfflineExample { viewportControls }
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
-                            Button("searchMap.showMap") { mapCameraIdentityArea = area; mapEnabled = true }.buttonStyle(.bordered).controlSize(.large)
+                            Button("searchMap.showMap") { mapCameraIdentityArea = area; mapEnabled = true }.buttonStyle(.cy(.secondary, fullWidth: false))
                                 .accessibilityIdentifier("searchMap.showMap")
                         }
                     }
@@ -284,7 +284,7 @@ import SwiftUI
                 guard center.datum == .gcj02 else { viewportFailed = true; return }
                 let chosen = RoamSearchArea(coordinate: center.coordinate, label: appLocalized("mapViewport.areaLabel", locale: locale))
                 area = chosen; startLoad(confirmedViewport: (center, ticket.viewport))
-            }.buttonStyle(.bordered).disabled(!enabled)
+            }.buttonStyle(.cy(.secondary, fullWidth: false)).disabled(!enabled)
                 .accessibilityIdentifier("mapViewport.search")
             Text(LocalizedStringKey(viewportFailed ? "mapViewport.failed" :
                 !reader.isConfigured ? "mapViewport.unavailable" :
@@ -326,10 +326,10 @@ import SwiftUI
     }
     @ViewBuilder private var filterControls: some View {
         Button { showsArea = true } label: { Label("searchMap.chooseArea", systemImage: "mappin.and.ellipse") }
-            .buttonStyle(.bordered).accessibilityIdentifier("searchMap.chooseArea")
+            .buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("searchMap.chooseArea")
         if mode == .city {
             Button { showsFilters = true } label: { Label("searchMap.filters", systemImage: "line.3.horizontal.decrease") }
-                .buttonStyle(.bordered).accessibilityIdentifier("searchMap.filters")
+                .buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("searchMap.filters")
             Picker("searchMap.sort", selection: $sortType) {
                 Text("searchMap.nearest").tag(1) // R7-PC-A5-3: MP searchmap sort_type 最近 only; 最热 removed (pages/searchmap/index.js:281)
             }.pickerStyle(.menu).accessibilityIdentifier("searchMap.sortPicker")
@@ -402,12 +402,12 @@ import SwiftUI
             // MP pages/searchmap `smap-sel-cta`: 查看活动详情 (primary), then 查看关联主题 (ghost) when linked.
             Button { openLayerActivity(row, rendered: renderedContext) } label: {
                 Text("searchMap.w208.viewActivity").frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).controlSize(.large)
+            }.buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("searchMap.selected.viewActivity.\(row.id)")
             if let topic = row.linkedTopicID {
                 Button { openLayerActivity(row, rendered: renderedContext, relatedTopic: true) } label: {
                     Text("searchMap.relatedTopic").frame(maxWidth: .infinity)
-                }.buttonStyle(.bordered).controlSize(.large)
+                }.buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("searchMap.selected.topic.\(topic)")
             }
         } else if let node = visibleCityResults?.nodes.first(where: { "city-\($0.id)" == id }) {
@@ -420,7 +420,7 @@ import SwiftUI
             }.buttonStyle(.plain).accessibilityIdentifier("searchMap.selected.city.\(node.id)")
             Button { openLayerCity(node, rendered: renderedContext) } label: {
                 Text("searchMap.place.details").frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).controlSize(.large)
+            }.buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("searchMap.selected.cityDetail.\(node.id)")
         } else if let node = nearbyResults?.nodes.first(where: { "nearby-\($0.id)" == id }) {
             // P45: name, one fact line (distance · address), one primary action.
@@ -428,7 +428,7 @@ import SwiftUI
             if let line = nearbyFactLine(node) { Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             NavigationLink { nearbyDetail(node, area: area) } label: {
                 Text("searchMap.place.details").frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).controlSize(.large)
+            }.buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("searchMap.selected.nearby.\(node.id)")
         } else if let key = MapPublicLayerCoordinator.parsePinID(id),
                   let item = reader.publicLayerCoordinator?.visibleReadyItems.first(where: { $0.key == key }) {
@@ -436,7 +436,7 @@ import SwiftUI
             Label { Text(verbatim: item.title).font(.headline) } icon: { Image(systemName: MapPublicLayerSectionView<Destination>.itemSymbol(for: item.key.type)) }
             Button { openPublicLayerDetail(item) } label: {
                 Text("searchMap.place.details").frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).controlSize(.large)
+            }.buttonStyle(.cy(.primary))
                 .accessibilityLabel(joinedLabel("searchMap.place.details", item.title))
                 .accessibilityIdentifier("searchMap.selected.publicLayer.\(item.key.type.rawValue).\(item.key.id)")
         }
@@ -495,14 +495,13 @@ import SwiftUI
                 } else if filtersActive {
                     Text("searchMap.filteredEmpty")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 if filtersActive {
                     Button("searchMap.clearFilters", action: clearFilters)
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("searchMap.empty.clearFilters")
                 }
-            }
+            } }
         }
         if mapLayers.shows(.activities) {
             Text("searchMap.kind.activity").font(.headline).accessibilityAddTraits(.isHeader)
@@ -541,7 +540,7 @@ import SwiftUI
             Button { startRefresh() } label: {
                 Text(LocalizedStringKey(refresh.hasRetainedResults ? "mapRefresh.retry" : "mapRefresh.refresh"))
             }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .disabled(loading || pagination.isLoading || !reader.isConfigured)
                 .accessibilityIdentifier("mapRefresh.refresh")
         }

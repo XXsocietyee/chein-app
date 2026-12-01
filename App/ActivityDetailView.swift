@@ -199,7 +199,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Label { Text("activity.detail.missing") } icon: { Image(systemName: "calendar.badge.exclamationmark") }
                     } actions: { CYStateActions {
                         Button { dismiss() } label: { Text("activity.cancelled.backToList") }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                     } }
                     .accessibilityIdentifier("activity.detail.missing")
                 } else if issue == .signIn {
@@ -209,11 +209,11 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         if let onRequestSignIn {
                             // mp-states r3: one primary action — 登录 is prominent, 重新读取 stays secondary.
                             Button(action: onRequestSignIn) { Text("auth.signIn") }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("activity.detail.signIn")
                         }
                         Button { loads.start { await load() } } label: { Text("parityB.alt.reload") }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("activity.detail.retry")
                     } }
                     .accessibilityIdentifier("activity.detail.signInState")
@@ -226,7 +226,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     } actions: { CYStateActions {
                         // mp-states r3: scene-play-activity-detail cy-error 活动详情无法打开 · 重新读取.
                         Button { loads.start { await load() } } label: { Text("parityB.alt.reload") }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("activity.detail.retry")
                     } }
                 }
@@ -429,7 +429,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 Label("activity.requiredClub.open", systemImage: "person.3")
                     .fixedSize(horizontal: false, vertical: true)
             }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary, fullWidth: false))
                 .disabled(requiredClubDestination == nil || renderedScope == nil || !gateIsVisible || requiredClubSelection != nil)
                 .accessibilityIdentifier("activity.requiredClub.open")
                 .accessibilityLabel(Text("activity.requiredClub.open"))
@@ -437,7 +437,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         if (clubID ?? 0) <= 0 {
             // MP goGateClub: no clubId → the CTA is 返回活动列表 (close), not a dead line.
             Button { dismiss() } label: { Text("activity.cancelled.backToList") }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("activity.requiredClub.back")
         } else if requiredClubDestination == nil || renderedScope == nil {
             Text("activity.requiredClub.unavailable").font(.footnote).foregroundStyle(.secondary)
@@ -577,7 +577,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         // the play row) ended under it. Reserve the pinned action's height below the content.
         // +36 for the going stack (design pass explore P6) above the pill.
         .contentMargins(.bottom, showsFooter(detail) ? 148 : 0, for: .scrollContent)
-        .safeAreaInset(edge:.bottom,spacing:0) {
+        .cyFloatingPrimary {
             // This view exists only for .allowed details. Preserve the caller's
             // existing gate; the unchanged registration sheet owns further checks.
             if showsFooter(detail) { registrationAction(detail) }
@@ -801,7 +801,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         let hostID: Int? = hostCancelAccess?.accountID ?? viewerAccountID
         return !detail.isCancelled && ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: hostID)
     }
-    private func registrationAction(_ detail: ActivityDetail) -> some View { CYFooterBar {
+    private func registrationAction(_ detail: ActivityDetail) -> some View {
         // mp-home r3 (MP scene-play-activity-detail index.wxml:147-153): the footer is the one main button (share is in
         // the toolbar). Price lives on 票种 and the going count on 已报名 + the people section, so neither repeats here.
         VStack(spacing: 8) {
@@ -812,8 +812,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     Text(verbatim: appLocalized("activity.hostCancel.title", locale: locale))
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(.cy(.secondary))
                 .disabled(!access.enabled)
                 .accessibilityIdentifier("activity.hostCancel.footer")
                 .cySheet(isPresented: $showsHostCancelFromFooter) {
@@ -833,7 +832,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Text(verbatim: appLocalized("activity.hostCancel.title", locale: locale))
                             .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(true)
                     .accessibilityIdentifier("activity.hostCancel.footer.unavailable")
                     Text("activity.hostCancel.refundUnavailable")
@@ -873,7 +872,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .accessibilityLabel(Text(LocalizedStringKey(action.titleKey)))
             }
         }
-    } }
+    }
     /// fix-1128b-social #27: the editor's server-acknowledged save re-reads this activity.
     private func reloadAfterEdit(_ note: Notification) {
         guard (note.userInfo?["id"] as? Int) == id else { return }

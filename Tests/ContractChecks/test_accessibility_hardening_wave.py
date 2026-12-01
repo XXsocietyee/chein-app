@@ -244,8 +244,8 @@ class FPM12TapTargetsTokensTraits(unittest.TestCase):
         self.assertIn('.accessibilityAddTraits(isSelected ? .isSelected : [])', s)
         # native-r2 me-account (da7f2c201): selected = .borderedProminent, unselected = .bordered; the
         # system style owns the on-accent foreground, so no hand-picked text colour remains.
-        self.assertIn('.buttonStyle(.borderedProminent)', s)
-        self.assertIn('.buttonStyle(.bordered)', s)
+        # G11-home (DS v2): the design-system chip owns the selected look (icon required).
+        self.assertIn('CYFilterChip(title, systemImage: CYChipIcons.generic, isSelected: isSelected, action: choose)', s)
         self.assertNotIn('Color.white', s)
         self.assertNotIn('Color.accentColor', s)
 

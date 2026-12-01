@@ -153,7 +153,7 @@ enum OfficialDetailID {
                     Text("official.detailParity.unavailable.detail")
                 } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("official.detailParity.unavailable.back") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier(OfficialDetailID.backToList)
                 } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -282,7 +282,7 @@ enum OfficialDetailID {
                         Text("official.signInForProgress")
                         // mp-states r3: entries without `onLogin` (广场 upcoming, player gap) fall back to the root sign-in sheet.
                         if let signIn = onLogin ?? rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                            Button("official.signIn", action: signIn).buttonStyle(.bordered)
+                            Button("official.signIn", action: signIn).buttonStyle(.cy(.secondary, fullWidth: false))
                                 .accessibilityIdentifier(OfficialDetailID.leaf("signIn"))
                         }
                     }
@@ -522,8 +522,7 @@ extension OfficialEventDetailView {
             NavigationLink { topicLinks.destination(topic) } label: {
                 Text(LocalizedStringKey(presentation.cta.key)).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier(OfficialDetailID.ctaTopic)
         } else if !presentation.cta.isSourceAction {
             Text(LocalizedStringKey(presentation.cta.key))

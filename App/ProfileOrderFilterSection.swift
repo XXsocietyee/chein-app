@@ -39,7 +39,7 @@ struct ProfileOrderFilterSection: View {
                     // G8 wallet-orders: MP filtered-empty is the title alone (scene-member-order-history wxml:24-25),
                     // no hint line. The reset stays: the menu Picker hides the chip row the MP keeps on screen.
                     Button("profile.orderFilter.clear") { selection = .all }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("profile.orderFilter.clear")
                 } }
             }

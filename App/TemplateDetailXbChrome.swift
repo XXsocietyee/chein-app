@@ -63,22 +63,18 @@ struct TemplateXbShareButton: View {
     var body: some View {
         if let url {
             ShareLink(item: url) { mark }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .buttonBorderShape(.circle)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text(label))
                 .accessibilityIdentifier("template.xb.share")
         } else if let copyText, !copyText.isEmpty {
             ShareLink(item: copyText) { mark }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .buttonBorderShape(.circle)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text(label))
                 .accessibilityIdentifier("template.xb.share")
         }
     }
     private var mark: some View {
-        Image(systemName: "square.and.arrow.up").accessibilityHidden(true)
+        CYGlassIconLabel(systemImage: "square.and.arrow.up")
     }
 }
 
@@ -158,7 +154,7 @@ struct TemplateCapabilityRows: View {
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.cy(.text, fullWidth: false))
                 .font(.footnote)
                 .accessibilityIdentifier("template.cap.\(row.key).toggle")
             }
@@ -177,12 +173,7 @@ private struct TemplateFlowChips: View {
         TemplateChipFlow(spacing: CYSpacing.sm) {
             ForEach(chips, id: \.self) { chip in
                 if let action = chip.action {
-                    Button { onAction(action) } label: {
-                        Label(chip.text, systemImage: "arrow.right")
-                            .labelStyle(.titleAndIcon)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    CYFilterChip(verbatim: chip.text, systemImage: "arrow.right", isSelected: false) { onAction(action) }
                     .accessibilityIdentifier("template.cap.chip.\(action)")
                 } else {
                     Text(verbatim: chip.text).modifier(TemplateChipStyle())

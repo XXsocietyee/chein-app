@@ -71,17 +71,17 @@ struct TicketWalletIssueView: View {
             } icon: { Image(systemName: issue == .login ? "lock" : "exclamationmark.triangle") }
         } description: {
             if titleKey != nil { reason }
-        } actions: {
+        } actions: { CYStateActions {
             if let signIn {
                 Button(action: signIn) { Text("ticketWallet.signIn") }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("ticketWallet.signIn")
             } else if let retry {
                 Button("ticketWallet.retry", action: retry)
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("ticketWallet.retry")
             }
-        }
+        } }
         // ds-consistency r3 run 63: a page-level state is drawn on the page, not in a white row card.
         .listRowBackground(Color.clear)
     }

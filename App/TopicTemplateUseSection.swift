@@ -105,8 +105,7 @@ extension AppCompositionRoot {
             } label: {
                 Text(buttonTitle).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .disabled(model.state == .using)
             .accessibilityIdentifier("topicTemplate.use")
             CYScreenOfflineWriteBanner(

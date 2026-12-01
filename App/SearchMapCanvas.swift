@@ -54,7 +54,7 @@ struct SearchMapCanvas: View {
                         Label { Text("searchMap.offlineMap").accessibilityIdentifier("searchMap.map") } icon: { Image(systemName: "map") }
                             .font(.subheadline).foregroundStyle(.primary)
                             .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(.regularMaterial, in: Capsule(style: .continuous))
+                            .cyGlass(in: Capsule(style: .continuous))
                         ForEach(pins) { pin in
                             Button { onSelect?(pin.id) } label: {
                                 HStack(spacing: 12) {
@@ -63,7 +63,7 @@ struct SearchMapCanvas: View {
                                         .multilineTextAlignment(.leading)
                                 }
                                 .padding(.trailing, 12)
-                                .background(.regularMaterial, in: Capsule(style: .continuous))
+                                .cyGlass(in: Capsule(style: .continuous))
                             }.buttonStyle(.plain).frame(minHeight: 44)
                                 .accessibilityLabel(Text(verbatim: pin.title))
                                 .accessibilityIdentifier("searchMap.pin.\(pin.id)")

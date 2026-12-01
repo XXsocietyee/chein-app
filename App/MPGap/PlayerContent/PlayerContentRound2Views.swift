@@ -85,7 +85,7 @@ public struct ContextualReviewStarAndPhotoComposerView: View {
 
                 Section {
                     Button("common.submit", action: onSubmit)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .frame(maxWidth: .infinity)
                         .disabled(isSubmitting || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -126,12 +126,12 @@ public struct MerchantApplySuccessSummaryView: View {
         } actions: { CYStateActions {
             if let onViewProgress {
                 Button("merchantApply.success.viewProgress", action: onViewProgress)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("merchantApply.success.viewProgress")
             }
             if let onBackHome {
                 Button("merchantApply.success.backHome", action: onBackHome)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("merchantApply.success.backHome")
             }
         } }
@@ -208,10 +208,10 @@ public struct ActivityCancelledStateView: View {
             // 查看我的订单 with an own order, otherwise 返回活动列表.
             if canViewOwnOrders {
                 Button("activity.cancelled.viewOrders", action: onViewOrders)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
             } else {
                 Button("activity.cancelled.backToList", action: onBack)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
             }
         } }
     }

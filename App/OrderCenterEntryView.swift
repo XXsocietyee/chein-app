@@ -79,17 +79,16 @@ import QuestifyCore
         if key == "orderCenter.issue.signIn" {
             if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button("mp.common.signIn", action: signIn)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("orderCenter.signIn")
             }
         } else if key == "orderCenter.issue.forbidden" || key == "orderCenter.issue.link" {
             Button("common.back") { dismiss() }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("orderCenter.back")
         } else {
             Button { Task { await model.load(number) } } label: { Text("orderCenter.retry", tableName: "CreatorEditorUI") }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
         }
     }
 

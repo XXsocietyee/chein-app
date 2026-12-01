@@ -53,6 +53,7 @@ import SwiftUI
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(Text("official.filter"))
                     .accessibilityIdentifier("official.filter")
+                    .cyHaptic(.selection, trigger: bucket)
                 }.padding(.horizontal)
                 OfficialReadScreen(reader: reader, isPrivate: privateList, requestID: privateList ? "mine" : "public", onLogin: onLogin,
                                    issueLabel: mineIssueLabelIfPrivate, retriesForbidden: privateList,
