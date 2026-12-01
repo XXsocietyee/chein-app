@@ -779,6 +779,8 @@ struct ClubCommunityPostTile: View {
                     ClubGapFollowAuthorButton(isFollowing: model.followedAuthors.contains(author)) {
                         Task { await model.followAuthor(author) }
                     }
+                    // The follow landing (MP 已关注 toast) as a success haptic; a rollback (true → false) stays silent.
+                    .cyHaptic(.success, trigger: model.followedAuthors.contains(author), where: CYHapticTransition.turnedOn)
                 }
             }
             if post.activityCard.showsActivity {

@@ -522,6 +522,9 @@ extension EnvironmentValues {
         return Label(key, systemImage: symbol)
             .font(.subheadline)
             .foregroundStyle(tint)
+            // The chip is its own button beside the name: a full 44 pt hit area, same look.
+            .frame(minHeight: CYSpacing.minTouchTarget)
+            .contentShape(Rectangle())
     }
     private func attendee(_ value: ClubEnrollmentRegistrant) -> some View {
         HStack(spacing: CYSpacing.sm) {

@@ -641,6 +641,17 @@ public struct ClubChannelMessagingView: View {
                             }
                         }
                     }
+                    // The transcript opens on the newest message and follows it (first appearance, channel switch, own send).
+                    // It targets the burst card (a direct lazy child), so the jump also lands before the last row is built.
+                    .onChange(of: burstGroups.last?.items.last?.id, initial: true) { oldID, newID in
+                        guard newID != nil, let lastGroupID = burstGroups.last?.id else { return }
+                        // First appearance (old == new) jumps; later changes glide unless Reduce Motion is on.
+                        let glide: Animation? = oldID == newID ? nil : .easeOut(duration: 0.2)
+                        withAnimation(reduceMotion ? nil : glide) {
+                            proxy.scrollTo(lastGroupID, anchor: .bottom)
+                        }
+                    }
+                    .scrollDismissesKeyboard(.interactively)
                 }
 
                 if viewportState.showNewMessageJumpBanner {

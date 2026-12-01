@@ -253,9 +253,10 @@ struct ClubCheckinDetailRows: View {
     }
     private var statusColor: Color {
         switch value["statusCode"].string {
-        case "VERIFIED": return .green
-        case "REFUNDED", "CANCELLED": return .red
-        default: return .orange
+        // System green / orange text is about 2:1 on a light row; the CY text tokens keep 4.5:1 in both appearances.
+        case "VERIFIED": return CYColor.successText
+        case "REFUNDED", "CANCELLED": return CYColor.dangerText
+        default: return CYColor.warningText
         }
     }
     private var statusSymbol: String {

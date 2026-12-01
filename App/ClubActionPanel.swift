@@ -352,7 +352,7 @@ struct ClubActionPanel: View {
                     .overlay(alignment: .top) { Divider() }
             }
         }
-        .sheet(isPresented: $applySheet) { applyForm }
+        .cySheet(isPresented: $applySheet) { applyForm }
         .onChange(of: identity) { _, _ in reset() }
         .onChange(of: club.id) { old, _ in reset(clubID: old) }
         .onDisappear { reset() }
