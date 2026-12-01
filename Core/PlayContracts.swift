@@ -244,7 +244,10 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
     public let videoPosterURL: String?
     /// D-82 chapter reward (MP pages/play/index.js:4988 `reward: c.rewardText`), shown on the chapter end card. Nil hides the row.
     public let rewardText: String?
-    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl, rewardText }
+    /// MP index.js:4984-4985: `totalMileage` (km) and `totalTime` (seconds) for the chapter opening card. Nil hides each.
+    public let totalMileage: Double?
+    public let totalTimeSeconds: Int?
+    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl, rewardText, totalMileage, totalTime }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = try c.playInt(.chapterId), id > 0 else { throw APIError.malformedResponse }
@@ -258,6 +261,10 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
         videoPosterURL = (try? c.decodeIfPresent(String.self, forKey: .videoPosterUrl)) ?? nil
         rewardText = ((try? c.decodeIfPresent(String.self, forKey: .rewardText)) ?? nil)
             .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        let mileage = ((try? c.decodeIfPresent(Double.self, forKey: .totalMileage)) ?? nil)
+            ?? ((try? c.decodeIfPresent(String.self, forKey: .totalMileage)) ?? nil).flatMap(Double.init)
+        totalMileage = mileage.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
+        totalTimeSeconds = ((try? c.playInt(.totalTime)) ?? nil).flatMap { $0 > 0 ? $0 : nil }
     }
 }
 

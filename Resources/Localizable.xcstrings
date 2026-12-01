@@ -11621,7 +11621,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "站点"
+            "value": "站"
           }
         }
       }
@@ -384542,6 +384542,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "轻触收下"
+          }
+        }
+      }
+    },
+    "chapterFlip.stat.distance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "距离"
+          }
+        }
+      }
+    },
+    "chapterFlip.stat.eta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预计"
+          }
+        }
+      }
+    },
+    "chapterFlip.minutes %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 分"
           }
         }
       }

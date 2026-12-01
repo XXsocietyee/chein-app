@@ -275,7 +275,7 @@ struct PlayThemeMusicKey: Equatable {
         .cySheet(item: $stageSettlement) { target in
             if let narrative = narrativeModel?(.stage(chapterID: target.chapterID)) {
                 NavigationStack {
-                    JourneyNarrativeView(model: narrative, imageReader: narrativeImageReader, makeAudio: makeAudio, mediaScope: mediaScope)
+                    JourneyNarrativeView(model: narrative, imageReader: narrativeImageReader, makeAudio: makeAudio, mediaScope: mediaScope, nodeNames: journeyNodeNames)
                         .safeAreaInset(edge: .bottom) {
                             Button { stageSettlement = nil } label: { Text("playx.stage.continue").frame(maxWidth: .infinity) }
                                 .buttonStyle(.cyPrimary(fullWidth: true))
@@ -1230,7 +1230,7 @@ struct PlayThemeMusicKey: Equatable {
     @ViewBuilder private func narrativeLink(_ query: JourneyNarrativeQuery, subtitle: String? = nil) -> some View {
         if let narrative = narrativeModel?(query) {
             NavigationLink {
-                JourneyNarrativeView(model: narrative, imageReader: narrativeImageReader, makeAudio: makeAudio, mediaScope: mediaScope)
+                JourneyNarrativeView(model: narrative, imageReader: narrativeImageReader, makeAudio: makeAudio, mediaScope: mediaScope, nodeNames: journeyNodeNames)
             } label: {
                 VStack(alignment: .leading) { Text(LocalizedStringKey(query.titleKey)); if let subtitle { Text(verbatim: subtitle).cyText(.meta) } }
             }.accessibilityIdentifier("journey.record.open." + query.key)
@@ -1313,6 +1313,9 @@ struct PlayThemeMusicKey: Equatable {
                                subtitle: appLocalized("finishMedals.sub.node \(medal.rank)", locale: locale),
                                imageURL: medal.imageURL, systemImage: "star.fill", mpDefault: .glassBadge)
         }
+    }
+    private var journeyNodeNames: [Int: String] {
+        Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.name.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
     }
     private static func finishClockText(_ seconds: Int) -> String? {
         guard seconds > 0 else { return nil }
@@ -1656,7 +1659,7 @@ struct PlayThemeMusicKey: Equatable {
         else { PlayCheckRuntimeSection(nodeID: node.id, routeSessionID: model.snapshot?.route?.sessionID, nodeDone: nodeDone) }
         if let narrative, model.hasCurrentMediaSnapshot, model.snapshot?.isLocked(node) == false {
             NavigationLink("journey.record.questions") {
-                JourneyNarrativeView(model: narrative, onChanged: { await model.load() })
+                JourneyNarrativeView(model: narrative, onChanged: { await model.load() }, nodeNames: journeyNodeNames)
             }.accessibilityIdentifier("journey.record.open.questions.\(nodeID)")
         }
         nodeBriefSection(node: node, context: context)

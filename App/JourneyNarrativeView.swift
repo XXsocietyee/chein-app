@@ -9,6 +9,8 @@ import SwiftUI
     var makeAudio: (@MainActor () -> PlatformAudioPlayback)? = nil
     var mediaScope = UUID()
     var onChanged: (() async -> Void)? = nil
+    /// MP play-topbar.js:131-134: reward rows name the stop from the page's nodes (`names[nodeId]`).
+    var nodeNames: [Int: String] = [:]
     var body: some View {
         List {
             CYCoverHeaderSection(LocalizedStringKey(model.query.titleKey), symbol: "book.closed.fill", seed: model.query.key)
@@ -132,7 +134,11 @@ import SwiftUI
             if items.isEmpty { Text("journey.record.empty") }
             ForEach(items) { item in
                 Section {
-                    LabeledContent("journey.record.node", value: String(item.id))
+                    if let name = nodeNames[item.id], !name.isEmpty {
+                        Text(verbatim: name).cyText(.bodyMedium)
+                    } else {
+                        LabeledContent("journey.record.node", value: String(item.id))
+                    }
                     if let reward = item.reward { Text(verbatim: reward) }
                     Text(LocalizedStringKey(Self.rewardStateKey(item)))
                     if let at = item.claimableAt { Text(Date(timeIntervalSince1970: Double(at) / 1000), style: .date) }

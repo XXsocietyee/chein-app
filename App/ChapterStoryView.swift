@@ -99,6 +99,19 @@ import UIKit
         let reward = model.snapshot?.result.chapters.first(where: { $0.id == chapterID })?.rewardText
         return (elapsed, count > 0 ? score : nil, reward)
     }
+    /// MP chapter-flip-data.js:62-71: 站 (stop count), 距离 (`totalMileage` km), 预计 (`totalTime`, minutes).
+    private var chapterOpeningStats: [CYStoryStat] {
+        guard let snapshot = model.snapshot else { return [] }
+        let stops = snapshot.visibleNodes.filter { $0.chapterID == chapterID }.count
+        let info = snapshot.result.chapters.first { $0.id == chapterID }
+        let km = info?.totalMileage.map { $0.formatted(.number.precision(.fractionLength(0...1))) + " km" }
+        let minutes = info?.totalTimeSeconds.map { appLocalized("chapterFlip.minutes \(Int(($0 + 30) / 60))", locale: .current) }
+        return [
+            CYStoryStat(key: "chapterFlip.stat.stops", value: stops > 0 ? String(stops) : nil),
+            CYStoryStat(key: "chapterFlip.stat.distance", value: km),
+            CYStoryStat(key: "chapterFlip.stat.eta", value: minutes),
+        ]
+    }
     /// Stops of this chapter that the player can see, and how many of them are done.
     private var chapterProgress: (done: Int, total: Int)? {
         guard visible, let snapshot = model.snapshot else { return nil }
@@ -452,7 +465,8 @@ import UIKit
         if NativeR2Flags.storyFlow {
             let position = chapterPosition
             NR2ChapterOpener(number: position?.number, total: position?.total,
-                             title: chapter.title ?? position?.name, opening: chapter.openingLine ?? chapter.description)
+                             title: chapter.title ?? position?.name, opening: chapter.openingLine ?? chapter.description,
+                             stats: chapterOpeningStats)
         } else if let title = chapter.title {
             CYHeroHeader(verbatim: title)
         }

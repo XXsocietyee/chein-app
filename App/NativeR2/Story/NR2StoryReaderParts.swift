@@ -9,12 +9,25 @@ import SwiftUI
     let total: Int?
     let title: String?
     let opening: String?
+    /// MP chapter-flip-data.js:62-71 opening stats: 站 / 距离 / 预计, each only when the run has it.
+    var stats: [CYStoryStat] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let number, let total {
                 Text("play.nr2.reader.chapter \(number) \(total)")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .monospacedDigit()
+            }
+            if !stats.isEmpty {
+                HStack(spacing: CYSpacing.lg) {
+                    ForEach(stats.filter { $0.value != nil }) { stat in
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: stat.value ?? "").font(.headline).monospacedDigit()
+                            Text(LocalizedStringKey(stat.key)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
             }
             if let title, !title.isEmpty {
                 Text(verbatim: title).font(.largeTitle.bold())

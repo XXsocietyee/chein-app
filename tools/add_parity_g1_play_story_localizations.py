@@ -95,6 +95,11 @@ S = {
     # pages/play/components/fragment/index.wxml:3-5
     'playFree.fragment.step %@': ('Story fragment · %@', '故事碎片 · %@'),
     'playFree.fragment.take': ('Tap to keep', '轻触收下'),
+    # pages/play/utils/chapter-flip-data.js:66-70 opening stats
+    'chapterFlip.stat.stops': ('Stops', '站'),
+    'chapterFlip.stat.distance': ('Distance', '距离'),
+    'chapterFlip.stat.eta': ('Estimated', '预计'),
+    'chapterFlip.minutes %lld': ('%lld min', '%lld 分'),
 }
 
 
