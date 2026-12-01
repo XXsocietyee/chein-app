@@ -94,6 +94,7 @@ import Combine
     let onContinue: () -> Void
     @StateObject private var controller: TemplateAuthoringIntroController
     @State private var readerRevision: UInt64 = 0
+    @State private var beginTaps = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Cover circle size; grows a little with Dynamic Type.
@@ -105,7 +106,9 @@ import Combine
     }
     var body: some View {
         let key = LoadKey(scope:controller.scope(),readerRevision:readerRevision,active:scenePhase == .active)
-        let permit = controller.permit(), advance = controller.continueAction(onContinue)
+        let permit = controller.permit()
+        let baseAdvance = controller.continueAction(onContinue)
+        let advance: () -> Void = { beginTaps += 1; baseAdvance() }
         // Mini-program publish/template-intro: real featured covers as circles (the MP canvas `tiField`, up to 14 merged
         // from 精选 → 热门 → 最新), the two-line value proposition, then one primary action (开始创建). No captions.
         // Native form: a static grid of circular covers; it never moves, so Reduce Motion needs no fallback.
@@ -163,6 +166,7 @@ import Combine
             .accessibilityElement(children:.combine).accessibilityAddTraits(.isHeader).accessibilityIdentifier("publishParity.intro.value")
             Button(action:advance) { Text("templateAuthor.begin").frame(maxWidth: .infinity) }
                 .buttonStyle(.cy(.primary, .l))
+                .sensoryFeedback(.impact(weight: .light), trigger: beginTaps)
                 .disabled(!controller.canContinue || scenePhase != .active).accessibilityIdentifier("templateAuthor.begin")
         }
         .padding(.vertical,8)

@@ -163,7 +163,7 @@ struct EditorSectionBar: View {
                 }
             }
             .padding(.horizontal, CYSpacing.md)
-            .animation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.revealSeconds), value: outline.current)
+            .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion), value: outline.current)
         }
         .frame(maxWidth: .infinity)
         .background(palette.bgPage)
@@ -196,7 +196,7 @@ struct EditorSaveChip: View {
             .editorHitTarget()
         }
         .buttonStyle(.plain)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: state)
+        .animation(CYMotion.resolve(CYMotion.press, reduceMotion: reduceMotion), value: state)
         .accessibilityLabel(EditorKitText.text(state.key))
         .accessibilityIdentifier("editorKit.saveChip")
         .popover(isPresented: $showsDetail) {
@@ -219,7 +219,7 @@ struct EditorStepBar: View {
         HStack(spacing: CYSpacing.s1_5) {
             ForEach(0..<progress.count, id: \.self) { index in
                 Button {
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.revealSeconds)) { _ = progress.select(index) }
+                    withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { _ = progress.select(index) }
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Capsule()

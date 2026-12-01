@@ -309,12 +309,12 @@ extension EnvironmentValues {
             advancedOpen = true
             Task { @MainActor in
                 await Task.yield()
-                withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { proxy.scrollTo(section.anchor, anchor: .top) }
+                withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { proxy.scrollTo(section.anchor, anchor: .top) }
             }
             return
         }
-        // a11y-dt r3: Reduce Motion jumps to the section without the scroll animation.
-        withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { proxy.scrollTo(section.anchor, anchor: .top) }
+        // a11y-dt r3: Reduce Motion degrades through CYMotion.reduced.
+        withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { proxy.scrollTo(section.anchor, anchor: .top) }
     }
     private func jumpToFirstError(_ proxy: ScrollViewProxy) {
         errorJumps += 1
@@ -326,7 +326,7 @@ extension EnvironmentValues {
             advancedOpen = true
             Task { @MainActor in
                 if opening { await Task.yield() }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) {
+                withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) {
                     proxy.scrollTo(TemplateAuthoringAdvancedHintFields.anchor, anchor: .top)
                 }
             }
@@ -460,30 +460,35 @@ extension EnvironmentValues {
         }
         .toolbar {
             if model.coordinator.session != nil, step == .edit {
-                // r10 C-T5: MP temp/index.wxml:1492-1494 has only 保存草稿 + 发布 in the bar; the app-only
-                // 保存到此设备 lives in the ⋯ menu.
+                // r10 C-T5: MP temp/index.wxml:1492-1494 has 保存草稿 + 发布 in the floating bottom bar;
+                // 预览 and the app-only 保存到此设备 live in the top-right bar.
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button { model.save() } label: { Text("templateAuthor.saveLocal") }
-                            .disabled(!model.canEdit)
-                            .accessibilityIdentifier("templateAuthor.saveLocal")
-                    } label: {
-                        Label("fixr10.ap.moreActions", systemImage: "ellipsis.circle")
+                    HStack(spacing: CYDS.Space.x2) {
+                        Button { if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true } } label: {
+                            Label { EditorKitText.text("editorKit.preview") } icon: { Image(systemName: "play.circle") }
+                        }
+                        .disabled(!model.canEdit || model.draft.validationMethod == .preference)
+                        .accessibilityIdentifier("templateAuthor.preview")
+                        Menu {
+                            Button { model.save() } label: { Text("templateAuthor.saveLocal") }
+                                .disabled(!model.canEdit)
+                                .accessibilityIdentifier("templateAuthor.saveLocal")
+                        } label: {
+                            Label("fixr10.ap.moreActions", systemImage: "ellipsis.circle")
+                        }
+                        .accessibilityIdentifier("templateEditorMenu.more")
                     }
-                    .accessibilityIdentifier("templateEditorMenu.more")
                 }
-                ToolbarItemGroup(placement: .bottomBar) {
-                    // C-T5 (MP temp wxml:1492): 保存草稿 sits in the bottom bar as the secondary action.
+            }
+        }
+        .cyPinnedPrimary {
+            if model.coordinator.session != nil, step == .edit {
+                HStack(spacing: CYDS.Space.x3) {
+                    // C-T5 (MP temp wxml:1492): 保存草稿 sits in the floating bottom bar as the secondary 52pt pill.
                     Button { model.prepare(.saveDraft) } label: { Text("templateAuthor.reviewDraft") }
+                        .buttonStyle(.cy(.secondary, .l))
                         .disabled(!model.canEdit || !model.draft.canSave || model.draft.validationMethod.isLocalConfigurationOnly)
                         .accessibilityIdentifier("templateAuthor.reviewDraft")
-                    // CF-45: one preview entry. With missing data it opens on a state that says what is missing.
-                    Button { if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true } } label: {
-                        Label { EditorKitText.text("editorKit.preview") } icon: { Image(systemName: "play.circle") }
-                    }
-                    .disabled(!model.canEdit || model.draft.validationMethod == .preference)
-                    .accessibilityIdentifier("templateAuthor.preview")
-                    Spacer()
                     if onSavedDraft == nil {
                         // CF-17: the primary stays enabled for missing data and jumps to the first problem.
                         Button {
@@ -1100,7 +1105,7 @@ struct TemplateAuthoringAdvancedGroupHeader: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Button {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { isExpanded.toggle() }
+            withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) { isExpanded.toggle() }
         } label: {
             HStack {
                 Text("templateAuthor.advancedGroup").foregroundStyle(.primary)

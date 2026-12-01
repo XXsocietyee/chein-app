@@ -57,31 +57,26 @@ enum EditorKitMetric {
     static let sheetCornerRadius: CGFloat = 24
 }
 
-/// Section 3.2 and CF-64 as SwiftUI animations. Reduce Motion turns springs into 200 ms cross-fades.
+/// Section 3.2 and CF-64 as SwiftUI animations, routed through `CYMotion` tokens.
+/// Reduce Motion turns springs into `CYMotion.reduced` (200 ms cross-fade).
 enum EditorKitMotion {
     static func detent(reduceMotion: Bool) -> Animation {
-        reduceMotion
-            ? .easeInOut(duration: EditorMotionSpec.reduceMotionCrossFade)
-            : .spring(response: EditorMotionSpec.detentResponse, dampingFraction: EditorMotionSpec.detentDamping)
+        CYMotion.resolve(CYMotion.sheet, reduceMotion: reduceMotion)
     }
     static func reveal(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: EditorMotionSpec.reduceMotionCrossFade) : .easeOut(duration: EditorMotionSpec.revealSeconds)
+        CYMotion.resolve(CYMotion.entrance, reduceMotion: reduceMotion)
     }
     static func collapse(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: EditorMotionSpec.reduceMotionCrossFade) : .easeOut(duration: EditorMotionSpec.collapseSeconds)
+        CYMotion.resolve(CYMotion.hide, reduceMotion: reduceMotion)
     }
     static func move(reduceMotion: Bool) -> Animation {
-        reduceMotion
-            ? .easeInOut(duration: EditorMotionSpec.reduceMotionCrossFade)
-            : .spring(response: EditorMotionSpec.moveResponse, dampingFraction: EditorMotionSpec.moveDamping)
+        CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)
     }
     static func drop(reduceMotion: Bool) -> Animation {
-        reduceMotion
-            ? .easeInOut(duration: EditorMotionSpec.reduceMotionCrossFade)
-            : .spring(response: EditorMotionSpec.dropResponse, dampingFraction: EditorMotionSpec.dropDamping)
+        CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)
     }
     static func press(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pressSeconds)
+        reduceMotion ? nil : CYMotion.press
     }
 }
 

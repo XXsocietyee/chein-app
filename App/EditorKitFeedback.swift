@@ -85,7 +85,7 @@ private struct EditorToastModifier: ViewModifier {
                 }
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.revealSeconds), value: request)
+        .animation(CYMotion.resolve(CYMotion.entrance, reduceMotion: reduceMotion), value: request)
     }
 }
 
@@ -148,6 +148,7 @@ struct EditorToolChip: View {
         }
         .accessibilityValue(EditorKitText.text("editorKit.tool." + stateKey))
         .modifier(EditorOptionalIdentifier(identifier: accessibilityID))
+        .sensoryFeedback(.selection, trigger: state)
         .sensoryFeedback(.warning, trigger: blockedTaps)
         .popover(isPresented: $showsReason, attachmentAnchor: .rect(.bounds)) {
             EditorPopoverContent(title: title, message: reason, action: fix)

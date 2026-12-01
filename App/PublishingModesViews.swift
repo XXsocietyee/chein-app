@@ -270,7 +270,8 @@ extension QuickPublishingView {
         // the modifiers keep their original order.
         // Mini-program guardPublisherRole: publish_precheck admits the form; 403 shows the server's reason.
         // C-A6: a merchant account checks /api/merchant/access/me as the MP does.
-        ActivityPublishPrecheckGate(merchantHost: account?.role == "merchant") { publishingForm(templateSelectionAction: templateSelectionAction, templateReadID: templateReadID) }
+        // Owner 2026-12-01 (player-only v1): merchant precheck is off in Release (`PlayerLaunch.merchantCenterEnabled`).
+        ActivityPublishPrecheckGate(merchantHost: PlayerLaunch.merchantCenterEnabled && account?.role == "merchant") { publishingForm(templateSelectionAction: templateSelectionAction, templateReadID: templateReadID) }
         .onChange(of: submission.receipt?.activityID) { _, id in
             guard let id, id > 0, submission.receipt?.committed == true else { return }
             MiniProgramAnalytics.track(analytics, "activity_publish_success", bizType: "activity", bizID: id,
@@ -528,14 +529,8 @@ extension QuickPublishingView {
                         }
                         .disabled(!editable)
                 }
-                // mp-r3-publish: MP publish/activity/index.wxml step 2 order — tickets, then the 发布前摘要 box,
-                // then 添加票单, then publisher identity.
-                Section {
-                    ActivityPublishingReviewSummaryCard(
-                        summary: ActivityPublishingWizard.reviewSummary(draft: draft),
-                        merchantHost: account?.role == "merchant"
-                    )
-                } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("发布前预览", "Preview Before Publishing")) }
+                // MP publish/activity/index.wxml:189-266 step 2 order — tickets, 添加票单, publisher identity,
+                // then the 发布前摘要 box right above the submit bar.
                 Section {
                     EditorAddRow(title: Text("publishModes.addTicket"), accessibilityID: "editorKit.activity.addTicket") { draft.tickets.append(.init()) }
                         .disabled(!editable)
@@ -546,6 +541,12 @@ extension QuickPublishingView {
                     // form (only when the publisher still needs them), not on a separate pushed page.
                     PublisherIdentityRegistrationSection(owner: identityRegistration, makeService: makeIdentityRegistration, enabled: mayClear)
                 }
+                Section {
+                    ActivityPublishingReviewSummaryCard(
+                        summary: ActivityPublishingWizard.reviewSummary(draft: draft),
+                        merchantHost: PlayerLaunch.merchantCenterEnabled && account?.role == "merchant"
+                    )
+                } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("发布前预览", "Preview Before Publishing")) }
             }
             if account != nil && draftStore != nil {
                 Section {

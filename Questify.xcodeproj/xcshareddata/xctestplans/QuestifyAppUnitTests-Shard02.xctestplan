@@ -544,6 +544,7 @@
         "RegistrationPayLeaseTests",
         "RegistrationUncertainEvidenceCacheTests",
         "ReleaseArchiveChecklistSectionViewTests",
+        "ReleaseMerchantEntryGateTests",
         "ReleasePlayerServiceAuditTests",
         "ReleasePreflightDiagnosticsViewTests",
         "RetainedImageNormalHostTests",
