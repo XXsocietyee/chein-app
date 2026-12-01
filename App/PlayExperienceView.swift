@@ -70,6 +70,8 @@ struct PlayThemeMusicKey: Equatable {
     @State private var gatherCurtainClosed = false
     /// MP index.js:10458 / 10471: the medal page covers the finish when the whole topic is done; 「查看记录」 reveals it.
     @State private var finishMedalDismissed = false
+    /// MP index.js:9574, 10514-10533: before the medal page, the all-done finale (not for store-visit days).
+    @State private var finishFinaleDismissed = false
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
     /// 切换章节: nil shows every chapter's places.
@@ -373,7 +375,7 @@ struct PlayThemeMusicKey: Equatable {
         }
         .onChange(of: finishScreen) { _, shown in
             // MP chapter finish (`index.js:9039`): re-read `sessStats` for the 本局成绩 rank.
-            if shown { finishMedalDismissed = false; Task { await loadSessionStats() } }
+            if shown { finishMedalDismissed = false; finishFinaleDismissed = false; Task { await loadSessionStats() } }
         }
     }
 
@@ -381,7 +383,9 @@ struct PlayThemeMusicKey: Equatable {
         playExperienceOuter
         .cyFullScreenCover(isPresented: $finishScreen) {
             if NativeR2Flags.cityOrientation {
-                if model.snapshot?.result.allDone == true, !finishMedalDismissed { finishMedalScreen } else { cityFinishSummary }
+                if model.snapshot?.result.allDone == true, model.snapshot?.result.mode != 2, !finishFinaleDismissed { finishFinale }
+                else if model.snapshot?.result.allDone == true, !finishMedalDismissed { finishMedalScreen }
+                else { cityFinishSummary }
             } else { finishMedalScreen }
         }
         .onChange(of: finishScreen) { _, shown in
@@ -1310,6 +1314,21 @@ struct PlayThemeMusicKey: Equatable {
             mediaScope: mediaScope, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
             makeTeamPool: teamPoolModel, openNode: { selectedNode = $0 }, opensHelp: opensHelp, openClues: openClues)
         } else { Text("playMode.unavailable") }
+    }
+    /// MP utils/chapter-flip-data.js:76-88 `buildFinale`: 全部完成, the topic (or 主题通关), and 站 / 用时 / 解谜分 that the run
+    /// can read (探索值 needs per-stop earned XP, which this page does not hold).
+    @ViewBuilder private var finishFinale: some View {
+        let snapshot = model.snapshot
+        let done = snapshot.map { snapshot in snapshot.visibleNodes.filter { snapshot.isDone($0) }.count } ?? 0
+        let puzzle = snapshot.map(PlayPuzzleSummary.init(snapshot:))
+        let topic = snapshot?.result.topicName.flatMap { $0.isEmpty ? nil : $0 }
+        CYFinaleCard(title: topic ?? appLocalized("medalScreen.themeComplete", locale: locale),
+                     stats: [
+                        CYStoryStat(key: "chapterFlip.stat.stops", value: done > 0 ? String(done) : nil),
+                        CYStoryStat(key: "chapterFlip.stat.time", value: Self.finishClockText(model.clock.elapsedSeconds)),
+                        CYStoryStat(key: "mp.report.stat.score", value: (puzzle?.count ?? 0) > 0 ? puzzle.map { String($0.score) } : nil),
+                     ].filter { $0.value != nil },
+                     onContinue: { finishFinaleDismissed = true })
     }
     @ViewBuilder private var finishMedalScreen: some View {
         let snapshot = model.snapshot

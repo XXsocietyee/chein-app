@@ -2,14 +2,14 @@ import SwiftUI
 
 /// mp-journey r3: MP `pages/play/index` 终章结局信 (`.ending`, mode 2): 你的城市故事 · opener · one block per stop
 /// (第 N 步 · name, then its line). Shown only when the ending has visible words (MP `hasVisibleContent`).
-struct FreeExplorationEndingLetter: View {
+@MainActor struct FreeExplorationEndingLetter: View {
     let ending: PlayEndingDocument
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
     /// MP index.wxml:1668 保存足迹卡: the letter drawn as one image, handed to the share sheet (which offers 存储图像).
     @State private var footprintCard: Image?
 
-    static func hasVisibleContent(_ ending: PlayEndingDocument) -> Bool {
+    nonisolated static func hasVisibleContent(_ ending: PlayEndingDocument) -> Bool {
         if !ending.opener.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
         return ending.fragments.contains { fragment in
             !fragment.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

@@ -393287,6 +393287,23 @@
           }
         }
       }
+    },
+    "chapterFlip.finale.saveCard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save the completion card"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存通关卡"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
