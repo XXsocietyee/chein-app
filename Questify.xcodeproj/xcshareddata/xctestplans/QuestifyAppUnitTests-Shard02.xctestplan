@@ -187,6 +187,7 @@
         "G5JourneyProjectionTests",
         "G6AccessibilityCopyTests",
         "G6CapabilityGrantTests",
+        "G8JourneySTests",
         "GrowthAndLeaderboardParitySectionViewTests",
         "GrowthAuditAvatarDefaultsTests",
         "GrowthLeaderboardExploreViewTests",
