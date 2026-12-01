@@ -97,7 +97,7 @@ struct MerchantBusinessPageGateView: View {
                 Button { dismiss() } label: {
                     Text(LocalizedStringKey(backKey)).frame(minHeight: CYSpacing.minTouchTarget)
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, .l))
                 .accessibilityIdentifier("merchant.business.gate.notFound.back")
             }
             .accessibilityIdentifier("merchant.business.gate.notFound")

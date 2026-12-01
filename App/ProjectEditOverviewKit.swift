@@ -222,7 +222,7 @@ struct ProjectEditNodeMap<Destination: View>: View {
                     NavigationLink { ProjectEditNodeMapPage(chapters: chapters, destination: destination) } label: {
                         Label { OpsR3Text.text("editor.map.open") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l))
                     .padding(CYSpacing.sm)
                     .accessibilityIdentifier("projectEdit.map.open")
                 }

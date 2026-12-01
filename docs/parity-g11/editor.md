@@ -89,10 +89,25 @@ Contract checks updated because they pinned the old style strings or a source ha
 | Swift compile, UI tests, screenshots of the DEBUG fixtures (`PublishDesignFixtures`, `MerchantConsoleFixtures`, `ParityShots*`) | No compiler here. No view initialiser or fixture changed, so the fixtures should still render; unverified. |
 | 32 remaining system `.confirmationDialog` / `.alert` in the lane's files | Left as system dialogs. Several sit on a row button, use `presenting:` items or have three or more actions, and UI tests query `app.alerts` / `app.sheets` in merchant flows (`MerchantStoreFieldFlowTests`, `MerchantTemplateRuleStepsFlowTests`). They need a compiler and a UI run. |
 | `App/WorkshopPaidInstalledTextView.swift` raw `.sheet(item:)` | Kept: `test_workshop_protected_text_lifecycle` pins the file hash. |
-| `CYPillButton` / `CYPillButtonStyle` call sites (109 in the lane) | They already draw through the one DS implementation. Renaming them to `CYButton` is a rename only and was not done. |
+| `CYPillButton` / `CYPillButtonStyle` call sites (109 in the lane) | They already draw through the one DS implementation. Renaming them to `CYButton` is a rename only and was not done. Compact ones are still M until v2. |
 | `ContentUnavailableView` states (98 in the lane) | Kept as the system state view with DS action buttons; not replaced by `CYEmptyState` / `CYErrorState`. |
 | Form / List layouts of the editor | Kept as native `Form` / `List`; rows and section headers were not rebuilt on `CYRow` / `CYSectionHeader`. |
 | Files with "Merchant" or "Editor" in the name that belong to other lanes | Not touched, still have lint hits: `ClubMerchantDiscoveryView`, `NearbyMerchantView`, `ClubSeriesScheduleEditor`, `ProfilePreferenceRemovalEditor`, `ClubAndTeamCoopGovernanceSectionView`, `IMCoopInviteStripView`. |
 | Editor light or dark | Dark with the player window. Owner call if the editor should be a light island (same open item as ds-core). |
 
-STATUS: PARTIAL, NOT COMPILED - done: every G11 lint hit in the lane (326 in 100 files) is gone, controls of the editor, publish, workshop and merchant screens draw through the DS button, four destructive confirms and 17 sheets use the DS pop-ups, Python gates and contract checks pass with no new failure. Not done: the editor is not yet the same as the mini-program editor in sections, fields, copy and flow (section 4); rows, headers and states were not rebuilt on DS components; 32 system dialogs remain. Unverified: Swift compile, UI tests and screenshots.
+## 7. Section 6 of the spec (owner verdicts, 2026-12-01), second run
+
+`origin/parity/g11-ds` had no `feat(ds): G11 设计系统 v2` commit when this run ended (head still `74c868fba`), so nothing was merged. What could be applied on the v1 API was applied; the rest waits for v2.
+
+| Rule (§6) | Done in this lane | Waits for v2 |
+|---|---|---|
+| 1. One button size, 52 pt, full width or equal-width pair | 154 `.m` buttons → `.cy(kind, .l)`; lane now has 196 L buttons and no M. Inline destructive row actions (8) are red text (`.plain` + `CYDS.Tone.danger`); two small inline retries are text links | The 31 text links use `.cy(.text, .s, fullWidth: false)`: v1 draws them in the text colour, not blue. Top-right grey pills. 109 `CYPillButton` sites follow whatever v2 does to that type |
+| 3. Floating page primary | Project editor (保存草稿 + 下一步 / 提交草稿), quick publish (继续编辑) and the activity wizard bar moved from the system bottom toolbar to `.cyPinnedPrimary { }` | v1 `cyPinnedPrimary` still draws the page-colour bar behind the buttons. Template editor bar (保存草稿 · 预览 · 发布, conditional toolbar) and the merchant decor bar are still system bottom toolbars |
+| 4. Floating inset sheets, no ✕ | Lane sheets go through `cySheet` / `CYSheet` | The sheet surface itself, and removing ✕ / close buttons inside lane sheets |
+| 5. Chips with icons | Result-card category tabs are `CYFilterChip` with a `tag` icon; AI prompt chips keep their sparkles icon as S pills | `EditorToolChip` (takes a `Text` title, no icon) is still an S pill without an icon |
+| 9. Merchant tab bar, capsule style, light | Not started | `CYDomainTabBar` is design-system code |
+| 2, 6, 7, 8 (glass, photo-card blur, play surfaces, PAPER / SURVIVAL) | Not in this lane's files | |
+
+Contract checks re-pinned in this run (style / chrome only): `test_activity_publishing_wizard`, `test_global_chrome_domain_contract` (project editor bar is `.cyPinnedPrimary`), `test_project_edit_review_availability`, `test_publishing_ai_prompt_suggestions`. All 889 checks: the same 41 fail as on the base, no new failure.
+
+STATUS: PARTIAL, NOT COMPILED - done: 0 G11 lint hits in the lane (was 326 in 100 files); one button size in the lane; three editor bottom bars on the pinned-primary template; four destructive confirms and 17 sheets on DS pop-ups; Python gates, CI ledger and contract checks pass with no new failure. Not done: design-system v2 was not on `parity/g11-ds`, so it is not merged and blue links, floating sheets without ✕, the floating bar background and the merchant capsule tab bar are not applied; the editor still differs from the mini-program editor in fields, copy and flow (section 4); rows, headers and states are not rebuilt on DS components; 32 system dialogs and two system bottom toolbars remain. Unverified: Swift compile, UI tests and screenshots.

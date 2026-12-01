@@ -182,7 +182,7 @@ struct CooperationIssueView: View {
                 .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).accessibilityIdentifier("cooperation.issue")
             if let signIn {
                 Button(action: signIn) { Text("merchantCoop.coop.signIn").frame(minHeight: CYSpacing.minTouchTarget) }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .l))
                     .accessibilityIdentifier("cooperation.signIn")
             }
             if case .server(let text) = issue { Text(verbatim: text).cyText(.meta).foregroundStyle(CYColor.textSecondary).textSelection(.enabled) }

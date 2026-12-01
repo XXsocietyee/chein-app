@@ -775,7 +775,7 @@ private struct MerchantTemplateRuleStepsFields: View {
                             .accessibilityIdentifier("merchant.ruleSteps.field.\(index)")
                         Button(role: .destructive) { edit { $0.remove(at: index) } } label: {
                             Label("merchant.ruleSteps.remove", systemImage: "minus.circle")
-                        }.buttonStyle(.cy(.destructive, .s, fullWidth: false)).disabled(rules.rows.count <= 1)
+                        }.buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger).disabled(rules.rows.count <= 1)
                             .accessibilityLabel(Text("merchant.ruleSteps.removeStep \(index + 1)"))
                             .accessibilityIdentifier("merchant.ruleSteps.remove.\(index)")
                     }

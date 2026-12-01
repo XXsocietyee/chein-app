@@ -163,18 +163,18 @@ import QuestifyCore
             HStack(spacing: CYSpacing.sm) {
                 if let mapped, let replace {
                     Button(W8Text.t("替换地点", "Replace place")) { replace(mapped.node.id) }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l))
                         .accessibilityLabel(Text(W8Text.t("替换\(row.title)的地点", "Replace the place for \(row.title)")))
                         .accessibilityIdentifier("locationTodos.replace.\(row.slotKey)")
                 }
                 if let mapped, mapped.claimed {
                     Button(busy ? W8Text.t("确认中…", "Confirming…") : W8Text.t("确认地点", "Confirm place")) { confirm(mapped.node) }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l))
                         .accessibilityLabel(Text(W8Text.t("确认\(row.title)的地点", "Confirm the place for \(row.title)")))
                         .accessibilityIdentifier("locationTodos.confirm.\(row.slotKey)")
                 } else if mapped == nil {
                     Button(busy ? W8Text.t("绑定中…", "Saving…") : W8Text.t("选择节点", "Choose a stop")) { pick() }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l))
                         .accessibilityLabel(Text(W8Text.t("为\(row.title)选择节点", "Choose a stop for \(row.title)")))
                         .accessibilityIdentifier("locationTodos.pick.\(row.slotKey)")
                 }

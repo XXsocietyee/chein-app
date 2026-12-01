@@ -164,7 +164,7 @@ import Combine
                 }
                 Button(role: .destructive, action: owner.leaveAction(original, dismiss: leave)) { Text("leave", tableName: "ProjectEditExitGuard") }
                     .accessibilityIdentifier("projectEditExit.leave")
-            }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
+            }.buttonStyle(.cy(.secondary, .l))
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)

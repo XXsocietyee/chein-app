@@ -65,7 +65,7 @@ struct MerchantInsightRecommendationRows: View {
                         } label: {
                             Text("merchant.insightTopicSheet.apply").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                         }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l))
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("merchant.insightTopicSheet.apply")
                     }

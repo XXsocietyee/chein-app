@@ -951,7 +951,7 @@ import SwiftUI
                                     expansion.wrappedValue = false
                                 }
                                 .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.primary, .l))
                                 .listRowBackground(Color.clear)
                                 .accessibilityIdentifier("merchant.business.customers.applyFilters")
                             }

@@ -159,13 +159,12 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                 }
             }
         }.publishFormChrome().disabled(!journey.canEdit).navigationTitle(Text("publishModes.quick")).navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .bottomBar) {
-                Button(action: journey.handoffAction(openProfessional)) { Text("publishModes.continueEditor") }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
-                    .disabled(!journey.canEdit)
-                    .accessibilityIdentifier("publishModes.quick.continue")
-            }
+        // G11 §6.3: the page's one primary floats over the content.
+        .cyPinnedPrimary {
+            Button(action: journey.handoffAction(openProfessional)) { Text("publishModes.continueEditor") }
+                .buttonStyle(.cy(.primary, .l))
+                .disabled(!journey.canEdit)
+                .accessibilityIdentifier("publishModes.quick.continue")
         }
         .onAppear { journey.appear(active: scenePhase == .active) }
         .task(id: account?.epoch) { await simplePage.load(read: simplePageRead, draft: journey.draft) }
@@ -584,10 +583,9 @@ extension QuickPublishingView {
         .navigationTitle(Text("publishModes.activity"))
         // C-A3 (T&C §2): one system inline title; no second principal title drawn over it.
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .bottomBar) {
-                ActivityPublishingWizardNavigation(step: wizardStep, enabled: editable, onCancel: cancelWizard, onBack: goBack, onNext: goNext, onReview: { Task { await prepare() } })
-            }
+        // G11 §6.3: the wizard's actions float over the content.
+        .cyPinnedPrimary {
+            ActivityPublishingWizardNavigation(step: wizardStep, enabled: editable, onCancel: cancelWizard, onBack: goBack, onNext: goNext, onReview: { Task { await prepare() } })
         }
         .onChange(of: draft) { _, _ in
             timeRange.retire()

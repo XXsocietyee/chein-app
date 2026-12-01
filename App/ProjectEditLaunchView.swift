@@ -14,7 +14,7 @@ import SwiftUI
                     Text("projectEdit.signIn")
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, .l))
                             .accessibilityIdentifier("projectEdit.launch.signIn")
                     }
                 }

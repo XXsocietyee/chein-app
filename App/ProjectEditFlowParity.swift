@@ -65,7 +65,7 @@ struct ProjectEditNotLoadedState: View {
             Text("projectEdit.notLoaded.detail")
         } actions: { CYStateActions {
             Button(action: reload) { Text("projectEdit.reload") }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary, .l))
                 .accessibilityIdentifier("projectEdit.reload")
         } }
         .accessibilityIdentifier("projectEdit.notLoaded")

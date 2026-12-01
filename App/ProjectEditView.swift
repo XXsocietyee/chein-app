@@ -466,7 +466,7 @@ import SwiftUI
                             icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
                     } actions: { CYStateActions {
                         Button { showsSignIn = true } label: { Text("action.goSignIn") }
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, .l))
                             .accessibilityIdentifier("projectEdit.goSignIn")
                     } }
                 }
@@ -658,30 +658,29 @@ import SwiftUI
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            // System bottom toolbar: 保存草稿 (server draft, MP saveDraft=1) and the one prominent 下一步 / 提交草稿.
-            ToolbarItemGroup(placement: .bottomBar) {
+        // G11 §6.3: 保存草稿 + the one primary 下一步 / 提交草稿 float over the content as an equal-width pair.
+        .cyPinnedPrimary {
+            HStack(spacing: CYDS.Space.x3) {
                 if model.coordinator.canSaveCloudDraft {
                     Button { focusedField = nil; model.review(intent: .saveCloudDraft) } label: {
                         Text("action.saveCloud", tableName: "ProjectCloudDraftReceipt")
                     }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l))
                         .disabled(!model.canReview)
                         .accessibilityIdentifier("projectEdit.saveCloudDraft")
                 }
-                Spacer()
                 if model.coordinator.canSubmitServerDraft {
                     Button { focusedField = nil; precheckThenReview(.submitServerDraft) } label: {
                         Text("action.submitDraft", tableName: "ProjectCloudDraftReceipt")
                     }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l))
                         .disabled(!model.canReview || aiPrecheck.isRunning)
                         .accessibilityIdentifier("projectEdit.submitServerDraft")
                 } else {
                     // Figma 237:31646: the bar is 保存草稿 + 下一步 (`projectEdit.review` now reads 下一步); it opens the
                     // publish preview, which holds the one confirmation.
                     Button("projectEdit.review") { focusedField = nil; precheckThenReview(.ordinary) }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(!model.canReview || aiPrecheck.isRunning).accessibilityIdentifier("projectEdit.review")
+                        .buttonStyle(.cy(.primary, .l)).disabled(!model.canReview || aiPrecheck.isRunning).accessibilityIdentifier("projectEdit.review")
                 }
             }
         }

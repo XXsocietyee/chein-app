@@ -43,7 +43,7 @@ import SwiftUI
                     }
                     if MerchantTemplateSuggestionEdit.supports(suggestion.field), suggestion.state == .pending || suggestion.state == .undone {
                         Button("merchantSuggestionEdit.open") { edit(action) }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false)).disabled(!canEdit(action))
+                            .buttonStyle(.cy(.secondary, .l)).disabled(!canEdit(action))
                             .accessibilityIdentifier("merchantSuggestionEdit.open." + suggestion.field.rawValue)
                     }
                     if suggestion.state != .rejected && !canChange(action, suggestion.state == .applied ? .undo : .accept) {

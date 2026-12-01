@@ -157,9 +157,9 @@ public struct SquareDetailGapPlayCardSection: View {
                     .font(.headline)
                 HStack(spacing: 8) {
                     Button(AccountPublishGapCopy.viewTemplateRemix, action: onRemixTemplate)
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l))
                     Button(AccountPublishGapCopy.tryPlay, action: onTryPlay)
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l))
                 }
             }
 
@@ -226,7 +226,7 @@ public struct TeamDetailGapApplicantsSection: View {
                     if !msg.isEmpty { Text(verbatim: msg) }
                 } actions: { CYStateActions {
                     Button("重试", action: onRetry)
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l))
                         .accessibilityIdentifier("team.applicants.retry")
                 } }
             case .ready(let items):
@@ -283,11 +283,11 @@ public struct TeamDetailGapApplicantsSection: View {
             }
             Spacer(minLength: 4)
             Button("fixr8.team.applicants.reject") { rejecting = item }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, .l))
                 .accessibilityLabel(Text("fixr8.team.applicants.rejectA11y \(item.nickname)"))
                 .accessibilityIdentifier("team.applicants.reject.\(item.userID)")
             Button("fixr8.team.applicants.approve") { handle(item, approved: true) }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary, .l))
                 .accessibilityLabel(Text("fixr8.team.applicants.approveA11y \(item.nickname)"))
                 .accessibilityIdentifier("team.applicants.approve.\(item.userID)")
         }

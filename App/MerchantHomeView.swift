@@ -69,20 +69,20 @@ struct MerchantHomeView<Reader: MerchantReading>: View {
                                     // MP merchant/index/index.wxml:29-41: 查看申请进度.
                                     Text("merchant.home.applicationProgress").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.primary, .l))
                                 .pageTemplateControl(label: Text("merchant.home.applicationProgress"), traits: .isButton)
                                 .accessibilityIdentifier("merchant.onboarding.entry")
                                 Button { Task { await reload() } } label: {
                                     Text("merchant.refreshAccess").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, .l))
                                 .pageTemplateControl(label: Text("merchant.refreshAccess"), traits: .isButton)
                                 .accessibilityIdentifier("merchant.access.refresh")
                             } else {
                                 Button { Task { await reload() } } label: {
                                     Text("merchant.refreshAccess").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.primary, .l))
                                 .pageTemplateControl(label: Text("merchant.refreshAccess"), traits: .isButton)
                                 .accessibilityIdentifier("merchant.access.refresh")
                             }
@@ -108,16 +108,16 @@ struct MerchantHomeView<Reader: MerchantReading>: View {
                     } actions: {
                         if error != "merchant.access.denied" && error != "auth.expired" {
                             Button("merchant.gate.reload") { Task { await reload() } }
-                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.primary, .l))
                                 .accessibilityIdentifier("merchant.access.retry")
                         } else if error == "merchant.access.denied", let openApplication {
                             // Parity merchant/index P1: no merchant identity → 申请入驻 in place (source index.wxml:16-18).
                             Button("merchant.gate.apply", action: openApplication)
-                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.primary, .l))
                                 .accessibilityIdentifier("merchant.access.apply")
                         } else if error == "auth.expired", let openSignIn {
                             Button("auth.signIn", action: openSignIn)
-                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.primary, .l))
                                 .accessibilityIdentifier("merchant.access.signIn")
                         }
                     }
@@ -223,7 +223,7 @@ struct MerchantHomeView<Reader: MerchantReading>: View {
             } actions: {
                 if let signIn {
                     Button("auth.signIn", action: signIn)
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l))
                         .accessibilityIdentifier("merchant.gate.signIn")
                 }
             }
@@ -931,7 +931,7 @@ struct MerchantInlineFailure: View {
             }
             if errorKey != "merchant.access.denied" && errorKey != "auth.expired" {
                 Button(retryTitle, action: retry)
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l))
                     .frame(minHeight: CYSpacing.minTouchTarget)
             }
         }
@@ -953,12 +953,12 @@ struct MerchantFailureView: View {
         } actions: {
             if errorKey == "merchant.access.denied", let apply {
                 Button("merchant.gate.apply", action: apply)
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .l))
                     .accessibilityIdentifier(identifier + ".apply")
             }
             if errorKey != "merchant.access.denied" && errorKey != "auth.expired" {
                 Button("action.retry", action: retry)
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .l))
                     .accessibilityIdentifier(identifier + ".retry")
             }
         }

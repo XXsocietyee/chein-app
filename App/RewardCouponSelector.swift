@@ -201,7 +201,7 @@ private struct RewardCouponURLSessionTransport: HTTPTransport {
                 Label(errorTitle, systemImage: "exclamationmark.triangle")
             } actions: { CYStateActions {
                 Button("rewardCoupon.retry") { Task { await load() } }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l))
             } }
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("rewardCoupon.error")

@@ -198,7 +198,7 @@ func modSettlementText(_ key: String, locale: Locale) -> String {
             Text(modSettlementText(issue.localizationKey, locale: locale)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("modSettlement.issue")
             if issue != .login && issue != .stale && issue != .notConfigured {
                 Button(modSettlementText("modSettlement.retry", locale: locale)) { Task { await retry() } }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false)).frame(minHeight: 44)
+                    .buttonStyle(.cy(.secondary, .l)).frame(minHeight: 44)
                     .accessibilityIdentifier("modSettlement.retry")
             }
         }

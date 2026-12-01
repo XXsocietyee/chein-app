@@ -256,12 +256,12 @@ private struct WorkshopOwnedFailureView: View {
                 if Self.needsSignIn(issue) {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button(action: signIn) { Text("auth.signIn") }
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, .l))
                             .accessibilityIdentifier("workshopOwned.signIn")
                     }
                 } else if let retry {
                     Button(action: retry) { Text("action.retry") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l))
                         .accessibilityIdentifier(retryIdentifier)
                 }
             }

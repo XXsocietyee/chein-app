@@ -60,7 +60,7 @@ import SwiftUI
                 }
                 .font(.subheadline)
                 .frame(maxWidth: fullWidth ? .infinity : nil, alignment: .leading)
-            }.buttonStyle(.cy(.secondary, .m, fullWidth: false)).disabled(!controller.canSelect(in:flow))
+            }.buttonStyle(.cy(.secondary, .s, fullWidth: false)).disabled(!controller.canSelect(in:flow))
                 .accessibilityIdentifier("creatorAIPrompts.select." + suggestion.rawValue)
         }
     }

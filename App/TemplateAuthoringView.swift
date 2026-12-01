@@ -375,7 +375,7 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("templateAuthor.signIn")
                     } actions: { CYStateActions {
                         Button { showsSignIn = true } label: { Text("action.goSignIn") }
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, .l))
                     } }
                 }
             }
@@ -492,7 +492,7 @@ extension EnvironmentValues {
                             // C-T6b: merchant scope reads 保存并绑定 / 保存玩法 (template-intro/index.js:296).
                             Text(publishLabelKey)
                         }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l))
                         .disabled(!model.canEdit || model.draft.validationMethod.isLocalConfigurationOnly)
                         .accessibilityIdentifier("templateAuthor.reviewPublish")
                     }

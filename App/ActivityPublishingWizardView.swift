@@ -85,7 +85,7 @@ enum ActivityPublishingStatusHelper {
                 Spacer(minLength: 0)
                 if let onRetry = retryAction {
                     Button(action: onRetry) { EditorKitText.text("editorKit.retry") }
-                        .buttonStyle(.cy(.secondary, .s, fullWidth: false))
+                        .buttonStyle(.cy(.text, .s, fullWidth: false))
                         .accessibilityIdentifier("publishModes.activity.wizard.saveRetry")
                 }
             }

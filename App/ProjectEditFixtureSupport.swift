@@ -193,7 +193,7 @@ import SwiftUI
             HStack {
                 Button("projectEdit.fixture.signOut") { context.signOut() }.accessibilityIdentifier("projectEdit.fixture.signOut")
                 Button("projectEdit.fixture.reopen") { context.reopen() }.accessibilityIdentifier("projectEdit.fixture.reopen")
-            }.buttonStyle(.cy(.secondary, .m, fullWidth: false)).padding(.horizontal)
+            }.buttonStyle(.cy(.secondary, .l)).padding(.horizontal)
                 // DEBUG fixture controls must not consume the maximum-text editor viewport.
                 // This modifier is local to this HStack, not the production NavigationStack.
                 .dynamicTypeSize(.large)

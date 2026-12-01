@@ -65,7 +65,7 @@ import PhotosUI
                     }
                 } actions: {
                     Button { Task { await loadStatus() } } label: { Text("merchantClaim.retry") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l))
                         .accessibilityIdentifier("merchantClaim.retry")
                 }
             }

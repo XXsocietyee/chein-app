@@ -159,7 +159,7 @@ import SwiftUI
                                     Button(imageText("projectStoryAudio.remove", "Remove this audio block"), role: .destructive) {
                                         guard let local, exists, storyImages.presentation == nil, storyAudios.presentation == nil, storyTemplates.opening == nil else { return }
                                         audioPreview.retire(); storyAudios.remove(local)
-                                    }.buttonStyle(.cy(.destructive, .s, fullWidth: false)).disabled(local == nil).accessibilityIdentifier("projectStoryAudio.remove." + block.id)
+                                    }.buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger).disabled(local == nil).accessibilityIdentifier("projectStoryAudio.remove." + block.id)
                                     if opening == nil && audioPresentation == nil {
                                         Text(imageText("projectStoryAudio.unavailable", "Audio upload is not configured for this account or this chapter has not yet been saved in the editor. The existing block and reference remain editable locally."))
                                             .cyText(.meta).accessibilityIdentifier("projectStoryAudio.unavailable." + block.id)
@@ -201,7 +201,7 @@ import SwiftUI
                                     .accessibilityLabel(Text("projectEdit.add.a11y \(appLocalized(String.LocalizationValue(item.labelKey), locale: storyImageLocale))"))
                                     .accessibilityIdentifier(Self.barIdentifier(item))
                                 }
-                            }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            }.buttonStyle(.cy(.secondary, .l))
                         }
                         .confirmationDialog(Text("projectEdit.add.playChoice"), isPresented: $showsPlayChoice, titleVisibility: .visible) {
                             Button("projectEdit.add.playPick") {

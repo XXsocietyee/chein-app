@@ -42,7 +42,7 @@ import SwiftUI
                             Button(role: .destructive) { controller.open(target, kind: .remove) } label: {
                                 Text("projectPending.remove").frame(minHeight: CYSpacing.minTouchTarget)
                             }
-                            .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+                            .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                                 .accessibilityIdentifier("projectPending.remove." + material.id)
                         }
                         Button {
@@ -110,7 +110,7 @@ import SwiftUI
                             Text(verbatim: controller.candidate.name)
                             if controller.saveUnconfirmed { Text("projectPending.saveUnconfirmed").accessibilityIdentifier("projectPending.saveUnconfirmed") }
                             Button("projectPending.remove", role: .destructive) { controller.remove(original) }
-                                .buttonStyle(.cy(.destructive, .s, fullWidth: false)).accessibilityIdentifier("projectPending.confirmRemove")
+                                .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger).accessibilityIdentifier("projectPending.confirmRemove")
                         }
                     }.appNavigationTitle("projectPending.remove").navigationBarTitleDisplayMode(.inline)
                 case .story(let chapterID):

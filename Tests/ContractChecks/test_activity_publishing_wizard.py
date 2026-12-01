@@ -20,7 +20,7 @@ STEPS = [
 # native r2: quick/prefix/suffix slices re-pinned after the presentation-only native SwiftUI conversion
 # (List/Form/LabeledContent/toolbar replace CY rows/pills; same actions, identifiers and request logic).
 # fix/1128c-ai-showcase (deliberate): Create with AI first section, QuickPublishingView auto-open + undo AI draft.
-QUICK_SHA = "af3de1dc892ee412a7a8489b4eaa8c581917fcbc6b23f3f3c64ad060541238f9"  # G11-editor: system button styles -> design-system buttons (.cy), style-only (was 257ea4bf); design-r2-play: P4 CYStepProgressHeader section + stepsDone (layout-only; was 65a1870d)
+QUICK_SHA = "f188b7e9dcb6fc2d1678bdea7ac224cd9ccf4a5f31aa459960c00c5266ae3d01"  # G11-editor: system button styles -> design-system buttons (.cy), style-only (was 257ea4bf); design-r2-play: P4 CYStepProgressHeader section + stepsDone (layout-only; was 65a1870d)
 # fix/r8-player-content: re-pinned for R7-PC-D1-1 (pushed menu 我的项目 → makeProjects) only.
 # fix/1128c-ai-showcase (deliberate): Create with AI first section, QuickPublishingView auto-open + undo AI draft.
 PREFIX_SHA = "114dca68b0f4483735787d5d36d0e20908479f2f041aada055fe6cf3b45f5d5c"  # mp-r3-publish: menu is the MP sheet's three choices (V3-44 removed quick setup); R9-PC-D1-1 makeProjects kept

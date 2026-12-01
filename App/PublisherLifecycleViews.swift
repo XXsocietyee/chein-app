@@ -63,7 +63,7 @@ import SwiftUI
                         .accessibilityIdentifier("publisher.pricing.error")
                 } actions: { CYStateActions {
                     Button { beginLoad() } label: { Text("topic.retry") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l))
                         .accessibilityIdentifier("publisher.pricing.retry")
                 } }.listRowBackground(Color.clear)
             case .ready(let ready) where ready.refreshFailed:
@@ -106,7 +106,7 @@ import SwiftUI
                         Text(text("publisherPricing.guidedPricingNeedsAGroupSize")).font(.footnote).foregroundStyle(CYColor.dangerText)
                     }
                     Button { beginLoad() } label: { Text(verbatim: text("publisherPricing.recalculateFloor")) }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l))
                         .disabled(busy).accessibilityIdentifier("publisher.preview")
                 }
             }

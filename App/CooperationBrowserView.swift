@@ -278,10 +278,10 @@ import SwiftUI
                         // MP wxml:84-87: 拒绝 (secondary) then 接受合作 (the card's one solid action).
                         axStack(alignment: .center) {
                             Button("cooperation.detail.reject") { listHandle = CoopListHandle(row: row, action: .reject) }
-                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, .l))
                                 .accessibilityIdentifier("cooperation.invite.received.reject.\(row.id).\(index)")
                             Button("cooperation.detail.accept") { listHandle = CoopListHandle(row: row, action: .accept) }
-                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.primary, .l))
                                 .accessibilityIdentifier("cooperation.invite.received.accept.\(row.id).\(index)")
                         }
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -293,14 +293,14 @@ import SwiftUI
                         } label: {
                             Text("mpr3.coop.list.viewCooperation")
                         }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .accessibilityIdentifier("cooperation.invite.received.view.\(row.id).\(index)")
                     }
                     if direction == .sent, case .withdraw = CooperationInvitePresentation(invite: row, direction: direction).footer {
                         // MP wxml:222-224: a pending sent card offers 撤回邀约 (secondary only).
                         Button("cooperation.detail.withdraw") { listHandle = CoopListHandle(row: row, action: .cancel) }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, .l))
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .accessibilityIdentifier("cooperation.invite.sent.withdraw.\(row.id).\(index)")
                     }
@@ -384,7 +384,7 @@ import SwiftUI
                             Button { self.direction = .received } label: {
                                 Text("merchantCoop.list.apply.goReceived").frame(minHeight: CYSpacing.minTouchTarget)
                             }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, .l))
                             .accessibilityLabel(Text("merchantCoop.list.apply.goReceived.a11y"))
                             .accessibilityIdentifier("cooperation.list.apply.goReceived.\(row.topicId)")
                         }

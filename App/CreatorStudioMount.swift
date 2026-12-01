@@ -90,7 +90,7 @@ struct CreatorStudioIssueView: View {
             } actions: { CYStateActions {
                 if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                     Button("mp.common.signIn", action: signIn)
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l))
                         .accessibilityIdentifier("creatorStudio.issue.signIn")
                 }
             } }
@@ -113,7 +113,7 @@ struct CreatorStudioIssueView: View {
         } description: {
             if let detail { Text(verbatim: detail) }
         } actions: { CYStateActions {
-            Button("creatorStudio.retry", action: retry).buttonStyle(.cy(.secondary, .m, fullWidth: false))
+            Button("creatorStudio.retry", action: retry).buttonStyle(.cy(.secondary, .l))
         } }
     }
 }

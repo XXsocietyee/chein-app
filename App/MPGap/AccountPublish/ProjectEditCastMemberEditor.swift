@@ -140,7 +140,7 @@ struct ProjectEditCastMemberEditor: View {
                         Label(member.avatarURL == nil ? LocalizedStringKey("castMember.avatar.upload") : LocalizedStringKey("castMember.avatar.change"),
                               systemImage: "camera")
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l))
                     .disabled(uploadingAvatar)
                     .accessibilityIdentifier("projectEdit.castMember.avatar")
                     if uploadingAvatar {

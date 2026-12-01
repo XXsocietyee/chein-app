@@ -53,7 +53,7 @@ import SwiftUI
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.primary, .l))
                             .accessibilityIdentifier("couponManagement.signIn")
                     }
                 } }
@@ -65,7 +65,7 @@ import SwiftUI
                     Label("couponManagement.denied", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
                     Button(denyAction.title, action: denyAction.action)
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l))
                         .accessibilityIdentifier("couponManagement" + (isMerchantMember ? ".denied.back" : ".denied.apply"))
                 } }
                 .accessibilityIdentifier("couponManagement.denied")

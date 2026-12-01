@@ -200,13 +200,13 @@ import UIKit
                         .accessibilityIdentifier("activityCover.remotePreview")
                 }
                 Button(action: owner.openAction()) { label("open") }.disabled(!owner.canOpen)
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l))
                     .accessibilityIdentifier("activityCover.open")
                 HStack(spacing: 16) {
                     Button(action: owner.previewAction()) { label("preview") }
                         .buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("activityCover.preview")
                     Button(role: .destructive, action: owner.clearAction()) { label("remove") }
-                        .buttonStyle(.cy(.destructive, .s, fullWidth: false))
+                        .buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
                         .accessibilityIdentifier("activityCover.remove")
                 }
             } else {
@@ -214,7 +214,7 @@ import UIKit
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("activityCover.status")
                 Button(action: owner.chooseAction()) { label("choose") }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l))
                     .disabled(!owner.canChoose).accessibilityIdentifier("activityCover.choose")
                 if let crop = owner.crop, owner.current {
                     MerchantImageCropView(draft: crop, confirm: owner.confirmCrop, cancel: { owner.cancelCrop(crop.id) }).id(crop.id)
@@ -226,12 +226,12 @@ import UIKit
                 }
                 if let review = owner.review, owner.current {
                     Button(action: owner.uploadAction(review)) { label(owner.status == "rejected" ? "retry" : "upload") }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l))
                         .disabled(owner.busy).accessibilityIdentifier("activityCover.upload")
                 }
                 if let receipt = owner.receipt, owner.current {
                     Button(action: owner.applyAction(receipt)) { label("apply") }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false)).accessibilityIdentifier("activityCover.apply")
+                        .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("activityCover.apply")
                 }
                 Button(action: owner.closeAction()) { label("cancel") }
                     .buttonStyle(.cy(.text, .s, fullWidth: false)).disabled(owner.busy).accessibilityIdentifier("activityCover.cancel")

@@ -26,7 +26,7 @@ import SwiftUI
                 VStack(spacing: 12) {
                     MerchantGameNodeCopy.text(message)
                     Button { reads.refresh(service: service) } label: { MerchantGameNodeCopy.text("merchantGameNode.retry") }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false)).accessibilityIdentifier("gameNode.entries.retry")
+                        .buttonStyle(.cy(.secondary, .l)).accessibilityIdentifier("gameNode.entries.retry")
                 }.frame(maxWidth: .infinity, minHeight: 200).accessibilityIdentifier("gameNode.entries.failure")
             } else if rows.isEmpty {
                 VStack(spacing: 8) {

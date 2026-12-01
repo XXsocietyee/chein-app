@@ -32,7 +32,7 @@ import SwiftUI
                 } actions: { CYStateActions {
                     if browser.phase != .invalidated {
                         Button { navigation.schedulePackage(presentation, claimId: claimId) } label: { Text("action.retry") }
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, .l))
                             .accessibilityIdentifier("workshopOwned.package.retry")
                     }
                 } }
