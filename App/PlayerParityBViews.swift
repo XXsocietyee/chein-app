@@ -303,7 +303,8 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
                 else if let note { Text(note).cyText(.meta).foregroundStyle(color) }
             }
             // Ticket verification is a submit result: success or error haptic with the outcome line.
-            .sensoryFeedback(trigger: [outcomeTick, tone == .success ? 1 : 0]) { _, new in new[1] == 1 ? .success : .error }
+            .cyHaptic(.success, trigger: tone == .success ? outcomeTick : 0, where: CYHapticTransition.increased)
+            .cyHaptic(.error, trigger: tone == .success ? 0 : outcomeTick, where: CYHapticTransition.increased)
             .cySheet(isPresented: $scanning) { Group {
                 NativeQRScanner { raw in scanning = false; Task { await verify(raw) } }
             }.cySheet(detents: [.large]) }
