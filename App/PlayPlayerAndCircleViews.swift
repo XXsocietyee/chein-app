@@ -17,6 +17,17 @@ import SwiftUI
     @State private var submissionReadback: PlayPlayerSubmissionReadback?
     @State private var teamReadback: PlayPlayerTeamReadback?
     @State private var leaderboardReadback: PlayPlayerLeaderboardReadback?
+    /// MP role icon map (NAVIGATOR / OBSERVER / RECORDER / NEGOTIATOR / DECODER), else a star.
+    static func roleSymbol(_ code: String) -> String {
+        switch code {
+        case "NAVIGATOR": return "safari"
+        case "OBSERVER": return "magnifyingglass"
+        case "RECORDER": return "camera"
+        case "NEGOTIATOR": return "bubble.left.and.bubble.right"
+        case "DECODER": return "qrcode.viewfinder"
+        default: return "star"
+        }
+    }
     var body: some View {
         let ticket = sameModel ? actionReview.capture() : nil
         ScrollViewReader { proxy in
@@ -41,11 +52,22 @@ import SwiftUI
                     .accessibilityIdentifier("playx.player.loading")
             }
             if model.hasCurrentProjection, let projection = model.projection {
-                Section("playx.player.role") {
-                    if let name = projection.role["name"].text { Text(verbatim: name).cyText(.cardTitle) }
-                    if let brief = projection.role["publicBrief"].text { Text(verbatim: brief) }
+                // MP index.wxml `.rolecard`: 今晚的身份, the role's icon and name, its summary (or the MP fallback line),
+                // the skill with a star, then 确认身份 — once confirmed, 身份已确认.
+                Section("playx.player.roleTonight") {
+                    let role = projection.role
+                    let code = role["roleCode"].text ?? role["code"].text ?? ""
+                    HStack(spacing: CYSpacing.md) {
+                        Image(systemName: Self.roleSymbol(code)).font(.title2).foregroundStyle(CYColor.brand).accessibilityHidden(true)
+                        if let name = role["roleName"].text ?? role["name"].text { Text(verbatim: name).cyText(.cardTitle) }
+                    }
+                    if let brief = role["summary"].text ?? role["publicBrief"].text, !brief.isEmpty { Text(verbatim: brief) }
+                    else { Text("playx.player.role.fallback") }
+                    if let skill = role["skill"].text, !skill.isEmpty {
+                        Label { Text(verbatim: skill) } icon: { Image(systemName: "star") }.cyText(.bodyCompact)
+                    }
                     if projection.roleConfirmed { CYStatusChip("playx.player.role.confirmed", tone: .success, systemImage: "checkmark.seal") }
-                    else { CYPillButton("playx.player.role.confirm") { actionReview.prepare(.role, ticket: ticket) }.listRowBackground(Color.clear).disabled(!canAct) }
+                    else { CYPillButton("playx.player.role.confirmShort") { actionReview.prepare(.role, ticket: ticket) }.listRowBackground(Color.clear).disabled(!canAct) }
                 }
                 PlayPlayerTeamStatusView(state: teamReadback?.state ?? .unconfirmed)
                     .islandTeamStatus(String(projection.teamID))

@@ -385089,6 +385089,74 @@
           }
         }
       }
+    },
+    "playx.player.roleTonight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tonight's identity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今晚的身份"
+          }
+        }
+      }
+    },
+    "playx.player.role.fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is your identity tonight. Watch for your role's clues and move the game forward with your team."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是你今晚的身份。留意角色线索，和队友一起推进本局。"
+          }
+        }
+      }
+    },
+    "playx.player.role.confirmShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm identity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认身份"
+          }
+        }
+      }
+    },
+    "playx.reward.couponWithMedal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A coupon arrived too · show it in store to redeem"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时到账一张券 · 到店出示核销"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

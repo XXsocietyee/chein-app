@@ -99,6 +99,11 @@ S = {
     'playPlace.distance': ('Distance', '距离'),
     'playPlace.walk': ('Min walk', '分钟步行'),
     'playPlace.hours': ('Open', '开放'),
+    # index.wxml .rolecard
+    'playx.player.roleTonight': ("Tonight's identity", '今晚的身份'),
+    'playx.player.role.fallback': ("This is your identity tonight. Watch for your role's clues and move the game forward with your team.", '这是你今晚的身份。留意角色线索，和队友一起推进本局。'),
+    'playx.player.role.confirmShort': ('Confirm identity', '确认身份'),
+    'playx.reward.couponWithMedal': ('A coupon arrived too · show it in store to redeem', '同时到账一张券 · 到店出示核销'),
 }
 
 
