@@ -153,7 +153,7 @@ import PhotosUI
         Section {
             ForEach(Array(form.proofURLs.enumerated()), id: \.offset) { index, url in
                 HStack {
-                    AsyncImage(url: URL(string: url)) { image in image.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.15) }
+                    CYAsyncImage(url: URL(string: url)) { image in image.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.15) }
                         .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
                         .accessibilityHidden(true)
                     Spacer()

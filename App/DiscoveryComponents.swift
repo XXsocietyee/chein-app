@@ -88,7 +88,7 @@ struct DiscoveryArtwork: View {
         return parts.url
     }
     var body: some View {
-        AsyncImage(url: url) { phase in
+        CYAsyncImage(url: url) { phase in
             if let image = phase.image { image.resizable().scaledToFill() }
             else { DiscoveryArtPlaceholder(systemImage: "sparkles.rectangle.stack") }
         }

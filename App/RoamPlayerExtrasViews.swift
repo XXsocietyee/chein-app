@@ -10,7 +10,7 @@ struct RoamShopVisitorsStack: View {
             HStack(spacing: CYSpacing.xs) {
                 HStack(spacing: -CYSpacing.xs) {
                     ForEach(Array(visitors.faces.enumerated()), id: \.offset) { _, face in
-                        AsyncImage(url: face) { image in image.resizable().scaledToFill() } placeholder: { Circle().fill(CYColor.textTertiary) }
+                        CYAsyncImage(url: face) { image in image.resizable().scaledToFill() } placeholder: { Circle().fill(CYColor.textTertiary) }
                             .frame(width: CYSpacing.lg, height: CYSpacing.lg)
                             .clipShape(Circle())
                             .accessibilityHidden(true)

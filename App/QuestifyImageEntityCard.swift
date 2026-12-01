@@ -96,7 +96,7 @@ struct QuestifyImageEntityCard<Details:View>:View {
                             PlayerFeedRemoteImage(url: url, maxPixel: 1200, placeholder: { placeholder }, failure: { placeholder })
                                 .frame(width:geometry.size.width,height:geometry.size.height).clipped()
                         } else {
-                            AsyncImage(url:url,transaction:Transaction(animation:reduceMotion ? nil : QuestifyMotion.content)) { phase in
+                            CYAsyncImage(url:url,transaction:Transaction(animation:reduceMotion ? nil : QuestifyMotion.content)) { phase in
                                 if let image=phase.image {
                                     image.resizable().scaledToFill().transition(.opacity)
                                 } else { placeholder }

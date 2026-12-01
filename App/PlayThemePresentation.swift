@@ -69,7 +69,7 @@ enum PlayThemeIntro {
         ZStack {
             colors.bg.swiftUIColor.ignoresSafeArea()
             if let coverURL {
-                AsyncImage(url: coverURL) { image in
+                CYAsyncImage(url: coverURL) { image in
                     image.resizable().scaledToFill()
                 } placeholder: { Color.clear }
                 .opacity(0.55).blur(radius: 2).saturation(0.5)

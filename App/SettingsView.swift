@@ -480,7 +480,7 @@ private struct SettingsAccountAvatar: View {
         ZStack {
             MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
             if let url {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {

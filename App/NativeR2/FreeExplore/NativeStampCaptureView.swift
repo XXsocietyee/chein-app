@@ -219,7 +219,7 @@ import UIKit
             if slip.got {
                 if let picture = slip.pictureURL, let url = NativeStampAlbumTile.safeURL(picture) {
                     Section {
-                        AsyncImage(url: url) { phase in
+                        CYAsyncImage(url: url) { phase in
                             if let image = phase.image {
                                 image.resizable().scaledToFit()
                             } else if phase.error != nil {

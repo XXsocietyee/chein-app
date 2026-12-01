@@ -535,7 +535,7 @@ struct MerchantCityNodeInlineError: View {
                     case .loading:
                         ProgressView().frame(maxWidth: .infinity, minHeight: 240).accessibilityIdentifier("cityNodeHub.poster.loading")
                     case .ready(let code):
-                        AsyncImage(url: code.imageURL) { phase in
+                        CYAsyncImage(url: code.imageURL) { phase in
                             if let image = phase.image { image.resizable().scaledToFit() }
                             else if phase.error != nil { Image(systemName: "qrcode").resizable().scaledToFit().foregroundStyle(.secondary).padding(40) }
                             else { ProgressView() }

@@ -62,7 +62,7 @@ import PhotosUI
 
     private var thumbnail: some View {
         HStack {
-            AsyncImage(url: URL(string: trimmed)) { phase in
+            CYAsyncImage(url: URL(string: trimmed)) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                 } else {

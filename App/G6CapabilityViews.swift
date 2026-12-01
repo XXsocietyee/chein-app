@@ -322,7 +322,7 @@ private struct G6Avatar: View {
     var body: some View {
         Group {
             if let url, let parsed = URL(string: url), parsed.scheme == "https" {
-                AsyncImage(url: parsed) { image in image.resizable().scaledToFill() } placeholder: { placeholder }
+                CYAsyncImage(url: parsed) { image in image.resizable().scaledToFill() } placeholder: { placeholder }
             } else {
                 placeholder
             }

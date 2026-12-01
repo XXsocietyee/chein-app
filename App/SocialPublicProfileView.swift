@@ -602,7 +602,7 @@ struct ProfileSelfCouponContext: Hashable {
     var body: some View {
         Group {
             if let url = MemberIdentityCardSection.remoteAvatarURL(source) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { placeholder }
                 }
             } else { placeholder }

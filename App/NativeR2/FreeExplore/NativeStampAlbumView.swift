@@ -288,7 +288,7 @@ struct NativeStampAlbumTile: View {
 
     @ViewBuilder private var image: some View {
         if !offline, allowsRemoteImages, let url = Self.safeURL(stamp.picUrl) {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let loaded = phase.image {
                     loaded.resizable().scaledToFill()
                 } else if phase.error != nil {

@@ -1547,7 +1547,7 @@ private struct ClubCommunityReferenceCover: View {
                 .aspectRatio(16.0 / 10.0, contentMode: .fit)
                 .overlay {
                     if let url = Self.https(trimmed) {
-                        AsyncImage(url: url) { phase in
+                        CYAsyncImage(url: url) { phase in
                             if let image = phase.image { image.resizable().scaledToFill() }
                             else { CYCoverArt(seed: trimmed, showsDebugLabel: false) }
                         }

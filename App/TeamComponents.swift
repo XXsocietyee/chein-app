@@ -155,7 +155,7 @@ struct TeamMemberRow: View {
             // MP team/detail wxml:102: `memberAvatar || /images/d_profile.png` (r9 Team avatars).
             Group {
                 if let url = memberAvatarURL {
-                    AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: {
+                    CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: {
                         MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
                     }
                 } else {

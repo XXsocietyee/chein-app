@@ -29,7 +29,7 @@ struct E1CoverArt: View {
     var body: some View {
         ZStack {
             if let url {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { art }
                 }
             } else {

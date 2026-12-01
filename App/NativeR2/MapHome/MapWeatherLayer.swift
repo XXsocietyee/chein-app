@@ -179,7 +179,7 @@ struct AppleWeatherAttributionMark: View {
     var body: some View {
         if let attribution {
             Link(destination: attribution.legalPageURL) {
-                AsyncImage(url: colorScheme == .dark ? attribution.darkMarkURL : attribution.lightMarkURL) { image in
+                CYAsyncImage(url: colorScheme == .dark ? attribution.darkMarkURL : attribution.lightMarkURL) { image in
                     image.resizable().scaledToFit()
                 } placeholder: {
                     Text("weather.attribution.apple").cyText(.meta)

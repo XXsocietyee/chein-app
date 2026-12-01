@@ -80,7 +80,7 @@ struct ActivityTicketRegistrantRows: View {
             Text(verbatim: person.nickname.isEmpty ? appLocalized("activity.ticket.registrant.unnamed", locale: locale) : person.nickname)
                 .foregroundStyle(.primary)
         } icon: {
-            AsyncImage(url: person.avatar.flatMap(URL.init(string:))) { image in
+            CYAsyncImage(url: person.avatar.flatMap(URL.init(string:))) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
                 MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()

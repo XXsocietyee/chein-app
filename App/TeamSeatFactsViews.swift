@@ -140,7 +140,7 @@ struct TeamDetailSeatStrip: View {
                     VStack(spacing: CYSpacing.xs) {
                         Group {
                             if let url = avatarURL(member) {
-                                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: {
+                                CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: {
                                     MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
                                 }
                             } else {

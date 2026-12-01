@@ -338,7 +338,7 @@ struct RoamPrivatePageScope: Hashable {
                         .accessibilityLabel(Text("roam.capsule.openedMeta \(spokenDate(opened.unlockDateText)) \(spokenDate(opened.createdDateText))"))
                     Text(verbatim: capsuleText(opened.body)).cyText(.body).textSelection(.enabled).accessibilityIdentifier("roam.capsule.body")
                     if let photo = opened.photoURL, let url = URL(string: photo), url.scheme == "https" {
-                        AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { CYSkeleton() }
+                        CYAsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { CYSkeleton() }
                             .accessibilityLabel(Text("roam.capsule.photo"))
                     }
                     Button("roam.capsule.keep") { page.read { await model.closeOpened() } }.accessibilityIdentifier("roam.capsule.keep")

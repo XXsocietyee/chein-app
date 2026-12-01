@@ -19,7 +19,7 @@ struct MerchantInsightRecommendationRows: View {
                 // MP ai-insight/index.wxml:173 (topic `coverUrl`, only when present) and :205-206
                 // (partner `logo`, else the name initial). Remote images are https-only.
                 if kind == .topic, let cover = Self.httpsURL(row["coverUrl"].text) {
-                    AsyncImage(url: cover) { phase in
+                    CYAsyncImage(url: cover) { phase in
                         if case .success(let image) = phase { image.resizable().scaledToFill() }
                         else { Rectangle().fill(CYColor.borderSubtle) }
                     }

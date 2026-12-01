@@ -71,6 +71,7 @@
         "BundleCommerceMountTests",
         "CYCachedAsyncImageTests",
         "CYDecodedImageCacheTests",
+        "CYRemoteImagePipelineTests",
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
         "CityAcquisitionNormalEntryTests",

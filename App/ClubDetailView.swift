@@ -739,7 +739,7 @@ private struct ClubDetailCover: View {
                 CYIMCoverArt(seed: seed, symbolSize: showsSymbol ? 48 : 0)
             }
             if let url = QuestifyCardArtwork.safeURL(source) {
-                AsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : QuestifyMotion.content)) { phase in
+                CYAsyncImage(url: url, transaction: Transaction(animation: reduceMotion ? nil : QuestifyMotion.content)) { phase in
                     if let image = phase.image { image.resizable().scaledToFill().transition(.opacity) }
                 }
             }

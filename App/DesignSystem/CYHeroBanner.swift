@@ -112,7 +112,7 @@ struct CYHeroBanner: View {
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
             .overlay {
                 if let url = item.imageURL, url.scheme?.lowercased() == "https" {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { placeholder }
                     }
                 } else {

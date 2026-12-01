@@ -289,7 +289,7 @@ private struct HomeHeroAvatar: View {
     var body: some View {
         Group {
             if let url = QuestifyCardArtwork.safeURL(source) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { fallback }
                 }
             } else {

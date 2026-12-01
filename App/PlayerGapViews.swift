@@ -256,7 +256,7 @@ struct TeamInviteQRSection: View {
                 switch view {
                 case .ready(let qr, let code)?:
                     // mp-states r3: the code image resolves; a failed image is the MP inline 加载失败 · 重试, never an endless spinner.
-                    AsyncImage(url: qr) { phase in
+                    CYAsyncImage(url: qr) { phase in
                         if let image = phase.image {
                             image.resizable().scaledToFit()
                         } else if phase.error != nil {
@@ -550,7 +550,7 @@ struct PlayerCodeAndJoinSection: View {
         if let qr {
             // mp-states r3: MP scene-share-invite wxml:17-19 — a code image that will not load is
             // cy-error 二维码加载失败 · 重新生成 (was an endless spinner).
-            AsyncImage(url: qr) { phase in
+            CYAsyncImage(url: qr) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFit()
                         .frame(maxWidth: 180, maxHeight: 180)
@@ -715,7 +715,7 @@ struct CityFavoriteNodesSection: View {
         HStack(spacing: CYSpacing.md) {
             Group {
                 if let cover = node.cover.flatMap(URL.init(string:)), cover.scheme == "https" {
-                    AsyncImage(url: cover) { $0.resizable().scaledToFill() } placeholder: { CYColor.bgSurfaceSubtle }
+                    CYAsyncImage(url: cover) { $0.resizable().scaledToFill() } placeholder: { CYColor.bgSurfaceSubtle }
                 } else {
                     // MP mylike.wxml:42 cover default `/pages/mylike/images/mer1.jpg`.
                     MPAsset.BannerCover.pagesMylikeImagesMer1.resizable().scaledToFill()

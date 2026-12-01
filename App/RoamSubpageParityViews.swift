@@ -661,7 +661,7 @@ struct RoamPOIMissingView: View {
     @ViewBuilder private var photoSquare: some View {
         let shape = RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous)
         if let raw = draft?.pictureURL, let url = URL(string: raw), url.scheme == "https" {
-            AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { CYColor.skeletonBase }
+            CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { CYColor.skeletonBase }
                 .frame(width: 64, height: 64).clipShape(shape)
                 .accessibilityHidden(true)
         } else {
@@ -850,7 +850,7 @@ struct RoamStampSlipPhotoView: View {
             if let sampleArt {
                 sampleArt.resizable().scaledToFill()
             } else if let url = RoamStampSlipPhotoPort.displayURL(pictureURL) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else if phase.error != nil { Label("roam.experience.imageUnavailable", systemImage: "photo.badge.exclamationmark") }
                     else { CYSkeleton(label: "roam.loading") }

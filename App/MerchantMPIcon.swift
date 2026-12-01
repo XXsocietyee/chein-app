@@ -30,7 +30,7 @@ struct MerchantMPAvatar: View {
     var body: some View {
         Group {
             if let remoteURL {
-                AsyncImage(url: remoteURL) { phase in
+                CYAsyncImage(url: remoteURL) { phase in
                     if case .success(let image) = phase { image.resizable().scaledToFill() } else { fallback }
                 }
             } else {

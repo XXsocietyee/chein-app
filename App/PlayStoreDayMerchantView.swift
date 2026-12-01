@@ -172,7 +172,7 @@ import SwiftUI
         ZStack {
             CYColor.bgElevated
             if let url {
-                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { heroPlaceholder }
+                CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { heroPlaceholder }
             } else { heroPlaceholder }
         }
         // N-MERCHANT (r10): plain image row. The MP vignette (pages/play/merchant.wxml .mp-hero__vig) only kept a

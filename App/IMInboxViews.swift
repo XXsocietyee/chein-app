@@ -325,7 +325,7 @@ struct IMRemoteAvatar<Fallback: View>: View {
     }
     var body: some View {
         if let url {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if case .success(let image) = phase { image.resizable().scaledToFill() } else { fallback() }
             }
         } else {

@@ -67,7 +67,7 @@ struct SquareImage: View {
     let source: String
     var body: some View {
         if let url = URL(string: source), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
                 else if phase.error != nil { Label("square.imageUnavailable", systemImage: "photo.badge.exclamationmark") }
                 else { ProgressView("square.imageLoading") }
@@ -196,7 +196,7 @@ struct SquareAuthorAvatar: View {
         Group {
             if let memoji = fixtureMemoji { memoji.resizable().scaledToFill() }
             else if let url = QuestifyCardArtwork.safeURL(source) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { fallback }
                 }
             } else { fallback }

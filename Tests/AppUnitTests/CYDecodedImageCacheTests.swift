@@ -74,3 +74,46 @@ final class CYDecodedImageCacheTests: XCTestCase {
         }
     }
 }
+
+/// G6-perf: `CYAsyncImage` replaces `AsyncImage` in lists. Uses a local file URL, never the network.
+@MainActor
+final class CYRemoteImagePipelineTests: XCTestCase {
+    private func temporaryJPEG(width: Int, height: Int) throws -> URL {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
+            UIColor.systemIndigo.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("g6-perf-\(UUID().uuidString).jpg")
+        try XCTUnwrap(image.jpegData(compressionQuality: 0.8)).write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    func testLoadDownsamplesAndCachesSoTheNextCellReadsItSynchronously() async throws {
+        let url = try temporaryJPEG(width: 3000, height: 2000)
+        XCTAssertNil(CYRemoteImagePipeline.cached(url, maxPixel: 300))
+        let image = try await CYRemoteImagePipeline.image(for: url, maxPixel: 300)
+        XCTAssertEqual(image.cgImage?.width, 300)
+        XCTAssertTrue(CYRemoteImagePipeline.cached(url, maxPixel: 300) === image)
+    }
+
+    func testConcurrentRequestsForOneImageShareTheResult() async throws {
+        let url = try temporaryJPEG(width: 1600, height: 900)
+        async let first = CYRemoteImagePipeline.image(for: url, maxPixel: 400)
+        async let second = CYRemoteImagePipeline.image(for: url, maxPixel: 400)
+        let (a, b) = try await (first, second)
+        XCTAssertTrue(a === b)
+    }
+
+    func testUndecodableBodyFails() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("g6-perf-\(UUID().uuidString).jpg")
+        try Data("not an image".utf8).write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        do {
+            _ = try await CYRemoteImagePipeline.image(for: url, maxPixel: 300)
+            XCTFail("expected a failure")
+        } catch {}
+    }
+}

@@ -29,7 +29,7 @@ import PhotosUI
         Section {
             ForEach(Array(urls.enumerated()), id: \.offset) { index, value in
                 HStack {
-                    AsyncImage(url: URL(string: value)) { phase in
+                    CYAsyncImage(url: URL(string: value)) { phase in
                         if let image = phase.image {
                             image.resizable().scaledToFill()
                         } else {

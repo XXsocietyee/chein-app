@@ -422,7 +422,7 @@ struct MerchantCoopCenterRouteCard: View {
     @ViewBuilder private var cover: some View {
         let shape = RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous)
         if let url = QuestifyCardArtwork.safeURL(route.cover) {
-            AsyncImage(url: url) { phase in
+            CYAsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable().scaledToFill() } else { shape.fill(.quaternary) }
             }.frame(width: 72, height: 72).clipShape(shape).accessibilityHidden(true)
         } else { shape.fill(.quaternary).frame(width: 72, height: 72).accessibilityHidden(true) }

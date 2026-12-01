@@ -262,7 +262,7 @@ struct MapPublicStoryNodeDetailView: View {
             .aspectRatio(16.0 / 10.0, contentMode: .fit)
             .overlay {
                 if let url = httpsURL(rawURL) {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { CYCoverArt(seed: seed, symbol: "book.pages") }
                     }
                 } else {

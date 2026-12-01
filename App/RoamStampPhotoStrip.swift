@@ -56,7 +56,7 @@ enum RoamStampPhotoSource: Equatable {
             Rectangle().fill(.fill.secondary)
             switch source {
             case .remote(let url):
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let loaded = phase.image { loaded.resizable().scaledToFill() } else { placeholder }
                 }
             case .local:

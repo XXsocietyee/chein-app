@@ -323,7 +323,7 @@ private struct PassportRollingCount: View {
         let label: Text = stamp.caption.map { Text(verbatim: $0) } ?? Text("passport.stamp.detail.title \(index + 1)")
         let picture = Group {
             if let url = stamp.url {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else if phase.error != nil {

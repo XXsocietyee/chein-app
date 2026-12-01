@@ -975,7 +975,7 @@ struct TemplateIntroFloatingCover: ViewModifier {
                     ForEach(Array(post.images.prefix(3).enumerated()), id: \.offset) { _, raw in
                         if let url = URL(string: raw), url.scheme == "https" {
                             // mp-states r3: a failed thumbnail shows the system photo placeholder, not an endless spinner.
-                            AsyncImage(url: url) { phase in
+                            CYAsyncImage(url: url) { phase in
                                 if let image = phase.image {
                                     image.resizable().scaledToFill()
                                 } else if phase.error != nil {

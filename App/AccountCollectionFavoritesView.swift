@@ -201,7 +201,7 @@ private struct AccountCollectionFavoriteCard: View {
         cardLayout {
             Group {
                 if let url = QuestifyCardArtwork.safeURL(topic.imageURL) {
-                    AsyncImage(url: url) { phase in
+                    CYAsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() }
                         else { Image(systemName: "photo").foregroundStyle(.secondary) }
                     }

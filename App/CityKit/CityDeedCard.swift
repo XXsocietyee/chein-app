@@ -92,7 +92,7 @@ struct CityDeedPhoto: View {
                 Group {
                     placeholder
                     if let https {
-                        AsyncImage(url: https) { phase in
+                        CYAsyncImage(url: https) { phase in
                             if case .success(let image) = phase { image.resizable().scaledToFill() }
                         }
                     }

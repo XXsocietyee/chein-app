@@ -119,7 +119,7 @@ extension PlayKitScreen {
         let total = max(raw["total"].integer ?? 0, targets.count)
         Section {
             if let url = QuestifyCardArtwork.safeURL(raw["imageUrl"].text), let host = url.host, approvedArtworkHosts.contains(host) {
-                AsyncImage(url: url) { phase in
+                CYAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFit().overlay {
                             // The overlay follows the fitted image's actual rectangle, not its outer container.
