@@ -77,7 +77,7 @@ class PlayMerchantContractChecks(unittest.TestCase):
         self.assertEqual(used, set(table))
         zh = {k: v['localizations']['zh-Hans']['stringUnit']['value'] for k, v in table.items()}
         for key, text in {'playStoreDay.cta.verify': '出示核销码', 'playStoreDay.modal.title': '仅授权当前门店',
-                          'playStoreDay.degraded.still': '还是没核对上，网络恢复后点这里再试 · 期间请勿重复核销',
+                          'playStoreDay.degraded.still': '还是没确认上，网络恢复后点这里再试 · 期间请勿重复核销',
                           'playStoreDay.crowd.queue': '排队中，建议先去别家', 'playStoreDay.notice.needTicket': '从票夹进入后才能出示核销码'}.items():
             self.assertEqual(zh[key], text)
         self.assertIn('Text(verbatim:', read(VIEW))

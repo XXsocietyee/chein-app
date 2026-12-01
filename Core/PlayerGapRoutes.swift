@@ -443,9 +443,12 @@ public enum TeamInviteQRView: Equatable {
 
     /// `viewOf`: the code comes only from the reply; the image only when `qrState` is READY with a URL.
     static func make(_ reply: PlayerGapReply) -> TeamInviteQRView {
+        // MP team-invite-qr.js `load` fail(): 网络不太好，稍后再试.
+        if case .unknown = reply { return .error(message: W8Text.t("网络不太好，稍后再试", "The network is weak. Try again later.")) }
         guard case .ok(let data, _) = reply, data.object != nil else { return .error(message: reply.message) }
         let code = (data["inviteCode"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !code.isEmpty else { return .error(message: nil) }
+        // MP viewOf: a reply without a join code is 邀请已失效.
+        guard !code.isEmpty else { return .error(message: W8Text.t("邀请已失效", "This invitation has expired")) }
         if data["qrState"].text == "READY", let raw = data["qrcodeUrl"].text?.trimmingCharacters(in: .whitespacesAndNewlines),
            PlayExperienceService.validHTTPS(raw), let url = URL(string: raw) {
             return .ready(qr: url, code: code)

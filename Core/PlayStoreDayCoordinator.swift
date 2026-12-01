@@ -20,6 +20,10 @@ public enum PlayStoreDayNotice: Equatable {
     case preferenceUnreachable, handoffFailed, noCoordinates, noCode, noPhoto, deviceUnavailable, writesUnavailable
     case needTicket, merchantUnconfirmed, verifyOpenFailed, consentRevoked, consentDeclined
     case consentWriteFailed, consentUnconfirmed, consentWritesUnavailable
+    /// MP merchant `scanArrival` fail (not a cancel): 扫码失败，请对准门店二维码重试.
+    case scanFailed
+    /// MP `openVerifyCode` on a store whose supply left or is being replaced: 门店调整中，暂不能出示核销码.
+    case supplyAdjusting
     /// PLAYM-1 arrive refusals and location failures (MP `arriveRefusal` / getLocation fail copy).
     case arriveTooFar(Int?), arriveAccuracyLow, arriveLocationMissing, arriveScanRequired, locationDenied, locationFailed
     case server(String)
@@ -109,6 +113,8 @@ public enum PlayStoreDayPreparedProof: Equatable { case scan(code: String), phot
     // MARK: Experience layer
     public func maybeAutoPopup() {
         guard let node else { return }
+        // MP `_maybeAutoPopup`: a perk-only store has no play; after arrival it opens the 核销码 directly.
+        if node.perkOnly, node.arrived, !node.done { openVerifyCode(); return }
         switch PlayStoreDayPopup.resolve(node) {
         case .none: break
         case .advancedHandoff: handOff(node) { [weak self] in self?.openTaskCard() }
@@ -187,9 +193,9 @@ public enum PlayStoreDayPreparedProof: Equatable { case scan(code: String), phot
             case .locationMissing: notice = .arriveLocationMissing
             case .scanRequired: notice = .arriveScanRequired
             }
-        case .write(.unknown): await resolveProofUnknown(autoPopup: node.hasGame || node.hasAdvanced)
+        case .write(.unknown): await resolveProofUnknown(autoPopup: node.hasGame || node.hasAdvanced || node.perkOnly)
         case .write(.notedUnknown(let message)):
-            await resolveProofUnknown(autoPopup: node.hasGame || node.hasAdvanced)
+            await resolveProofUnknown(autoPopup: node.hasGame || node.hasAdvanced || node.perkOnly)
             if receipt != .confirmed { notice = .server(message) }
         case .write(.rejected(let message)):
             busy = false; receipt = .failed; arriveRetry = .locate
@@ -197,7 +203,7 @@ public enum PlayStoreDayPreparedProof: Equatable { case scan(code: String), phot
         case .write(.confirmed(_, let data)):
             let merged = node.merging(data)
             self.node = merged; busy = false; receipt = .confirmed; notice = .arrivalRecorded; arriveRetry = nil
-            if node.hasGame || node.hasAdvanced { maybeAutoPopup() }
+            if node.hasGame || node.hasAdvanced || node.perkOnly { maybeAutoPopup() }
             onNodeChanged?(merged)
         }
     }
@@ -230,7 +236,7 @@ public enum PlayStoreDayPreparedProof: Equatable { case scan(code: String), phot
             busy = true; notice = nil
             let result = await capturing.captureStoreCode()
             busy = false
-            guard result == .captured else { if result == .failed { notice = .noCode }; return }
+            guard result == .captured else { if result == .failed { notice = .scanFailed }; return }
         }
         prepareScan()
     }
@@ -298,6 +304,7 @@ public enum PlayStoreDayPreparedProof: Equatable { case scan(code: String), phot
     public func mapUnavailable() { notice = .noCoordinates }
     public func openVerifyCode() {
         guard !consentBusy, let node else { return }
+        if node.supplyAdjusting { notice = .supplyAdjusting; return }
         guard registrationID > 0 else { notice = .needTicket; return }
         guard node.merchantID != nil else { notice = .merchantUnconfirmed; return }
         if consent != .agree { consentPromptVisible = true; return }

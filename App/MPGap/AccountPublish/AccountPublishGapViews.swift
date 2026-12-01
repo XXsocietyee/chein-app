@@ -270,8 +270,15 @@ public struct TeamDetailGapApplicantsSection: View {
             applicantAvatar(item.avatarURL)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.nickname)
-                if let message = item.message, !message.isEmpty {
-                    Text(verbatim: message).font(.subheadline).foregroundStyle(.secondary)
+                // MP team-applicant-rows `sub`: 持本场票 · N 分钟前申请 · X 后失效, then the message in quotes.
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    G1TeamApplicantSubline(parts: TeamApplicantSubPart.parts(appliedAt: item.appliedAt, expireAt: item.applyExpireAt,
+                                                                             now: context.date))
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
+                if let message = item.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(verbatim: "\u{201C}\(message.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}")
+                        .font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -360,6 +367,7 @@ public struct TeamJoinGapManualCodeSection: View {
             Button(action: onSubmitCode) {
                 Text(verbatim: TeamGapCopy.nextStep).frame(maxWidth: .infinity)
             }
+                .accessibilityLabel(G1TJ.text("g1tj.team.findByCode"))  // MP team/join aria-label 用加入码查找队伍
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

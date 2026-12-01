@@ -57,7 +57,8 @@ final class PlayStoreDayMerchantFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["storeDayPage.game.question"].waitForExistence(timeout: 8))
         app.buttons["关闭面板"].tap()
         waitLabel(feedback, "刚才那一步已经记下了")
-        waitLabel(primary, "拍摄到店凭证")
+        // MP merchant wxml: after arrival the main button is 出示核销码; 拍摄到店凭证 lives in 更多 / the task card.
+        waitLabel(primary, "出示核销码")
         attachFixtureScreenshot(self, app: app, name: "Chinese store day readback")
     }
     func testStillUnknownKeepsLockAndOnlyRechecks() {

@@ -150,6 +150,10 @@ public enum TeamPagePresentation {
             return .init(kind: .changed, titleKey: "team.changed", detailKey: "team.page.changed.detail", action: .goBack)
         default:
             // Source: a 403 keeps the 登录后查看… explanation with 重新加载; a transport failure is 网络没连上.
+            if failure == .forbidden, !join {
+                // MP team/detail: an auth-denied read is 当前队伍无法查看 (no sub line) with 重新加载.
+                return .init(kind: .noPermission, titleKey: "g1tj.team.denied", detailKey: "", action: .reload)
+            }
             if failure == .forbidden {
                 return .init(kind: .noPermission, titleKey: join ? "team.page.signInInvite" : "team.page.signInTeam",
                              detailKey: join ? "team.page.signInInvite.detail" : "team.page.signInTeam.detail", action: .reload)

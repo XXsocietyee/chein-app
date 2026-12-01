@@ -96,12 +96,12 @@ struct TeamPageStateView: View {
     var body: some View {
         ContentUnavailableView {
             Label {
-                Text(LocalizedStringKey(state.titleKey)).accessibilityIdentifier("teamPage.state.title")
+                Self.text(state.titleKey).accessibilityIdentifier("teamPage.state.title")
             } icon: {
                 Image(systemName: state.kind == .signIn ? "person.crop.circle.badge.questionmark" : "exclamationmark.triangle")
             }
         } description: {
-            Text(LocalizedStringKey(state.detailKey))
+            if !state.detailKey.isEmpty { Self.text(state.detailKey) }
         } actions: { CYStateActions {
             if let actionKey = state.actionKey, let handler {
                 Button(action: handler) { Text(LocalizedStringKey(actionKey)) }
@@ -109,6 +109,10 @@ struct TeamPageStateView: View {
                     .accessibilityIdentifier("teamPage.state.action")
             }
         } }
+    }
+    /// G1-team-journey keys (`g1tj.`) live in their own table.
+    private static func text(_ key: String) -> Text {
+        key.hasPrefix("g1tj.") ? G1TJ.text(LocalizedStringKey(key)) : Text(LocalizedStringKey(key))
     }
     private var handler: (() -> Void)? {
         switch state.action {

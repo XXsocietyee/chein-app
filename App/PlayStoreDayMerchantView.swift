@@ -142,6 +142,8 @@ import SwiftUI
                 hero(node)
                 VStack(alignment: .leading, spacing: CYSpacing.xxl) {
                     header(node)
+                    // MP FIXA (2026-11-25): a perk-only store leads with 本店权益 and the 核销码 card.
+                    if node.perkOnly { perkOnlySection(node) }
                     proofSection(node)
                     referenceSection(node)
                     if let notice = model.notice {
@@ -152,7 +154,7 @@ import SwiftUI
                             .accessibilityIdentifier("storeDayPage.feedback")
                     }
                     if model.consent == .agree { consentSection }
-                    if let perk = node.perk, let name = perk.name { perkSection(name: name, rule: perk.redeemRule) }
+                    if !node.perkOnly, let perk = node.perk, let name = perk.name { perkSection(name: name, rule: perk.redeemRule) }
                     if let address = node.address { infoSection(node, address: address) }
                     // BL-89: 评价安全感受 only after 已核销, and only when the row carries a merchant id.
                     // The address-button row is unchanged (lane-layout).
@@ -221,9 +223,12 @@ import SwiftUI
                 .accessibilityAddTraits(.isHeader)
             // MP .mp-proof: three titles; only step 2 has a sub line, the store's photoDesc once arrived.
             step(1, done: node.arrived, title: L("playStoreDay.step.scan.title"), detail: nil, id: "scan")
-            step(2, done: node.selfReported, title: L("playStoreDay.step.photo.title"),
-                 detail: node.arrived ? node.photoDescription : nil, id: "photo")
-            step(3, done: node.done, title: L("playStoreDay.step.verify.title"), detail: nil, id: "verify")
+            // MP `wx:if="{{!perkOnly}}"`: a perk-only store has no photo step, so 商家核销 is step 2.
+            if !node.perkOnly {
+                step(2, done: node.selfReported, title: L("playStoreDay.step.photo.title"),
+                     detail: node.arrived ? node.photoDescription : nil, id: "photo")
+            }
+            step(node.perkOnly ? 2 : 3, done: node.done, title: L("playStoreDay.step.verify.title"), detail: nil, id: "verify")
             if node.arrived, let rule = node.rule {
                 Text(verbatim: rule).cyText(.meta).foregroundStyle(CYColor.textTertiary).accessibilityIdentifier("storeDayPage.rule")
             }
@@ -283,6 +288,53 @@ import SwiftUI
                 .disabled(model.consentBusy).accessibilityIdentifier("storeDayPage.consent.revoke")
             }
             .cyCardSurface(variant: .surface, radius: CYRadius.md, padding: CYSpacing.md)
+        }
+    }
+    /// MP FIXA perk-only `mp-sec`: 本店权益 (perk name + rule when sent), then the 核销码 card. Before arrival the card
+    /// runs 我已到店 (the code opens once the arrival lands); after it, it shows the code (MP `perkCodeTap`).
+    private func perkOnlySection(_ node: PlayStoreDayNode) -> some View {
+        let off = node.done || node.supplyAdjusting || node.redeemBlockedNotice != nil
+        let spoken = node.done ? L("playStoreDay.cta.redeemed")
+            : node.arrived ? L("playStoreDay.cta.verify") : G1TJ.string("g1tj.merchant.arriveOpenCode")
+        return VStack(alignment: .leading, spacing: CYSpacing.md) {
+            Text("playMerchant.perk.title").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if let perk = node.perk, let name = perk.name {
+                HStack(alignment: .top, spacing: CYSpacing.md) {
+                    MPAsset.FeatureIcon.gift.resizable().scaledToFit().frame(width: 24, height: 24).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                        Text(verbatim: name).cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary).cyWrapText()
+                        if let rule = perk.redeemRule { Text(verbatim: rule).cyText(.meta).foregroundStyle(CYColor.textSecondary).cyWrapText() }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .cyCardSurface(variant: .surface, radius: CYRadius.md, padding: CYSpacing.md)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("storeDayPage.perk")
+            }
+            Button {
+                guard !node.done, model.receipt != .unknown else { return }
+                if !node.arrived && !node.supplyAdjusting { arriveHere() } else { model.openVerifyCode() }
+            } label: {
+                HStack(spacing: CYSpacing.md) {
+                    Image(systemName: "qrcode").font(.title3).foregroundStyle(off ? CYColor.textTertiary : CYColor.textPrimary)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                        G1TJ.text("g1tj.merchant.code").cyText(.bodyCompact).foregroundStyle(off ? CYColor.textTertiary : CYColor.textPrimary)
+                        if node.done { Text(verbatim: L("playStoreDay.cta.redeemed")).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                    }
+                    Spacer(minLength: 0)
+                    if !off { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(CYColor.textTertiary).accessibilityHidden(true) }
+                }
+                .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                .contentShape(Rectangle())
+                .cyCardSurface(variant: .surface, radius: CYRadius.md, padding: CYSpacing.md)
+            }
+            .buttonStyle(.plain)
+            .disabled(off || model.busy || model.consentBusy || model.receipt == .unknown)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: spoken))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("storeDayPage.perkOnly.code")
         }
     }
     /// PLAYM-2: MP 本店权益 (`node.perk.name` + `redeemRule`), with the MP gift artwork.
@@ -353,16 +405,19 @@ import SwiftUI
                            spoken: L("playStoreDay.cta.navigateHere")).fixedSize()
                 primaryButton(node).frame(maxWidth: .infinity)
                 // MP 更多: 扫描门店码 / 拍摄到店凭证 fall back here once 我已到店 is the first step.
-                if !node.done {
+                if node.offersMore, model.receipt != .unknown {
                     Button { showingMore = true } label: { Image(systemName: "ellipsis").frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget) }
                         .buttonStyle(.cySecondary(fullWidth: false)).disabled(model.busy)
-                        .accessibilityLabel(Text("playStoreDay.cta.more", tableName: "PlayStoreDay"))
+                        .accessibilityLabel(G1TJ.text("g1tj.merchant.moreWays"))  // MP aria-label 更多到店方式
                         .accessibilityIdentifier("storeDayPage.cta.more")
                 }
             }
             .confirmationDialog(Text("playStoreDay.cta.more", tableName: "PlayStoreDay"), isPresented: $showingMore, titleVisibility: .hidden) {
-                Button(L("playStoreDay.more.scan")) { Task { await model.captureAndPrepareScan() } }
-                Button(L("playStoreDay.more.photo")) { Task { await model.captureAndPreparePhoto() } }
+                // MP more sheet: 扫描门店码 before arrival; 拍摄到店凭证 after arrival, never for a perk-only store.
+                if !node.arrived { Button(L("playStoreDay.more.scan")) { Task { await model.captureAndPrepareScan() } } }
+                if !node.perkOnly, node.arrived, !node.selfReported {
+                    Button(L("playStoreDay.more.photo")) { Task { await model.captureAndPreparePhoto() } }
+                }
                 Button(L("playStoreDay.cancel"), role: .cancel) {}
             }
             .alert(Text(verbatim: L("playStoreDay.arrive.purpose")), isPresented: $showingArrivePurpose) {
@@ -565,6 +620,8 @@ import SwiftUI
         case .consentWriteFailed: return L("playStoreDay.notice.consentWriteFailed")
         case .consentUnconfirmed: return L("playStoreDay.notice.consentUnconfirmed")
         case .consentWritesUnavailable: return L("playStoreDay.notice.consentWritesUnavailable")
+        case .scanFailed: return G1TJ.string("g1tj.merchant.scanFailed")
+        case .supplyAdjusting: return G1TJ.string("g1tj.merchant.supplyAdjusting")
         }
     }
 }

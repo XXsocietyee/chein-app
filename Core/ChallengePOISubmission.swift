@@ -181,7 +181,13 @@ public enum ChallengePOIRequestBuilder {
             state = .done
         case .rejected(let message):
             coordinator.applyCompletionResult(code: 1001, data: .null, message: message)
-            state = .rejected(message)
+            // MP onPick: the answer passed but the photo was refused → 请重新拍摄照片, back to the photo step.
+            if ChallengePOICoordinator.photoRejections.contains(message) {
+                coordinator.retakePhoto()
+                state = .rejected(coordinator.errorMessage)
+            } else {
+                state = .rejected(message)
+            }
         case .unconfirmed(let message):
             coordinator.applyCompletionResult(code: 500, data: .null, message: message)
             state = .unconfirmed(coordinator.errorMessage)

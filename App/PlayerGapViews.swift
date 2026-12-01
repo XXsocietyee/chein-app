@@ -248,6 +248,7 @@ struct TeamInviteQRSection: View {
     @State private var view: TeamInviteQRView?
     @State private var loading = false
     @State private var imageAttempt = 0
+    @State private var copiedToast: String?
 
     var body: some View {
         if service != nil {
@@ -271,7 +272,7 @@ struct TeamInviteQRSection: View {
                     }
                         .id(imageAttempt)
                         .frame(maxWidth: 180, maxHeight: 180)
-                        .accessibilityLabel(Text("playerGap.teamQR.image"))
+                        .accessibilityLabel(G1TJ.text("g1tj.team.qrImage"))  // MP aria-label 队伍小程序码
                     // r8 C-D11-r7 (MP team/detail 邀请卡 保存图片): in-page notice, then add to Photos.
                     TeamInviteImageSaveRow(imageURL: qr)
                     codeLine(code)
@@ -313,8 +314,26 @@ struct TeamInviteQRSection: View {
         Task { view = await service.teamInviteQRCode(teamID: teamID); loading = false }
     }
 
+    /// MP team/detail `tm-qr__code`: 加入码 · code · 复制; a tap copies it and toasts 加入码已复制.
     private func codeLine(_ code: String) -> some View {
-        LabeledContent("playerGap.teamQR.code") { Text(verbatim: code).cyText(.numericBody).textSelection(.enabled) }
+        Button {
+            UIPasteboard.general.string = code
+            copiedToast = G1TJ.string("g1tj.team.codeCopied")
+        } label: {
+            LabeledContent {
+                HStack(spacing: CYSpacing.sm) {
+                    Text(verbatim: code).cyText(.numericBody)
+                    G1TJ.text("g1tj.team.copy").foregroundStyle(.tint)
+                }
+            } label: { Text("playerGap.teamQR.code") }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(G1TJ.text("g1tj.team.copyCode \(code)"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("gap.teamQR.copyCode")
+        .cyToast(verbatimMessage: $copiedToast)
     }
 }
 

@@ -461,7 +461,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还是没核对上，网络恢复后点这里再试 · 期间请勿重复核销"
+            "value": "还是没确认上，网络恢复后点这里再试 · 期间请勿重复核销"
           }
         }
       }
@@ -573,7 +573,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还是没核对上，网络恢复后点这里再试 · 期间请勿重复提交"
+            "value": "还是没确认上，网络恢复后点这里再试 · 期间请勿重复提交"
           }
         }
       }
@@ -1085,7 +1085,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "门店授权写入失败，核销码未打开"
+            "value": "门店授权失败，核销码未打开"
           }
         }
       }

@@ -700,6 +700,9 @@ struct JourneySeatsView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    // MP seats wxml `lb-me` aria-label: 以 {{me.name}} 身份游玩，编辑.
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(G1TJ.text("g1tj.seats.playAsEdit \(me.name)"))
                     .accessibilityIdentifier("journeySeats.editMe")
                 }
                 if content.showsParty { party(content) }
@@ -737,7 +740,8 @@ struct JourneySeatsView: View {
                                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                                             .contentShape(Rectangle())
                                     }
-                                    .accessibilityLabel(Text("mp.seats.rowMore"))
+                                    // MP seats wxml aria-label 撤回第{{item.no}}席邀请 (the menu holds only 撤回).
+                                    .accessibilityLabel(G1TJ.text("g1tj.seats.cancelSeat \(row.no)"))
                                     .accessibilityIdentifier("journeySeats.more.\(row.no)")
                                 }
                             }
