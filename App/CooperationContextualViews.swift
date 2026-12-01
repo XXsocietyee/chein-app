@@ -161,6 +161,7 @@ import SwiftUI
     var showsRequests = false
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @QuestifyReduceMotion private var reduceMotion
     @State private var requests = Load.loading
     @State private var requestRows: [CoopFlowJSON] = []
     @State private var requestCursor: String?
@@ -196,10 +197,13 @@ import SwiftUI
         if reader.session == nil { Text("cooperation.login").cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true) }
         else {
             switch requests {
-            case .idle, .loading: CYSkeleton(variant: .row, label: "coop.inviteRequests.loading")
+            case .idle, .loading:
+                CYSkeleton(variant: .row, label: "coop.inviteRequests.loading")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .empty:
                 Text("coop.inviteRequests.empty")
                     .cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .failed:
                 // MP wxml:24 cy-empty kind=error: title 邀请结果仍待确认 over the reason.
                 VStack(alignment: .leading, spacing: rowGap) {
@@ -319,6 +323,7 @@ import SwiftUI
     @Environment(\.coopTopicPublishDestination) private var topicPublishDestination
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @QuestifyReduceMotion private var reduceMotion
     @State private var publishingTopic = false
     /// MP coop/invite wxml:51-66 ② 合作条款 lives on the page between ① and ③ (shareMode 0 / 2 + fee).
     @State private var fixedTerms = false
@@ -369,7 +374,10 @@ import SwiftUI
             CoopInviteReceiptSections(reader: reader, showsRequests: sendOutcomeUnknown)
             Section("mpr3.coop.invite.topicTitle") {
                 // MP wxml:31-34, 43: 正在刷新主题… while a loaded list re-reads; 主题加载失败 + 重试 on failure.
-                if model.topicsBusy, !model.topics.isEmpty { Text("mpr3.coop.invite.topicsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary) }
+                if model.topicsBusy, !model.topics.isEmpty {
+                    Text("mpr3.coop.invite.topicsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                        .cyShimmer(active: true)
+                }
                 if model.topicsFailed {
                     // fix/1130-ui-b B14 (coop/invite wxml:41): no permission / not found offers 返回, not 重试.
                     CYInlineError(model.topicsRefused ? "mpr3.coop.invite.topicsForbidden" : "mpr3.coop.invite.topicsFailed", retryTitle: model.topicsRefused ? "action.back" : "action.retry") {
@@ -405,6 +413,7 @@ import SwiftUI
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
+                .cyHaptic(.selection, trigger: fixedTerms)
                 .accessibilityIdentifier("cooperation.invite.terms")
                 if fixedTerms {
                     LabeledContent {
@@ -431,7 +440,11 @@ import SwiftUI
                 // MP wxml:74: 正在刷新合作对象… while a loaded directory re-reads; the skeleton only before the first rows.
                 if model.targetsBusy, !model.candidates.isEmpty {
                     Text("mpr3.coop.invite.targetsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                } else if model.busy { CYSkeleton(label: "cooperation.loading") }
+                        .cyShimmer(active: true)
+                } else if model.busy {
+                    CYSkeleton(label: "cooperation.loading")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
                 if model.targetsFailed {
                     // MP wxml:79-81: 合作对象加载失败 + 重试.
                     CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: model.targetsRefused ? "action.back" : "action.retry") {
@@ -452,12 +465,17 @@ import SwiftUI
                     Text("context.coop.merchant").tag(CoopFlowTargetKind.merchant)
                 }
                 .cyAdaptiveSegmented()
+                .cyHaptic(.selection, trigger: model.kind)
                 .disabled(model.busy)
                 CYFormSearchRow(prompt: Text("context.coop.search"), text: $search, identifier: "context.coop.search")
                 // MP wxml:74: 正在刷新合作对象… while a loaded directory re-reads; the skeleton only before the first rows.
                 if model.targetsBusy, !model.candidates.isEmpty {
                     Text("mpr3.coop.invite.targetsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                } else if model.busy { CYSkeleton(label: "cooperation.loading") }
+                        .cyShimmer(active: true)
+                } else if model.busy {
+                    CYSkeleton(label: "cooperation.loading")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
                 if model.targetsFailed {
                     // MP wxml:79-81: 合作对象加载失败 + 重试.
                     CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: model.targetsRefused ? "action.back" : "action.retry") {
@@ -514,7 +532,10 @@ import SwiftUI
                 HStack {
                     Text("mpr3.coop.invite.targetsTitle")
                     Spacer()
-                    if !model.selected.isEmpty { Text("mpr3.coop.invite.selectedCount \(model.selected.count)") }
+                    if !model.selected.isEmpty {
+                        Text("mpr3.coop.invite.selectedCount \(model.selected.count)")
+                            .cyNumericRoll(Double(model.selected.count))
+                    }
                 }
             }
             CoopInviteSupplyStationSection(reader: reader, topicID: model.topic?.id, merchants: stationMerchants,
@@ -576,9 +597,13 @@ import SwiftUI
     @State private var summaryFailed = false
     @State private var busy = false
     @State private var generation = 0
+    @QuestifyReduceMotion private var reduceMotion
     var body: some View {
         List {
-            if busy { CYSkeleton(variant: .row, label: "cooperation.loading") }
+            if busy {
+                CYSkeleton(variant: .row, label: "cooperation.loading")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
             Section("coopflow.credit") {
                 if creditFailed { Text("coopflow.read.failed"); Button("action.retry") { Task { await load() } } }
                 else if let credit {
@@ -730,6 +755,7 @@ import SwiftUI
                                         Spacer()
                                         if sentDrafts.contains(index) {
                                             CYStatusChip("coopflow.submit.sent", tone: .neutral, systemImage: "checkmark")
+                                                .cyTextSwap(value: sentDrafts.contains(index))
                                         }
                                     }
                                     .frame(minHeight: CYSpacing.minTouchTarget)

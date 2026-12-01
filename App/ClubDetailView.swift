@@ -47,6 +47,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
     @Environment(\.clubBadgeHostFactory) private var badgeHost
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @QuestifyReduceMotion private var reduceMotion
     /// verify-r1 1.3: no 俱乐部详情 over the hero; the club's name appears inline once the hero has scrolled away.
     /// CLB-detail-27 (MP detail wxml:1-2, js:784-787): a merchant account sees the club on the merchant light page.
     private var viewerDomain: ThemeDomain {
@@ -110,6 +111,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             // CLB-detail-14 (MP detail wxml:96-158): 帖文 is the feed itself, inline under the header and tab bar.
             ZStack { if tab == .posts, let community {
                 postsFeed(club: club, tabs: tabs, tab: tab, facts: facts, community: community)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else {
             List {
                 pageHeader(club: club, tabs: tabs, tab: tab, facts: facts)
@@ -430,8 +432,12 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     }
                 }
             }
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
             .safeAreaInset(edge: .bottom) { floatingJoin(club: club, tab: tab) }
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } }
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
+            .cyHaptic(.selection, trigger: tab)
             .cyTracksHeroScroll($heroScrolledAway)
             .onChange(of: club.name, initial: true) { _, name in loadedClubName = name }
             .task(id: "\(club.id)|\(tab.rawValue)|\(club.isOwner)|\(club.canGovern)|\(reader.clubIdentity.accountID ?? 0)") {
@@ -573,7 +579,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                              // G8-pages club (MP wxml:43-88): the header ends at the two meta rows; members are on 概览 only.
                              people: [],
                              peopleTotal: r8Mounts.memberTotal)
-                .listRowInsets(EdgeInsets())
+                .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: CYDS.Space.pageX, bottom: CYDS.Space.x2, trailing: CYDS.Space.pageX))
+                .listRowBackground(Color.clear)
         }
         .listSectionSpacing(.compact)
         // MP detail wxml:1028-1036: 加入 / 申请加入 / 等待主理人审核 are the floating capsule on 概览 (`floatingJoin`);
@@ -601,9 +608,13 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
     /// is not the owner. It stays mounted after a join so the joined chip and the server readback stay readable.
     @ViewBuilder private func floatingJoin(club: ClubRecord, tab: ClubDetailTab) -> some View {
         if let actionCoordinator, tab == .overview {
-            ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
-                            placement: .floating,
-                            onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }) { detail, identity, generation in
+            ClubDetailFloatingJoinBar(
+                club: club,
+                identity: reader.clubIdentity,
+                coordinator: actionCoordinator,
+                onSignIn: onSignIn,
+                onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }
+            ) { detail, identity, generation in
                 guard identity == reader.clubIdentity, detail.id == id, generation == detailGeneration else { return }
                 actionDetail = detail; actionIdentity = identity
             }
@@ -786,7 +797,6 @@ private struct ClubDetailHeader: View {
     @State private var liftedPersonID: String?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .title) private var bannerHeight: CGFloat = 160  // CLB-detail-37: MP cover-wrap 160
     @ScaledMetric(relativeTo: .title2) private var logoSide: CGFloat = 56  // CLB-r10-nat-detail-06: MP logo 112 rpx, scales with type
 
     private var typeText: String? { ClubDetailHeaderFact.known(content?.typeText ?? club.clubType ?? club.clubTypes) }
@@ -807,55 +817,49 @@ private struct ClubDetailHeader: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.md) {
+        CYPhotoCard(aspectRatio: typeSize.isAccessibilitySize ? 1.15 : 16 / 10) {
             ClubDetailCover(source: club.cover, seed: club.name + String(club.id), showsSymbol: false,
                             fallback: MPAsset.BannerCover.clubCoverDefault)
-                .frame(height: typeSize.isAccessibilitySize ? 96 : bannerHeight)
-                .frame(maxWidth: .infinity)
-                .clipped()
-                // CLB-detail-32: back and share live in the system navigation bar, not on the cover.
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                HStack(alignment: .center, spacing: CYSpacing.md) {
-                    if !typeSize.isAccessibilitySize {
-                        ClubDetailCover(source: club.logo, seed: club.name, showsSymbol: false, fallback: MPAsset.BrandLogo.dLogo)
-                            .frame(width: logoSide, height: logoSide)  // CLB-detail-37: MP logo 112 rpx
-                            .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
-                            .accessibilityIdentifier("club.detail.logo")
-                    }
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                        ClubName(value: club.name).font(.title2.bold())
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("club.detail.name")
-                        if !metaLine.isEmpty {
-                            // CLB-detail-37 (MP .profile-meta-text 16 pt): bodyCompact (15) is the nearest step on the type scale.
-                            Text(verbatim: metaLine).font(.subheadline).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("club.detail.fact.memberCount")
-                        }
-                        if let joinPolicyKey {
-                            Label(LocalizedStringKey(joinPolicyKey), systemImage: club.needsApproval ? "lock" : "checkmark.circle")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("club.detail.fact.joinPolicy")
-                        }
-                        // mp-club r3 pass 58: the role / pending / declined line sits under the join policy in the same
-                        // text column (MP wxml:68-82 `profile-meta` then `join-review-reason`), not flush left under the logo.
-                        statusTags
-                        if !people.isEmpty {
-                            peopleRow
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                // G8-pages club (MP wxml:43-88): no invite button in the header; 邀请成员 › is the owner/admin link in the
-                // 概览 成员 head (CLB-detail-24 gate kept there).
-            }
-            .padding(.horizontal, CYSpacing.lg)
-            .padding(.bottom, CYSpacing.md)
+        } caption: {
+            headerCaption
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var headerCaption: some View {
+        HStack(alignment: .bottom, spacing: CYDS.Space.x3) {
+            if !typeSize.isAccessibilitySize {
+                ClubDetailCover(source: club.logo, seed: club.name, showsSymbol: false, fallback: MPAsset.BrandLogo.dLogo)
+                    .frame(width: logoSide, height: logoSide)  // CLB-detail-37: MP logo 112 rpx
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .accessibilityIdentifier("club.detail.logo")
+            }
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                ClubName(value: club.name)
+                    .cyText(.pageTitle)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("club.detail.name")
+                if !metaLine.isEmpty {
+                    Text(verbatim: metaLine)
+                        .cyText(.bodyCompact)
+                        .opacity(0.88)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("club.detail.fact.memberCount")
+                }
+                if let joinPolicyKey {
+                    Label(LocalizedStringKey(joinPolicyKey), systemImage: club.needsApproval ? "lock" : "checkmark.circle")
+                        .cyText(.meta)
+                        .opacity(0.84)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("club.detail.fact.joinPolicy")
+                }
+                statusTags
+                if !people.isEmpty {
+                    peopleRow
+                }
+            }
+            Spacer(minLength: 0)
+        }
     }
 
     /// P34 / P38 people visible: the face pile with its social sentence (「示例主理人 和其他 2 人」 / "Mia and 2 others").
@@ -892,15 +896,15 @@ private struct ClubDetailHeader: View {
             }
             if sentence == nil, extra > 0 {
                 Text(verbatim: "+\(extra)")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .cyText(.caption)
+                    .opacity(0.84)
             }
             if let sentence {
                 sentence
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .cyText(.meta)
+                    .opacity(0.84)
                     .lineLimit(2)
-                    .contentTransition(.numericText(value: Double(peopleCount)))
+                    .cyNumericRoll(Double(peopleCount))
             }
         }
         .transition(.opacity)
@@ -1007,5 +1011,316 @@ private struct ClubOverviewFacts: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(fact.id)
+    }
+}
+
+/// Floating bottom `加入 / 申请加入 / 重新申请` CTA for `ClubDetailView` with `CYSubmitButton` in-place morph
+/// (`label → spinner → ✓` + error shake on failure) and a native `CYSheet` (no ✕) for reviewed applications.
+@MainActor
+private struct ClubDetailFloatingJoinBar: View {
+    let club: ClubRecord
+    let identity: ClubReadIdentity
+    let coordinator: ClubActionCoordinator
+    var onSignIn: (() -> Void)? = nil
+    let onReadbackStarted: () -> UInt64
+    let onReadback: (ClubRecord, ClubReadIdentity, UInt64) -> Void
+
+    @State private var ownerID = UUID()
+    @State private var revision: UInt64 = 0
+    @State private var generation: UInt64 = 0
+    @State private var issueKey: String? = nil
+    @State private var task: Task<Void, Never>? = nil
+    @State private var submitPhase: CYSubmitPhase = .idle
+    @State private var joinMessage = ""
+    @State private var applySheet = false
+    @State private var rewardAction: ClubAction? = nil
+    @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @QuestifyReduceMotion private var reduceMotion
+
+    private var signInAction: (() -> Void)? {
+        onSignIn ?? rootSignIn.signedOutAction(fallback: rootTabSwitch)
+    }
+
+    private var availability: ClubActionAvailability {
+        ClubActionAvailability.resolve(club, viewerIsMerchant: coordinator.viewerIsMerchant)
+    }
+
+    private var isWorking: Bool { submitPhase == .working }
+
+    var body: some View {
+        let _ = revision
+        let state = coordinator.state(clubID: club.id)
+        let signedIn = coordinator.identity == identity && identity.isSignedIn
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            if !signedIn {
+                if let signIn = signInAction, !club.isJoined, !club.isOwner {
+                    CYButton(LocalizedStringKey(floatingKey(club.needsApproval ? .apply : .join)), action: signIn)
+                        .accessibilityIdentifier("club.action.signIn")
+                }
+            } else {
+                statusBanner(state)
+                primaryControl(state)
+            }
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.vertical, CYDS.Space.x2)
+        .frame(maxWidth: .infinity)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: submitPhase)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: issueKey)
+        .cySheet(isPresented: $applySheet) { applySheetContent }
+        .onChange(of: identity) { _, _ in reset() }
+        .onChange(of: club.id) { old, _ in reset(clubID: old) }
+        .onDisappear { reset() }
+    }
+
+    @ViewBuilder private func statusBanner(_ state: ClubActionState) -> some View {
+        if showsStatusCard(state) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                CYScreenOfflineWriteBanner(
+                    routes: ["/api/club/join", "/api/club/quit"],
+                    session: offlineWriteSession.session
+                )
+                stateMessage(state)
+                if !coordinator.isConfigured {
+                    Text("club.action.unavailable").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
+                if let reward = rewardAction, reward != .leave {
+                    Label {
+                        Text(LocalizedStringKey(reward == .apply ? "club.membership.pending" : "club.membership.joined"))
+                            .cyTextSwap(value: reward)
+                    } icon: {
+                        Image(systemName: reward == .apply ? "clock" : "checkmark.circle.fill")
+                            .foregroundStyle(reward == .apply ? CYColor.warningText : CYColor.successText)
+                    }
+                    .cyText(.meta)
+                }
+                if let issueKey {
+                    Text(LocalizedStringKey(issueKey))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.danger)
+                        .accessibilityIdentifier("club.action.error")
+                }
+                if floatingGatedText {
+                    Text(LocalizedStringKey(availabilityKey))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("club.action.gated")
+                }
+            }
+            .padding(CYDS.Space.x3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+        }
+    }
+
+    @ViewBuilder private func primaryControl(_ state: ClubActionState) -> some View {
+        if coordinator.isConfigured, case .available(let action) = availability,
+           action != .leave, rewardAction != action {
+            if action == .apply {
+                CYSubmitButton(
+                    LocalizedStringKey(actionKey(.apply)),
+                    doneTitle: "club.membership.pending",
+                    phase: submitPhase
+                ) {
+                    applySheet = true
+                }
+                .disabled(state.preventsNewAction)
+                .accessibilityIdentifier("club.action.apply")
+            } else {
+                CYSubmitButton(
+                    LocalizedStringKey(floatingKey(action)),
+                    doneTitle: "club.membership.joined",
+                    phase: submitPhase
+                ) {
+                    runDirectJoin(action)
+                }
+                .disabled(state.preventsNewAction)
+                .accessibilityIdentifier("club.action.\(action.rawValue)")
+            }
+        } else if availability == .pending {
+            CYButton(LocalizedStringKey(availabilityKey), variant: .secondary) {}
+                .disabled(true)
+                .accessibilityIdentifier("club.action.gated")
+        }
+    }
+
+    private var applySheetContent: some View {
+        let state = coordinator.state(clubID: club.id)
+        let valid = ClubApplicationMessage.isValid(joinMessage, for: .apply)
+        return CYSheet(LocalizedStringKey(actionKey(.apply)), detents: [.half, .full]) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text(verbatim: club.name)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                Text("club.application.prompt")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                TextField(text: $joinMessage, prompt: Text("club.application.placeholder"), axis: .vertical) {
+                    Text("club.admission.messageLabel", tableName: "ClubApplicationMessage")
+                }
+                .lineLimit(2...4)
+                .padding(CYDS.Space.x3)
+                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                .disabled(isWorking || state.preventsNewAction)
+                .accessibilityIdentifier("club.application.message")
+                if !valid && !ClubApplicationMessage.isMissingRequiredMessage(joinMessage) {
+                    Text("club.application.messageTooLong")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.danger)
+                        .accessibilityIdentifier("club.application.messageTooLong")
+                }
+                if let issueKey {
+                    Text(LocalizedStringKey(issueKey))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.danger)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
+            }
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYSubmitButton("admission.submit", doneTitle: "club.membership.pending", phase: submitPhase) {
+                    runDirectJoin(.apply)
+                }
+                .disabled(state.preventsNewAction || !valid)
+                .accessibilityIdentifier("club.application.submit")
+                CYButton("common.cancel", variant: .secondary) {
+                    applySheet = false
+                }
+                .disabled(isWorking)
+                .accessibilityIdentifier("club.application.cancel")
+            }
+        }
+    }
+
+    @ViewBuilder private func stateMessage(_ state: ClubActionState) -> some View {
+        switch state {
+        case .outcomeUnknown:
+            Text("club.action.unknown").cyText(.meta).accessibilityIdentifier("club.action.unknown")
+            Button("club.action.readback") { readBack() }
+                .buttonStyle(.cy(.link, fullWidth: false))
+                .disabled(isWorking || !coordinator.isConfigured)
+                .accessibilityIdentifier("club.action.readback")
+        case .acknowledged(let receipt):
+            if rewardAction == .apply {
+                Text("club.detail.applySubmitted").cyText(.meta).accessibilityIdentifier("club.action.applySubmitted")
+            } else if let message = receipt.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(verbatim: message).cyText(.meta).accessibilityIdentifier("club.action.serverMessage")
+            } else {
+                Text("club.action.acknowledged").cyText(.meta).accessibilityIdentifier("club.action.acknowledged")
+            }
+        case .notSent:
+            Text("club.action.notSent").cyText(.meta).accessibilityIdentifier("club.action.notSent")
+        case .rejected(let failure):
+            Text("club.action.rejected").cyText(.meta).foregroundStyle(CYDS.Tone.danger)
+            if let message = failure.message {
+                Text(verbatim: message).cyText(.meta).accessibilityIdentifier("club.action.serverMessage")
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    private var floatingGatedText: Bool {
+        switch availability {
+        case .merchant, .unsupportedStatus: return true
+        case .owner, .available, .pending: return false
+        }
+    }
+
+    private func showsStatusCard(_ state: ClubActionState) -> Bool {
+        if state != .idle || !coordinator.isConfigured || issueKey != nil { return true }
+        if rewardAction != nil { return true }
+        return floatingGatedText
+    }
+
+    private var availabilityKey: String {
+        switch availability {
+        case .owner: return "club.action.owner"
+        case .pending: return "club.membership.pending"
+        case .merchant: return "club.action.merchant"
+        case .unsupportedStatus: return "club.action.unsupported"
+        case .available: return "club.action.membership"
+        }
+    }
+
+    private func floatingKey(_ action: ClubAction) -> String {
+        action == .join ? "club.detail.join.capsule" : actionKey(action)
+    }
+
+    private func actionKey(_ action: ClubAction) -> String {
+        if action == .apply && club.myJoinStatus == 2 { return "club.action.reapply" }
+        switch action {
+        case .join: return "club.action.join"
+        case .apply: return "club.action.apply"
+        case .leave: return "club.action.leave"
+        }
+    }
+
+    private func runDirectJoin(_ action: ClubAction) {
+        guard !isWorking, coordinator.identity == identity else { return }
+        generation &+= 1
+        let operation = generation, snapshot = identity, clubID = club.id
+        let reviewedMessage = action == .apply ? ClubApplicationMessage.trimmed(joinMessage) : ""
+        let offlineSession = offlineWriteSession.session
+        submitPhase = .working; issueKey = nil
+        task = Task {
+            do {
+                let value = try await coordinator.prepare(clubID: clubID, action: action, expectedIdentity: snapshot, ownerID: ownerID, joinMessage: reviewedMessage)
+                guard !Task.isCancelled, operation == generation, coordinator.identity == snapshot else { coordinator.cancel(value); return }
+                var readbackGeneration: UInt64?
+                _ = await SessionOfflineSyncModel.shared.performWriteOptIn(
+                    environmentSession: offlineSession,
+                    routes: ["/api/club/join"]
+                ) {
+                    await coordinator.confirm(value, onReadbackStarted: { readbackGeneration = onReadbackStarted() })
+                }
+                guard operation == generation, !Task.isCancelled, coordinator.identity == snapshot else { return }
+                revision &+= 1
+                let currentState = coordinator.state(clubID: club.id)
+                if case .acknowledged = currentState {
+                    rewardAction = action
+                    submitPhase = .done
+                    if applySheet { applySheet = false }
+                } else if case .rejected = currentState {
+                    submitPhase = .failed
+                } else {
+                    submitPhase = .idle
+                }
+                if let readbackGeneration, case .received(let detail) = coordinator.readback(clubID: club.id), detail.id == club.id {
+                    onReadback(detail, snapshot, readbackGeneration)
+                }
+            } catch {
+                guard operation == generation, coordinator.identity == snapshot, !Task.isCancelled else { return }
+                issueKey = (error as? ClubActionBlock) == .eligibilityChanged ? "club.action.changed" : "club.action.prepareFailed"
+                submitPhase = .failed
+            }
+        }
+    }
+
+    private func readBack() {
+        guard !isWorking, coordinator.identity == identity else { return }
+        generation &+= 1
+        let operation = generation, snapshot = identity
+        submitPhase = .working; issueKey = nil
+        task = Task {
+            var readbackGeneration: UInt64?
+            _ = await coordinator.readBack(clubID: club.id, ownerID: ownerID, onStarted: { readbackGeneration = onReadbackStarted() })
+            guard operation == generation, !Task.isCancelled, coordinator.identity == snapshot else { return }
+            submitPhase = .idle; revision &+= 1
+            if let readbackGeneration, case .received(let detail) = coordinator.readback(clubID: club.id), detail.id == club.id {
+                onReadback(detail, snapshot, readbackGeneration)
+            }
+        }
+    }
+
+    private func reset(clubID: Int? = nil) {
+        generation &+= 1; task?.cancel(); task = nil
+        coordinator.synchronizeSession()
+        coordinator.leaveScreen(clubID: clubID ?? club.id, expectedIdentity: identity, ownerID: ownerID)
+        submitPhase = .idle; issueKey = nil; rewardAction = nil
+        applySheet = false; joinMessage = ""; revision &+= 1
     }
 }

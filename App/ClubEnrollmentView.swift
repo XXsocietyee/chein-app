@@ -74,6 +74,7 @@ extension EnvironmentValues {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     @ScaledMetric(relativeTo: .headline) private var coverSide: CGFloat = 72  // CLB-enroll-06: MP cover 144 rpx
     @StateObject private var navigation = ClubEnrollmentNavigation()
     private var liveHost: ClubEnrollmentHostContext {
@@ -102,12 +103,15 @@ extension EnvironmentValues {
                 HStack {
                     ProgressView()
                     Text("club.enroll.refreshing").font(.footnote).foregroundStyle(.secondary)
+                        .cyShimmer(active: true)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("club.enroll.refreshing")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if reader.loading {
                 CYSkeleton(variant: .row, label: "club.enroll.loading")
                     .accessibilityIdentifier("club.enroll.loading").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
             if let issue = reader.failure { failureSection(issue) }
             if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {
@@ -131,6 +135,8 @@ extension EnvironmentValues {
                 }
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: reader.loading)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: reader.expanded)
         // Sweep 13:15 (P2): the sub line and the first team start right under the title (no empty band).
         .listSectionSpacing(.compact)
         .contentMargins(.top, CYSpacing.sm, for: .scrollContent)
@@ -232,6 +238,7 @@ extension EnvironmentValues {
                     Image(systemName: expanded ? "chevron.down" : "chevron.right")
                         .font(.footnote.weight(.semibold))  // CLB-enroll-06
                         .foregroundStyle(.tertiary)
+                        .cyIconSwap(value: expanded)
                         .accessibilityHidden(true)
                 }
             } else {
@@ -242,10 +249,12 @@ extension EnvironmentValues {
                     Image(systemName: expanded ? "chevron.down" : "chevron.right")
                         .font(.footnote.weight(.semibold))  // CLB-enroll-06
                         .foregroundStyle(.tertiary)
+                        .cyIconSwap(value: expanded)
                         .accessibilityHidden(true)
                 }
             }
         }
+        .cyHaptic(.selection, trigger: expanded)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
@@ -346,6 +355,7 @@ extension EnvironmentValues {
     @ViewBuilder private func detail(_ team: ClubEnrollmentTeam) -> some View {
         if reader.detailLoading.contains(team.id) {
             CYSkeleton(variant: .row, label: "club.enroll.detailLoading")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         }
         if let issue = reader.detailFailures[team.id], reader.rosters[team.id] == nil, Self.isLoadFailure(issue) {
             // MP enroll wxml:48 cy-error 报名详情加载失败 · 重试 inside the expanded team.
@@ -532,6 +542,7 @@ extension EnvironmentValues {
         return Label(key, systemImage: symbol)
             .font(.subheadline)
             .foregroundStyle(tint)
+            .cyTextSwap(value: registrant.checkin)
     }
     private func attendee(_ value: ClubEnrollmentRegistrant) -> some View {
         HStack(spacing: CYSpacing.sm) {

@@ -260,6 +260,7 @@ struct ClubGovernanceReadView: View {
     /// CLB-r7-C-03 (MP roles/index.js:266-272): a failed reread after a role action keeps the list and toasts.
     @State private var roleRereadToast: LocalizedStringKey?
     @State private var feedMediaScope = UUID()
+    @QuestifyReduceMotion private var reduceMotion
     private var readContext: ClubGovernanceReadContext {
         .init(operation: operation, scope: scope, identity: identity, viewerRevision: operation == .feed ? feedContext.viewerRevision : (operation == .topicOverview ? storyTemplates.viewerRevision : max(customerTopics.viewerRevision, storyTemplates.viewerRevision)),
               authorizationGeneration: access.authorizationGeneration,
@@ -677,10 +678,12 @@ struct ClubGovernanceReadView: View {
                 // CLB-topic-story-03 (MP topic-story wxml:115-142): the answer sheet says 正在取答案….
                 CYSkeleton(variant: .row, label: "club.story.answer.loading")
                     .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if loading {
                 // k60-states F8 (P42): the shared club governance read host loads with row placeholders, not a spinner.
                 CYSkeleton(variant: .row, label: "club.loading")
                     .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
             if operation == .occurrenceStatus, let readback = occurrenceCancellationReturn.readback,
                readback.source.live(context: readContext, access: access) {
@@ -2293,6 +2296,7 @@ struct ClubGovernanceReadView: View {
                 }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
     /// CLB-topic-detail-07 (MP topic-detail wxml:684-700): 选择场次, one row per session (when over who); a pick closes
     /// the sheet and opens that session's event ops (MP event-ops?activityId=).
@@ -2327,6 +2331,7 @@ struct ClubGovernanceReadView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
     /// CLB-topic-detail-05 (MP `goLedger` js:870-873): 台账 / 核销记录 open the club's 报名名册 focused on this topic.
     private var topicLedger: AnyView? {
@@ -2573,6 +2578,7 @@ struct ClubGovernanceEventView: View {
     /// CLB-topic-story-05: set only on a merchant link (scope, no clubId).
     @Environment(\.clubStoryHostAnswer) private var hostAnswer
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     @State private var tab: ClubStoryTab = .route
     @State private var selectedChapter = 0
     @State private var storyExpanded = false
@@ -2649,10 +2655,12 @@ struct ClubGovernanceEventView: View {
                 } else {
                     CYSkeleton(variant: .detail, label: "club.story.loading")
                         .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             } else if !signedOut && loading {
                 CYSkeleton(variant: .detail, label: "club.story.loading")
                     .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if !signedOut, let failure {
                 // CLB-topic-story-07: one failure state with its own 重试; pull-to-refresh covers the rest.
                 ContentUnavailableView {
@@ -2733,19 +2741,14 @@ struct ClubGovernanceEventView: View {
             }
         }
         .cySheet(item: $answerSheetTarget) { target in
-            PlayCloseSheetHost(
-                title: appLocalized("club.story.answerTitle", locale: locale),
-                detents: [.half, .full],
-                onClose: { answerSheetTarget = nil }
-            ) {
+            CYSheet(verbatim: appLocalized("club.story.answerTitle", locale: locale), detents: [.half, .full]) {
                 // MP topic-story wxml:117 (CU-C-152): the sheet title is just 答案; the play name is a wrapping sub line.
                 if let name = answerSheetName, !name.isEmpty {
                     Text(verbatim: name)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, CYSpacing.lg)
                         .accessibilityIdentifier("club.story.answer.nodeName")
                 }
                 if current(target) {
@@ -2755,26 +2758,21 @@ struct ClubGovernanceEventView: View {
                     Text("club.story.sourceUnavailable")
                         .padding()
                 }
-            }
+            } footer: { EmptyView() }
         }
         .cySheet(item: $hostAnswerTarget) { target in
-            PlayCloseSheetHost(
-                title: appLocalized("club.story.answerTitle", locale: locale),
-                detents: [.half, .full],
-                onClose: { hostAnswerTarget = nil }
-            ) {
+            CYSheet(verbatim: appLocalized("club.story.answerTitle", locale: locale), detents: [.half, .full]) {
                 if let name = target.name, !name.isEmpty {
                     Text(verbatim: name)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, CYSpacing.lg)
                         .accessibilityIdentifier("club.story.answer.nodeName")
                 }
                 ClubStoryHostAnswerSheetContent(topicID: target.topicID, nodeID: target.nodeID, context: hostAnswer)
                     .id(target.id)
-            }
+            } footer: { EmptyView() }
         }
         .clubIslandStatus(verbatimMessage: $storyToastMessage, surface: "governance-story")
         .task(id: reloadContext) {

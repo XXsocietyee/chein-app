@@ -201,6 +201,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         return ContentUnavailableView {
             Label { Text(LocalizedStringKey(keys.title)).accessibilityIdentifier("clubTab.empty") } icon: { Image(systemName: "person.3") }
         }
+        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
     }
     /// Merchant-only status above the list. Ready state becomes the list's section header instead.
     @ViewBuilder private var localityStatus: some View {
@@ -337,7 +338,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             if morph == .working {
                 // One labelled spinner in the pill's place (it used to show a bare one here plus a second, labelled
                 // one under the row while the same join ran).
-                ProgressView("club.action.working").font(.footnote)
+                ProgressView { Text("club.action.working").cyShimmer(active: true) }.font(.footnote)
                     .accessibilityIdentifier("club.home.join.working.\(club.id)")
             } else {
                 Button {
@@ -352,9 +353,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         case .pending where showsInlineJoin:
             Label("club.membership.pending", systemImage: "clock")
                 .labelStyle(.titleAndIcon).font(.subheadline).foregroundStyle(CYColor.warningText)
+                .cyTextSwap(value: action)
         case .joined:
             Label("club.membership.joined", systemImage: "checkmark")
                 .labelStyle(.titleAndIcon).font(.subheadline).foregroundStyle(.secondary)
+                .cyTextSwap(value: action)
         default:
             EmptyView()
         }

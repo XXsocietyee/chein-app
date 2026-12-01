@@ -376,6 +376,7 @@ struct ClubCommunityFeedView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
     @Environment(\.clubPostPlayHost) private var discussionHost
+    @QuestifyReduceMotion private var reduceMotion
     /// CLB-detail-31: scroll to this post once it is in the loaded feed (one time per appearance).
     private let focusPostID: Int?
     /// CLB-detail-14 (MP detail wxml:96-158): on the club page the feed sits inline under 帖文, so the page header and
@@ -405,7 +406,7 @@ struct ClubCommunityFeedView: View {
                     // (pages/talent/list `feedState === 'refreshing'`) says 正在更新帖文 and keeps the rows below.
                     // A refresh keeps the posts on screen, so it shows the 正在更新帖文 line, not placeholder cards.
                     if model.refreshing {
-                        ProgressView { Text("club.community.updating") }
+                        ProgressView { Text("club.community.updating").cyShimmer(active: true) }
                             .frame(maxWidth: .infinity)
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("club.community.updating")
@@ -414,9 +415,11 @@ struct ClubCommunityFeedView: View {
                             .accessibilityIdentifier("club.community.loading")
                     }
                 }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
             if guestSignIn != nil, model.snapshot == nil, !model.loading {
                 Section { guestState }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if model.notice == "club.community.loadError", model.snapshot == nil, !model.loading {
                 // mp-states r3 (MP talent/list wxml:41 动态加载失败 · detail wxml:156 帖文加载失败): a failed first read is the
                 // MP cy-error with 重试, not a grey line.
@@ -430,6 +433,7 @@ struct ClubCommunityFeedView: View {
                     } }
                     .accessibilityIdentifier("club.community.notice")
                 }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if let notice = model.notice { Section { communityNotice(notice, identifier: "club.community.notice") } }
             if let pending = model.pendingRecord, let clubID { pendingLock(pending, clubID: clubID, identifierPrefix: "club.community") }
             if let snapshot = model.snapshot {
@@ -486,6 +490,7 @@ struct ClubCommunityFeedView: View {
                 }
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.loading)
         .onChange(of: model.snapshot?.feedItems.map(\.id)) { _, ids in
             guard !didFocusPost, let focusPostID, let ids,
                   let target = model.snapshot?.feedItems.first(where: { $0.post.id == focusPostID }), ids.contains(target.id) else { return }
@@ -781,6 +786,8 @@ struct ClubCommunityPostTile: View {
                     ClubGapFollowAuthorButton(isFollowing: model.followedAuthors.contains(author)) {
                         Task { await model.followAuthor(author) }
                     }
+                    .cyTextSwap(value: model.followedAuthors.contains(author))
+                    .cyHaptic(.impactLight, trigger: model.followedAuthors.contains(author))
                 }
             }
             // G8 messages-square (MP cy-post-card wxml:30-35 `post-card__meta`, index.js:17-30 postTimeLabel): 俱乐部名 · 刚刚 /
@@ -825,6 +832,7 @@ struct ClubCommunityPostTile: View {
                         // C5 social: rolling count + heart swap/bounce on the viewer's like (MP cy-post-card 赞 · n).
                         actionCount(post.likeCount, symbol: "heart", active: post.liked, activeSymbol: "heart.fill")
                     }
+                        .cyHaptic(.impactLight, trigger: post.liked)
                         .accessibilityLabel(Text("club.community.like"))
                         .accessibilityValue(post.likeCount > 0 ? Text(verbatim: String(post.likeCount)) : Text(verbatim: ""))
                         .accessibilityAddTraits(post.liked ? .isSelected : [])
@@ -839,10 +847,12 @@ struct ClubCommunityPostTile: View {
                         .accessibilityIdentifier("club.community.comments.\(post.id)")
                     // CLB-detail-03: MP show-repost / show-share on club posts (repost through the reviewed write path).
                     Button { Task { await model.prepare(.repost(!post.reposted), clubID: clubID, post: post) } } label: {
-                        Label(post.reposted ? "club.community.unrepost" : "club.community.repost", systemImage: "arrow.2.squarepath")
+                        Label(post.reposted ? "club.community.unrepost" : "club.community.repost", systemImage: post.reposted ? "arrow.2.squarepath" : "arrow.2.squarepath")
                             .labelStyle(.iconOnly)
+                            .cyIconSwap(value: post.reposted)
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                     }
+                    .cyHaptic(.impactLight, trigger: post.reposted)
                     .disabled(!identity.isSignedIn || model.busy || model.context.coordinator?.permitsInjectedWrites != true)
                     .accessibilityValue(Text(verbatim: post.nickname ?? ""))
                     .accessibilityIdentifier("club.community.repost.\(post.id)")
@@ -963,6 +973,7 @@ struct ClubCommunityPostDetailView: View {
     @StateObject private var model: ClubCommunityViewModel
     @State private var showingHistory = false
     @State private var toastMessage: LocalizedStringKey?
+    @QuestifyReduceMotion private var reduceMotion
 
     init(context: ClubCommunityContext, identity: ClubReadIdentity, clubID: Int?, post: ClubCommunityPost) {
         self.identity = identity
@@ -1016,6 +1027,7 @@ struct ClubCommunityPostDetailView: View {
             Section {
                 if model.loading {
                     CYSkeleton(variant: .row, label: "club.community.loading")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
                 if let notice = model.notice {
                     Text(LocalizedStringKey(notice))
@@ -1024,6 +1036,7 @@ struct ClubCommunityPostDetailView: View {
                 }
                 if model.snapshot?.comments.isEmpty == true {
                     ContentUnavailableView("club.community.noComments", systemImage: "bubble")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
                 ForEach(model.snapshot?.comments ?? []) { comment in
                     UGCBlockedFilterContainer(memberID: comment.memberID, authorName: comment.nickname) {
@@ -1292,6 +1305,7 @@ struct ClubCommunityReviewView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var submitPhase: CYSubmitPhase = .idle
 
     private var isDestructiveOperation: Bool {
         switch review.operation {
@@ -1346,18 +1360,25 @@ struct ClubCommunityReviewView: View {
                 }
 
                 Section {
-                    Button(role: isDestructiveOperation ? .destructive : nil) {
+                    CYSubmitButton(
+                        "club.community.confirm",
+                        phase: submitPhase,
+                        kind: isDestructiveOperation ? .destructive : .primary
+                    ) {
+                        submitPhase = .working
                         Task {
                             if await model.confirm(expected: review, refresh: refresh) {
+                                submitPhase = .done
                                 onSettled?(review.operation)
                                 dismiss()
+                            } else {
+                                submitPhase = .failed
                             }
                         }
-                    } label: {
-                        Text("club.community.confirm")
-                            .frame(maxWidth: .infinity)
                     }
                     .disabled(model.busy)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
                     .accessibilityIdentifier("club.community.confirm")
                 }
             }
@@ -1384,6 +1405,7 @@ struct ClubCommunityCommentsView: View {
     @StateObject private var model: ClubCommunityViewModel
     @State private var content = ""
     @State private var evidence: ClubCommunityEvidence?
+    @QuestifyReduceMotion private var reduceMotion
     init(context: ClubCommunityContext, identity: ClubReadIdentity, clubID: Int, post: ClubCommunityPost) {
         self.identity = identity; self.clubID = clubID; self.post = post
         _model = StateObject(wrappedValue: ClubCommunityViewModel(context: context))
@@ -1395,6 +1417,7 @@ struct ClubCommunityCommentsView: View {
                 Section {
                     if model.loading {
                         CYSkeleton(variant: .row, label: "club.community.loading")
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                     if let notice = model.notice {
                         Text(LocalizedStringKey(notice))
@@ -1419,6 +1442,7 @@ struct ClubCommunityCommentsView: View {
             Section {
                 if model.snapshot?.comments.isEmpty == true {
                     ContentUnavailableView("club.community.noComments", systemImage: "bubble")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
                 ForEach(model.snapshot?.comments ?? []) { comment in
                     UGCBlockedFilterContainer(memberID: comment.memberID, authorName: comment.nickname) {
@@ -1467,6 +1491,7 @@ struct ClubCommunityCommentsView: View {
                     .disabled(content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !identity.isSignedIn || model.busy || model.pendingRecord != nil || model.context.coordinator?.permitsInjectedWrites != true)
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.loading)
         .navigationTitle(Text("club.community.comments"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.load(operation) }
@@ -1486,6 +1511,7 @@ struct ClubCommunityHistoryView: View {
     let identity: ClubReadIdentity, postID: Int
     @StateObject private var model: ClubCommunityViewModel
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     init(context: ClubCommunityContext, identity: ClubReadIdentity, postID: Int) {
         self.identity = identity; self.postID = postID; _model = StateObject(wrappedValue: ClubCommunityViewModel(context: context))
     }
@@ -1495,6 +1521,7 @@ struct ClubCommunityHistoryView: View {
                 Section {
                     if model.loading {
                         CYSkeleton(variant: .row, label: "club.community.loading")
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                     if let notice = model.notice {
                         Text(LocalizedStringKey(notice))
@@ -1504,6 +1531,7 @@ struct ClubCommunityHistoryView: View {
             }
             if model.snapshot?.history.isEmpty == true {
                 ContentUnavailableView("club.community.noHistory", systemImage: "clock.arrow.circlepath").listRowBackground(Color.clear)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
             ForEach(model.snapshot?.history ?? []) { revision in
                 Section {
@@ -1525,6 +1553,7 @@ struct ClubCommunityHistoryView: View {
                 }
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.loading)
         .navigationTitle(Text("club.community.history"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.load(.history(postID: postID)) }
