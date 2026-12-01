@@ -355,7 +355,7 @@
     {
       "key": "official.detailParity.network.detail",
       "en": "Event details haven't loaded yet. You can retry once you're back online.",
-      "zh-Hans": "活动详情还没加载出来，连接恢复后可以重试。"
+      "zh-Hans": "活动详情加载失败，连接恢复后可以重试。"
     },
     {
       "key": "official.detailParity.network.title",

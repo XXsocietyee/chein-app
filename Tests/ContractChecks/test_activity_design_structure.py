@@ -49,7 +49,8 @@ class ActivityDesignStructureTests(unittest.TestCase):
         # The city CTA is built only behind the same registrationEnabled gate, guest sign-in first.
         self.assertIn("cta: registrationEnabled ? cityEventCTA(detail) : nil", source)
         city_cta = source.split("private func cityEventCTA(", 1)[1].split("/// Secondary sections", 1)[0]
-        self.assertIn("if let guestSignIn { guestSignIn() } else { tileOpenedSheet = true; showsRegistration = true }", city_cta)
+        # Guest sign-in first, then the MP merchant block (商家用户不可报名活动), then the registration sheet.
+        self.assertIn("if let guestSignIn { guestSignIn() }\n                else if isMerchantViewer { signUpToast = \"activity.signUp.merchantBlocked\" }\n                else { tileOpenedSheet = true; showsRegistration = true }", city_cta)
         self.assertIn("var registrationEnabled=false", source)
         self.assertIn(".safeAreaInset(edge:.bottom,spacing:0)", source)
         # mp-home r3 (19:50 sweep): the footer goes through showsFooter, which keeps the registrationEnabled gate and hides the dead MP "—" pill.
@@ -62,7 +63,7 @@ class ActivityDesignStructureTests(unittest.TestCase):
         # index.js:396-399: a guest hits ensureLoginFor('signup') before the registration page opens.
         self.assertIn('Text(verbatim: appLocalized("activity.hostCancel.title", locale: locale))', source)
         self.assertIn('accessibilityIdentifier("activity.openRegistration.blocked")', source)
-        self.assertIn("} else if primaryAction == .signUp {\n                CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {\n                    if let guestSignIn { guestSignIn() } else { showsRegistration = true }\n                }", source)
+        self.assertIn("} else if primaryAction == .signUp {\n                CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {\n                    if let guestSignIn { guestSignIn() }\n                    // MP scene-play-activity-detail/index.js:400-401: a merchant account (userType 2) cannot register;\n                    // the backend also refuses merchants on club activities (ClubWaitlistServiceImpl:44).\n                    else if isMerchantViewer { signUpToast = \"activity.signUp.merchantBlocked\" }\n                    else { showsRegistration = true }\n                }", source)
         self.assertIn("} else if primaryAction == .unavailable {\n                CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {}\n                    .disabled(true)", source)
         # A registered or cancelled activity never reopens the registration sheet.
         self.assertIn("if action != .cancelled, walletAvailable { showsTicketWallet = true }", source)

@@ -13,11 +13,11 @@ public struct RegistrationUIFormDraft: Equatable {
     public var validation: RegistrationUIValidation? {
         if trimmedName.isEmpty { return .nameRequired }
         if trimmedPhone.isEmpty { return .phoneRequired }
-        // Source activity checkout uses ^1\d{10}$. Accept ASCII wire digits only.
+        // MP utils/form-state.js MOBILE_PATTERN is ^1[3-9]\d{9}$ (baoming.js:1707). Accept ASCII wire digits only.
         // US launch r1: a US registration phone is sent in E.164 (`+1` and a valid NANP number).
         if PhoneCountryCode.isValidUnitedStatesWire(trimmedPhone) { return nil }
         let bytes = Array(trimmedPhone.utf8)
-        if bytes.count != 11 || bytes.first != 49 || !bytes.allSatisfy({ (48...57).contains($0) }) {
+        if bytes.count != 11 || bytes[0] != 49 || !(51...57).contains(bytes[1]) || !bytes.allSatisfy({ (48...57).contains($0) }) {
             return .invalidPhone
         }
         return nil

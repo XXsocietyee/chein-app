@@ -89,7 +89,7 @@ public struct ReportAppealSheetView: View {
                         }
                         Text("reportAppeal.okDetail")
                             .cyText(.body)
-                        Button("common.done", action: onClose)
+                        Button("reportAppeal.gotIt", action: onClose) // MP report-detail/index.wxml:81,85 知道了
                             .buttonStyle(.cyPrimary)
                             .frame(maxWidth: .infinity)
                     }
@@ -101,7 +101,7 @@ public struct ReportAppealSheetView: View {
                         Button("reportAppeal.retry", action: onSubmit)
                             .buttonStyle(.cyPrimary)
                             .frame(maxWidth: .infinity)
-                        Button("common.done", action: onClose)
+                        Button("reportAppeal.gotIt", action: onClose) // MP report-detail/index.wxml:81,85 知道了
                             .frame(maxWidth: .infinity)
                     }
 

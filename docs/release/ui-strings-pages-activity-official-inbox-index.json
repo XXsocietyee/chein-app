@@ -121,7 +121,7 @@
     {
       "key": "official.inbox.scope.node",
       "en": "Specific stop duty",
-      "zh-Hans": "指定站点职责"
+      "zh-Hans": "指定节点职责"
     },
     {
       "key": "official.inbox.scope.route",

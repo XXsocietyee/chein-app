@@ -290,7 +290,7 @@ import SwiftUI
                 Button {
                     if OfficialInboxPresentation.requiresOrganizerTransfer(invite, action: action) {
                         transferHint = true
-                        toastMessage = PlayCloseCopy.text("请前往主办方转移入口处理", "Handle this in organizer transfer", locale)
+                        toastMessage = appLocalized("official.privateParity.inbox.organizerTransferHint", locale: locale)
                         return
                     }
                     transferHint = false

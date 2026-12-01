@@ -414,6 +414,11 @@ struct OfficialOrganizerConsoleView: View {
     }
     private var resumeSection: some View {
         Section {
+            // MP official-organizer/index.wxml:71 cy-field label 风险处理说明 (required) above the textarea.
+            HStack(spacing: 2) {
+                Text("activityR3.official.organizer.resume.label").font(.subheadline.weight(.semibold))
+                Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true)
+            }.accessibilityHidden(true)
             TextField(appLocalized("activityR3.official.organizer.resume.placeholder", locale: locale),
                       text: Binding(get: { model.resumeReason }, set: { model.resumeReason = String($0.prefix(Self.fieldLimit)) }), axis: .vertical)
                 .lineLimit(2...5).disabled(model.controlsLocked)

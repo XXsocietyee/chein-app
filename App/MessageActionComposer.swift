@@ -111,6 +111,11 @@ struct MessageComposerSubmission: Equatable {
         self.identity=identity;self.conversationReady=conversationReady;self.canReply=canReply;self.onAcknowledged=onAcknowledged
     }
     private var ready:Bool { conversationReady && canReply() && model.appearance != nil && model.coordinator.isConfigured && model.coordinator.isCurrentAccount }
+    /// MP im/chat/index.wxml:198: 不可回复 when replies are closed, 发消息… when ready, else 会话不可用.
+    private var placeholderKey:LocalizedStringKey {
+        if conversationReady && !canReply() { return "message.send.placeholder.noReply" }
+        return conversationReady ? "message.send.placeholder" : "message.send.placeholder.unavailable"
+    }
     private var canCompose:Bool {
         ready && model.state != .sending && model.state != .outcomeUnknown && model.state != .closed
     }
@@ -161,7 +166,7 @@ struct MessageComposerSubmission: Equatable {
                 }
                 HStack(alignment:.bottom,spacing:4) {
                     ZStack(alignment:.topLeading) {
-                        TextField("message.send.placeholder",text:$model.draft,axis:.vertical)
+                        TextField(placeholderKey,text:$model.draft,axis:.vertical)
                             .lineLimit(1...5).textFieldStyle(.plain).padding(.vertical,11).padding(.leading,16).padding(.trailing,0).focused($typing).disabled(!model.acceptsTyping)
                             .accessibilityIdentifier("message.send.input")
                         MessageComposerFieldSlot(flight: flight ?? idleFlight, fieldIsEmpty: model.draft.isEmpty,

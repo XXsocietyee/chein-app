@@ -257,6 +257,7 @@ struct MessagingReadScreen<Value, Content: View>: View {
     let content: (Value) -> Content
     let failureTitleKey: String?
     @StateObject private var model: MessagingReadScreenModel<Value>
+    @Environment(\.scenePhase) private var scenePhase
 
     init(reader: any MessagingReading, accessibilityPrefix: String, refreshRevision: UInt64 = 0, failureTitleKey: String? = nil,
          model: MessagingReadScreenModel<Value>? = nil,
@@ -285,7 +286,15 @@ struct MessagingReadScreen<Value, Content: View>: View {
             guard let token = model.preparePullRefresh(appearance: appearance, input: input) else { return }
             await model.perform(token, load: load)
         }
-        .onAppear { queue(model.appear(reader: reader, refreshRevision: refreshRevision)) }
+        .onAppear {
+            // MP im/list index.js:54-65 onShow → loadConversations(true): a return to the list re-reads quietly,
+            // keeping the rows (没刷新成功 keeps them) so unread counts and last messages are not stale.
+            if let token = model.appear(reader: reader, refreshRevision: refreshRevision) { queue(token) }
+            else { queue(model.preparePullRefresh(appearance: model.appearance, input: input)) }
+        }
+        .onChange(of: scenePhase) { old, new in
+            if new == .active, old == .background { queue(model.preparePullRefresh(appearance: model.appearance, input: input)) }
+        }
         .onChange(of: input) { _, _ in
             queue(model.updateInput(reader: reader, refreshRevision: refreshRevision, appearance: appearance))
         }

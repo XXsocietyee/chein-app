@@ -142,8 +142,13 @@ struct MemberReportProgressTimeView: View {
         .cySheet(isPresented: $showsSignIn, onDismiss: { retire(); start() }) { Group { LoginView(intent: .player).environmentObject(session) }.cySheet(detents: [.large]) }
         .accessibilityIdentifier("report.progress.history")
         .navigationDestination(item: $selection) { MemberReportProgressDetailView(selection: $0, session: session, returnsToList: true) }
-        .onAppear { visible = true; start() }
-        .onDisappear { visible = false; retire() }
+        // MP report-mine/index.js:20-23 onShow: back from a report's detail it re-reads quietly (load(false, true)),
+        // keeping the rows and the filter instead of a fresh skeleton.
+        .onAppear {
+            visible = true
+            if flow?.isCurrent == true, let read = readIntent() { load(read) } else { start() }
+        }
+        .onDisappear { visible = false; if selection == nil { retire() } }
         .onChange(of: scene) { _, phase in retire(); if phase == .active { start() } }
         .onChange(of: session.memberReportProgressIdentity) { _, _ in selection = nil; retire(); start() }
         .refreshable { guard let (original, intent) = rendered else { return }; await original.loadHistory(intent: intent) }

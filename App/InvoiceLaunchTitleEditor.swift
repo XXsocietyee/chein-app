@@ -57,7 +57,9 @@ import SwiftUI
                     TextField(text: $tax) { invoiceText(title == nil ? "taxNo" : "taxNo.reenter") }
                         .textInputAutocapitalization(.characters).autocorrectionDisabled()
                         .privacySensitive().accessibilityIdentifier("invoice.title.tax")
-                    if !tax.isEmpty, !InvoiceLaunchTitleRules.isValidTax(tax) {
+                    // MP invoice-title-edit shows no hint while typing (保存 just stays disabled); the masked-number
+                    // warning only fits a pasted masked value.
+                    if tax.contains("*"), !InvoiceLaunchTitleRules.isValidTax(tax) {
                         invoiceText("taxInvalid").font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityIdentifier("invoice.title.taxHint")
                     }

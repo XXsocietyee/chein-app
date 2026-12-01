@@ -534,7 +534,9 @@ extension EnvironmentValues {
     private var incomeFilter: WalletIncomeFilter { if case .income(let filter) = kind { return filter }; return .all }
     private var filtered: [WalletLedgerRow] {
         model.pager.rows.filter { row in
-            direction == "all" || (income ? row.incomeDirection : row.assetDirection).rawValue == direction
+            // MP points-history/rows.js:100-103 visibleRows: a 0-point change (e.g. 注册赠送 0) is not shown.
+            if points, let change = row.changePoints, change.value == 0 { return false }
+            return direction == "all" || (income ? row.incomeDirection : row.assetDirection).rawValue == direction
         }
     }
     var body: some View {

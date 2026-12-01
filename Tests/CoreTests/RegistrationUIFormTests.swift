@@ -6,7 +6,7 @@ final class RegistrationUIFormTests: XCTestCase {
     func testSourceContactValidationAndTrimming() {
         XCTAssertEqual(RegistrationUIFormDraft().validation, .nameRequired)
         XCTAssertEqual(RegistrationUIFormDraft(realName: "Fixture").validation, .phoneRequired)
-        for phone in ["138****1234", "+8613800000000", "２３４５６７８９０１２", "23800000000", "1380000000", "138000000000"] {
+        for phone in ["138****1234", "+8613800000000", "２３４５６７８９０１２", "23800000000", "1380000000", "138000000000", "10800000000", "11800000000", "12800000000"] {
             XCTAssertEqual(RegistrationUIFormDraft(realName: "Fixture", phone: phone).validation, .invalidPhone)
         }
         let draft = RegistrationUIFormDraft(realName: " Fixture Guest \n", phone: " 13800000000 ")

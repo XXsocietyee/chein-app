@@ -21,6 +21,7 @@ struct MessagingHomeView: View {
     /// R7-PC-D8-1 MP-first (subpackageB/pages/im/list/index.js:268-281, index.wxml:11): one tab row, 收件箱 / 发件箱.
     /// 收件箱 = received invites + every conversation; 发件箱 = only the invites I sent (no conversations).
     @State private var box: MessagingBox = .inbox
+    @State private var inboxUnread = 0
     /// mp-states-b (sweep 11-29 00:30 P3, P41): signed out, the locked state replaces the whole content area, so the
     /// 收件箱/发件箱 picker, prediction entry, invite strip and search field are hidden (MP hides the invite rows on loginRequired).
     private var isSignedOut: Bool { reader.isConfigured && identity == nil }
@@ -33,7 +34,8 @@ struct MessagingHomeView: View {
                 signedInBody
             }
         }
-        .onChange(of: identity) { _, _ in box = .inbox }
+        .onChange(of: identity) { _, _ in box = .inbox; inboxUnread = 0 }
+        .onPreferenceChange(MessagingInboxUnreadKey.self) { inboxUnread = $0 }
         .cyPageTitle("messaging.title") // PC-D-8-2
         .themeDomain(merchantChrome ? .merchant : .player)
         .cyHideTabBar()
@@ -41,7 +43,9 @@ struct MessagingHomeView: View {
     private var signedInBody: some View {
         VStack(spacing: 0) {
             Picker("messaging.scope", selection: $box) {
-                Text("im.list.box.inbox").tag(MessagingBox.inbox)
+                Group {
+                    if inboxUnread > 0 { Text("im.list.box.inboxBadge \(inboxUnread)") } else { Text("im.list.box.inbox") }
+                }.tag(MessagingBox.inbox)
                 Text("im.list.box.outbox").tag(MessagingBox.outbox)
             }
             .cyAdaptiveSegmented()
@@ -148,6 +152,8 @@ private struct MessagingConversationListView: View {
                 }
             }
         }
+        // MP im/list/index.js:268-276: the 收件箱 tab badge sums unread over unmuted conversations.
+        .preference(key: MessagingInboxUnreadKey.self, value: MessagingInboxUnreadKey.unread(listModel.value))
         // Function audit P2-6 (MP-first): MP `subpackageB/pages/im/list` has no new-chat entry; a chat starts from a
         // profile's 发消息 (`cy/profile` → `/api/im/start`) or a roam row, never by typing a raw member ID. The
         // `IMStartConversationView` entry is gone from the inbox; `IMConversationStarter` stays for those callers.
@@ -421,4 +427,13 @@ enum MessagingSegment: String, CaseIterable, Hashable {
         configuration: hold.configuration, transport: hold.transport, token: hold.token,
         accountID: hold.accountID, epoch: hold.epoch,
         selection: ChannelDirectorySelection(channelID: context.channelID, spaceID: context.spaceID, kind: context.kind))
+}
+
+/// MP im/list/index.js:271 `unread`: muted conversations never count toward the 收件箱 badge.
+struct MessagingInboxUnreadKey: PreferenceKey {
+    static var defaultValue = 0
+    static func reduce(value: inout Int, nextValue: () -> Int) { value = max(value, nextValue()) }
+    static func unread(_ conversations: [MessagingConversation]?) -> Int {
+        (conversations ?? []).reduce(0) { sum, row in row.muted == true ? sum : sum + max(0, row.unread ?? 0) }
+    }
 }
