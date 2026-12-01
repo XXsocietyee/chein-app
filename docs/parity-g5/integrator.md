@@ -48,6 +48,6 @@ sides changing the same language value in this batch.
 Contract checks: full `Tests/ContractChecks` run before and after these fixes — identical result (42 modules fail on both, all pre-existing; e.g. `test_accessibility_hardening_wave` PlayerGapViews pasteboard). Swift not compiled here.
 
 Not merged (STATUS not DONE at last fetch): g1-play-shell, g2-launch, g3-content-render,
-g4-known-gaps, g4-wp11 (all PARTIAL).
+g4-known-gaps, g4-wp11 (all PARTIAL); g6-craft (in progress).
 
 CI ledger: 6 retirement reviews added (tests removed by c88f0d399, e27cf126a, 376403dcb, 8c03910b4). `check` → PASS.
