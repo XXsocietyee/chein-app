@@ -378817,13 +378817,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opening your pass"
+            "value": "Loading your tickets"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在打开票券"
+            "value": "正在加载我的票"
           }
         }
       }
@@ -392621,6 +392621,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "已选择门店位置"
+          }
+        }
+      }
+    },
+    "g8.wo.order.total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合计"
+          }
+        }
+      }
+    },
+    "g8.wo.order.wechatPending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat due"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "微信待付"
+          }
+        }
+      }
+    },
+    "g8.wo.order.pointDeduction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points deduction"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "积分抵扣"
+          }
+        }
+      }
+    },
+    "g8.wo.order.pointDeduction.count %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points deduction (%lld points)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "积分抵扣（%lld 积分）"
+          }
+        }
+      }
+    },
+    "g8.wo.order.refund": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款"
           }
         }
       }

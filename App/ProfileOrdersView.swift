@@ -633,71 +633,47 @@ struct ProfileOrderDetailView: View {
             List {
                 ProfileOrderHeroSection(order: order)
                 ProfileOrderStateNoticeSection(order: order)
+                // G8 wallet-orders: MP 订单明细 is four rows (scene-member-order-detail wxml:66-87): 订单号 / 票种 × 数量 /
+                // 日期与时间 / 集合点 · 查看. Title and status are on the hero, the hint is on the state card, the amount is 合计
+                // under 支付明细, the organizer is in 退款与客服, and 复制订单号 sits with 联系客服 at the foot.
                 Section(LocalizedStringKey("profile.orderParity.section.order")) {
-                    if let title = order.title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        ProfileOptionalRow(key: "profile.orders.name", value: title)
-                            // a11y-dt r3: .combine already read the title, so the value read it twice; label + value once.
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text("profile.orders.name"))
-                            .accessibilityValue(Text(verbatim: title))
-                            .accessibilityIdentifier("profile.order.detail.name")
-                    }
                     ProfileOptionalRow(key: "profile.orders.number", value: order.registrationNo)
-                    ProfileOrderNumberCopySection(order: order, requestedID: id, reader: reader) { ok in
-                        copyTone = ok ? .success : .warning
-                        copyToast = ok ? "localCopy.copied" : "localCopy.failed"
-                    }
-                    LabeledContent("profile.orders.state") { ProfileOrderStatus(order: order) }
-                    ProfileOptionalRow(key: "profile.orders.serverHint", value: order.orderHint)
-                    LabeledContent("profile.orders.amount") { ProfileOrderAmountLabel(amount: order.payableAmount) }
-                    ProfileOptionalRow(key: "profile.orders.ticket", value: order.ticketName)
-                    if let count = order.orderNum { LabeledContent("profile.orders.quantity", value: String(count)) }
-                    ProfileOptionalRow(key: "profile.orders.organizer", value: order.organizerName)
-                }
-                Section("profile.orders.schedule") {
-                    ProfileOrderTicketScheduleRows(order: order)
-                    ProfileOptionalRow(key: "profile.orders.location", value: order.addressName)
+                    ProfileOptionalRow(key: "profile.orders.ticket", value: order.sourceTicketQuantityText)
+                    if !order.isSelfPlayPass { ProfileOrderTicketScheduleRows(order: order) }
                     if let makeExternalMaps {
                         PlatformExternalMapHost(destination: .init(name: order.meetingPoint ?? "", address: order.meetingPoint, latitude: order.gatherLatitude, longitude: order.gatherLongitude), scope: mediaScope, makeModel: makeExternalMaps)
                     } else {
                         meetingPointEntry
                     }
-                }
-                Section("profile.orders.records") {
-                    if let code = order.verificationStatus {
-                        LabeledContent("profile.orders.verification") {
-                            if code == 1 { Text("profile.orders.verified") }
-                            else if code == 0 { Text("profile.orders.notVerified") }
-                            else { Text("profile.orders.unknown") }
-                        }
-                    }
                     // Keep status dimensions distinct; never infer settlement/refund from registration.
                     if let explanation = UnknownPaymentState.explanation(payment: order.paymentStatus, registration: order.registrationStatus) {
                         Text(verbatim: explanation).accessibilityIdentifier("profile.order.detail.unknownPayment")
-                    } else if let code = order.paymentStatus {
-                        LabeledContent("profile.orderParity.payment") { ProfileOrderCodeText(label: .payment(code)) }
-                    }
-                    if let code = order.refundPayoutStatus {
-                        LabeledContent("profile.orders.refund") { ProfileRefundStatus(code: code) }
                     }
                 }
+                // G8 wallet-orders: MP 支付明细 / 费用明细 (wxml:92-117): 积分抵扣（N 积分）, 微信实付 / 微信待付, 合计, and 退款
+                // only while no 退款进度 block carries the amount. 票价 needs the ticket price snapshot (not in ProfileOrder).
                 Section(LocalizedStringKey(order.paymentSectionTitleKey)) {
-                    if let amount = order.wechatPaymentAmount { LabeledContent("profile.orders.cashAmount") { ProfileOrderAmountLabel(amount: amount) } }
-                    if let count = order.pointUsed { LabeledContent("profile.orders.pointsUsed", value: String(count)) }
-                    if let amount = order.pointDeductAmount { LabeledContent("profile.orders.pointsDeduction") { ProfileOrderAmountLabel(amount: amount) } }
-                    if let amount = order.pointPaymentAmount { LabeledContent("profile.orders.pointsMoney") { ProfileOrderAmountLabel(amount: amount) } }
-                    // The source shows only the payment method label; a bare method code is not shown.
-                    if let amount = order.refundAmount { LabeledContent("profile.orders.refundAmount") { ProfileOrderAmountLabel(amount: amount) } }
-                    if let code = order.refundApplicationStatus {
-                        LabeledContent("profile.orderParity.refundApplication") { ProfileOrderCodeText(label: .refundApplication(code)) }
+                    if order.showsSourcePointPay, let amount = order.pointPaymentAmount {
+                        LabeledContent {
+                            Text(verbatim: "-" + ProfileOrderYuan.text(amount)).monospacedDigit()
+                        } label: {
+                            if let used = order.pointUsed, used > 0 { Text("g8.wo.order.pointDeduction.count \(used)") }
+                            else { Text("g8.wo.order.pointDeduction") }
+                        }
                     }
-                    ProfileOptionalRow(key: "profile.orders.manualRefund", value: order.manualRefundCaseStatus)
+                    if order.showsSourceWechatPay, let amount = order.wechatPaymentAmount {
+                        LabeledContent(LocalizedStringKey(order.paymentStatus == 2 || order.isRefundStateForPaidLabel ? "profile.orderParity.wechatPaid" : "g8.wo.order.wechatPending")) {
+                            ProfileOrderAmountLabel(amount: amount)
+                        }
+                    }
+                    LabeledContent("g8.wo.order.total") { ProfileOrderAmountLabel(amount: order.payableAmount) }
+                        .font(.body.weight(.semibold))
+                        .accessibilityIdentifier("profile.order.detail.total")
+                    if let amount = order.refundAmount, amount > .zero, !order.settlementView.show {
+                        LabeledContent("g8.wo.order.refund") { ProfileOrderAmountLabel(amount: amount) }
+                    }
                 }
-                // mp-mine r3: team, merchant-message consent and invoice sit where the MP order detail puts them.
-                ProfileOrderSourceDetailSections(order: order)
-                    .mpSlots(beforeTimeline: AnyView(ProfileOrderTeamSeatClubSection(order: order)),
-                             beforePaymentInfo: AnyView(ProfileOrderConsentSection(order: order)),
-                             beforeRegistrant: AnyView(ProfileOrderInvoiceSection(order: order)))
+                // G8 wallet-orders: MP 退款进度 (wxml:120-133) follows 支付明细 directly, before team and the timeline.
                 if order.settlementView.show {
                     Section("profile.order.settlement") {
                         if !order.settlementView.stage.isEmpty {
@@ -710,6 +686,11 @@ struct ProfileOrderDetailView: View {
                     }
                     .accessibilityIdentifier("profile.order.settlement")
                 }
+                // mp-mine r3: team, merchant-message consent and invoice sit where the MP order detail puts them.
+                ProfileOrderSourceDetailSections(order: order)
+                    .mpSlots(beforeTimeline: AnyView(ProfileOrderTeamSeatClubSection(order: order)),
+                             beforePaymentInfo: AnyView(ProfileOrderConsentSection(order: order)),
+                             beforeRegistrant: AnyView(ProfileOrderInvoiceSection(order: order)))
                 // FIN-16-1 / FIN-17-1: the MP's only self-service money exit. The lifecycle screen (fresh read +
                 // reviewed confirm sheet) opens when a reviewed writer is mounted for this reader; payment stays gated
                 // inside it. Without a writer the support section says where to go instead of staying silent.
@@ -738,6 +719,11 @@ struct ProfileOrderDetailView: View {
                     NavigationLink { ParticipationSupportView() } label: {
                         Label("profile.orderP2.contactSupport", systemImage: "message")
                     }.accessibilityIdentifier("profile.order.detail.support")
+                    // G8 wallet-orders: MP sec-pair (wxml:339-343) 联系客服 · 复制订单号 at the foot, not inside 订单明细.
+                    ProfileOrderNumberCopySection(order: order, requestedID: id, reader: reader) { ok in
+                        copyTone = ok ? .success : .warning
+                        copyToast = ok ? "localCopy.copied" : "localCopy.failed"
+                    }
                     if order.selfServiceExitKey != nil, lifecycleCoordinator?.hasReviewedWriter != true {
                         Text("profile.orderExit.viaSupport").font(.footnote).foregroundStyle(.secondary)
                             .accessibilityIdentifier("profile.order.detail.exitViaSupport")
@@ -877,10 +863,11 @@ private struct ProfileOrderHeroSection: View {
                     Text(verbatim: title).font(.headline).foregroundStyle(.primary)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
                 }
-                Group {
-                    if let statusText { Text(verbatim: statusText) } else { Text(stateKey) }
-                }
-                .font(.footnote).foregroundStyle(.secondary)
+                // G8 wallet-orders: MP hero pill is `info.statusText = summary.text` (index.js:1019), the same
+                // utils/order-status word as the list card (待支付 / 未开始 / 正在退款 / 退款成功 …), not the raw registration state.
+                Text(LocalizedStringKey(order.historyTagKey()))
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("profile.order.detail.statusPill")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -957,6 +944,14 @@ private struct ProfileOrderRefundPolicyText: View {
     let order: ProfileOrder
     @Environment(\.locale) private var locale
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+    /// MP index.js:1047-1048: a topic order (ownerType 1) names its 主理人, a session its 主办方.
+    private var organizerLine: String {
+        let topic = order.ownerType == 1
+        let label = topic ? c.t("主理人", "Host") : c.t("主办方", "Organizer")
+        let named = order.organizerName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = named?.isEmpty == false ? named! : (topic ? c.t("主题主理人", "Theme host") : c.t("活动主办方", "Event organizer"))
+        return label + c.t("：", ": ") + name
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let deadline = order.refundDeadlineDisplay?.trimmingCharacters(in: .whitespacesAndNewlines), !deadline.isEmpty {
@@ -969,6 +964,9 @@ private struct ProfileOrderRefundPolicyText: View {
                 Text(verbatim: c.t("本单未收取费用。如需咨询报名安排，请联系客服。", "This order was free. For questions about your booking, contact support."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            // G8 wallet-orders: MP refund-org (wxml:333) 主理人 / 主办方：name, with the source fallback names.
+            Text(verbatim: organizerLine).font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("profile.order.detail.organizer")
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -1010,6 +1008,18 @@ private struct ProfileOrderAmountLabel: View {
 }
 
 extension ProfileOrder {
+    /// G8 wallet-orders: MP 票种 row value `{ticketName} × {orderQty}` (orderQty = orderNum when > 0, else 1). Nil without a name.
+    var sourceTicketQuantityText: String? {
+        guard let name = ticketName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        let quantity = (orderNum ?? 0) > 0 ? (orderNum ?? 1) : 1
+        return name + " × " + String(quantity)
+    }
+    /// G8 wallet-orders: MP 微信实付 also labels refunding / refunded orders (wxml:103); otherwise 微信待付.
+    var isRefundStateForPaidLabel: Bool {
+        let state = historyState()
+        return state == .refunding || state == .refunded
+    }
+
     /// MP `cancelRegistration` label by state: unpaid → 取消订单, paid free → 取消报名, paid and refundable → 申请退款.
     /// Nil when no self-service exit applies (verified, closed, refund already applied, or unknown state).
     var selfServiceExitKey: String? {

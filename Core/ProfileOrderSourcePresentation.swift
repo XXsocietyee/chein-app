@@ -145,11 +145,13 @@ public struct ProfileReadIssueCopy: Equatable {
     public var loadingKey: String? = nil
 
     /// Source scene-member-order-history: 登录后查看订单 / 当前账号无法查看订单 / 订单暂时没有加载出来.
+    /// G8 wallet-orders: the MP cy-error carries the title only (scene-member-order-history wxml:11-19「登录/无权的副文案与
+    /// 标题同义，去掉」; 订单加载失败 has no sub), so every detail key is empty and the host draws no description.
     public static let orders = ProfileReadIssueCopy(
-        signInTitleKey: "profile.orderParity.signIn.title", signInDetailKey: "profile.orderParity.signIn.detail",
+        signInTitleKey: "profile.orderParity.signIn.title", signInDetailKey: "",
         forbiddenTitleKey: "profile.orderParity.forbidden.title",
-        failureTitleKey: "profile.orderParity.error.title", failureDetailKey: "profile.orderParity.error.detail",
-        malformedDetailKey: "profile.orderParity.error.malformed")
+        failureTitleKey: "profile.orderParity.error.title", failureDetailKey: "",
+        malformedDetailKey: "")
 
     /// Source scene-member-order-detail: 订单详情加载中 / 订单暂不可查看 with the server reason.
     public static let orderDetail = ProfileReadIssueCopy(
