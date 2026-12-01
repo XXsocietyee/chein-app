@@ -25,7 +25,7 @@ import SwiftUI
         .themeDomain(.player)
         .cyAnimation(value: model.phase)
         .cyHaptic(.success, trigger: model.phase, where: Self.transferShown)
-        .confirmationDialog(Text(LocalizedStringKey("transfer.confirm.title"), tableName: table),
+        .cyDialogSheet(Text(LocalizedStringKey("transfer.confirm.title"), tableName: table),
                             isPresented: $confirming, titleVisibility: .visible) {
             Button(role: .destructive) {
                 let number = phone, selected = channel
@@ -173,8 +173,7 @@ import SwiftUI
                 Label { text("transfer.confirm") } icon: { Image(systemName: "paperplane.fill") }
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .disabled(phone.isEmpty)
             .accessibilityLabel(text("transfer.confirm"))
             .padding(.horizontal)
@@ -184,8 +183,7 @@ import SwiftUI
             Button(role: .destructive) { Task { await model.revoke() } } label: {
                 text("transfer.revoke").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(.cy(.destructive, .l, fullWidth: false))
             .accessibilityLabel(text("transfer.revoke"))
             .padding(.horizontal)
             .padding(.vertical, CYSpacing.sm)
@@ -195,8 +193,7 @@ import SwiftUI
                 Label { text("transfer.recover") } icon: { Image(systemName: "arrow.clockwise") }
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .accessibilityLabel(text("transfer.recover"))
             .padding(.horizontal)
             .padding(.vertical, CYSpacing.sm)

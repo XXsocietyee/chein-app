@@ -108,7 +108,7 @@ struct TeamPageStateView: View {
         } actions: { CYStateActions {
             if let actionKey = state.actionKey, let handler {
                 Button(action: handler) { Text(LocalizedStringKey(actionKey)) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("teamPage.state.action")
             }
         } }
@@ -145,7 +145,7 @@ struct TeamClosedInvitationButton: View {
     let cta: TeamInvitationCTA
     var body: some View {
         Button {} label: { Text(LocalizedStringKey(cta.key)).frame(maxWidth: .infinity) }
-            .buttonStyle(.bordered).controlSize(.large)
+            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
             .disabled(true).accessibilityIdentifier("teamPage.closedInvitation")
     }
 }

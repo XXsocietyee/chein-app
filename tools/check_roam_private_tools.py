@@ -82,7 +82,7 @@ check('Capsule list strips content even in the fixture', 'var out = row; out["bo
 # TGOALS-r11-1: goal create writes at once with no confirmation (MP subpackageTools/exploration-goals/index.js:35);
 # the capsule seal keeps its dialog.
 check('Create dispatches only from the confirmation dialog',
-      views.count('model.confirmCreate()') == 2 and views.count('.confirmationDialog(') == 3
+      views.count('model.confirmCreate()') == 2 and views.count('.cyDialogSheet(') == 4
       and 'Button("roam.capsule.seal") { guard page.acceptsInput, !page.settlementInFlight else { return }; model.prepareCreate(' in views
       and 'model.prepareCreate(metric: metric, target: target, startDate: startDate, endDateExclusive: endDate)\n                guard model.review != nil else { return }' in views)
 check('Destructive writes are confirmed first',
@@ -119,7 +119,7 @@ interpolated = ['roam.capsule.openedMeta %@ %@', 'roam.capsule.count %lld', 'roa
                 'roam.export.readCount %lld %lld', 'roam.export.rows %lld']
 check('Every interpolated key is used and exists in both languages',
       all(('Text("' + k.split(' ')[0] + ' \\(') in copy and set(catalog[k]['localizations']) == {'en', 'zh-Hans'} for k in interpolated))
-plain = set(re.findall(r'(?:Text|Button|Label|Section|LabeledContent|ProgressView|TextField|DatePicker|Picker|confirmationDialog|alert|LocalizedStringKey)\(\s*"(roam\.(?:capsule|goals|export|private)\.[A-Za-z0-9.]+)"', copy))
+plain = set(re.findall(r'(?:Text|Button|Label|Section|LabeledContent|ProgressView|TextField|DatePicker|Picker|confirmationDialog|alert|cyDialogSheet|LocalizedStringKey)\(\s*"(roam\.(?:capsule|goals|export|private)\.[A-Za-z0-9.]+)"', copy))
 plain |= set(re.findall(r'return "(roam\.(?:capsule|goals|export|private)\.[A-Za-z0-9.]+)"', copy))
 plain |= set(re.findall(r'\? "(roam\.(?:capsule|goals|export|private)\.[A-Za-z0-9.]+)" : "(roam\.[A-Za-z0-9.]+)"', copy) and sum(re.findall(r'\? "(roam\.(?:capsule|goals|export|private)\.[A-Za-z0-9.]+)" : "(roam\.[A-Za-z0-9.]+)"', copy), ()))
 missing = sorted(k for k in plain if k not in catalog)

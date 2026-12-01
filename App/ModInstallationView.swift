@@ -149,7 +149,7 @@ import SwiftUI
             }
             .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
-        .confirmationDialog(installationString("cancelQuestion", locale: locale), isPresented: $showCancellation, titleVisibility: .visible) {
+        .cyDialogSheet(installationString("cancelQuestion", locale: locale), isPresented: $showCancellation, titleVisibility: .visible) {
             Button(role: .destructive) {
                 if let cancellation { Task { await controller.cancel(cancellation) } }
                 cancellation = nil
@@ -414,7 +414,7 @@ import SwiftUI
                 .cyText(.bodyMedium)
                 .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cy(.destructive, .m, fullWidth: false))
         .accessibilityLabel(installationText("cancelRequest"))
     }
 
@@ -566,7 +566,7 @@ import SwiftUI
                         CYStatusChip(verbatim: installationString("facts.confirmed", locale: locale), tone: .success, systemImage: "checkmark")
                             .accessibilityLabel(installationText("facts.confirmed"))
                     } else {
-                        Toggle(isOn: $readFacts) { installationText("facts.readConfirmation") }
+                        Toggle(isOn: $readFacts) { installationText("facts.readConfirmation") }.tint(CYDS.Tone.success)
                             .frame(minHeight: CYSpacing.minTouchTarget)
                         Cloud25Pill(title: installationString("facts.confirm", locale: locale), key: "facts.confirm", primary: true, enabled: readFacts && canConfirm, action: confirm)
                     }

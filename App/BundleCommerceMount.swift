@@ -274,7 +274,7 @@ enum BundleCommerceFailure {
                 } actions: { CYStateActions {
                     if let button {
                         Button(action: button.action) { Text(verbatim: button.title) }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .ifLet(primaryIdentifier) { $0.accessibilityIdentifier($1) }
                     }
                 } }

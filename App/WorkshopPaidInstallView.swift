@@ -141,7 +141,7 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                                 }
                                 if !receipt.state.terminal {
                                     Button { controller.reviewRecovery(receipt, appearance: displayed) } label: { installText("reviewSameRequest") }
-                                        .buttonStyle(.bordered) // several controls share this row
+                                        .buttonStyle(.cy(.secondary, .m, fullWidth: false)) // several controls share this row
                                         .disabled(controller.pending != nil && controller.pending?.id != receipt.id)
                                 }
                             }
@@ -198,7 +198,7 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                         installText("chooseRegion").tag(String?.none)
                         ForEach(controller.item.allowedRegions, id: \.self) { region in Text(verbatim: region).tag(Optional(region)) }
                     } label: { installText("region") }
-                    Toggle(isOn: Binding(get: { controller.commercialUse }, set: { controller.chooseCommercialUse($0, appearance: displayed) })) { installText("commercial") }
+                    Toggle(isOn: Binding(get: { controller.commercialUse }, set: { controller.chooseCommercialUse($0, appearance: displayed) })) { installText("commercial") }.tint(CYDS.Tone.success)
                         .disabled(controller.item.commercialUse != .allowed)
                     Button { controller.review(appearance: displayed) } label: { installText("review") }
                         .disabled(controller.region == nil)

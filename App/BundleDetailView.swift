@@ -144,7 +144,7 @@ import SwiftUI
                         }
                     }
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text("detail.totalSpoken \(priceText ?? "—")", tableName: table))
                 Spacer(minLength: 0)
                 Button {
@@ -159,8 +159,7 @@ import SwiftUI
                         text("detail.buyNow")
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .disabled(paying)
             }
             .padding(.horizontal)

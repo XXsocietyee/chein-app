@@ -141,7 +141,7 @@ struct VideoBountyView: View {
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .accessibilityIdentifier("videoBounty.signIn")
                     }
                 } }
@@ -180,7 +180,7 @@ struct VideoBountyView: View {
         .cySheet(item: $appealTarget) { target in
             VideoBountyAppealSheet(onSubmit: { note in onAppeal(target.id, note); appealTarget = nil }, onClose: { appealTarget = nil })
         }
-        .confirmationDialog(Text("mp.vb.cancel.title"), isPresented: Binding(get: { cancelTarget != nil }, set: { if !$0 { cancelTarget = nil } }), titleVisibility: .visible) {
+        .cyDialogSheet(Text("mp.vb.cancel.title"), isPresented: Binding(get: { cancelTarget != nil }, set: { if !$0 { cancelTarget = nil } }), titleVisibility: .visible) {
             Button("mp.vb.cancel.confirm", role: .destructive) { if let target = cancelTarget { onCancel(target.id) } }
             Button("mp.vb.cancel.keep", role: .cancel) {}
         } message: { Text("mp.vb.cancel.message") }
@@ -225,7 +225,7 @@ struct VideoBountyView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
             .disabled(state.submitting)
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             .accessibilityIdentifier("videoBounty.form.submit")

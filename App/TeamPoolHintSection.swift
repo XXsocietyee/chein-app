@@ -63,18 +63,18 @@ import SwiftUI
                 }
             } else if model.canRecover && model.notice == .unknown {
                 Button { Task { await model.recover() } } label: { Text("teamPool.keepChecking") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("teamPool.recover")
             } else {
                 rowLayout {
                     Button { Task { await model.requestHint() } } label: { Text("teamPool.useHint") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .disabled(!model.canRequestHint)
                         .accessibilityIdentifier("teamPool.useHint")
                         .accessibilityLabel(Text("teamPool.useHint"))
                         .accessibilityHint(hintCountHint)
                     Button { confirmingSkip = true } label: { Text(verbatim: appLocalized("teamPool.teamSkip", locale: locale)) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .disabled(!model.canRequestSkip)
                         .accessibilityIdentifier("teamPool.useSkip")
                         .accessibilityLabel(Text(verbatim: appLocalized("teamPool.teamSkip", locale: locale)))
@@ -98,7 +98,7 @@ import SwiftUI
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("teamPool.section")
         .accessibilityLabel(Text("teamPool.title"))
-        .confirmationDialog(
+        .cyDialogSheet(
             appLocalized("teamPool.skip.confirmTitle", locale: locale),
             isPresented: $confirmingSkip,
             titleVisibility: .visible
@@ -133,7 +133,7 @@ import SwiftUI
                     Button { Task { await model.startTimer() } } label: {
                         Text(verbatim: line)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("teamPool.timerStart")
                     .accessibilityLabel(Text(verbatim: line))
                     .accessibilityHint(Text(verbatim: appLocalized("teamPool.rules", locale: locale)))

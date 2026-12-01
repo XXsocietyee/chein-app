@@ -46,12 +46,11 @@ struct WorkshopPurchasedAccountLink: View {
             case .failed:
                 ContentUnavailableView {
                     Label { purchasedText("failed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { if paymentsOpen { navigation.scheduleList(rendered) } } label: { purchasedText("retry") }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityIdentifier("workshopPurchased.retry")
-                }
+                } }
                 .listRowBackground(Color.clear)
             case .invalidated:
                 ContentUnavailableView { Label { purchasedText("sessionChanged") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") } }
@@ -141,14 +140,13 @@ struct WorkshopPurchasedAccountLink: View {
             } else if let issue = browser.detailIssue {
                 ContentUnavailableView {
                     Label { purchasedText(issue == .staleSession ? "sessionChanged" : issue == .notFound ? "notFound" : "failed") } icon: { Image(systemName: issue == .staleSession ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     if issue != .staleSession {
                         Button { if paymentsOpen { navigation.scheduleDetail(rendered, licenseId: licenseId) } } label: { purchasedText("retry") }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .accessibilityIdentifier("workshopPurchased.detailRetry")
                     }
-                }
+                } }
                 .listRowBackground(Color.clear)
             }
         }

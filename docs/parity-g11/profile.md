@@ -1,8 +1,10 @@
-# G11-profile: finish, 我的, square, messages and club pages on the design system
+# G11-profile: finish, 我的, square, messages, club and team pages on the design system
 
-Branch `parity/g11-profile`, from `origin/parity/g11-ds` (`74c868fba`, has `feat(ds): G11 设计系统 API v1`). Brief: `docs/parity-g11/briefs/profile.md` on `parity/g1-briefs`. Spec: `docs/design-ref/DESIGN-SYSTEM.md`, usage guide `docs/design-system.md`.
+Branch `parity/g11-profile`, from `origin/parity/g11-ds` (`74c868fba`, has `feat(ds): G11 设计系统 API v1`). Brief: `docs/parity-g11/briefs/profile.md` on `parity/g1-briefs`. Spec: `docs/design-ref/DESIGN-SYSTEM.md` (§6 read, with `refs-1201/sheetA.jpg` and `edgeglow.jpg`), usage guide `docs/design-system.md`.
 
 This lane changes the system only. No copy, flow, page or route changed. Nothing here was compiled (no macOS toolchain in this container and no workflow triggers on this branch).
+
+`feat(ds): G11 设计系统 v2` was not on `origin/parity/g11-ds` when this was written (last fetch: head still `74c868fba`). The §6 rules that need the v2 components are listed in §5 as waiting.
 
 ## 1. Screens
 
@@ -11,71 +13,78 @@ Lint count = hits of `tools/check_design_lint.py` (system button style, custom b
 | Screen area | Files | Lint before | Lint after |
 |---|---|---|---|
 | Finish / settle / report / ranking / rating / share | 22 | 84 | 0 |
-| Passport / 我的 / profile | 45 | 171 | 0 |
+| Passport / 我的 / profile | 56 | 194 | 0 |
 | Badges / stamps / object cards / growth | 9 | 22 | 0 |
-| Wallet / membership / coupons / invoices | 13 | 80 | 0 |
+| Wallet / membership / coupons / invoices | 37 | 138 | 0 |
 | Settings / sign-in / safety | 19 | 84 | 0 |
 | Messages / friends / channels | 46 | 153 | 0 |
 | Square | 10 | 49 | 0 |
-| Club pages | 60 | 229 | 0 |
-| **Total** | 224 | 872 | 0 |
+| Club and team pages | 67 | 260 | 0 |
+| **Total** | 266 | 984 | 0 |
 
 | Screen area | Before | After |
 |---|---|---|
-| Finish / settle / report / ranking / rating / share | System `.borderedProminent` / `.bordered` / `.borderless` buttons with `.controlSize`; rating tags selected by tint; pages took the route look when opened from theme play | DS buttons (`.buttonStyle(.cy(kind, size))`); rating tags are primary / secondary pills; `JourneyReportHost`, `JourneySettleHost`, `CityOrientationFinishSummaryView` and `RoamFinishReportView` carry `.cyPlainPlayer()` |
-| Passport / 我的 / profile | System buttons; member card `⋯` menu was a bordered circle; order card pay / cancel sized by a container `.controlSize(.large)` | DS buttons; `⋯` is `CYGlassIconLabel`; order card buttons are M (44 pt), cancel is the destructive kind |
-| Badges / stamps / object cards / growth | System buttons; time-capsule presets selected by tint | DS buttons; presets are primary / secondary pills |
-| Wallet / membership / coupons / invoices | System buttons; QR codes on a raw white background | DS buttons; QR codes use `cyQRQuietZone()` (new, in `App/DesignSystem/CYQRCodeImageCache.swift`) |
-| Settings / sign-in / safety | System buttons; toggles took the white accent as their on-colour | DS buttons; toggles tinted `CYDS.Tone.success` |
-| Messages / friends / channels | System buttons; inline row actions borderless | DS buttons; row and icon actions `.plain` with their own label styling |
-| Square | System buttons; like / comment / favourite bars borderless with `.tint(.primary)` | DS buttons; action bars `.plain`; comment delete is the destructive S pill |
-| Club pages | System buttons; follow / chip capsules via `.buttonBorderShape(.capsule)`; inline governance actions borderless | DS buttons (pill is the DS shape); inline governance actions `.plain`, destructive ones red through `CYDS.Tone.danger` |
+| Finish / settle / report / ranking / rating / share | System buttons with `.controlSize`; rating tags and the ranking "more" pill selected by tint; pages took the route look when opened from theme play; system confirms | DS buttons; selected = primary pill; `JourneyReportHost`, `JourneySettleHost`, `CityOrientationFinishSummaryView`, `RoamFinishReportView` carry `.cyPlainPlayer()`; settlement and roam finish fire the screen edge glow once (§6.10, city orientation already did); confirms are dialog sheets |
+| Passport / 我的 / profile | System buttons; member card `⋯` was a bordered circle; order card buttons sized by a container `.controlSize(.large)`; system confirms and alerts | DS buttons; `⋯` is `CYGlassIconLabel`; order card cancel is the destructive kind; dialog sheets |
+| Badges / stamps / object cards / growth | System buttons; time-capsule presets selected by tint; system confirms | DS buttons; presets are primary / secondary pills; dialog sheets |
+| Wallet / membership / coupons / invoices / bundles / workshop | System buttons; QR codes on a raw white background; system confirms | DS buttons; QR codes use `cyQRQuietZone()`; dialog sheets |
+| Settings / sign-in / safety | System buttons; toggles took the white accent as their on-colour | DS buttons; toggles tinted `CYDS.Tone.success`; dialog sheets |
+| Messages / friends / channels | System buttons; inline row actions borderless; friend accept / reject by tint; report, recall, block as system dialogs | DS buttons; row and icon actions `.plain`; reject = destructive, accept = primary; dialog sheets |
+| Square | System buttons; action bars borderless with `.tint(.primary)`; delete and block as system dialogs / alerts | DS buttons; action bars `.plain`; comment delete is the destructive pill; dialog sheets |
+| Club and team pages | System buttons; follow / chip capsules via `.buttonBorderShape(.capsule)`; inline governance actions borderless; join / leave, discard, ban, remove as system dialogs / alerts | DS buttons; inline governance actions `.plain`, destructive ones red; dialog sheets |
 
 ## 2. What changed, by rule
 
 | Change | Count | Rule used |
 |---|---|---|
-| System button style to DS button | 518 | `.borderedProminent` = primary, `.bordered` = secondary, `.borderless` with a text label = text. `.controlSize(.large)` = L, none / `.regular` = M, `.small` / `.mini` = S. `fullWidth: false`, so each button keeps the width its label already asked for |
-| `.borderless` on a custom label, icon or a container of row controls to `.plain` | 105 | The label keeps its own font, colour and frame; each control keeps its own hit region |
-| Destructive buttons | 17 DS destructive, 8 `.plain` + `CYDS.Tone.danger` | A custom style does not take the system red from `role: .destructive`, so the red is set explicitly |
+| System button style to DS button | 592 | `.borderedProminent` = primary, `.bordered` = secondary, `.borderless` with a text label = text. `.controlSize(.large)` = L, none / `.regular` = M, `.small` / `.mini` = S. `fullWidth: false`, so each button keeps the width its label already asked for |
+| `.borderless` on a custom label, icon or a container of row controls to `.plain` | 108 | The label keeps its own font, colour and frame; each control keeps its own hit region |
+| Destructive buttons | 21 DS destructive, 9 `.plain` + `CYDS.Tone.danger` | A custom style does not take the system red from `role: .destructive`, so the red is set explicitly |
+| Selection shown by `.tint` on a system button | 5 | Selected = primary, unselected = secondary (rating tags, ranking "more", capsule presets, story chapters); friend reject = destructive, accept = primary |
 | `.controlSize` / `.buttonBorderShape` removed | all in scope | The DS size and pill shape replace them |
-| `ContentUnavailableView` actions wrapped in `CYStateActions` | 39 | `check_design_consistency.py` wants the kit size inside state actions and the design lint forbids `.controlSize` in screens |
-| Toggles tinted `CYDS.Tone.success` | 31 | `docs/design-system.md` §6 |
+| `ContentUnavailableView` actions wrapped in `CYStateActions` | 44 | `check_design_consistency.py` wants the kit size inside state actions and the design lint forbids `.controlSize` in screens |
+| `.confirmationDialog` / `.alert` to `cyDialogSheet` | 62 of 63 | New `App/DesignSystem/CYDSDialogSheet.swift`: same arguments as the system modifiers, presented as a `CYSheet` with the title and message in the body and the buttons pinned at the bottom in the written order. Kind from the button role: destructive red, cancel secondary, other primary. A tap runs the action and closes the sheet. Container id `cy.dialogSheet`, label = the title |
+| Toggles tinted `CYDS.Tone.success` | 38 | `docs/design-system.md` §6 |
 | `.cyPlainPlayer()` on finish / settle / report roots | 4 | `docs/design-system.md` §1 |
-| QR white quiet zone moved into the DS | 4 call sites | `cyQRQuietZone()` and `cyQRQuietZone(cornerRadius:)` |
-| Contract tests that pinned the system styles | 5 files | Now assert the DS style. `test_global_chrome_domain_contract.py` accepts either style, because `OrderLifecycleView` belongs to another lane |
+| Screen edge glow on the finish / settlement moment | 2 added (3 screens in all) | `DESIGN-SYSTEM.md` §6.10, existing `motionR2EdgeGlowOnAppear()` |
+| QR white quiet zone moved into the DS | 5 call sites | `cyQRQuietZone()` and `cyQRQuietZone(cornerRadius:)` in `CYQRCodeImageCache.swift` |
+| Contract tests and checks that pinned the system styles or dialogs | 12 files | Now assert the DS style / `cyDialogSheet`. `test_global_chrome_domain_contract.py` accepts either button style, because `OrderLifecycleView` belongs to another lane. `test_acceptance_r2_club_chat.py` carried the older rule "system confirmation dialog, not a custom sheet" (Design P1 G-032); §6.4 replaces it |
+| UI tests that looked for the system dialog | 4 files | `ClubActionFlowTests`, `ModuleFlowTests`, `RoamPassportPrivateToolsFlowTests`, `OpsSafetyFixtureFlowTests` now query `app.otherElements["cy.dialogSheet"]` |
 
-`tools/design_lint_baseline.json` was lowered with `--update`: 551 files / 2,064 hits on `parity/g11-ds`, 327 files / 1,192 hits now. No file was added to it.
+`tools/design_lint_baseline.json` was lowered with `--update`: 551 files / 2,064 hits on `parity/g11-ds`, 285 files / 1,080 hits now. No file was added to it. The project was regenerated for the one new source file.
 
 ## 3. Scope taken
 
-The brief lists screens, not files. Files were chosen by name: `Account*`, `Passport*`, `Profile*`, `Member*`, `Settings*`, `Growth*`, `Object*`, `Journey*`, `PlayerJourney*`, `PlayerGap*`, `Square*`, `Club*`, `Messag*`, `IM*`, `NativeChannel*`, `NativeFriend*`, `Social*`, `Wallet*`, `Invoice*`, `Coupon*`, `Pass{Market,Membership}Views`, `OrientScore*`, stamp and passport files under Roam, sign-in (`Login`, `Welcome`, `AuthChannel`, `VerificationCode`, `WeChatAppAuth`), and the report / safety sheets. Merchant files were left to the editor lane; `Order*`, `Team*`, `Bundle*`, `Workshop*`, `Cooperation*`, `Official*` and `Registration*` were left alone because another lane's scope names them or none does.
+The brief lists screens, not files. Files were chosen by name, in three batches:
+
+1. `Account*`, `Passport*`, `Profile*`, `Member*`, `Settings*`, `Growth*`, `Object*`, `Journey*`, `Square*`, `Club*`, `Messag*`, `IM*`, `NativeChannel*`, `NativeFriend*`, `Social*`, `Wallet*`, `Invoice*`, `Coupon*`, `OrientScore*`, stamp and passport files under Roam, and the report / safety sheets.
+2. `PlayerJourney*`, `PlayerGap*`, `Pass{Market,Membership}Views`, `RoamHistoryViews`, `MyProjectTabViews`, sign-in (`Login`, `Welcome`, `AuthChannel`, `VerificationCode`, `WeChatAppAuth`).
+3. Files no lane's scope names: `Bundle*`, `Workshop*`, `Team*`, `NearbyTeam*`, `Creator*`, `ParticipantFormView`, `RewardCouponSelector`, `ChannelRedeemSheet`, `ModInstallationView`, `VideoBountyView` and five small shared mounts.
+
+Left to other lanes: merchant files (editor), `Activity*`, `Topic*`, `Search*`, `Home*`, `Ticket*`, `Order*`, `Registration*`, `Official*` (home), `Play*`, `Chapter*`, story files (play), game kits (kits), `Roam*`, `City*`, free-explore and map-home files (modes), `Project*`, `Template*`, `Publishing*` (editor). `Cooperation*` was not taken.
 
 ## 4. Checks run here
 
-| Check | Result |
-|---|---|
-| `python3 tools/check_design_lint.py` | PASS. Part 1: 0. G11: 0 hits in this lane's 224 files; tree at the lowered baseline. Typography ratchet PASS |
-| `python3 tools/check_design_consistency.py` | PASS, nothing added to `allowed` |
-| `python3 -B tools/check_scaffold.py` | PASS (269 pages, project equivalence) |
-| `python3 -B tools/current_ci.py refresh --base 24bc3b29… --required-since 2c2b9d74…`, then `check` | `CURRENT_LEDGER_WRITTEN`, `PASS_CURRENT_SOURCE_LEDGER` |
-| Every `tools/check_*.py`, every `Tests/ContractChecks/*.py` and every `tools/tests/test_*.py` (1,086 scripts), run on `parity/g11-ds` and on this branch | Same result for all 1,086. 175 fail on both trees (present before this lane; their causes were not investigated here); 0 new failures. The first pass found 5 contract tests that pinned the system button styles; they were updated (§2) |
-| Bracket balance of the 225 edited Swift files against `parity/g11-ds` | Unchanged in every file |
-| Swift build, unit tests, UI tests, screenshots | **Not run** |
+GATES_PLACEHOLDER
 
 ## 5. Not done
 
 | Item | Why |
 |---|---|
-| Swift compile, unit tests, UI tests, screenshots | No macOS here and no workflow runs on this branch. Every edit is a modifier substitution or a wrapper; bracket balance is unchanged in all edited files. A `parity-shots` or `ios-ci` run on this branch is still needed |
-| Confirms and secondary actions into `CYSheet` with pinned buttons | 57 `.confirmationDialog` / `.alert` call sites in these files still use the system dialog. Moving them changes view structure and the UI tests that query system alerts, which is not safe without a compiler |
-| Cards, rows, section headers, empty / loading / error states rebuilt on `CYCard` / `CYRow` / `CYSectionHeader` / `CYEmptyState` / `CYSkeleton` | Not touched. Screens that already call the shared components draw through the DS since ds-core; screens with hand-built `List` rows and `ContentUnavailableView` states were left as they are |
+| Swift compile, unit tests, UI tests, screenshots | No macOS here and no workflow runs on this branch. Bracket balance is unchanged in all edited files. `CYDSDialogSheet.swift` is new generic SwiftUI code that no compiler has seen; a `parity-shots` or `ios-ci` run on this branch is needed before integration |
+| §6.1 one button size (52), blue text links, grey top-right text pills | Waiting for DS v2. M and S sizes are still passed at 380 call sites; when v2 lands they need one sweep to L / link / pill |
+| §6.2 native glass, §6.3 floating page primary, §6.4 floating inset sheets with no ✕, §6.5 chips with icons | Waiting for DS v2. `cyDialogSheet` is built on `CYSheet`, so it takes the floating surface when `CYSheet` does; today it still shows the v1 sheet with the ✕ |
+| Action lists as one floating list | The former confirmation dialogs with several choices (report reasons, session tools, member choice) show as stacked 52 pt buttons, not as a `CYOptionSheet` list |
+| System dialog behaviours not carried over | The system added a Cancel row when a dialog had none; the sheet closes by swipe or ✕ instead. A dialog with `presenting:` data empties its buttons if the data is cleared while it closes |
+| UI tests that tap dialog buttons | Only the 4 files that queried `app.sheets` for these screens were updated. A test that relied on the system dialog in another way (an auto Cancel row, a popover on iPad) can still fail |
+| One always-on alert | `MemberAreaPopupSurfaces.swift:993` binds `isPresented` to a constant `true`; left as a system alert |
+| Dialogs in in-scope files that had no lint hit | `SquareReportView`, `SocialActionViews`, `MessageActionComposer` and similar were not in the file lists, so their system dialogs remain |
+| Cards, rows, section headers, empty / loading / error states rebuilt on `CYCard` / `CYRow` / `CYSectionHeader` / `CYEmptyState` / `CYSkeleton` | Not touched. Screens that already call the shared components draw through the DS since ds-core; hand-built `List` rows and `ContentUnavailableView` states were left |
 | Page templates (`cyPageL1` / `cyPageL2` / `cyPageL3`) | Not applied; existing `cyRootHeader` / `cyPushedChrome` chrome kept |
-| Destructive buttons styled only by an ancestor in another view | A container-level style reaches buttons in child view types. Those were checked only inside the same file; a destructive inline button in a child type under a `.plain` container would now be white, not red. Menus, alerts and dialogs are not affected |
-| `Menu` with a DS button style | 2 sites (`OrientScoreReviewSection`, `MemberHomeHeader`). Needs a visual check that the menu label takes the style |
+| Destructive buttons styled only by an ancestor in another view | Checked inside each file, plus `TeamMemberRow`. A destructive inline button in another child type under a `.plain` container would now be white, not red. Menus are not affected |
+| `Menu` with a DS button style | `OrientScoreReviewSection`. Needs a visual check that the menu label takes the style |
 | IM invite reminder switch | Was `.controlSize(.mini)`; the lint counts that as a button size, so the switch is now regular size |
-| Mini-program comparison | Not needed for this pass: no content, copy or flow changed, so the `chengyin` source was not consulted |
-| Files in scope by screen but not by name | Any 我的 / club screen whose file name does not match §3 was not migrated |
+| Mini-program comparison | No content, copy or flow changed, so the `chengyin` source was not consulted |
 
 ## 6. Per-file lint counts
 
@@ -107,13 +116,18 @@ The brief lists screens, not files. Files were chosen by name: `Account*`, `Pass
 | `AccountCollectionFavoritesView.swift` | Passport | 1 | 0 |
 | `AccountComplianceViews.swift` | Passport | 13 | 0 |
 | `AccountDeregistrationImpactSection.swift` | Passport | 2 | 0 |
+| `CloseW5dPageState.swift` | Passport | 1 | 0 |
 | `ClubKit/ClubMemberActionKit.swift` | Passport | 1 | 0 |
 | `ClubMemberWelcomeSheet.swift` | Passport | 4 | 0 |
 | `ClubMembersView.swift` | Passport | 2 | 0 |
 | `ClubPostAuthorProfile.swift` | Passport | 2 | 0 |
 | `CommunityMemberReportSheet.swift` | Passport | 7 | 0 |
+| `ContextualPickers.swift` | Passport | 2 | 0 |
+| `CreatorContentViews.swift` | Passport | 4 | 0 |
+| `CreatorStudioMount.swift` | Passport | 2 | 0 |
 | `MPGap/Member/FreeExploreBundleGapSections.swift` | Passport | 2 | 0 |
 | `MPGap/Member/MemberRound4Views.swift` | Passport | 8 | 0 |
+| `MPReviewedPageScreen.swift` | Passport | 3 | 0 |
 | `MemberAreaPopupSurfaces.swift` | Passport | 6 | 0 |
 | `MemberAttributesSection.swift` | Passport | 2 | 0 |
 | `MemberHomeHeader.swift` | Passport | 12 | 0 |
@@ -122,6 +136,8 @@ The brief lists screens, not files. Files were chosen by name: `Account*`, `Pass
 | `MemberScoreAppealListView.swift` | Passport | 3 | 0 |
 | `MemberTemplateDetailView.swift` | Passport | 2 | 0 |
 | `MyProjectTabViews.swift` | Passport | 2 | 0 |
+| `OrphanScreenMounts.swift` | Passport | 1 | 0 |
+| `ParticipantFormView.swift` | Passport | 3 | 0 |
 | `PassMembershipViews.swift` | Passport | 5 | 0 |
 | `PassportView.swift` | Passport | 4 | 0 |
 | `PersonalLocationShareView.swift` | Passport | 1 | 0 |
@@ -141,13 +157,17 @@ The brief lists screens, not files. Files were chosen by name: `Account*`, `Pass
 | `ProfileReadScreen.swift` | Passport | 4 | 0 |
 | `ProfileSelfMedalsSection.swift` | Passport | 2 | 0 |
 | `ProfileWeeklyPointsSection.swift` | Passport | 3 | 0 |
+| `RequestReferenceRow.swift` | Passport | 1 | 0 |
 | `RoamHistoryViews.swift` | Passport | 3 | 0 |
 | `RoamPassportHistoryView.swift` | Passport | 1 | 0 |
 | `RoamPassportPrivateToolsViews.swift` | Passport | 5 | 0 |
 | `RoamPassportToolsViews.swift` | Passport | 2 | 0 |
+| `SessionOfflineRetrySupport.swift` | Passport | 1 | 0 |
 | `SocialAccountComponents.swift` | Passport | 2 | 0 |
 | `SocialPublicProfileView.swift` | Passport | 3 | 0 |
 | `UsageConsentGateView.swift` | Passport | 4 | 0 |
+| `VideoBountyView.swift` | Passport | 3 | 0 |
+| `WorkshopCreatorConsentView.swift` | Passport | 2 | 0 |
 | `ClubBadgeManagementView.swift` | Badges | 4 | 0 |
 | `GrowthCenterView.swift` | Badges | 1 | 0 |
 | `NativeR2/FreeExplore/NativeStampAlbumView.swift` | Badges | 3 | 0 |
@@ -158,6 +178,20 @@ The brief lists screens, not files. Files were chosen by name: `Account*`, `Pass
 | `RoamReceivedStampSectionView.swift` | Badges | 1 | 0 |
 | `RoamStampViews.swift` | Badges | 3 | 0 |
 | `BankWithdrawalView.swift` | Wallet | 2 | 0 |
+| `BundleAppealView.swift` | Wallet | 2 | 0 |
+| `BundleCommerceMount.swift` | Wallet | 1 | 0 |
+| `BundleDetailView.swift` | Wallet | 3 | 0 |
+| `BundleExitSwapView.swift` | Wallet | 1 | 0 |
+| `BundleOrderSummarySheet.swift` | Wallet | 2 | 0 |
+| `BundlePayResultView.swift` | Wallet | 4 | 0 |
+| `BundleRedeemResultView.swift` | Wallet | 1 | 0 |
+| `BundleRefundApplyView.swift` | Wallet | 2 | 0 |
+| `BundleReviewComposeView.swift` | Wallet | 1 | 0 |
+| `BundleReviewListView.swift` | Wallet | 1 | 0 |
+| `BundleShelfView.swift` | Wallet | 1 | 0 |
+| `BundleTransferSendView.swift` | Wallet | 6 | 0 |
+| `BundleVoucherView.swift` | Wallet | 1 | 0 |
+| `ChannelRedeemSheet.swift` | Wallet | 2 | 0 |
 | `CouponCodeView.swift` | Wallet | 5 | 0 |
 | `CouponManagementFixtureSupport.swift` | Wallet | 1 | 0 |
 | `CouponManagementView.swift` | Wallet | 7 | 0 |
@@ -165,11 +199,21 @@ The brief lists screens, not files. Files were chosen by name: `Account*`, `Pass
 | `InvoiceLaunchHistoryView.swift` | Wallet | 2 | 0 |
 | `InvoiceLaunchPresentation.swift` | Wallet | 5 | 0 |
 | `InvoiceLaunchTitlesView.swift` | Wallet | 3 | 0 |
+| `ModInstallationView.swift` | Wallet | 1 | 0 |
 | `PassMarketViews.swift` | Wallet | 37 | 0 |
+| `RewardCouponSelector.swift` | Wallet | 1 | 0 |
 | `WalletCommerceViews.swift` | Wallet | 9 | 0 |
 | `WalletEarningsParity.swift` | Wallet | 2 | 0 |
 | `WalletIncomeAnalysisView.swift` | Wallet | 3 | 0 |
 | `WithdrawalApplyParitySection.swift` | Wallet | 1 | 0 |
+| `WorkshopCommerceView.swift` | Wallet | 2 | 0 |
+| `WorkshopLicenseLibraryView.swift` | Wallet | 1 | 0 |
+| `WorkshopModUpgradeSheetView.swift` | Wallet | 2 | 0 |
+| `WorkshopOwnedLibraryView.swift` | Wallet | 2 | 0 |
+| `WorkshopOwnedPackageView.swift` | Wallet | 2 | 0 |
+| `WorkshopPaidInstallView.swift` | Wallet | 1 | 0 |
+| `WorkshopPaidProfessionalView.swift` | Wallet | 14 | 0 |
+| `WorkshopPurchasedLibraryView.swift` | Wallet | 4 | 0 |
 | `AuthChannelView.swift` | Settings | 3 | 0 |
 | `CommunityTrustPlayerViews.swift` | Settings | 4 | 0 |
 | `LoginView.swift` | Settings | 7 | 0 |
@@ -245,65 +289,72 @@ The brief lists screens, not files. Files were chosen by name: `Account*`, `Pass
 | `SquareRelatedTopicView.swift` | Square | 1 | 0 |
 | `SquareReportProgressView.swift` | Square | 2 | 0 |
 | `SquareWorkspaceView.swift` | Square | 6 | 0 |
-| `ClubAIDesignFeedbackViews.swift` | Club pages | 2 | 0 |
-| `ClubActionOriginalRecoveryView.swift` | Club pages | 2 | 0 |
-| `ClubActionPanel.swift` | Club pages | 12 | 0 |
-| `ClubActivityReportView.swift` | Club pages | 2 | 0 |
-| `ClubAndTeamCoopGovernanceSectionView.swift` | Club pages | 1 | 0 |
-| `ClubCalendarSessionRows.swift` | Club pages | 1 | 0 |
-| `ClubCheckinRailView.swift` | Club pages | 1 | 0 |
-| `ClubCommunityFeedSourceEntry.swift` | Club pages | 1 | 0 |
-| `ClubCommunityViews.swift` | Club pages | 7 | 0 |
-| `ClubComponents.swift` | Club pages | 4 | 0 |
-| `ClubDetailR8Mounts.swift` | Club pages | 1 | 0 |
-| `ClubDirectoryView.swift` | Club pages | 7 | 0 |
-| `ClubEditionsShareSection.swift` | Club pages | 2 | 0 |
-| `ClubEnrollmentView.swift` | Club pages | 4 | 0 |
-| `ClubEventCalendarView.swift` | Club pages | 5 | 0 |
-| `ClubGovernanceCommandForm.swift` | Club pages | 1 | 0 |
-| `ClubGovernanceFeedPostView.swift` | Club pages | 1 | 0 |
-| `ClubGovernanceViews.swift` | Club pages | 23 | 0 |
-| `ClubGroupCodePresentation.swift` | Club pages | 4 | 0 |
-| `ClubHomeView.swift` | Club pages | 6 | 0 |
-| `ClubHostApplicationMaterials.swift` | Club pages | 1 | 0 |
-| `ClubKit/ClubCreateKit.swift` | Club pages | 3 | 0 |
-| `ClubKit/ClubGroupCodeSessionStep.swift` | Club pages | 2 | 0 |
-| `ClubKit/ClubWorkbenchKit.swift` | Club pages | 4 | 0 |
-| `ClubManagedProjectsSection.swift` | Club pages | 5 | 0 |
-| `ClubManagementView.swift` | Club pages | 15 | 0 |
-| `ClubNotificationAudienceView.swift` | Club pages | 1 | 0 |
-| `ClubOperationsContext.swift` | Club pages | 2 | 0 |
-| `ClubOperationsViews.swift` | Club pages | 13 | 0 |
-| `ClubOpsCustomerViews.swift` | Club pages | 8 | 0 |
-| `ClubOpsEventInlineRoster.swift` | Club pages | 3 | 0 |
-| `ClubOpsEventView.swift` | Club pages | 3 | 0 |
-| `ClubOpsGovernanceSections.swift` | Club pages | 3 | 0 |
-| `ClubOpsJoinNotifyViews.swift` | Club pages | 4 | 0 |
-| `ClubOwnerRefundFixtureView.swift` | Club pages | 3 | 0 |
-| `ClubPayoutReceiverView.swift` | Club pages | 4 | 0 |
-| `ClubPostDiscussion.swift` | Club pages | 1 | 0 |
-| `ClubPostImageGallery.swift` | Club pages | 3 | 0 |
-| `ClubPostImagePicker.swift` | Club pages | 4 | 0 |
-| `ClubPostPlayPreview.swift` | Club pages | 1 | 0 |
-| `ClubPostReferenceView.swift` | Club pages | 1 | 0 |
-| `ClubPublicActivityListView.swift` | Club pages | 7 | 0 |
-| `ClubPublicRosterView.swift` | Club pages | 2 | 0 |
-| `ClubReadScreen.swift` | Club pages | 3 | 0 |
-| `ClubRoleAssignmentPicker.swift` | Club pages | 1 | 0 |
-| `ClubRosterBucketContent.swift` | Club pages | 2 | 0 |
-| `ClubSeriesLeadPicker.swift` | Club pages | 1 | 0 |
-| `ClubSeriesOccurrenceBrowser.swift` | Club pages | 1 | 0 |
-| `ClubSeriesScheduleEditor.swift` | Club pages | 1 | 0 |
-| `ClubStatsOverviewView.swift` | Club pages | 1 | 0 |
-| `ClubStoryFixtureHost.swift` | Club pages | 1 | 0 |
-| `ClubStoryHostAnswer.swift` | Club pages | 1 | 0 |
-| `ClubTabParityViews.swift` | Club pages | 1 | 0 |
-| `ClubTerminalSessionView.swift` | Club pages | 1 | 0 |
-| `ClubTopicDetailRows.swift` | Club pages | 4 | 0 |
-| `ClubTopicDirectorMount.swift` | Club pages | 2 | 0 |
-| `MPGap/Club/ClubGapManageExtensions.swift` | Club pages | 7 | 0 |
-| `MPGap/Club/ClubGapRemainingViews.swift` | Club pages | 10 | 0 |
-| `MPGap/Club/ClubGapRound4Views.swift` | Club pages | 10 | 0 |
-| `MPGap/Club/ClubGapTopicDirectorViews.swift` | Club pages | 2 | 0 |
+| `ClubAIDesignFeedbackViews.swift` | Club and team pages | 2 | 0 |
+| `ClubActionOriginalRecoveryView.swift` | Club and team pages | 2 | 0 |
+| `ClubActionPanel.swift` | Club and team pages | 12 | 0 |
+| `ClubActivityReportView.swift` | Club and team pages | 2 | 0 |
+| `ClubAndTeamCoopGovernanceSectionView.swift` | Club and team pages | 1 | 0 |
+| `ClubCalendarSessionRows.swift` | Club and team pages | 1 | 0 |
+| `ClubCheckinRailView.swift` | Club and team pages | 1 | 0 |
+| `ClubCommunityFeedSourceEntry.swift` | Club and team pages | 1 | 0 |
+| `ClubCommunityViews.swift` | Club and team pages | 7 | 0 |
+| `ClubComponents.swift` | Club and team pages | 4 | 0 |
+| `ClubDetailR8Mounts.swift` | Club and team pages | 1 | 0 |
+| `ClubDirectoryView.swift` | Club and team pages | 7 | 0 |
+| `ClubEditionsShareSection.swift` | Club and team pages | 2 | 0 |
+| `ClubEnrollmentView.swift` | Club and team pages | 4 | 0 |
+| `ClubEventCalendarView.swift` | Club and team pages | 5 | 0 |
+| `ClubGovernanceCommandForm.swift` | Club and team pages | 1 | 0 |
+| `ClubGovernanceFeedPostView.swift` | Club and team pages | 1 | 0 |
+| `ClubGovernanceViews.swift` | Club and team pages | 23 | 0 |
+| `ClubGroupCodePresentation.swift` | Club and team pages | 4 | 0 |
+| `ClubHomeView.swift` | Club and team pages | 6 | 0 |
+| `ClubHostApplicationMaterials.swift` | Club and team pages | 1 | 0 |
+| `ClubKit/ClubCreateKit.swift` | Club and team pages | 3 | 0 |
+| `ClubKit/ClubGroupCodeSessionStep.swift` | Club and team pages | 2 | 0 |
+| `ClubKit/ClubWorkbenchKit.swift` | Club and team pages | 4 | 0 |
+| `ClubManagedProjectsSection.swift` | Club and team pages | 5 | 0 |
+| `ClubManagementView.swift` | Club and team pages | 15 | 0 |
+| `ClubNotificationAudienceView.swift` | Club and team pages | 1 | 0 |
+| `ClubOperationsContext.swift` | Club and team pages | 2 | 0 |
+| `ClubOperationsViews.swift` | Club and team pages | 13 | 0 |
+| `ClubOpsCustomerViews.swift` | Club and team pages | 8 | 0 |
+| `ClubOpsEventInlineRoster.swift` | Club and team pages | 3 | 0 |
+| `ClubOpsEventView.swift` | Club and team pages | 3 | 0 |
+| `ClubOpsGovernanceSections.swift` | Club and team pages | 3 | 0 |
+| `ClubOpsJoinNotifyViews.swift` | Club and team pages | 4 | 0 |
+| `ClubOwnerRefundFixtureView.swift` | Club and team pages | 3 | 0 |
+| `ClubPayoutReceiverView.swift` | Club and team pages | 4 | 0 |
+| `ClubPostDiscussion.swift` | Club and team pages | 1 | 0 |
+| `ClubPostImageGallery.swift` | Club and team pages | 3 | 0 |
+| `ClubPostImagePicker.swift` | Club and team pages | 4 | 0 |
+| `ClubPostPlayPreview.swift` | Club and team pages | 1 | 0 |
+| `ClubPostReferenceView.swift` | Club and team pages | 1 | 0 |
+| `ClubPublicActivityListView.swift` | Club and team pages | 7 | 0 |
+| `ClubPublicRosterView.swift` | Club and team pages | 2 | 0 |
+| `ClubReadScreen.swift` | Club and team pages | 3 | 0 |
+| `ClubRoleAssignmentPicker.swift` | Club and team pages | 1 | 0 |
+| `ClubRosterBucketContent.swift` | Club and team pages | 2 | 0 |
+| `ClubSeriesLeadPicker.swift` | Club and team pages | 1 | 0 |
+| `ClubSeriesOccurrenceBrowser.swift` | Club and team pages | 1 | 0 |
+| `ClubSeriesScheduleEditor.swift` | Club and team pages | 1 | 0 |
+| `ClubStatsOverviewView.swift` | Club and team pages | 1 | 0 |
+| `ClubStoryFixtureHost.swift` | Club and team pages | 1 | 0 |
+| `ClubStoryHostAnswer.swift` | Club and team pages | 1 | 0 |
+| `ClubTabParityViews.swift` | Club and team pages | 1 | 0 |
+| `ClubTerminalSessionView.swift` | Club and team pages | 1 | 0 |
+| `ClubTopicDetailRows.swift` | Club and team pages | 4 | 0 |
+| `ClubTopicDirectorMount.swift` | Club and team pages | 2 | 0 |
+| `MPGap/Club/ClubGapManageExtensions.swift` | Club and team pages | 7 | 0 |
+| `MPGap/Club/ClubGapRemainingViews.swift` | Club and team pages | 10 | 0 |
+| `MPGap/Club/ClubGapRound4Views.swift` | Club and team pages | 10 | 0 |
+| `MPGap/Club/ClubGapTopicDirectorViews.swift` | Club and team pages | 2 | 0 |
+| `NearbyTeamCommandRecoveryPanel.swift` | Club and team pages | 2 | 0 |
+| `NearbyTeamMapViews.swift` | Club and team pages | 4 | 0 |
+| `TeamFixtureSupport.swift` | Club and team pages | 1 | 0 |
+| `TeamHomeView.swift` | Club and team pages | 13 | 0 |
+| `TeamPageParityViews.swift` | Club and team pages | 3 | 0 |
+| `TeamPoolHintSection.swift` | Club and team pages | 4 | 0 |
+| `TeamReformFlowViews.swift` | Club and team pages | 4 | 0 |
 
-STATUS: PARTIAL, NOT COMPILED - 224 files across finish / settle / report, 我的 / passport, badges and stamps, wallet and membership, settings and sign-in, messages, square and club pages use only the DS button sizes and kinds; the G11 lint is at 0 in those files (872 hits removed, baseline lowered to 1,192); finish, settle and report roots are plain player black; toggles, destructive actions and QR quiet zones use DS tokens. Python gates match the base branch. Not done: moving 57 system confirms and alerts into DS sheets, rebuilding cards / rows / states on the DS components, and the page templates (§5). Unverified: Swift compile, tests and screenshots (no macOS here, no CI on this branch).
+STATUS_PLACEHOLDER

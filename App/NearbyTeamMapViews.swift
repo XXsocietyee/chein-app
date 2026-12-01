@@ -50,21 +50,21 @@ struct NearbyLoadIssueCard: View {
             Label(LocalizedStringKey(issue.titleKey), systemImage: issue == .signIn ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle")
         } description: {
             Text(LocalizedStringKey(issue.subKey))
-        } actions: {
+        } actions: { CYStateActions {
             if !issue.offersRetry {
                 EmptyView()
             } else if issue == .signIn {
                 if let onSignIn {
                     Button(LocalizedStringKey(issue.actionKey), action: onSignIn)
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .accessibilityIdentifier("nearby.w208.issue.action")
                 }
             } else {
                 Button(LocalizedStringKey(issue.actionKey), action: retry)
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("nearby.w208.issue.action")
             }
-        }
+        } }
         .accessibilityElement(children: .contain).accessibilityIdentifier("nearby.w208.issue.\(issue.rawValue)")
     }
 }

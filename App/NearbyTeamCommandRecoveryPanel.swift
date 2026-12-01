@@ -48,7 +48,7 @@ struct NearbyTeamCommandRecoveryPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("nearby.commands.storageError")
                 Button("nearby.commands.reload", action: reload)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("nearby.commands.reload")
             case .loaded(let ids):
                 ForEach(ids, id: \.self) { id in
@@ -58,7 +58,7 @@ struct NearbyTeamCommandRecoveryPanel: View {
                             .cyText(.meta).foregroundStyle(CYColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Button("nearby.commands.query") { open(id) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                             .accessibilityIdentifier("nearby.commands.query.\(id)")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

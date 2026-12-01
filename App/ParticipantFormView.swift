@@ -378,7 +378,7 @@ struct ParticipantFormView: View {
                 } actions: { CYStateActions {
                     if rootSignIn.isAvailable {
                         Button("mp.common.signIn") { signInFromSheet() }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.cy(.primary, .m, fullWidth: false))
                             .accessibilityIdentifier("participantForm.signIn")
                     }
                 } }
@@ -426,7 +426,7 @@ struct ParticipantFormView: View {
         }
         .interactiveDismissDisabled(model.busy)
         .sensoryFeedback(.success, trigger: savedTick)
-        .alert("participant.form.confirmSave", isPresented: deleteConfirmationShown) {
+        .cyDialogSheet("participant.form.confirmSave", isPresented: deleteConfirmationShown) {
             Button("participant.form.save") {
                 Task { await commitMutation() }
             }
@@ -494,7 +494,7 @@ struct ParticipantLoadFailureView: View {
             else { Text("participant.form.sessionChanged") }
         } actions: { CYStateActions {
             Button("action.retry", action: retry)
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 .accessibilityIdentifier("participant.form.reload")
         } }
     }
@@ -526,7 +526,7 @@ struct ParticipantOperationSections: View {
                     } else { Text("participant.form.rejectedHint") }
                 } actions: { CYStateActions {
                     Button("participant.form.retrySave") { saveRetry?() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("participant.form.retrySave")
                 } }
                 .accessibilityIdentifier("participant.form.saveRejected")

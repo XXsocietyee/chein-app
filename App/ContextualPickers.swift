@@ -23,7 +23,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("context.route.failed", systemImage: "map")
                 } actions: { CYStateActions {
-                    Button("action.retry") { Task { await load(reset: true) } }.buttonStyle(.bordered)
+                    Button("action.retry") { Task { await load(reset: true) } }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
                 .accessibilityIdentifier("context.route.failed").listRowBackground(Color.clear)
             } else if failed { Button("action.retry") { Task { await load(reset: false) } } }
@@ -94,7 +94,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("context.preferences.failed", systemImage: "tag")
                 } actions: { CYStateActions {
-                    Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
+                    Button("action.retry") { Task { await load() } }.buttonStyle(.cy(.secondary, .m, fullWidth: false))
                 } }
                 .accessibilityIdentifier("context.preferences.failed").listRowBackground(Color.clear)
             }

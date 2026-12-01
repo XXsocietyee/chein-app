@@ -120,14 +120,13 @@ import SwiftUI
                         ForEach(0..<3) { index in
                             Toggle(creatorString("workshopCreator.confirm." + String(index)), isOn: Binding(
                                 get: { controller.acknowledgments.contains(index) },
-                                set: { controller.acknowledge(index, value: $0, appearance: appearance) }))
+                                set: { controller.acknowledge(index, value: $0, appearance: appearance) })).tint(CYDS.Tone.success)
                                 .disabled(controller.phase != .reviewing).accessibilityIdentifier("workshopCreator.confirm.\(index)")
                         }
                         Button { run(controller.offerConfirm(appearance)) } label: {
                             Text(creatorString("workshopCreator.declare")).frame(maxWidth: .infinity)
                         }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.primary, .l, fullWidth: false))
                             .disabled(!controller.canConfirm).accessibilityIdentifier("workshopCreator.declare")
                     }
                 }

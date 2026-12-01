@@ -52,7 +52,7 @@ import SwiftUI
                 } label: {
                     Text(verbatim: catalog("bundle.redeem.retry"))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary, .m, fullWidth: false))
             } }
             .listRowBackground(Color.clear)
         case .loaded(let presentation, let result):

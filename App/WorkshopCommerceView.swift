@@ -183,7 +183,7 @@ import SwiftUI
             confirming = false; reviewedOffer = nil; confirmingCancellation = false
             if phase == .active { Task { await controller.recover(allowOriginalRequestReplay: false) } }
         }
-        .confirmationDialog("workshopCommerce.r2.cancelOrder.title", isPresented: $confirmingCancellation) {
+        .cyDialogSheet("workshopCommerce.r2.cancelOrder.title", isPresented: $confirmingCancellation) {
             Button("workshopCommerce.r2.cancelOrder.confirm", role: .destructive) { Task { await controller.cancel() } }
             Button("返回", role: .cancel) { }
         }
@@ -416,7 +416,7 @@ struct WorkshopLibraryPrimaryAction: ViewModifier {
     @Environment(\.themeDomain) private var domain
     func body(content: Content) -> some View {
         content
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(.cy(.primary, .l, fullWidth: false))
     }
 }
 struct WorkshopLibraryFact: View {

@@ -98,7 +98,7 @@ extension EnvironmentValues {
                     Text("orphanMount.orientScore.entry.issue", tableName: "OrphanMounts")
                         .cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
                     Button { attempt += 1 } label: { Text("orphanMount.orientScore.entry.retry", tableName: "OrphanMounts") }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.cy(.text, .s, fullWidth: false))
                         .frame(minHeight: CYSpacing.minTouchTarget)
                         .accessibilityIdentifier("playerJourney.orientScore.entry.retry")
                 }
