@@ -68,6 +68,8 @@ struct PlayThemeMusicKey: Equatable {
     @State private var finishReport: (any JourneyReportBinding)?
     @State private var finishShownFor: String?
     @State private var gatherCurtainClosed = false
+    /// MP index.js:10458 / 10471: the medal page covers the finish when the whole topic is done; 「查看记录」 reveals it.
+    @State private var finishMedalDismissed = false
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
     /// 切换章节: nil shows every chapter's places.
@@ -371,14 +373,16 @@ struct PlayThemeMusicKey: Equatable {
         }
         .onChange(of: finishScreen) { _, shown in
             // MP chapter finish (`index.js:9039`): re-read `sessStats` for the 本局成绩 rank.
-            if shown { Task { await loadSessionStats() } }
+            if shown { finishMedalDismissed = false; Task { await loadSessionStats() } }
         }
     }
 
     private var playExperienceTail: some View {
         playExperienceOuter
         .cyFullScreenCover(isPresented: $finishScreen) {
-            if NativeR2Flags.cityOrientation { cityFinishSummary } else { finishMedalScreen }
+            if NativeR2Flags.cityOrientation {
+                if model.snapshot?.result.allDone == true, !finishMedalDismissed { finishMedalScreen } else { cityFinishSummary }
+            } else { finishMedalScreen }
         }
         .onChange(of: finishScreen) { _, shown in
             guard shown, let make = mpParity.journeyReport, let snapshot = model.snapshot else { return }
@@ -1323,14 +1327,30 @@ struct PlayThemeMusicKey: Equatable {
         let earned = appLocalized("medalScreen.earned \(shown.count)", locale: locale)
             + (shown.count > 1 ? appLocalized("finishMedals.swipeHint", locale: locale) : "")
         let subtitle = [topic, earned].compactMap { $0 }.joined(separator: " · ")
-        let stats = [
+        // MP index.js:10462-10468: 用时, 步行 · 公里, 节点 / 去过 · 家, 解谜分 (city runs), at most four, each only when read.
+        let walkedKm = cityLocation.walkedMeters > 0
+            ? (cityLocation.walkedMeters / 1000).formatted(.number.precision(.fractionLength(1)).locale(locale)) : nil
+        let puzzle = snapshot.map(PlayPuzzleSummary.init(snapshot:))
+        let puzzleScore = !shop && (puzzle?.count ?? 0) > 0 ? puzzle?.score : nil
+        let stats = Array([
             CYStoryStat(key: "medalScreen.stat.time", value: Self.finishClockText(model.clock.elapsedSeconds), systemImage: "stopwatch"),
-            CYStoryStat(key: "medalScreen.stat.nodes", value: done.flatMap { nodes.isEmpty ? nil : "\($0)/\(nodes.count)" }, systemImage: "book"),
-        ].filter { $0.value != nil }
-        CYMedalScreen(items: shown, title: title, subtitle: subtitle, stats: stats,
+            CYStoryStat(key: "medalScreen.stat.walkKm", value: walkedKm, systemImage: "figure.walk"),
+            CYStoryStat(key: shop ? "medalScreen.stat.visited" : "medalScreen.stat.nodes",
+                        value: done.flatMap { nodes.isEmpty ? nil : "\($0)/\(nodes.count)" }, systemImage: shop ? "storefront" : "book"),
+            CYStoryStat(key: "mp.report.stat.score", value: puzzleScore.map(String.init), systemImage: "puzzlepiece"),
+        ].filter { $0.value != nil }.prefix(4))
+        // MP index.js:10469: 新纪录 only when this run's 解谜分 beats the personal best.
+        let best = snapshot.flatMap { PlayPuzzleSummary.personalBest(result: $0.result, receipt: model.reward) } ?? 0
+        let record = puzzleScore.flatMap { score -> CYMedalScreen.Record? in
+            guard best > 0, score > best else { return nil }
+            return CYMedalScreen.Record(label: appLocalized("medalScreen.record.label", locale: locale),
+                                        text: appLocalized("medalScreen.record.more \(score - best)", locale: locale), tag: "BEST")
+        }
+        CYMedalScreen(items: shown, title: title, subtitle: subtitle, stats: stats, record: record,
                       shareText: (topic.map { appLocalized("medalScreen.shareText \($0)", locale: locale) } ?? appLocalized("medalScreen.shareFallback", locale: locale)) /* MP play-menu-share.js:11 */,
                       shareURL: Self.finishShareURL(snapshot),
                       secondaryTitle: "medalScreen.records",
+                      onSecondary: NativeR2Flags.cityOrientation ? { finishMedalDismissed = true } : nil,
                       onClose: { finishScreen = false })
     }
     /// mp-nav r3: MP settle `onShareAppMessage` (subpackageJourney/pages/settle/index.js:264-271) shares the topic page

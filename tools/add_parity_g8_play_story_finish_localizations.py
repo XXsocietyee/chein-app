@@ -16,6 +16,11 @@ S = {
     'nativeR2.city.finish.medals': ('Achievements', '成就'),
     # pages/play/index.wxml:1643 (the arrow is an icon, not part of the text)
     'playx.finishRoute.action': ('See prices and tickets', '查看票价并购票'),
+    # pages/play/index.js:10465-10469 medal page stats and new-record card
+    'medalScreen.stat.walkKm': ('Walk · km', '步行 · 公里'),
+    'medalScreen.stat.visited': ('Visited · places', '去过 · 家'),
+    'medalScreen.record.label': ('Puzzle score · Personal best', '解谜分 · 个人最好'),
+    'medalScreen.record.more %lld': ('%lld more than your previous best', '比上次最好多 %lld 分'),
 }
 
 # key: (en, zh-Hans) — Resources/PlayFullStory.xcstrings
