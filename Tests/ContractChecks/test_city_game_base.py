@@ -96,7 +96,9 @@ class CityGameBaseContracts(unittest.TestCase):
         for key in ['cityGame.review.confirm', 'cityGame.review.cancel']:
             self.assertIn('Text("' + key + '", tableName: "CityGame")', review)
         self.assertNotIn('CYPillButton', review)
-        self.assertIn('.buttonStyle(.borderedProminent).controlSize(.large)', review)
+        # G11: the review is a CYSheet with the M confirm / cancel pinned in its footer.
+        self.assertIn('CYSheet(verbatim: reviewTitle', review)
+        self.assertIn('.buttonStyle(.cy(.primary, .m))', review)
         self.assertIn('.disabled(!model.reviewAffordable)', review)
         self.assertIn('await model.confirm()', review)
         self.assertIn('{ model.cancelReview() }', review)

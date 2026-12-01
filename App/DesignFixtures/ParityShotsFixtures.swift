@@ -17,6 +17,15 @@ import SwiftUI
 /// - `shots-play-hud`: the HUD close-up (下一站 card, run primary, dock) over the map scaffold, with no debug rows.
 /// - `shots-station`: the city-orientation station half-sheet (`CityOrientationPunchSheet`) open on stop 2 of a
 ///   synthetic three-stop route: cover, story lede, task and the arrival section.
+/// G11-modes (roam / fog / free explore / City Monopoly). Each mounts an existing host under a `shots-` id:
+/// - `shots-roam-live`: the real `RoamLiveSessionView` on the synthetic `RoamLiveFixture` controller (`d6-real-live`).
+/// - `shots-roam-fog`: the fog engine over the dark basemap, about 25 % explored (`roam-fog-engine`).
+/// - `shots-free-explore`: the real play page; launch with `--uitesting-play-experience-scenario mode2` for the
+///   synthetic free-explore run (card pack). Add `-nativeR2.freeExploreMapHome YES` for the map-first home, where a
+///   tap on `playFree.store.701` opens the place card.
+/// - `shots-monopoly-board`: the City Monopoly board list (`city-board`).
+/// - `shots-monopoly-property`: the City Monopoly map with the property sheet open (`city-property-open`).
+/// - `shots-monopoly-panel`: the in-play city game panel (`CityGameFixtureHost`); 确认 opens the review sheet.
 enum ParityShotsFixtures {
     @MainActor static func make(_ name: String) -> AnyView? {
         guard name.hasPrefix("shots-") else { return nil }
@@ -29,6 +38,12 @@ enum ParityShotsFixtures {
         case "shots-play-map": return wrap(PlayExperienceFixtureHostView(designLocalized: true, teamGathering: false))
         case "shots-play-hud": return wrap(ParityShotsHUDHost())
         case "shots-station": return wrap(ParityShotsStationHost())
+        case "shots-roam-live": return wrap(D6RealLiveHost())
+        case "shots-roam-fog": return RoamFixtures.make("roam-fog-engine")
+        case "shots-free-explore": return wrap(PlayExperienceFixtureHostView(designLocalized: true, teamGathering: false))
+        case "shots-monopoly-board": return CityKitFixtures.make("city-board")
+        case "shots-monopoly-property": return CityKitFixtures.make("city-property-open")
+        case "shots-monopoly-panel": return wrap(CityGameFixtureHost())
         case "shots-game-qa": return wrap(ParityShotsGameHost(kind: .qa, segment: ParityShotsData.qa))
         case "shots-game-qa-result": return wrap(ParityShotsGameHost(kind: .qa, segment: ParityShotsData.qaResult))
         case "shots-game-hangman": return wrap(ParityShotsHangmanHost())

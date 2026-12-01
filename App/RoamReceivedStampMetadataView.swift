@@ -316,8 +316,21 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                         Label("roam.stamp.hide", systemImage: "eye.slash").frame(minHeight: 44)
                     }.accessibilityIdentifier("roam.receivedMetadata.hide")
                     // Hiding is permanent on this device: confirm first (native destructive pattern).
-                    .confirmationDialog(Text("roam.stamp.hide.footer"), isPresented: $confirmingHide, titleVisibility: .visible) {
-                        Button("roam.stamp.hide", role: .destructive) { RoamHiddenStamps.hide(stamp.id); dismiss() }
+                    .cySheet(isPresented: $confirmingHide) {
+                        CYSheet("roam.stamp.hide.footer", onClose: { confirmingHide = false }) {
+                            EmptyView()
+                        } footer: {
+                            VStack(spacing: CYDS.Space.x2) {
+                                Button("roam.stamp.hide") {
+                                    confirmingHide = false
+                                    RoamHiddenStamps.hide(stamp.id)
+                                    dismiss()
+                                }
+                                .buttonStyle(.cy(.destructive, .m))
+                                Button("action.cancel") { confirmingHide = false }
+                                    .buttonStyle(.cy(.secondary, .m))
+                            }
+                        }
                     }
                 } footer: { Text("roam.stamp.hide.footer") }
             } else { receivedStampText("changed") }

@@ -60,9 +60,23 @@ struct RoamShareRevokeRow: View {
         }
         .disabled(busy)
         .accessibilityIdentifier("roam.share.revoke")
-        .confirmationDialog(PlayerCapabilityCopy.text("作废后，已发出的分享链接都打不开", "Shared links will stop opening", locale),
-                            isPresented: $confirming, titleVisibility: .visible) {
-            Button(PlayerCapabilityCopy.text("全部作废", "Revoke all", locale), role: .destructive) { Task { await revoke() } }
+        .cySheet(isPresented: $confirming) {
+            CYSheet(verbatim: PlayerCapabilityCopy.text("作废后，已发出的分享链接都打不开", "Shared links will stop opening", locale),
+                    onClose: { confirming = false }) {
+                EmptyView()
+            } footer: {
+                VStack(spacing: CYDS.Space.x2) {
+                    Button {
+                        confirming = false
+                        Task { await revoke() }
+                    } label: {
+                        Text(verbatim: PlayerCapabilityCopy.text("全部作废", "Revoke all", locale))
+                    }
+                    .buttonStyle(.cy(.destructive, .m))
+                    Button { confirming = false } label: { Text("action.cancel") }
+                        .buttonStyle(.cy(.secondary, .m))
+                }
+            }
         }
         .task { if pending { await revoke() } }
     }

@@ -295,6 +295,11 @@ struct RoamPrivatePageScope: Hashable {
         value ?? String(localized: LocalizedStringResource("curA11y.unknown", table: "CurA11y", locale: locale))
     }
     private var options: [RoamCapsuleUnlockOption] { RoamCapsuleUnlockOption.options(now: tools.now) }
+    /// Unlock presets are S chips: the chosen one is primary, the others secondary.
+    private func presetStyle(selected: Bool) -> CYDSButtonStyle {
+        let kind: CYButtonVariant = selected ? .primary : .secondary
+        return CYDSButtonStyle(kind: kind, size: .s, fullWidth: false)
+    }
     private func presetKey(_ preset: RoamCapsuleUnlockOption.Preset) -> LocalizedStringKey {
         switch preset { case .month: return "roam.capsule.unlock.month"; case .halfYear: return "roam.capsule.unlock.halfYear"; case .year: return "roam.capsule.unlock.year" }
     }
@@ -518,7 +523,7 @@ struct RoamPrivatePageScope: Hashable {
             presetLayout {
                 ForEach(options) { option in
                     Button { unlockDate = option.date; custom = false } label: { Text(presetKey(option.preset)) }
-                        .buttonStyle(.cy(!custom && unlockDate == option.date ? .primary : .secondary, .s, fullWidth: false))
+                        .buttonStyle(presetStyle(selected: !custom && unlockDate == option.date))
                         .accessibilityAddTraits(!custom && unlockDate == option.date ? .isSelected : [])
                         .accessibilityIdentifier("roam.capsule.unlock.\(option.preset.rawValue)")
                 }

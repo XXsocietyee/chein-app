@@ -1,6 +1,6 @@
 {
   "note": "G11 design-system lint baseline: violations per file on this tree. Only lower it (python3 tools/check_design_lint.py --update). Target: empty.",
-  "totals": {"system button style": 1906, "custom button style": 4, "light background": 16},
+  "totals": {"system button style": 1902, "custom button style": 4, "light background": 16},
   "files": {
     "App/AICreationHubView.swift": {"system button style": 2},
     "App/AIGuide/AIGuideSheet.swift": {"system button style": 1},
@@ -128,7 +128,6 @@
     "App/CouponManagementView.swift": {"system button style": 7},
     "App/CreatorContentViews.swift": {"system button style": 4},
     "App/CreatorStudioMount.swift": {"system button style": 2},
-    "App/DesignFixtures/D6Fixtures.swift": {"system button style": 4},
     "App/DesignFixtures/E3Fixtures.swift": {"custom button style": 1},
     "App/DiscoveryComponents.swift": {"system button style": 3},
     "App/DiscoveryTemplateBrowserView+Port.swift": {"system button style": 1},

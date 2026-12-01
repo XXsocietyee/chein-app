@@ -12,7 +12,14 @@ final class ParityShotsUITests: XCTestCase {
         /// Optional best-effort step after launch (opens a sheet). A miss still saves the launch frame.
         var tap: [String] = []
         var swipeUp = false
+        /// Extra launch arguments (a fixture scenario or a feature flag) for this shot only.
+        var arguments: [String] = []
     }
+
+    /// G11-modes: the synthetic mode-2 (free explore) run of the play fixture host.
+    private static let freeExploreRun = ["--uitesting-play-experience-scenario", "mode2"]
+    /// The same run on the map-first home (`NativeR2Flags.freeExploreMapHome`, off by default).
+    private static let freeExploreMap = freeExploreRun + ["-nativeR2.freeExploreMapHome", "YES"]
 
     private static let shots: [Shot] = [
         Shot(id: "01-home", fixture: "d2-home"),
@@ -39,6 +46,15 @@ final class ParityShotsUITests: XCTestCase {
         Shot(id: "21-passport", fixture: "ia-passport"),
         Shot(id: "22-badges", fixture: "d4-badges"),
         Shot(id: "23-club-detail", fixture: "d4-detail"),
+        // G11-modes: roam live + fog, free explore (card pack, map, place card), City Monopoly.
+        Shot(id: "24-roam-live", fixture: "shots-roam-live"),
+        Shot(id: "25-roam-fog", fixture: "shots-roam-fog"),
+        Shot(id: "26-free-explore-pack", fixture: "shots-free-explore", arguments: freeExploreRun),
+        Shot(id: "27-free-explore-map", fixture: "shots-free-explore", arguments: freeExploreMap),
+        Shot(id: "28-free-explore-place-card", fixture: "shots-free-explore", tap: ["playFree.store.701"], arguments: freeExploreMap),
+        Shot(id: "29-monopoly-board", fixture: "shots-monopoly-board"),
+        Shot(id: "30-monopoly-property", fixture: "shots-monopoly-property"),
+        Shot(id: "31-monopoly-panel", fixture: "shots-monopoly-panel"),
     ]
 
     override func setUpWithError() throws {
@@ -80,6 +96,7 @@ final class ParityShotsUITests: XCTestCase {
             "--design-fixture", shot.fixture,
         ]
         arguments.append(appearance == "dark" ? "--uitesting-dark" : "--uitesting-light")
+        arguments.append(contentsOf: shot.arguments)
         app.launchArguments = arguments
         app.launch()
         defer { app.terminate() }

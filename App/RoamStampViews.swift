@@ -197,13 +197,13 @@ struct RoamAlbumReadOwner: Hashable {
                     // mp-states r3: the CTA sits inside the one empty state (system ContentUnavailableView), as the MP cy-empty cta.
                     ContentUnavailableView {
                         Label("roam.experience.albumEmpty", systemImage: "rectangle.stack")
-                    } actions: {
+                    } actions: { CYStateActions {
                         if allowsCapture {
                             NavigationLink { captureDestination } label: { Label("stampAlbum.openCamera", systemImage: "camera") }
-                                .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                                .buttonStyle(.cy(.primary, .m, fullWidth: false))
                                 .accessibilityIdentifier("roam.experience.album.openCamera")
                         }
-                    }
+                    } }
                     .accessibilityIdentifier("roam.experience.album.empty")
                 }
                 LazyVGrid(columns: collage ? Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: 4)

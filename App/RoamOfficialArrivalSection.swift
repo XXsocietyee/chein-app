@@ -82,11 +82,7 @@ extension EnvironmentValues {
             HStack {
                 Text("roam.official.overlayTitle")
                 Spacer()
-                Button(action: onClose) {
-                    Image(systemName: "xmark.circle.fill")
-                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                CYPopCloseButton(action: onClose)
                 .accessibilityLabel(Text("roam.official.close"))
                 .accessibilityIdentifier("roam.official.close")
             }

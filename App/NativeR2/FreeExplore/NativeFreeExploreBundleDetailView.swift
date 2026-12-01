@@ -44,11 +44,11 @@ enum NativeFreeExploreBundleState: Equatable {
         case .signedOut:
             ContentUnavailableView {
                 Label("freeBundle.catalog.signIn", systemImage: "person.crop.circle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("mp.common.signIn", action: onSignIn)
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("freeBundle.topicCatalog.signIn")
-            }
+            } }
         case .failed(let ledgerOff, let message):
             ContentUnavailableView {
                 if let message, !message.isEmpty {

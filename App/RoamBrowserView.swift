@@ -511,13 +511,13 @@ struct RoamBrowserView: View {
                     EmptyView()
                 }, floating: {
                     // Mini-program layout: rules (info) · GO · open map. Three floating controls, no more.
-                    // N-ROAM-MAP (r10): system bordered buttons; the start is the one `.borderedProminent`.
+                    // G11: round glass icon buttons either side of the one primary (design-system L button).
                     HStack(spacing: CYSpacing.xl) {
                         NavigationLink { RoamPreflightRulesView().cyPushedChrome() } label: {
-                            Label("roam.preflightRules.availability", systemImage: "info").labelStyle(.iconOnly)
-                                .modifier(RoamMapGlassControl())
+                            CYGlassIconLabel(systemImage: "info")
                         }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(Text("roam.preflightRules.availability"))
                             .accessibilityIdentifier("roam.rules")
                         NavigationLink { startDestination().cyPushedChrome() } label: {
                             Label("roam.w208.intro.start", systemImage: "figure.walk")   // ROAM-12: 走起
@@ -527,10 +527,10 @@ struct RoamBrowserView: View {
                             .accessibilityIdentifier("roam.go")
                         if let nearbyTeamsDestination {
                             NavigationLink { nearbyTeamsDestination().cyPushedChrome() } label: {
-                                Label("nearby.title", systemImage: "map").labelStyle(.iconOnly)
-                                    .modifier(RoamMapGlassControl())
+                                CYGlassIconLabel(systemImage: "map")
                             }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel(Text("nearby.title"))
                                 .accessibilityIdentifier("roam.openMap")
                         }
                     }
@@ -772,23 +772,6 @@ private struct RoamMapBarMaterial: ViewModifier {
                 .toolbarBackground(.bar, for: .navigationBar)
                 .toolbarBackground(.visible, for: .navigationBar)
         } else { content }
-    }
-}
-
-/// design-r2-roam (en sweep d2-roam): a floating map control (rules / open map) is a 50 pt material circle with a
-/// `.primary` glyph, readable on light and dark map tiles alike. The one start action keeps `.borderedProminent`.
-/// a11y-dt r3: the circle scales with Dynamic Type but stops at 72 pt so the rules · GO · map row fits 375 pt at AX5.
-struct RoamMapGlassControl: ViewModifier {
-    @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 50
-    func body(content: Content) -> some View {
-        content
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(.primary)
-            .frame(width: min(side, 72), height: min(side, 72))
-            .background(.regularMaterial, in: Circle())
-            .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
-            .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
-            .contentShape(Circle())
     }
 }
 

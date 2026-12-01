@@ -142,6 +142,36 @@ import QuestifyCore
     }
     /// ROAM-4 / P-040 (hand-off PL-20, MP B1 实时漫游地图): the map is the screen. A map fills it and the metrics,
     /// status, nearby and trace lists sit in one persistent system sheet with the Apple Maps detents.
+    /// MP roam finish modal copy (结束本次漫游?) on `CYSheet`: destructive confirm and cancel pinned at the bottom.
+    private var finishConfirmSheet: some View {
+        let title = PlayAreaPopupCopy.text("结束本次漫游?", "End this roam?", locale: locale)
+        let message = PlayAreaPopupCopy.text(
+            "足迹和探店都会保存,结算后可领足迹卡。本次漫游立即结算,结束后不能继续这一次漫游。",
+            "Your footprints and shop visits are saved. After settlement you can collect the footprint card. This roam settles now and can't be continued.",
+            locale: locale)
+        return CYSheet(verbatim: title, onClose: { confirmFinish = false }) {
+            Text(verbatim: message)
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                Button {
+                    confirmFinish = false
+                    Task { await owner.finish() }
+                } label: {
+                    Text(verbatim: PlayAreaPopupCopy.text("结束漫游", "End roam", locale: locale))
+                }
+                .buttonStyle(.cy(.destructive, .m))
+                .accessibilityIdentifier("roam.live.finish.confirm")
+                Button { confirmFinish = false } label: {
+                    Text(verbatim: PlayAreaPopupCopy.text("取消", "Cancel", locale: locale))
+                }
+                .buttonStyle(.cy(.secondary, .m))
+            }
+        }
+    }
+
     private var sessionContent: some View {
         liveMapGround
         .modifier(RoamLiveMapWeather(latitude: weatherPoint?.latitude, longitude: weatherPoint?.longitude))
@@ -226,25 +256,8 @@ import QuestifyCore
                 showingLocationPriming = false
             }, onSecondary: { showingLocationPriming = false })
         }.cySheet(detents: [.large]) }
-        // Was the custom `PlayAreaRoamFinishModal`; same copy, same identifier, system dialog.
-        .confirmationDialog(Text(verbatim: PlayAreaPopupCopy.text("结束本次漫游?", "End this roam?", locale: locale)),
-                            isPresented: $confirmFinish, titleVisibility: .visible) {
-            Button(role: .destructive) {
-                confirmFinish = false
-                Task { await owner.finish() }
-            } label: {
-                Text(verbatim: PlayAreaPopupCopy.text("结束漫游", "End roam", locale: locale))
-            }
-            .accessibilityIdentifier("roam.live.finish.confirm")
-            Button(role: .cancel) { confirmFinish = false } label: {
-                Text(verbatim: PlayAreaPopupCopy.text("取消", "Cancel", locale: locale))
-            }
-        } message: {
-            Text(verbatim: PlayAreaPopupCopy.text(
-                "足迹和探店都会保存,结算后可领足迹卡。本次漫游立即结算,结束后不能继续这一次漫游。",
-                "Your footprints and shop visits are saved. After settlement you can collect the footprint card. This roam settles now and can't be continued.",
-                locale: locale))
-        }
+        // G11: the finish confirm is a design-system sheet with pinned buttons; same copy, same identifier.
+        .cySheet(isPresented: $confirmFinish) { finishConfirmSheet }
         .sheet(item: $checkin) { target in Group { RoamCheckinSheet(target: target) }.cySheet(detents: [.large]) }
         .sheet(item: $topicShop) { target in
             RoamLiveTopicSheet(target: target, service: roamGap, topicDestination: discoverDestinations?.topic)

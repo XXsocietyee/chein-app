@@ -272,18 +272,18 @@ struct RoamExperienceNotice: View {
             if showsOffline {
                 Text("cy.error.offlineDetail")
             }
-        } actions: {
+        } actions: { CYStateActions {
             if canRetry, let retry {
                 Button(action: retry) { Text(retryTitle) }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .accessibilityIdentifier("roam.experience.retry")
             }
             if let signInAction {
                 Button(action: signInAction) { Text("auth.signIn") }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .accessibilityIdentifier("roam.experience.signIn")
             }
-        }
+        } }
         .accessibilityElement(children: .contain)
         .background { RoamHostedAccessibilityGroup(items: items) }
         .accessibilityIdentifier("roam.experience.error")

@@ -107,20 +107,12 @@ struct D6MapFixture: View {
     private var roamBody: some View {
         VStack {
             Spacer()
-            // Same floating row as the shipping roam root: material circles + the one `.borderedProminent` 走起.
+            // Same floating row as the shipping roam root: round glass icon buttons + the one primary 走起.
             HStack(spacing: CYSpacing.xl) {
-                Button(action: {}) {
-                    Label("roam.preflightRules.availability", systemImage: "info").labelStyle(.iconOnly)
-                        .modifier(RoamMapGlassControl())
-                }
-                .buttonStyle(.plain)
+                CYGlassIconButton(systemImage: "info", label: "roam.preflightRules.availability", action: {})
                 Button(action: {}) { Label("roam.w208.intro.start", systemImage: "figure.walk") }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-                Button(action: {}) {
-                    Label("nearby.title", systemImage: "map").labelStyle(.iconOnly)
-                        .modifier(RoamMapGlassControl())
-                }
-                .buttonStyle(.plain)
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                CYGlassIconButton(systemImage: "map", label: "nearby.title", action: {})
             }
             .padding(.bottom, CYSpacing.xxl * 2)
         }
@@ -139,7 +131,7 @@ struct D6MapFixture: View {
                     Label("roam.w208.entry.empty", systemImage: "mappin.slash")
                 } actions: {
                     Button("roam.w208.entry.emptyHint", action: {})
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                         .accessibilityIdentifier("roam.mapHome.nearby.openMap")
                 }
             } header: {

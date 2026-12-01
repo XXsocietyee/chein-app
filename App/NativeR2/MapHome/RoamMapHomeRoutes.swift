@@ -168,9 +168,7 @@ import QuestifyCore
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { model.path.removeAll() } label: {
-                    Label("action.close", systemImage: "xmark.circle.fill").symbolRenderingMode(.hierarchical)
-                }
+                CYPopCloseButton { model.path.removeAll() }
             }
         }
         .task(id: routeID) { await load() }

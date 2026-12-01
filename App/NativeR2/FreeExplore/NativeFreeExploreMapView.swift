@@ -604,14 +604,24 @@ import SwiftUI
         .buttonStyle(.cy(.secondary, .m, fullWidth: false))
         .disabled(model == nil || model?.state == .gated || model?.state == .opening)
         .accessibilityIdentifier("platform.map.open")
-        .confirmationDialog("platform.map.review", isPresented: $review, titleVisibility: .visible) {
-            Button("platform.map.open") {
-                let selected = destination
-                Task { await model?.openReviewedDestination(selected) }
+        .cySheet(isPresented: $review) {
+            CYSheet("platform.map.review", onClose: { review = false }) {
+                Text(verbatim: destination.copyText)
+                    .cyText(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                VStack(spacing: CYDS.Space.x2) {
+                    Button("platform.map.open") {
+                        review = false
+                        let selected = destination
+                        Task { await model?.openReviewedDestination(selected) }
+                    }
+                    .buttonStyle(.cy(.primary, .m))
+                    Button("platform.cancel") { review = false }
+                        .buttonStyle(.cy(.secondary, .m))
+                }
             }
-            Button("platform.cancel", role: .cancel) {}
-        } message: {
-            Text(verbatim: destination.copyText)
         }
         .onAppear {
             if model == nil { model = makeModel?() }

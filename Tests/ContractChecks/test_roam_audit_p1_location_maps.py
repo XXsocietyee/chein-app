@@ -25,7 +25,7 @@ class RoamAuditLocationMapsChecks(unittest.TestCase):
         sheet = self.read('NativeR2/MapHome/RoamMapHomeSheet.swift')
         self.assertIn('Label("nativeR2.mapHome.location.prime.title", systemImage: "location.circle")', sheet)
         self.assertIn('Label("nativeR2.mapHome.location.privacy", systemImage: "lock.fill")', sheet)
-        self.assertIn('.buttonStyle(.borderless)\n                            .accessibilityIdentifier("roam.mapHome.area")', sheet)
+        self.assertIn('.buttonStyle(.cy(.text, .s, fullWidth: false))\n                            .accessibilityIdentifier("roam.mapHome.area")', sheet)
         self.assertIn('.accessibilityIdentifier("roam.mapHome.location.openSettings")', sheet)
 
     def test_session_supplies_the_apple_maps_driver(self):
