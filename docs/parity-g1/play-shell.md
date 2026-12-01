@@ -77,10 +77,22 @@
 | utils/play-route-state.js | `Core/PlayProgression.swift` | BRANCH_GRAPH 和 DISCOVERED_LOCKED 状态一致 | DONE |
 | utils/play-location-once.js | `Core/PlayArrivalService.swift`、`PlayArrivalControl` | #9 已对齐 | DONE |
 
+## 新版小程序差异行（G4 game delta，chengyin `origin/feature/wave2-integrated-1130`）
+
+依据：`origin/parity/g3-mp-delta:docs/parity-g3/mp-delta.md` 中「FOR G4」一节。playkit 侧归 G5-kits 道，settle / seats 归 G5-journey 道，本道没有改动它们。
+
+| 小程序变更 | App 修改 | 状态 |
+|---|---|---|
+| f945f086 / 2ff0b2e4：提交后提示「任务已提交」，待审核行去掉「核验编号」 | `PlayPlayerSubmissionStatusView` 删除待审核行的核验编号；本局线索提交生效后提示「任务已提交」（仅存证照片为「证据已记录」） | DONE |
+| 898094d2 / cc2e9485：实景参考图兜底（gp2__ctl-ref） | Core `PlayNode.remoteFallbackImage`；答题站卡片底部显示「现场被围挡/找不到？查看实景参考图继续」，依次取 remoteFallbackImage / 题图 / 站点图，点开全屏查看 | DONE |
+| cc2e9485 / 898094d2 / 457b7b1b：拇指操作坞 + 半高线索册 | `PlayThumbDock`（地图 / 线索册 / 提示）显示在章节故事阅读底部；提示无当前站时提示「当前关卡暂无提示」。`PlayClueDrawer`（线索册）：已收集线索、证据卡、背包入口、空态，打开时刷新背包。站点任务页右上角加「线索册」入口 | DONE |
+| cc2e9485 / 898094d2：三十秒留白仪式 | Core `PlayChapter.faceDownRitual`；`PlayFaceDownRitualView`：手机扣放（加速度 z>0.72）计时、静默凝视 30 秒、完成、继续、先收起。每章首次打开故事时出现一次。分支玩法里的仪式（kit.faceDownRitual）归 playkit 道 | DONE |
+| 898094d2：corridorBeats 步行同步字幕 | Core `PlayCorridorBeat` 和 `PlayWalkingSync`（带单测）；游玩页顶部显示字幕胶囊，7 秒后自动收起，轻点也可关闭。未做两项：① 字幕配音播放和背景音乐压低（×0.25），因为 App 的背景音乐和旁白播放器归 play-story 道；② `chapters[0].corridorBeats` 和节点 advancedConfig 里的 beats，只读了 `data.corridorBeats` | PARTIAL |
+
 ## 验证
 
 - 每一步都跑了 `python3 tools/check_scaffold.py`，全部通过。新增文件用 `python3 tools/generate_project.py` 登记。
-- 新增 Core 单测 `Tests/CoreTests/PlayScoreScreenTests.swift`。
+- 新增 Core 单测：`Tests/CoreTests/PlayScoreScreenTests.swift`、`Tests/CoreTests/PlayWalkingSyncTests.swift`。
 - 本环境没有 Swift 工具链。代码没有编译，没有运行单测，也没有在模拟器或真机上验证。
 
-STATUS: PARTIAL - 23 项小程序对齐已推送（工具菜单、到站、等待放行、本局线索、本局成绩、完成页、选章、HUD、高级玩法、碎片卡、地点卡、身份卡、开始页、转场、偏好标签）；剩余行均写明原因：分道归属、需后端或共享写路径、素材不入库
+STATUS: PARTIAL - 28 项小程序对齐已推送（含新版的 5 项差异：核验编号、实景参考图、操作坞与线索册、留白仪式、走廊字幕）；未完成的行都写明了原因：属于其他道、需后端或共享写路径、素材不入公开仓库、走廊字幕配音归旁白播放器
