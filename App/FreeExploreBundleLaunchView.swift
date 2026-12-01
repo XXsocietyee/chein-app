@@ -16,8 +16,18 @@ import SwiftUI
     @State private var offerID: FreeExploreLaunchID?
     @State private var date = Date()
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     private let table = "FreeExploreBundleLaunch"
     private func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: table) }
+    private func localized(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(key), table: table, locale: locale))
+    }
+    private var reviewSubmitPhase: CYSubmitPhase {
+        if model.busy { return .working }
+        if model.state == .confirmed { return .done }
+        if model.failure != nil { return .failed }
+        return .idle
+    }
     private func chapterName(_ id: FreeExploreLaunchID) -> String? { model.catalog?.items.first(where: { $0.chapterId == id })?.name }
     /// MKT-7-7: the review sheet names the chapter and the store; ids stay off screen and an unknown row is hidden
     /// (no "—" shown as data).
@@ -63,11 +73,14 @@ import SwiftUI
             switch screen {
             case .error(.stale):
                 CYEmptyState(systemImage: "clock.arrow.circlepath", LocalizedStringKey("stale"), tableName: table)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .loading:
                 CYSkeleton(variant: .detail, label: "freeExploreBundle.loading").listRowBackground(Color.clear).accessibilityIdentifier("freeBundle.loading")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .empty:
                 CYEmptyState(systemImage: "tray", LocalizedStringKey("empty"), tableName: table)
                     .accessibilityIdentifier("freeBundle.empty")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .error(.load):
                 Section {
                     // R7-MEM-7-2 (MP R11 F-7): with the bundle ledger switched off a refresh cannot change anything, so 刷新 is hidden.
@@ -81,6 +94,7 @@ import SwiftUI
                     }
                     .accessibilityIdentifier("freeBundle.error")
                 }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             case .unknown:
                 if model.state == .outcomeUnknown {
                     Section {
@@ -89,15 +103,18 @@ import SwiftUI
                     } header: {
                         text("unknown")
                     }
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else {
                     // Nothing has arrived yet: not an empty shelf and not a price of 0.
                     CYSkeleton(variant: .detail, label: "freeExploreBundle.loading").listRowBackground(Color.clear).accessibilityIdentifier("freeBundle.loading")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             case .ready(let facts):
                 readyContent(facts)
             }
         }
         .listStyle(.insetGrouped)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.state)
         .cyPushedChrome(domain: .player)
         .navigationTitle(text("title")).navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
@@ -108,10 +125,13 @@ import SwiftUI
         .onChange(of: offerID) { _, _ in model.cancelReview() }
         .onChange(of: date) { _, _ in model.cancelReview() }
         .cySheet(item: Binding(get: { model.review }, set: { if $0 == nil { model.cancelReview() } })) { review in
-            NavigationStack {
-                Form {
-                    Section {
-                        text("notice")
+            CYSheet(verbatim: localized("review"), detents: [.half, .full]) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    text("notice")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         if let number = model.order?.registrationNo.flatMap(Self.shown) {
                             LabeledContent { Text(verbatim: number).monospacedDigit() } label: { text("order") }
                         }
@@ -122,25 +142,28 @@ import SwiftUI
                             LabeledContent { Text(verbatim: store) } label: { text("offer") }
                         }
                         LabeledContent {
-                            Text(Date(timeIntervalSince1970: Double(review.command.startAt) / 1_000), style: .date)
-                            Text(Date(timeIntervalSince1970: Double(review.command.startAt) / 1_000), style: .time)
+                            HStack(spacing: CYDS.Space.x1) {
+                                Text(Date(timeIntervalSince1970: Double(review.command.startAt) / 1_000), style: .date)
+                                Text(Date(timeIntervalSince1970: Double(review.command.startAt) / 1_000), style: .time)
+                            }
                         } label: { text("date") }
                     }
+                    .padding(CYDS.Space.x3)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                 }
-                .navigationTitle(text("review")).navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button { model.cancelReview() } label: { text("cancel") }
+            } footer: {
+                VStack(spacing: CYDS.Space.x2) {
+                    CYSubmitButton(LocalizedStringKey(localized("confirm")),
+                                   doneTitle: LocalizedStringKey(localized("confirmed")),
+                                   phase: reviewSubmitPhase) {
+                        Task { await model.confirm(review) }
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button { Task { await model.confirm(review) } } label: { text("confirm") }
-                            .fontWeight(.semibold)
-                            .disabled(!model.canReserve)
+                    .disabled(!model.canReserve)
+                    CYButton(variant: .secondary, action: { model.cancelReview() }) {
+                        text("cancel")
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
         }
         // MKT-7-3b: sheets, not pushes, so the read host is not retired while an action is open.
         .cySheet(item: $bundleAction) { action in
@@ -149,7 +172,7 @@ import SwiftUI
                     FreeExploreBundleActionSheet(action: action, host: host, model: model)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("action.done") { bundleAction = nil }
+                                CYTextPill("action.done") { bundleAction = nil }
                                     .accessibilityIdentifier("freeBundle.action.done")
                             }
                         }

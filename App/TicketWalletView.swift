@@ -23,6 +23,8 @@ import SwiftUI
     @State private var carouselTicketID: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
+    @Namespace private var walletHero
     @State private var refreshOnActive = false
     @State private var pendingOrderEntry = TicketWalletPendingOrderEntry()
     @State private var pendingOrderReadOwner: TicketWalletPendingOrderOwner?
@@ -41,15 +43,21 @@ import SwiftUI
             List {
                 if !reader.isAuthenticated {
                     TicketWalletIssueView(issue: .login, signIn: onSignIn)
-                } else if !reader.isConfigured { TicketWalletIssueView(issue: .notConfigured) }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if !reader.isConfigured {
+                    TicketWalletIssueView(issue: .notConfigured)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
                 else if model.isLoading || model.loadedOwner != key {
                     CYSkeleton(variant: .ticket, label: "ticketPass.loading") // k60 #19, P42: ticket-shaped rows; G8: MP 正在加载我的票
                         .accessibilityIdentifier("ticketWallet.loading").listRowBackground(Color.clear)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
                 else if let issue = model.issue(owner: key) {
                     // Source failure title 票夹没能打开 is the one state's title; the specific reason is its description.
                     TicketWalletIssueView(issue: issue, retry: { schedule(model.presentation ?? model.beginPresentation(owner: key)) },
                                           titleKey: "ticketWallet.parity.error.title")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if let snapshot = model.value(owner: key) {
                     focusSection
                     if snapshot.tickets.isEmpty {
@@ -67,39 +75,23 @@ import SwiftUI
                                     .accessibilityIdentifier("ticketWallet.empty.explore")
                             }
                         } }.listRowBackground(Color.clear)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
-                    // R9-MEM-NIT-1: the MP signup wallet has no filter (signup/index.wxml), so every ticket shows.
-                    let shown = snapshot.tickets
-                    // NAT-12 (native-r2): MP signup/index.wxml has no swiper; the rows are the one list (no app-only carousel).
-                    // Source preserves both lanes and row order, including repeated server IDs.
-                    ForEach(Array(shown.enumerated()), id: \.offset) { rowIndex, ticket in
-                        // mp-mine r3 (ADA e4-tickets): one section per ticket, so each pass reads as its own card.
-                        Section {
-                            if ticket.action == .detail && !ticket.isWalletLocked {
-                                NavigationLink {
-                                    TicketWalletDetailView(id: ticket.id, reader: reader, lifecycleCoordinator: orderLifecycleCoordinator, makeTeamCoordinator: makeTeamCoordinator)
-                                } label: { TicketWalletRow(ticket: ticket) }
-                                .accessibilityIdentifier("ticketWallet.row.\(ticket.id)")
-                                .id(rowIndex)
-                            } else if let provider = pendingOrderProvider, pendingOrderReadOwner == provider.owner,
-                                      pendingOrderEntry.canOpen(ticket: ticket, reader: reader, provider: provider) {
-                                Button {
-                                    guard let offeredPresentation, !model.isLoading,
-                                          model.accepts(offeredPresentation, currentOwner: key),
-                                          pendingOrderReadOwner == provider.owner,
-                                          let current = model.value(owner: key) else { return }
-                                    pendingOrderEntry.activate(ticket: ticket, rowIndex: rowIndex, snapshot: current,
-                                        reader: reader, provider: provider, presentationID: offeredPendingPresentation)
-                                } label: { TicketWalletRow(ticket: ticket, showsPendingOrderAction: true) }
-                                .foregroundStyle(.primary)
-                                .accessibilityIdentifier("ticketWallet.pendingOrder.open.\(ticket.id)")
-                                .id(rowIndex)
-                            } else {
-                                TicketWalletRow(ticket: ticket)
-                                    .accessibilityIdentifier("ticketWallet.row.\(ticket.id)")
-                                    .id(rowIndex)
-                            }
-                        }
+                    // R9-MEM-NIT-1: every usable ticket shows; ADA Track ③ keeps 城市定向 and 自由探索 wallets strictly separate.
+                    let indexed = Array(snapshot.tickets.enumerated())
+                    let orienteeringRows = indexed.filter { !$0.element.isFreeExploreWallet }
+                    let freeExploreRows = indexed.filter { $0.element.isFreeExploreWallet }
+                    if !orienteeringRows.isEmpty {
+                        walletBucket(rows: orienteeringRows, titleKey: "ticketWallet.type.route", systemImage: "map",
+                                     identifier: "ticketWallet.wallet.orienteering",
+                                     offeredPresentation: offeredPresentation,
+                                     offeredPendingPresentation: offeredPendingPresentation)
+                    }
+                    if !freeExploreRows.isEmpty {
+                        walletBucket(rows: freeExploreRows, titleKey: "ticketWallet.type.explore", systemImage: "safari",
+                                     identifier: "ticketWallet.wallet.freeExplore",
+                                     offeredPresentation: offeredPresentation,
+                                     offeredPendingPresentation: offeredPendingPresentation)
                     }
                 }
                 if !companions.isEmpty {
@@ -119,6 +111,7 @@ import SwiftUI
                 }
             }
             .listStyle(.insetGrouped)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
             .cyDomainScreen(.player)
             .cyPageTitle("ticketWallet.title")
             .cyHideTabBar()
@@ -135,7 +128,7 @@ import SwiftUI
             .onChange(of: key) { _, _ in replacePresentation() }
             .onChange(of: pendingOrderProvider?.owner) { _, _ in replacePresentation() }
             .navigationDestination(item: $carouselTicketID) { id in
-                TicketWalletDetailView(id: id, reader: reader, lifecycleCoordinator: orderLifecycleCoordinator, makeTeamCoordinator: makeTeamCoordinator)
+                TicketWalletDetailView(id: id, reader: reader, lifecycleCoordinator: orderLifecycleCoordinator, makeTeamCoordinator: makeTeamCoordinator, heroNamespace: walletHero, heroID: id)
                     .cyPushedChrome(domain: .player)
             }
             .navigationDestination(item: $pendingOrderEntry.target) { target in
@@ -183,6 +176,68 @@ import SwiftUI
     /// PLY-21-2: open the focused registration once. In the usable list → scroll to it and open its detail (the detail
     /// re-reads `registration/info` by id). Not in the usable list → `ticketDetail` decides; a miss stays
     /// 未定位到原报名凭证 + 重试 (MP index.js:158-219).
+    @ViewBuilder private func walletBucket(
+        rows: [(offset: Int, element: TicketWalletTicket)],
+        titleKey: LocalizedStringKey,
+        systemImage: String,
+        identifier: String,
+        offeredPresentation: TicketWalletReadPresentation?,
+        offeredPendingPresentation: UUID
+    ) -> some View {
+        ForEach(Array(rows.enumerated()), id: \.element.offset) { bucketIndex, entry in
+            let rowIndex = entry.offset
+            let ticket = entry.element
+            Section {
+                walletTicketCard(rowIndex: rowIndex, ticket: ticket,
+                                 offeredPresentation: offeredPresentation,
+                                 offeredPendingPresentation: offeredPendingPresentation)
+            } header: {
+                if bucketIndex == 0 {
+                    TicketWalletBucketHeader(titleKey: titleKey, systemImage: systemImage, count: rows.count)
+                        .accessibilityIdentifier(identifier)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func walletTicketCard(
+        rowIndex: Int,
+        ticket: TicketWalletTicket,
+        offeredPresentation: TicketWalletReadPresentation?,
+        offeredPendingPresentation: UUID
+    ) -> some View {
+        if ticket.action == .detail && !ticket.isWalletLocked {
+            NavigationLink {
+                TicketWalletDetailView(id: ticket.id, reader: reader, lifecycleCoordinator: orderLifecycleCoordinator,
+                                       makeTeamCoordinator: makeTeamCoordinator, heroNamespace: walletHero, heroID: ticket.id)
+            } label: {
+                TicketWalletRow(ticket: ticket)
+                    .cyHeroSource(ticket.id, in: walletHero, cornerRadius: CYDS.Radius.card)
+            }
+            .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
+            .accessibilityIdentifier("ticketWallet.row.\(ticket.id)")
+            .id(rowIndex)
+        } else if let provider = pendingOrderProvider, pendingOrderReadOwner == provider.owner,
+                  pendingOrderEntry.canOpen(ticket: ticket, reader: reader, provider: provider) {
+            Button {
+                guard let offeredPresentation, !model.isLoading,
+                      model.accepts(offeredPresentation, currentOwner: key),
+                      pendingOrderReadOwner == provider.owner,
+                      let current = model.value(owner: key) else { return }
+                pendingOrderEntry.activate(ticket: ticket, rowIndex: rowIndex, snapshot: current,
+                    reader: reader, provider: provider, presentationID: offeredPendingPresentation)
+            } label: { TicketWalletRow(ticket: ticket, showsPendingOrderAction: true) }
+            .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("ticketWallet.pendingOrder.open.\(ticket.id)")
+            .id(rowIndex)
+        } else {
+            TicketWalletRow(ticket: ticket)
+                .accessibilityIdentifier("ticketWallet.row.\(ticket.id)")
+                .id(rowIndex)
+        }
+    }
+
     private func focusRegistration(_ proxy: ScrollViewProxy) {
         guard let focusRegistrationID, focusPhase == .idle, let tickets = model.value(owner: key)?.tickets else { return }
         guard let index = tickets.firstIndex(where: { $0.id == focusRegistrationID }) else { focusPhase = .resolving; return }
@@ -368,19 +423,64 @@ private struct TicketWalletRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// R7-MEM-21-3: activity image, else topic image. The MP illustration stays only when that URL is absent.
     private var httpsCover: URL? { ticket.walletHTTPSCoverURL }
-    /// MP signup wxml:67-69: the cover (`wImg`), else the route illustration on the `cy-cover-fb` tile. The shared
-    /// `E1CoverArt` draws both, as on the registration sheet, so the white MP art stays visible in the light theme.
-    private var coverBand: some View {
+    private var kindSymbol: String {
+        if ticket.isFreeExploreWallet { return "safari" }
+        return ticket.lane == .activity ? "ticket" : "map"
+    }
+    /// Tactile Apple-Wallet-like photo header: cover artwork under progressive blur (`CYProgressiveBlur`) with crisp
+    /// kind pill, status tag, and white route title anchored to the bottom.
+    private var coverArt: some View {
         E1CoverArt(seed: ticket.title ?? "", symbol: "ticket", imageURL: httpsCover?.absoluteString, debugLabel: false,
                    fallbackImage: MPAsset.BannerCover.coverRoute, fallbackFills: false)
-        .frame(maxWidth: .infinity)
-        .frame(height: typeSize.isAccessibilitySize ? 72 : 132)
-        .clipShape(.rect(cornerRadius: CYRadius.inner))
-        .accessibilityHidden(true)
+            .frame(maxWidth: .infinity)
+            .frame(height: typeSize.isAccessibilitySize ? 88 : 148)
+    }
+    private var coverBand: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        return coverArt
+            .overlay { CYProgressiveBlur(start: 0.32) { coverArt } }
+            .overlay(alignment: .topLeading) { headerBadges }
+            .overlay(alignment: .bottomLeading) {
+                if !typeSize.isAccessibilitySize {
+                    TicketWalletTitle(title: ticket.title, untitledKey: ticket.untitledKey)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(Color.white)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(CYDS.Space.x3)
+                        .accessibilitySortPriority(1)
+                }
+            }
+            .clipShape(shape)
+            .contentShape(shape)
+    }
+    private var headerBadges: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            if let typeKey = ticket.walletTypeKey {
+                Label {
+                    Text(LocalizedStringKey(typeKey))
+                } icon: {
+                    Image(systemName: kindSymbol).accessibilityHidden(true)
+                }
+                .cyText(.caption)
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, CYDS.Space.x2)
+                .padding(.vertical, CYDS.Space.x1)
+                .cyGlass(in: Capsule())
+            }
+            Spacer(minLength: 0)
+            if ticket.isUpcoming || ticket.isRefunding || ticket.clearedFlag != nil {
+                TicketWalletCardTag(ticket: ticket)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .cyGlass(in: Capsule())
+            }
+        }
+        .padding(CYDS.Space.x3)
     }
     var body: some View {
         let dimmed = ticket.status == .cancelled || ticket.status == .expired || ticket.isWalletLocked
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             // a11y-dt r3 run 108: only the art dims on a cancelled / expired card; the text keeps full contrast.
             Group {
                 coverBand
@@ -388,13 +488,14 @@ private struct TicketWalletRow: View {
             }
             .saturation(dimmed ? 0 : 1)
             .opacity(dimmed ? 0.5 : 1)
-            VStack(alignment: .leading, spacing: 4) {
-                // Owner rule (MP 2026-10-28): no status on the card. Only the MP tag: M月D日开始 / 退款中 / 已通关 / 未通关.
-                TicketWalletCardTag(ticket: ticket)
-                TicketWalletTitle(title: ticket.title, untitledKey: ticket.untitledKey)
-                    .font(.headline).foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilitySortPriority(1)
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                if typeSize.isAccessibilitySize {
+                    TicketWalletTitle(title: ticket.title, untitledKey: ticket.untitledKey)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilitySortPriority(1)
+                }
                 if ticket.clearedFlag == nil { completionCaption }
                 if let date = ticket.participateDate, !date.isEmpty {
                     QuestifyMetadataLine(label: "ticketWallet.participateDate", value: Self.participateDateText(date), systemImage: "calendar")
@@ -405,13 +506,13 @@ private struct TicketWalletRow: View {
                 if ticket.needsScheduleSync {
                     Label { Text("ticketWallet.p2.notice.scheduleSync").fixedSize(horizontal: false, vertical: true) }
                         icon: { Image(systemName: "clock.arrow.circlepath").accessibilityHidden(true) }
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("ticketWallet.scheduleSync.\(ticket.id)")
                 }
                 if ticket.action != .detail {
                     Label { Text(LocalizedStringKey(ticket.sourceNoticeKey)).fixedSize(horizontal: false, vertical: true) }
                         icon: { Image(systemName: "info.circle").accessibilityHidden(true) }
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("ticketWallet.sourceNotice.\(ticket.id)")
                 }
                 if ticket.walletTypeKey != nil || ticket.showsSharedParty || ticket.exploreProgress != nil {
@@ -421,13 +522,13 @@ private struct TicketWalletRow: View {
                 }
                 if showsPendingOrderAction {
                     Label { Text("ticketPendingOrder.open", tableName: "TicketPendingOrder") } icon: { Image(systemName: "list.bullet.rectangle") }
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
+                        .cyText(.label).foregroundStyle(CYDS.Tone.link)
                 }
                 // PLY-21-15: no decorative QR glyph; the code is only on the pass.
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, CYDS.Space.x2)
         .accessibilityElement(children: .combine)
         .accessibilityValue(dimmedStatusText)
     }
@@ -454,18 +555,42 @@ private struct TicketWalletRow: View {
     }
 }
 
-/// The pass perforation between the cover and the facts: a dashed hairline in the separator colour (no ornament).
+/// The pass perforation between the cover and the facts: a dashed hairline with crisp stub-edge notches.
 private struct TicketWalletPerforation: View {
     var body: some View {
-        GeometryReader { proxy in
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 0.5))
-                path.addLine(to: CGPoint(x: proxy.size.width, y: 0.5))
+        HStack(spacing: CYDS.Space.x2) {
+            Circle().fill(CYDS.Tone.bg).frame(width: 8, height: 8)
+            GeometryReader { proxy in
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 0.5))
+                    path.addLine(to: CGPoint(x: proxy.size.width, y: 0.5))
+                }
+                .stroke(CYDS.Tone.hairline, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
-            .stroke(Color(uiColor: .separator), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            .frame(height: 1)
+            Circle().fill(CYDS.Tone.bg).frame(width: 8, height: 8)
         }
-        .frame(height: 1)
         .accessibilityHidden(true)
+    }
+}
+
+/// Separate wallet stack header for 城市定向 and 自由探索 with rolling ticket count.
+private struct TicketWalletBucketHeader: View {
+    let titleKey: LocalizedStringKey
+    let systemImage: String
+    let count: Int
+    var body: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Label { Text(titleKey) } icon: { Image(systemName: systemImage).accessibilityHidden(true) }
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+            Spacer(minLength: 0)
+            Text(verbatim: "\(count)")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .cyNumericRoll(Double(count))
+        }
+        .textCase(nil)
     }
 }
 
@@ -559,6 +684,9 @@ struct TicketWalletSubline: View {
 }
 
 extension TicketWalletTicket {
+    /// Strict separation between 自由探索 (`lane == .route && productType == 2`) and 城市定向 wallets.
+    var isFreeExploreWallet: Bool { lane == .route && productType == 2 }
+
     /// MP `wType`: 城市定向 / 自由探索 for route tickets, 场次 for sessions. Unknown lane → nil (no sub-line).
     var walletTypeKey: String? {
         switch lane {

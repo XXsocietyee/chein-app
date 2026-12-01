@@ -203,6 +203,8 @@ private struct TeamHomeRow: View {
                 // MP `.team-actions` (status 0): 邀请队友, then 二维码 for members or 加入队伍 for non-members.
                 Section {
                     if !readOnly, detail.team.status == .recruiting, let code = detail.team.inviteCode, TeamLookup.validInvite(code) {
+                        TeamExpandableInviteCard(detail: detail, inviteCode: code)
+                            .disabled(model.actionLocked)
                         Button("team.page.inviteTeammates") { invitationPreview = true }.disabled(model.actionLocked).accessibilityIdentifier("team.invitePreview")
                     }
                     if !readOnly, detail.team.status == .recruiting, detail.joined == true || detail.leader == true {
@@ -592,5 +594,225 @@ private struct TeamWriteResultHaptics: ViewModifier {
     }
     private static func failed(_ old: TeamCoordinator.WriteState, _ new: TeamCoordinator.WriteState) -> Bool {
         old != new && (new == .rejected || new == .notSent || new == .blocked)
+    }
+}
+
+/// ADA Track ③: expandable invite card (`ashdesignin` reference) that springs open on `CYMotion.morph` to show
+/// the gathering point / invite code, teammate avatars (`CYAvatarGroup`), live capacity (`.cyNumericRoll`), and
+/// in-place copy morph (`复制` → `✓ 已复制` via `.cyIconSwap` + `.cyTextSwap` + `.success` haptic).
+@MainActor struct TeamExpandableInviteCard: View {
+    let detail: TeamDetail
+    let inviteCode: String
+
+    @State private var inviteExpanded = false
+    @State private var copied = false
+    @State private var copyTick = 0
+    @State private var liftedMemberID: Int?
+    @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.locale) private var locale
+
+    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+    private var joinedCount: Int { detail.team.joinedCount ?? detail.members.count }
+    private var maxCount: Int { max(joinedCount, detail.team.maxMembers ?? max(1, detail.members.count)) }
+    private var meetingTitle: String {
+        let trimmed = detail.team.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? copy.t("队伍集合点", "Team gathering") : trimmed
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: inviteExpanded ? CYDS.Space.x3 : 0) {
+            compactHeader
+            if inviteExpanded {
+                expandedBody
+                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+            }
+        }
+        .padding(.vertical, CYDS.Space.x2)
+        .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: inviteExpanded)
+        .cyFeedback(.success, trigger: copyTick)
+        .task(id: copyTick) {
+            guard copyTick > 0 else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            CYMotion.animate(.snappy, reduceMotion: reduceMotion) { copied = false }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("team.inviteCard")
+    }
+
+    private var compactHeader: some View {
+        Button(action: toggleExpand) {
+            HStack(spacing: CYDS.Space.x3) {
+                headerIcon
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: copy.t("邀请队友集合", "Invite friends"))
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                    capacityLabel
+                }
+                Spacer(minLength: 0)
+                if !inviteExpanded && !detail.members.isEmpty {
+                    compactAvatars
+                }
+                Image(systemName: "chevron.down")
+                    .cyText(.label)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .rotationEffect(.degrees(inviteExpanded ? 180 : 0))
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.cyPressable)
+        .accessibilityIdentifier("team.inviteCard.toggle")
+    }
+
+    private var headerIcon: some View {
+        Image(systemName: "person.badge.plus")
+            .cyText(.cardTitle)
+            .foregroundStyle(CYDS.Tone.text)
+            .frame(width: 36, height: 36)
+            .background(CYDS.Tone.raised, in: Circle())
+            .accessibilityHidden(true)
+    }
+
+    private var capacityLabel: some View {
+        HStack(spacing: CYDS.Space.x1) {
+            Text(verbatim: "\(joinedCount)")
+                .cyText(.meta)
+                .cyNumericRoll(Double(joinedCount))
+            Text(verbatim: "/ \(maxCount)")
+                .cyText(.meta)
+                .monospacedDigit()
+            if let expiry = detail.team.expireTime, !expiry.isEmpty {
+                Text(verbatim: "· \(expiry)")
+                    .cyText(.meta)
+                    .lineLimit(1)
+            }
+        }
+        .foregroundStyle(CYDS.Tone.text2)
+    }
+
+    private var compactAvatars: some View {
+        let preview = Array(detail.members.prefix(3))
+        return CYAvatarGroup(items: preview, size: CYAvatarSize.xs.rawValue, overlap: 8) { member in
+            CYAvatarView(url: Self.avatarURL(member), name: member.name, size: .xs, showAccentRing: member.isCaptain)
+                .overlay(Circle().strokeBorder(CYDS.Tone.card, lineWidth: 1.5))
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var expandedBody: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            gatheringBox
+            if !detail.members.isEmpty {
+                expandedAvatars
+            }
+            inviteActions
+        }
+    }
+
+    private var gatheringBox: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "mappin.and.ellipse")
+                    .cyText(.label)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityHidden(true)
+                Text(verbatim: meetingTitle)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: CYDS.Space.x2) {
+                Text(verbatim: copy.t("邀请码", "Invite code"))
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Text(verbatim: inviteCode)
+                    .cyText(.cardTitle)
+                    .monospaced()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .textSelection(.enabled)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(CYDS.Space.x3)
+        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+    }
+
+    private var expandedAvatars: some View {
+        let shown = Array(detail.members.prefix(6))
+        return HStack(spacing: CYDS.Space.x3) {
+            CYAvatarGroup(items: shown, lifted: liftedMemberID, size: CYAvatarSize.sm.rawValue, overlap: 10) { member in
+                Button {
+                    CYHaptic.select()
+                    liftedMemberID = liftedMemberID == member.id ? nil : member.id
+                } label: {
+                    CYAvatarView(url: Self.avatarURL(member), name: member.name, size: .sm, showAccentRing: member.isCaptain)
+                        .overlay(Circle().strokeBorder(CYDS.Tone.card, lineWidth: 2))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: member.name))
+            }
+            Spacer(minLength: 0)
+            if let lifted = shown.first(where: { $0.id == liftedMemberID }), !lifted.name.isEmpty {
+                Text(verbatim: lifted.name)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .cyTextSwap(value: lifted.id)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var inviteActions: some View {
+        let shareURL = PublicContentShareLink.teamInvite(code: inviteCode)?.absoluteString ?? inviteCode
+        return HStack(spacing: CYDS.Space.x2) {
+            Button(action: copyCode) {
+                Label {
+                    Text(verbatim: copied ? copy.t("已复制", "Copied") : copy.t("复制", "Copy"))
+                        .cyTextSwap(value: copied)
+                } icon: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        .cyIconSwap(value: copied)
+                        .cySuccessBounce(trigger: copyTick)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier("team.inviteCard.copy")
+
+            ShareLink(item: shareURL, preview: SharePreview(meetingTitle)) {
+                Label {
+                    Text(verbatim: copy.t("分享", "Share"))
+                } icon: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.secondary))
+            .accessibilityIdentifier("team.inviteCard.share")
+        }
+    }
+
+    private func toggleExpand() {
+        CYHaptic.select()
+        CYMotion.animate(.morph, reduceMotion: reduceMotion) {
+            inviteExpanded.toggle()
+        }
+    }
+
+    private func copyCode() {
+        LocalPasteboard.copy(inviteCode)
+        CYMotion.animate(.snappy, reduceMotion: reduceMotion) {
+            copied = true
+        }
+        copyTick += 1
+    }
+
+    private static func avatarURL(_ member: TeamMember) -> URL? {
+        guard let raw = member.memberAvatar?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty, let url = URL(string: raw), url.scheme == "https" else { return nil }
+        return url
     }
 }

@@ -243,6 +243,11 @@ struct TicketWalletTeamContext: Hashable {
                     }
                 }
                 if let detail = model.detail {
+                    if let code = detail.team.inviteCode, TeamLookup.validInvite(code) {
+                        Section {
+                            TeamExpandableInviteCard(detail: detail, inviteCode: code)
+                        }
+                    }
                     Section("ticketTeam.detail") {
                         TeamCard(team: detail.team)
                         Text("team.ticketSeparation").font(.footnote).foregroundStyle(.secondary)
