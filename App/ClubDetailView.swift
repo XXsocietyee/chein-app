@@ -199,13 +199,11 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 }
                 // Members without a manage tab still reach their own governance cases from the overview.
                 if tab == .manage || (tab == .overview && !tabs.canUseManageTab), let governance = management?.governance {
+                    // G2 pages-ops (MP detail/index.wxml:428-450): the owner sees 成员与活动概况 inline, then the project rows a tap away.
+                    if club.isOwner {
+                        ClubStatsInlineSummary(clubID: id, identity: reader.clubIdentity, governance: governance)
+                    }
                     Section {
-                        if club.isOwner {
-                            NavigationLink {
-                                ClubStatsOverviewView(clubID: id, identity: reader.clubIdentity, governance: governance)
-                            } label: { Label("club.statsOverview.title", systemImage: "chart.bar") }
-                                .accessibilityIdentifier("club.statsOverview.open")
-                        }
                         // CLB-r7-A-05 (MP quick action 结算, wxml:384-388, js:1066): owner only, on 管理.
                         if club.isOwner, tab == .manage {
                             NavigationLink {
