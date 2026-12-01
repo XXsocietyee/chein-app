@@ -1208,6 +1208,40 @@
         }
       }
     },
+    "g1tj.team.inviteMeta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation · Come team up and head out with me"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请 · 来和我一起组队出发"
+          }
+        }
+      }
+    },
+    "g1tj.team.inviteTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come team up and head out with me"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来和我一起组队出发"
+          }
+        }
+      }
+    },
     "g1tj.team.openJoined": {
       "extractionState": "manual",
       "localizations": {
@@ -1238,6 +1272,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "队伍小程序码"
+          }
+        }
+      }
+    },
+    "g1tj.team.removeMember %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove teammate %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移出队员 %@"
+          }
+        }
+      }
+    },
+    "g1tj.team.removeUnnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove teammate Chengyin player"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移出队员 城瘾玩家"
+          }
+        }
+      }
+    },
+    "g1tj.team.thisMember": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This teammate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这名队员"
+          }
+        }
+      }
+    },
+    "g1tj.team.unnamedPlayer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chengyin player"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "城瘾玩家"
           }
         }
       }
