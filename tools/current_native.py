@@ -193,7 +193,33 @@ def xcode_test_command(group, run, simulator, result):
             '-destination-timeout', '60', '-resultBundlePath', str(result), '-parallel-testing-enabled', 'NO',
             '-maximum-concurrent-test-simulator-destinations', '1', '-test-timeouts-enabled', 'YES',
             '-default-test-execution-time-allowance', allowance, '-maximum-test-execution-time-allowance', allowance,
-            *['-only-testing:' + method for method in group['methods']], 'test-without-building']
+            *['-only-testing:' + item for item in compact_xcode_selection(group)], 'test-without-building']
+
+
+def compact_xcode_selection(group, inventory=None):
+    # Exact selection without argv overflow: a whole target or a whole class is
+    # named once; partial classes keep their method identifiers. validate_outcomes
+    # still requires the actual result set to equal group['methods'].
+    methods = group['methods']
+    if inventory is None:
+        inventory = control.read_json(control.ROOT / control.MANIFEST)['snapshot']['native_methods']
+    prefix = group['target'] + '/'
+    every = {m for m in inventory if m.startswith(prefix)}
+    chosen = set(methods)
+    if every and chosen == every:
+        return [group['target']]
+    by_class = {}
+    for m in every:
+        by_class.setdefault(m.rsplit('/', 1)[0], set()).add(m)
+    out, done = [], set()
+    for m in methods:
+        cls = m.rsplit('/', 1)[0]
+        if cls in done: continue
+        if by_class.get(cls) and by_class[cls] <= chosen:
+            out.append(cls); done.add(cls)
+        else:
+            out.append(m)
+    return out
 
 
 def parse_xunit(raw):
