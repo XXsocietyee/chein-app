@@ -256,4 +256,4 @@ Caught and fixed by these checks during the lane: an untyped haptic closure (des
 6. Which haptic, if any, for the order cancel response; remove duplicate refresh controls.
 7. A build on Xcode plus a device pass in light and dark at default and AX sizes: nothing in this lane was compiled.
 
-STATUS: PARTIAL - every in-scope screen group audited (about 230 files read in full, the rest pattern-swept) and about 230 craft fixes landed in 153 files with all repo checks at baseline, but nothing was compiled or seen on a device, club owner/ops forms got the pattern sweep only, and the recorded items (pinned files, sheet codemod, owner-visual and content decisions) remain open.
+STATUS: PARTIAL - every in-scope screen group audited (about 230 files read in full, the rest pattern-swept) and craft fixes landed in 153 App files with all repo checks at baseline, but nothing was compiled or seen on a device, club owner/ops forms got the pattern sweep only, and the recorded items (pinned files, sheet codemod, owner-visual and content decisions) remain open.
