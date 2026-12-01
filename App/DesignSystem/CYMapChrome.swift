@@ -558,7 +558,7 @@ struct CYPhotoPin: View {
             .overlay(alignment: .top) { labelBubble }
             .scaleEffect(selected ? 1.12 : 1)
             .opacity(dimmed ? 0.6 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.85), value: selected)
+            .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion), value: selected)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: title))
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -668,7 +668,9 @@ struct CYPhotoPinCallout<Meta: View>: View {
     var body: some View {
         CYPhotoPin(title: title, url: url, systemImage: systemImage, selected: selected, dimmed: dimmed)
             .overlay(alignment: .bottom) { card }
-            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82), value: selected)
+            .animation(CYMotion.resolve(CYMotion.moment, reduceMotion: reduceMotion), value: selected)
+            // Motion spec 6.5: a selection tick when the pin is picked.
+            .sensoryFeedback(.selection, trigger: selected) { _, picked in picked }
             .zIndex(selected ? 1 : 0)
     }
 
