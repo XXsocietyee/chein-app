@@ -51,7 +51,9 @@ public enum ClubGovernanceFixtures {
         var draft = ClubGovernanceFormDraft(operation: mutation, scope: scope)
         // Every non-empty required value is synthetic. No real person or target is used.
         switch mutation {
-        case .hostApply: draft.text["leaderName"] = "Fixture host"; draft.text["phone"] = "SYNTHETIC"
+        case .hostApply:
+            // The MP blocks submit until an experience bucket is chosen (chengyinhub-xcx/pages/club/apply/index.js:240,392).
+            draft.text["leaderName"] = "Fixture host"; draft.text["phone"] = "SYNTHETIC"; draft.text["experience"] = "1-5场"
         case .saveCustomer: draft.text["remark"] = "Fixture note"
         case .createSeries, .updateSeries:
             draft = .init(operation: mutation, scope: scope, seed: value(.seriesDetail).object ?? [:]); draft.text["startDate"] = "2026-10-08"; draft.text["startTime"] = "09:00"; draft.text["defaultLeadMemberId"] = "704"

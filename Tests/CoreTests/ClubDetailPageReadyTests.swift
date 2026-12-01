@@ -146,8 +146,9 @@ final class ClubDetailPageReadyTests: XCTestCase {
         XCTAssertFalse(member.showsRoleManagement)
         XCTAssertTrue(member.showsAppealEntry)
         XCTAssertTrue(member.showsChat)
-        // 2026-11-13: `/api/club/channels` is live on TEST r2 aa3dcc89d, so members see Channels (owner rule: nothing hidden).
-        XCTAssertTrue(member.showsChannels)
+        // G7-routes (docs/parity-g7/routes-confirmed-missing.txt:70): `/api/club/channels` has no backend controller
+        // and MP club/detail never calls it, so Channels stays hidden even for members.
+        XCTAssertFalse(member.showsChannels)
         XCTAssertTrue(member.showsLeaderboard)
         XCTAssertFalse(member.showsOwnerAI)
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/channels"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
@@ -220,7 +221,7 @@ final class ClubDetailPageReadyTests: XCTestCase {
         XCTAssertEqual(readyClub.levelText, "L3")
         XCTAssertEqual(readyClub.joinPolicyKey, "club.detail.joinPolicy.review")
         XCTAssertTrue(readyClub.showsChat)
-        XCTAssertTrue(readyClub.showsChannels)
+        XCTAssertFalse(readyClub.showsChannels)  // G7-routes: /api/club/channels is .missing (docs/parity-g7/routes-confirmed-missing.txt:70)
 
         let unknown = try ready(ClubDetailPageFixtureData.unknownNumbers)
         XCTAssertEqual(unknown.memberCountText, dash)

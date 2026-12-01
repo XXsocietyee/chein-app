@@ -120,7 +120,8 @@ final class ClubActionServiceTests: XCTestCase {
         }
     }
     func testOverlongAndNonApplicationMessagesNeverDispatch() async throws {
-        for (action, message) in [(ClubAction.apply, ""), (.apply, "   "), (.apply, String(repeating: "a", count: 61)), (.apply, String(repeating: "😀", count: 31)), (.join, "hello"), (.leave, "hello")] {
+        // The limit is 60 code points (MP club/detail/index.js:572 Array.from), so 61 emoji is overlong.
+        for (action, message) in [(ClubAction.apply, ""), (.apply, "   "), (.apply, String(repeating: "a", count: 61)), (.apply, String(repeating: "😀", count: 61)), (.join, "hello"), (.leave, "hello")] {
             let t = ClubActionTestTransport()
             do { _ = try await service(t).perform(action, clubID: 7, token: "fixture-token", joinMessage: message); XCTFail() }
             catch { XCTAssertEqual(error as? ClubActionWriteError, .notSent(.invalidRequest)) }

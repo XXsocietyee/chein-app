@@ -28,7 +28,8 @@ final class ClubActionCoordinatorTests: XCTestCase {
     }
     func testInvalidMessageDoesNotReadAndCancelledReviewDoesNotSend() async throws {
         let (c, s) = fixture(); s.detail = try clubActionFixture(["joinPolicy": 1])
-        do { _ = try await c.prepare(clubID: 7, action: .apply, expectedIdentity: s.clubIdentity, joinMessage: String(repeating: "😀", count: 31)); XCTFail() }
+        // 60 code points max (MP club/detail/index.js:572 Array.from); 61 emoji is one over.
+        do { _ = try await c.prepare(clubID: 7, action: .apply, expectedIdentity: s.clubIdentity, joinMessage: String(repeating: "😀", count: 61)); XCTFail() }
         catch { XCTAssertEqual(error as? ClubActionBlock, .invalidMessage) }
         XCTAssertTrue(s.readIDs.isEmpty)
         let intent = try await c.prepare(clubID: 7, action: .apply, expectedIdentity: s.clubIdentity, joinMessage: "cancel me")
