@@ -545,8 +545,6 @@ extension EnvironmentValues {
     }
 }
 
-}
-
 /// MP `stage.win(text)`: the one line a kit writes under 通过 on the verdict screen. Fixed MP copy or server values
 /// only; kits whose MP win is empty (sort, barter, mixer) or neutral (branch) return nil.
 enum NativeGameVerdictLine {

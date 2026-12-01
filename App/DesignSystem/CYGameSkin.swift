@@ -91,6 +91,7 @@ struct NativeGamePrimaryButtonStyle: ButtonStyle {
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.88 : 1)
     }
+}
 
 /// MP play-surface.wxss `.pk-cd`: pale red on dark skins, deep red #7B1212 on light skins (>= 7:1 outdoors).
 enum CYGameCooldownPalette {
