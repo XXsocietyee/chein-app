@@ -150,8 +150,8 @@ final class ClubDetailPageReadyTests: XCTestCase {
         XCTAssertTrue(member.showsChannels)
         XCTAssertTrue(member.showsLeaderboard)
         XCTAssertFalse(member.showsOwnerAI)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/channels"), .liveInProduction)
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/channels"))
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/channels"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/channels"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
 
         let owner = try ready(#"{"id":81,"isOwner":true,"isJoined":true}"#)
         XCTAssertTrue(owner.showsManageTab)

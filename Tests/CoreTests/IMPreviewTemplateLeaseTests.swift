@@ -161,8 +161,8 @@ final class IMPreviewTemplateLeaseTests: XCTestCase {
             XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: pattern), .liveInProduction, pattern)
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(pattern), pattern)
         }
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/file/message/42/preview"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/voice/message/42"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/file/message/42/preview"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/voice/message/42"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertFalse(IMPreviewRouteTemplates.grantPatterns.contains("/api/native/channels/read-through"))
         let invented = BusinessRuntimeRouteTemplate(method: "GET", path: "api/channels/{id}/members", feature: .imChannelMentionMemberRead)
         let outsider = try XCTUnwrap(invented)

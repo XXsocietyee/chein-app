@@ -146,7 +146,7 @@ import XCTest
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/map/nearby"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/roam/pois"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city/nodes"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/map/public-layers"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/map/public-layers"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         let build = pinnedBuild()
         let defaults = try RegionalLaunchConfiguration.reviewedDeployment(build: build)
         XCTAssertFalse(defaults.reads.contains(.manualMap))

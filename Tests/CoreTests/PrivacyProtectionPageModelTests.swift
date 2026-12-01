@@ -212,7 +212,7 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertFalse(ReleaseMoneyWriteSwitch.withdrawalEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
         XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/compliance/usage-records"), .liveInProduction) // 5f15cb741
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/compliance/usage-records"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertFalse(PrivacyProtectionPageModel.usageRecordHistoryHidden)
         XCTAssertTrue(PrivacyProtectionPageModel.latestConsentRouteIsLive)
         XCTAssertNotEqual(PrivacyProtectionNumberFact.unknownDisplay, "0")

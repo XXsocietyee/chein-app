@@ -7,10 +7,10 @@ import FoundationNetworking
 final class ChinaReviewedRouteCapabilityTests: XCTestCase {
     func testEveryCallSiteHasOneMark() {
         XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 996)
-        XCTAssertEqual(ChinaReviewedRouteCapability.liveInProductionCount, 984)
+        XCTAssertEqual(ChinaReviewedRouteCapability.liveInProductionCount, 647)  // G7-routes 2026-12-01: 337 rows have no controller on chengyin master or wave2-1130 (984 -> 647)
         XCTAssertEqual(ChinaReviewedRouteCapability.newBackendOnlyCount, 0)
         // Channels contract 8.1: the five /api/native/blacklist/* routes are live (375 -> 370).
-        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 12)  // 2026-11-13 backend-final-gaps: only the 12 backend-closed workshop stubs stay missing (each row says why)
+        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 349)  // 12 workshop stubs (2026-11-13) + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
         XCTAssertEqual(ChinaReviewedRouteCapability.liveInProductionCount
                 + ChinaReviewedRouteCapability.newBackendOnlyCount
                 + ChinaReviewedRouteCapability.missingCount,
@@ -44,12 +44,12 @@ final class ChinaReviewedRouteCapabilityTests: XCTestCase {
                 XCTAssertEqual(error as? APIError, .notConfigured)
             }
         }
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/reward-pledge/versions/ver1/hold"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/reward-pledge/versions/ver1/withdraw"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/friend/channel-invite/picker"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/friend/channel-invite/command"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/friend/team-invite/picker"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/original-request"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/reward-pledge/versions/ver1/hold"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/reward-pledge/versions/ver1/withdraw"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/friend/channel-invite/picker"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/friend/channel-invite/command"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/friend/team-invite/picker"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/original-request"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertFalse(ChinaReviewedRouteCapability.channelsSocialOwnerGrant.contains("/api/friend/channel-invite"))
         XCTAssertFalse(ChinaReviewedRouteCapability.channelsSocialOwnerGrant.contains("/api/friend/team-invite"))
         XCTAssertTrue(NativeFriendChannelInviteApproval.reads.contains("api/friend/channel-invite/picker"))
@@ -80,11 +80,11 @@ final class ChinaReviewedRouteCapabilityTests: XCTestCase {
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsRewardPledge("/api/rewards/noncash/versions"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsRewardPledge("/api/rewards/noncash/subjects/42"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsRewardPledge("/api/rewards/noncash/versions/ver1"))
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/channels/member-state-requests/{}"), .liveInProduction)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/reward-pledge/versions/{}/hold"), .liveInProduction)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/reward-pledge/versions/{}/withdraw"), .liveInProduction)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/rewards/noncash/subjects/{}"), .liveInProduction)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/rewards/noncash/versions/{}"), .liveInProduction)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/channels/member-state-requests/{}"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/reward-pledge/versions/{}/hold"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/reward-pledge/versions/{}/withdraw"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/rewards/noncash/subjects/{}"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/rewards/noncash/versions/{}"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         for p in [
             "/api/friend/channel-invite/picker", "/api/friend/channel-invite/command",
             "/api/friend/channel-invite/batch", "/api/friend/channel-invite/notice",
@@ -117,7 +117,7 @@ final class ChinaReviewedRouteCapabilityTests: XCTestCase {
             XCTAssertEqual(ChinaReviewedRouteCapability.hidingCapability(for: path), .digitalContentPayment, path)
         }
         // Live on TEST r2 f37301c79, but still never admitted: virtual goods stay forced off.
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/pay/create"), .liveInProduction)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/pay/create"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/pay/create"))
     }
 
@@ -188,7 +188,7 @@ final class ChinaReviewedRouteCapabilityTests: XCTestCase {
         XCTAssertEqual(ChinaReviewedRouteCapability.normalized("/api/play/os/15"), "/api/play/os/{}")
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/coupon/command-receipt"))
         // 2026-11-13 backend-final-gaps: served on TEST r2; the app feature is still not wired (listed for follow-up).
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/coupon/command-receipt"), .liveInProduction)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/coupon/command-receipt"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
     }
 
     func testOnlyTheChinaProductionHostIsGated() async throws {

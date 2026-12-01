@@ -32,7 +32,7 @@ import XCTest
         let points = try CityMonopolyRoute.points.request(baseURL: base, token: "tok-1")
         XCTAssertEqual(points.url?.path, "/prod-api/api/city-game/territory/points")
         XCTAssertTrue(CityGameProductionLease.paths.contains("/api/city-game/territory/points"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/territory/points"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/territory/points"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
 
         let wide = CityMapBounds(minLat: 30, minLng: 120, maxLat: 32, maxLng: 122)
         XCTAssertTrue(wide.isValid)

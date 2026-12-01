@@ -203,9 +203,9 @@ final class ChannelsContractAppSideTests: XCTestCase {
             }
             XCTAssertEqual(ChinaReviewedRouteCapability.normalized(path), path, "grant paths are already normalized")
         }
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/webhook"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/audit-log"))
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/webhook/context"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/webhook"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/audit-log"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/webhook/context"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/im/webhook/not-issued"))
         for path in ChinaReviewedRouteCapability.beGapImOwnerGrant {
             XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: path), path)

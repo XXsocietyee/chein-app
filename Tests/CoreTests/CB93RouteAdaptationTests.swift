@@ -46,7 +46,7 @@ final class CB93RouteAdaptationTests: XCTestCase {
         // H2 marks /api/topic/publish-status missing on production + in-game channel resolve/summary.
         XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 996)
         // Channels contract 8.1: the five /api/native/blacklist/* routes are live (375 -> 370).
-        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 12)  // 2026-11-13 backend-final-gaps: only the 12 backend-closed workshop stubs stay missing (each row says why)
+        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 349)  // 12 workshop stubs + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
     }
 
     func testChinaTransportRewritesOnlyMatchingBodies() async throws {
