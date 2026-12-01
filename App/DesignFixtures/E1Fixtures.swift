@@ -43,18 +43,20 @@ struct E1Fixture: View {
     }
 
     /// Labelled synthetic official routes (offline example data, no photos: generated cover art).
+    /// G10-fixtures: zh-Hans runs read Chinese sample names like the other parity shots; other languages keep English.
     static var routeReader: OfficialRouteReader {
+        let t = mpJourneyFixtureText
         let routes = [
-            OfficialRoute(id: "1", name: "Old Town Lantern Walk (offline example)", city: "Beijing", previewImage: "", distanceKm: 3.2, totalMinutes: 95),
-            OfficialRoute(id: "2", name: "Riverside Sunrise Trail (offline example)", city: "Shanghai", previewImage: "", distanceKm: 5.8, totalMinutes: 130),
-            OfficialRoute(id: "3", name: "Hutong Food and Photo Loop (offline example)", city: "Beijing", previewImage: "", distanceKm: 2.4, totalMinutes: 75),
-            OfficialRoute(id: "4", name: "Temple Hill Panorama (offline example)", city: "Hangzhou", previewImage: "", distanceKm: 7.1, totalMinutes: 180),
+            OfficialRoute(id: "1", name: t("Old Town Lantern Walk (offline example)", "老城灯笼夜行（离线示例）"), city: t("Beijing", "北京"), previewImage: "", distanceKm: 3.2, totalMinutes: 95),
+            OfficialRoute(id: "2", name: t("Riverside Sunrise Trail (offline example)", "江畔日出步道（离线示例）"), city: t("Shanghai", "上海"), previewImage: "", distanceKm: 5.8, totalMinutes: 130),
+            OfficialRoute(id: "3", name: t("Hutong Food and Photo Loop (offline example)", "胡同美食摄影环线（离线示例）"), city: t("Beijing", "北京"), previewImage: "", distanceKm: 2.4, totalMinutes: 75),
+            OfficialRoute(id: "4", name: t("Temple Hill Panorama (offline example)", "山寺远眺线（离线示例）"), city: t("Hangzhou", "杭州"), previewImage: "", distanceKm: 7.1, totalMinutes: 180),
         ]
         let nodes = [
-            OfficialRouteNode(key: "a", order: 1, name: "Lantern Square", address: "1 Lantern Road", imageURL: "", stayMinutes: 15, latitude: 39.94, longitude: 116.40),
-            OfficialRouteNode(key: "b", order: 2, name: "Courtyard Tea House", address: "9 Courtyard Lane", imageURL: "", stayMinutes: 30, latitude: 39.941, longitude: 116.402),
-            OfficialRouteNode(key: "c", order: 3, name: "Drum Tower Steps", address: "Drum Tower East Street", imageURL: "", stayMinutes: 20, latitude: nil, longitude: nil),
-            OfficialRouteNode(key: "d", order: 4, name: "Night Market Finale", address: "Dumpling Street", imageURL: "", stayMinutes: 0, latitude: 39.943, longitude: 116.406),
+            OfficialRouteNode(key: "a", order: 1, name: t("Lantern Square", "灯笼广场"), address: t("1 Lantern Road", "灯笼路 1 号"), imageURL: "", stayMinutes: 15, latitude: 39.94, longitude: 116.40),
+            OfficialRouteNode(key: "b", order: 2, name: t("Courtyard Tea House", "庭院茶馆"), address: t("9 Courtyard Lane", "庭院巷 9 号"), imageURL: "", stayMinutes: 30, latitude: 39.941, longitude: 116.402),
+            OfficialRouteNode(key: "c", order: 3, name: t("Drum Tower Steps", "钟鼓台阶"), address: t("Drum Tower East Street", "钟鼓东巷"), imageURL: "", stayMinutes: 20, latitude: nil, longitude: nil),
+            OfficialRouteNode(key: "d", order: 4, name: t("Night Market Finale", "夜市终点"), address: t("Dumpling Street", "饺子街"), imageURL: "", stayMinutes: 0, latitude: 39.943, longitude: 116.406),
         ]
         return OfficialRouteReader(list: { routes }, detail: { _ in OfficialRouteDetail(route: routes[0], nodes: nodes) })
     }

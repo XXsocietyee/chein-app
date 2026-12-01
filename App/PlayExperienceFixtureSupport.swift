@@ -99,7 +99,9 @@ private final class PlayExperienceFixtureTransport: HTTPTransport {
     @State private var revision = 0
     private let designLocalized: Bool
     /// mp-journey r3 (sweep 22:11 `d2-play`): the design fixture shows UI-language names and no debug account switch.
-    init(designLocalized: Bool = false) {
+    /// G10-fixtures: `teamGathering: false` answers team progress with no team, so the run map and HUD show instead of
+    /// the gathering curtain (parity shot `03-play-map-hud`). The default keeps every existing fixture unchanged.
+    init(designLocalized: Bool = false, teamGathering: Bool = true) {
         self.designLocalized = designLocalized
         let args = ProcessInfo.processInfo.arguments
         let index = args.firstIndex(of: "--uitesting-play-experience-scenario")
@@ -133,7 +135,7 @@ private final class PlayExperienceFixtureTransport: HTTPTransport {
         recorder.responses["/fixture/api/play/ending"] = .reply(PlayExperienceSyntheticFixtures.envelope(#"{"opener":"","fragments":[]}"#), 200)
         recorder.afterCompletion["/fixture/api/play/ending"] = .reply(PlayExperienceSyntheticFixtures.envelope(#"{"opener":"Synthetic ending","fragments":[{"step":1,"nodeId":701,"name":"Synthetic courtyard","text":"Your synthetic route has been read back."}]}"#), 200)
         recorder.responses["/fixture/api/play/leaderboard"] = .reply(PlayExperienceSyntheticFixtures.envelope(PlayExperienceSyntheticFixtures.board), 200)
-        recorder.responses["/fixture/api/club/lead/team-progress"] = .reply(PlayExperienceSyntheticFixtures.envelope(PlayExperienceSyntheticFixtures.lead), 200)
+        recorder.responses["/fixture/api/club/lead/team-progress"] = .reply(PlayExperienceSyntheticFixtures.envelope(teamGathering ? PlayExperienceSyntheticFixtures.lead : "null"), 200)
         for action in PlayLeadAction.allCases { recorder.responses["/fixture/api/club/lead/" + action.rawValue] = .reply(PlayExperienceSyntheticFixtures.envelope("null"), 200) }
         recorder.responses["/fixture/api/play/hint/unlock"] = .reply(PlayExperienceSyntheticFixtures.envelope(#"{"hint1":"Synthetic hint","hint2":"","cost":2}"#), 200)
         let normalService = PlayExperienceService(configuration: try! APIConfiguration(baseURL: URL(string: "https://example.com/fixture/")!), transport: recorder, enabled: service.enabled)
