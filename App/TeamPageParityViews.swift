@@ -67,13 +67,16 @@ struct TeamPageFacts: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 20))
         metaLayout {
-            VStack(alignment: .leading, spacing: 2) {
-                // A missing joined count or capacity is an em dash; a literal 0 stays "0 / max".
-                Text(verbatim: TeamPagePresentation.memberCountText(detail.team))
-                    .font(.headline).monospacedDigit()
-                    .contentTransition(.numericText())
-                Text("team.members.count").font(.caption).foregroundStyle(.secondary)
-            }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+            // MP member-count.wxs (detail wxml:32, join wxml:45): the 当前成员 cell only when a count is known;
+            // `memberCountText` is nil when neither the joined count nor the capacity was sent.
+            if let count = TeamPagePresentation.memberCountText(detail.team) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: count)
+                        .font(.headline).monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text("team.members.count").font(.caption).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Group {
                     // MP join wxml:46 `team.joinMode == 2 ? '公开招募' : '仅邀请'`.
