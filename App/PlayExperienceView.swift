@@ -67,6 +67,7 @@ struct PlayThemeMusicKey: Equatable {
     /// U08-01: the finish-screen result word comes from the server battle report, not local completion.
     @State private var finishReport: (any JourneyReportBinding)?
     @State private var finishShownFor: String?
+    @State private var gatherCurtainClosed = false
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
     /// 切换章节: nil shows every chapter's places.
@@ -921,7 +922,11 @@ struct PlayThemeMusicKey: Equatable {
     /// Any other presentation of this screen hides the run sheet first; it comes back when that one closes.
     private var cityRunSheetBlocked: Bool {
         finishScreen || stageSettlement != nil || showEmergencyHelp || showChapterPicker || showRouteMap || showBackpack
-            || selectedNode != nil || titleCardTopic != nil || castCover || showingCastRoster
+            || selectedNode != nil || titleCardTopic != nil || castCover || showingCastRoster || gatherCurtainShown
+    }
+    /// MP `.leadgather` (index.wxml:1090): the gathering curtain is up while the team gathers, until the player closes it.
+    private var gatherCurtainShown: Bool {
+        model.gameplayMode == .cityOrientation && model.lead?.isGathering == true && !gatherCurtainClosed
     }
     private var cityRunSheetBinding: Binding<Bool> {
         Binding(get: { cityRunSheet && !cityRunSheetBlocked }, set: { shown in if shown { cityRunSheet = true } })
@@ -952,6 +957,11 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         .modifier(PlayNavBubbleOverlay(model: ambientModel, nodeID: hudStop?.node.id, meters: cityNextStopMeters))
+        .cyFullScreenCover(isPresented: Binding(get: { gatherCurtainShown }, set: { shown in if !shown { gatherCurtainClosed = true } })) {
+            PlayLeadGatherCurtain(model: model, onClose: { gatherCurtainClosed = true })
+        }
+        // A new gathering (or a new team read after it ended) brings the curtain back.
+        .onChange(of: model.lead?.isGathering == true) { _, gathering in if !gathering { gatherCurtainClosed = false } }
     }
     @ViewBuilder private var cityRunPanel: some View {
         VStack(spacing: 0) {
@@ -2228,32 +2238,7 @@ struct PlayExperienceIssueView: View {
                 // mp-journey-b r3: hidden for a free-entry team (MP `!lead.freeEntry`, P-13); the count is over the
                 // whole team (`lead.total`, members are capped at eight); member avatars under 已到集合点.
                 let gathering = lead.isGathering
-                if gathering {
-                    VStack(spacing: CYSpacing.xs) {
-                        // MP P-13 `lg-wait`: three dots breathing in turn while the team gathers; still under Reduce Motion.
-                        Image(systemName: "ellipsis")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
-                            .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
-                            .accessibilityHidden(true)
-                        Text("playx.lead.gathering").font(.subheadline).foregroundStyle(.secondary)
-                        (Text(verbatim: "\(lead.arrived ?? 0)").cyText(.dataXL)
-                            + Text(verbatim: "/\(lead.total ?? lead.members.count)").font(.title3).foregroundStyle(.secondary))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                        Text("playerGap.lead.arrived").font(.footnote).foregroundStyle(.secondary)
-                        PlayLeadGatherAvatars(members: lead.members)
-                        if lead.meArrived {
-                            Label("playx.lead.checkedIn", systemImage: "checkmark").font(.subheadline.weight(.semibold))
-                                .foregroundStyle(CYColor.successText)
-                        }
-                        if !lead.isLeader { Text("playx.lead.waitLeader").font(.footnote).foregroundStyle(.secondary) }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, CYSpacing.sm)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("playx.lead.gather")
-                }
+                if gathering { PlayLeadGatherBlock(lead: lead) }
                 if !gathering, let arrived = lead.arrived, !lead.members.isEmpty { LabeledContent("playx.lead.arrived") { Text(verbatim: "\(arrived) / \(lead.members.count)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(arrived)) \(Int(lead.members.count))")) } }
                 ForEach(lead.members) { member in
                     Label { if let name = member.name, !name.isEmpty { Text(verbatim: name) } else { Text("playx.player.unnamed") } }
@@ -2321,6 +2306,107 @@ struct PlayExperienceIssueView: View {
         Button(LocalizedStringKey("playx.lead." + value.rawValue)) { action = value; actionContext = context; review = true }
             .disabled(!model.canWrite || model.leaderOutcomeUnknown || (value == .unlockChapter && model.lead?.allArrived != true) || (value == .broadcast && text.isEmpty))
             .accessibilityIdentifier("playx.lead." + value.rawValue)
+    }
+}
+
+/// mp-journey r3 (MP pages/play/index.wxml:1090-1104 P1 集合屏): 队伍集合中, the arrived count, 已到集合点, the member
+/// avatars, then 已签到 for me and 等队长开始行程… for members. Shared by the lead section and the gathering curtain.
+struct PlayLeadGatherBlock: View {
+    let lead: PlayLeadProgress
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        VStack(spacing: CYSpacing.xs) {
+            // MP P-13 `lg-wait`: three dots breathing in turn while the team gathers; still under Reduce Motion.
+            Image(systemName: "ellipsis")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
+                .accessibilityHidden(true)
+            Text("playx.lead.gathering").font(.subheadline).foregroundStyle(.secondary)
+            (Text(verbatim: "\(lead.arrived ?? 0)").cyText(.dataXL)
+                + Text(verbatim: "/\(lead.total ?? lead.members.count)").font(.title3).foregroundStyle(.secondary))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+            Text("playerGap.lead.arrived").font(.footnote).foregroundStyle(.secondary)
+            PlayLeadGatherAvatars(members: lead.members)
+            if lead.meArrived {
+                Label("playx.lead.checkedIn", systemImage: "checkmark").font(.subheadline.weight(.semibold))
+                    .foregroundStyle(CYColor.successText)
+            }
+            if !lead.isLeader { Text("playx.lead.waitLeader").font(.footnote).foregroundStyle(.secondary) }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CYSpacing.sm)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("playx.lead.gather")
+    }
+}
+
+/// MP `.leadgather` (index.wxml:1090, wxss:281-282): while the team gathers (`lead.exists && status == 1 &&
+/// !freeEntry`) the play page is one full-screen decision on a near-black curtain: members check in with 我到了, the
+/// leader starts with 开始行程. Same writes as the lead section (`leadArrive`, `api/club/lead/start`), each confirmed.
+@MainActor struct PlayLeadGatherCurtain: View {
+    @Bindable var model: PlayExperienceCoordinator
+    let onClose: () -> Void
+    @State private var pending: PlayLeadAction?
+    @State private var context: PlayInteractionContext?
+    @Environment(\.playerGapService) private var gapService
+    @Environment(\.locale) private var locale
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if let lead = model.lead {
+                    VStack(spacing: CYSpacing.lg) {
+                        PlayLeadGatherBlock(lead: lead)
+                        if !lead.meArrived {
+                            if gapService != nil, case .activity(let activityID) = model.scope {
+                                LeadMemberActionsSection(activityID: activityID, meArrived: false, showsBroadcast: false,
+                                                         reload: { Task { await model.loadLead(context: model.interactionContext) } })
+                            } else {
+                                Button("playx.lead.arrive") { context = model.interactionContext; pending = .arrive }
+                                    .buttonStyle(CYPillButtonStyle(style: .primary, fullWidth: true))
+                                    .disabled(!model.canWrite || model.leaderOutcomeUnknown)
+                                    .accessibilityIdentifier("playx.lead.curtain.arrive")
+                            }
+                        }
+                        if lead.isLeader {
+                            Button("playx.lead.start") { context = model.interactionContext; pending = .start }
+                                .buttonStyle(CYPillButtonStyle(style: .primary, fullWidth: true))
+                                .disabled(!model.canWrite || model.leaderOutcomeUnknown)
+                                .accessibilityIdentifier("playx.lead.curtain.start")
+                        }
+                    }
+                    .frame(maxWidth: 420)
+                    .padding(CYSpacing.lg)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .refreshable { await model.loadLead(context: model.interactionContext) }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(action: onClose) { Label("common.close", systemImage: "xmark") }
+                        .labelStyle(.iconOnly)
+                        .accessibilityIdentifier("playx.lead.curtain.close")
+                }
+            }
+            // MP wxss:281 `rgba(8,8,8,.96)`.
+            .background(Color.black.opacity(0.96).ignoresSafeArea())
+        }
+        .preferredColorScheme(.dark)
+        .accessibilityIdentifier("playx.lead.curtain")
+        .modifier(PlaySystemConfirm(
+            isPresented: pending != nil,
+            title: appLocalized("playx.review", locale: locale),
+            message: appLocalized("playx.lead.review", locale: locale),
+            cancelTitle: appLocalized("playx.cancel", locale: locale),
+            confirmTitle: appLocalized("playx.submit", locale: locale),
+            onCancel: { pending = nil; context = nil },
+            onConfirm: {
+                let action = pending, frozen = context
+                pending = nil; context = nil
+                if let action { Task { await model.performLead(action, context: frozen) } }
+            }
+        ))
     }
 }
 
