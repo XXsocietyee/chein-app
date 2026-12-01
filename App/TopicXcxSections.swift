@@ -373,24 +373,69 @@ struct TopicXcxActionBar: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// R10-PC-B-N6: a system bottom bar. The host places it in `.safeAreaInset(edge: .bottom)`; the bar is the `.bar`
-    /// material (no CYFooterBar chrome), price on the left, one `.borderedProminent` primary on the right.
+    private var showsMerchantClosedBanner: Bool { topic.merchantClosed && !topic.isSignUp }
+
+    private var hasLeadingContent: Bool {
+        switch TopicXcxFacts.action(topic, preferSession: preferSession) {
+        case .ticketWallet:
+            return true
+        case .locked, .closed:
+            return false
+        case .selfPlay(let price):
+            return (selfPlayOnSale && price != nil) || topic.activities?.isEmpty == false
+        case .signUp:
+            return !signUpBrowseOnly && lowestTicketPrice != nil
+        }
+    }
+
+    private var hasPrimaryButton: Bool {
+        switch TopicXcxFacts.action(topic, preferSession: preferSession) {
+        case .signUp:
+            return true
+        case .selfPlay:
+            return selfPlayOnSale
+        case .locked:
+            switch TopicXcxFacts.ownerSaleRoute(topic) {
+            case .pricing where openPricing != nil, .editor where openEditor != nil: return true
+            default: return false
+            }
+        case .ticketWallet, .closed:
+            return false
+        }
+    }
+
+    /// G11 §3.8: a single primary CTA with no leading price/status floats full-width with no backing bar.
+    private var usesFloatingPrimary: Bool {
+        !hasLeadingContent && !showsMerchantClosedBanner && hasPrimaryButton
+    }
+
+    /// G11 §3.8: single primary CTA floats full-width with no backing bar; two-column price + CTA keeps `.bar`.
     var body: some View {
-        barContent
-            .padding(.horizontal, CYSpacing.pageHorizontal)
-            .padding(.vertical, CYSpacing.md)
-            .frame(maxWidth: .infinity)
-            .background(.bar)
+        if usesFloatingPrimary {
+            barContent
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x2)
+                .padding(.bottom, CYDS.Space.x2)
+                .frame(maxWidth: .infinity)
+        } else {
+            barContent
+                .padding(.horizontal, CYSpacing.pageHorizontal)
+                .padding(.vertical, CYSpacing.md)
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+        }
     }
 
     private var barContent: some View {
             VStack(spacing: 6) {
-                if topic.merchantClosed && !topic.isSignUp { Text("topicXcx.merchantClosed").font(.subheadline).foregroundStyle(CYColor.warningText) }
+                if showsMerchantClosedBanner { Text("topicXcx.merchantClosed").font(.subheadline).foregroundStyle(CYColor.warningText) }
                 (typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
                     : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))) {
-                    priceColumn
-                    if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
+                    if hasLeadingContent {
+                        priceColumn
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
+                    }
                     switch TopicXcxFacts.action(topic, preferSession: preferSession) {
                     case .ticketWallet:
                         if let openTickets {
@@ -426,8 +471,10 @@ struct TopicXcxActionBar: View {
                     case .selfPlay:
                         if selfPlayOnSale {
                         Button(action: openSelfPlay) {
-                            Text("topicXcx.cta.selfPlayNoPrice").frame(minWidth: 132)
-                        }.buttonStyle(.cy(.primary, fullWidth: false)).disabled(!topic.canOfferPurchase)
+                            Text("topicXcx.cta.selfPlayNoPrice")
+                                .frame(maxWidth: hasLeadingContent ? nil : .infinity)
+                                .frame(minWidth: hasLeadingContent ? 132 : nil)
+                        }.buttonStyle(.cy(.primary, fullWidth: !hasLeadingContent)).disabled(!topic.canOfferPurchase)
                             .modifier(TopicBarHeroSource(sheet: .selfPlay, namespace: heroNamespace))
                             .accessibilityAddTraits(.isButton)
                             .pageTemplateReadingOrder(1)
@@ -438,7 +485,12 @@ struct TopicXcxActionBar: View {
                         }
                     case .signUp:
                         // Owner 2026-12-01 (v1 without IAP): a priced topic with payment closed is browsed (查看场次), not bought.
-                        Button(action: openSessions) { Text(signUpTitleKey).frame(minWidth: 132) }.buttonStyle(.cy(.primary, fullWidth: false))
+                        Button(action: openSessions) {
+                            Text(signUpTitleKey)
+                                .frame(maxWidth: hasLeadingContent ? nil : .infinity)
+                                .frame(minWidth: hasLeadingContent ? 132 : nil)
+                        }
+                        .buttonStyle(.cy(.primary, fullWidth: !hasLeadingContent))
                             .modifier(TopicBarHeroSource(sheet: .sessions, namespace: heroNamespace))
                             .pageTemplateControl(label: Text(signUpTitleKey), traits: .isButton)
                             .disabled(topic.merchantClosed && !signUpBrowseOnly)
