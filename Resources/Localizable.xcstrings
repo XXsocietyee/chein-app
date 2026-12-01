@@ -393236,6 +393236,23 @@
           }
         }
       }
+    },
+    "g8.mine.collection.medals": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medals"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "勋章"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
