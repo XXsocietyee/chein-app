@@ -523,3 +523,65 @@ extension EnvironmentValues {
         }
     }
 }
+
+// MARK: - Corridor cue
+
+/// MP `.corridor-cue` (`index.wxml:2061-2064`, `wxss:2269-2271`, `index.js:4103-4130`): a walking-sync beat fires on a
+/// location fix and its line shows as a capsule, speaker (caption, bold, secondary) over the text; a tap closes it and
+/// it hides itself after 7 s. The beats come with the nodes read; nothing is sent. The beat's narration clip is not
+/// played here (the reader's mini player owns narration).
+struct PlayCorridorCueOverlay: ViewModifier {
+    let beats: [PlayCorridorBeat]
+    let latitude: Double?
+    let longitude: Double?
+    /// MP `doneCount / total`.
+    let progress: Double?
+    @State private var sync = PlayWalkingSync(beats: [])
+    @State private var cue: PlayWalkingSync.Hit?
+    @State private var cueToken = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if let cue {
+                    Button { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { self.cue = nil } } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            if !cue.speaker.isEmpty {
+                                Text(verbatim: cue.speaker).font(.caption.bold()).foregroundStyle(.secondary)
+                            }
+                            Text(verbatim: cue.text).font(.body).multilineTextAlignment(.leading)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .frame(maxWidth: 360, alignment: .leading)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).stroke(Color.primary.opacity(0.35), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 150)
+                    .transition(.opacity)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("play.corridorCue")
+                }
+            }
+            .onChange(of: beats, initial: true) { _, next in sync = PlayWalkingSync(beats: next); cue = nil }
+            .onChange(of: PlayCorridorCueFix(latitude: latitude, longitude: longitude)) { _, fix in
+                guard let hit = sync.update(latitude: fix.latitude, longitude: fix.longitude, progress: progress,
+                                            now: Date().timeIntervalSince1970), !hit.text.isEmpty else { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { cue = hit }
+                AccessibilityNotification.Announcement(hit.speaker.isEmpty ? hit.text : hit.speaker + ", " + hit.text).post()
+                cueToken += 1
+                let token = cueToken
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(7))
+                    if cueToken == token { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { cue = nil } }
+                }
+            }
+    }
+}
+
+private struct PlayCorridorCueFix: Equatable {
+    let latitude: Double?
+    let longitude: Double?
+}
