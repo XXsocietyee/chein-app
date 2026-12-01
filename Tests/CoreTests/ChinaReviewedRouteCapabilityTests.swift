@@ -221,6 +221,94 @@ final class ChinaReviewedRouteCapabilityTests: XCTestCase {
             XCTAssertEqual(error as? APIError, .notConfigured)
         }
     }
+
+    // MARK: G7-routes cross-check (docs/parity-g7/routes.md)
+
+    /// Every route a production-admitted screen can call goes through `admitsChinaProductionCall`. Whatever it
+    /// admits must be served: never backend-missing, and `.liveInProduction` wherever the catalog marks it.
+    func testG7EveryAdmittedProductionRouteIsLiveAndServed() {
+        var admitted = 0, refused = 0
+        for path in ChinaReviewedRouteCapability.admissionCandidatePaths.sorted() {
+            let concrete = path.replacingOccurrences(of: "{}", with: "12")
+            for probe in [path, concrete] where ChinaReviewedRouteCapability.admitsChinaProductionCall(probe) {
+                admitted += 1
+                XCTAssertFalse(ChinaReviewedRouteCapability.isBackendMissing(probe), probe)
+                if let mark = ChinaReviewedRouteCapability.mark(for: probe) {
+                    XCTAssertEqual(mark, .liveInProduction, probe)
+                }
+                if let mark = ChinaReviewedRouteCapability.mark(for: ChinaReviewedRouteCapability.normalized(probe)) {
+                    XCTAssertEqual(mark, .liveInProduction, probe)
+                }
+            }
+            if !ChinaReviewedRouteCapability.admitsChinaProductionCall(path) { refused += 1 }
+        }
+        XCTAssertGreaterThan(admitted, 300)
+        XCTAssertGreaterThan(refused, 300)
+    }
+
+    /// A `.missing` row is never admitted, whatever owner grant lists it, and its concrete children are refused too.
+    func testG7NoMissingRowIsAdmitted() {
+        for path in ChinaReviewedRouteCapability.admissionCandidatePaths
+        where ChinaReviewedRouteCapability.mark(for: path) == .missing {
+            XCTAssertTrue(ChinaReviewedRouteCapability.isBackendMissing(path), path)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+            let concrete = path.replacingOccurrences(of: "{}", with: "12") + (path.hasSuffix("/") ? "probe" : "")
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(concrete), concrete)
+        }
+        // A served sibling keeps working: an exact live row wins over a `{}` row, and action segments stay served.
+        for live in ["/api/team/my", "/api/im/send", "/api/club/event-ops/waitlist/join", "/api/merchant/reviews/public",
+                     "/api/workshop/v2/purchased/list", "/api/city/nodes/12/complete"] {
+            XCTAssertFalse(ChinaReviewedRouteCapability.isBackendMissing(live), live)
+        }
+        // The CB93 rewrites still reach a served route.
+        XCTAssertEqual(ChinaReviewedRouteAdaptation.productionPath(forMissing: "/api/join-request/submit"), "/api/club/join")
+        XCTAssertEqual(ChinaReviewedRouteAdaptation.productionPath(forMissing: "/api/space/leave"), "/api/club/quit")
+    }
+
+    /// One route per family with no controller: the production transport sends none of them, a fixture host still
+    /// does, and `offersFeature` hides the entry on the China host only.
+    func testG7UnservedFamiliesNeverLeaveTheDeviceOnTheChinaHost() async throws {
+        let china = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let fixture = try XCTUnwrap(URL(string: "https://example.test/native"))
+        let samples = [
+            "/api/activity/create-requests/read", "/api/approved-topic-release/v1/prepare", "/api/asset/withdraw",
+            "/api/channel-platform/admission/requests/probe", "/api/channel/12/board", "/api/channels/probe",
+            "/api/city-game/probe", "/api/city-value/visits", "/api/city/walking/target",
+            "/api/club-compensation/quality/evidence", "/api/club/activity/cancel", "/api/common/uploadOSS/receipt",
+            "/api/compliance/usage-records", "/api/coupon/command-receipt", "/api/free-explore/bundle/transfer",
+            "/api/friend/probe", "/api/growth/leaderboard/anonymous", "/api/guilds/12/12/channels",
+            "/api/im/appeals", "/api/invite/revoke", "/api/join-request/approve",
+            "/api/location-share/personal", "/api/map/public-layers", "/api/marketing/product",
+            "/api/merchant/authoring/draft-selection/list", "/api/native/blacklist/current", "/api/npc/chat/delete",
+            "/api/official/v2/events", "/api/onboarding/get", "/api/pay/create",
+            "/api/play/advanced/time-window", "/api/privacy/progress", "/api/progress/meter",
+            "/api/project/state-requests/context", "/api/registration/original-event", "/api/reward-pledge",
+            "/api/rewards/noncash", "/api/space/join-pause", "/api/support/tickets",
+            "/api/team/original-request", "/api/template/author-requests/read", "/api/topic/attribute-author",
+            "/api/ugc/block", "/api/us/auth/apple/challenges", "/api/user/follow-list",
+            "/api/welcome-screen/get", "/api/workshop/owned", "/api/external-game/probe",
+            "/api/mod-commerce/probe", "/api/mod-installation/probe", "/api/mod-owned-report/probe",
+            "/api/mod-settlement/probe", "/api/mod-upgrade/probe", "/api/coop/candidates/reject",
+            "/api/creator/analytics/post-game-outcome", "/api/member/attributes", "/api/roam/territory/checkin"
+        ]
+        let wire = ChinaRouteRecorder()
+        let transport = ChinaReviewedProductionTransport(underlying: wire)
+        for path in samples {
+            XCTAssertTrue(ChinaReviewedRouteCapability.isBackendMissing(path), path)
+            XCTAssertFalse(ChinaReviewedRouteCapability.offersFeature(path, baseURL: china), path)
+            XCTAssertTrue(ChinaReviewedRouteCapability.isHiddenFromChinaReviewed(path), path)
+            XCTAssertTrue(ChinaReviewedRouteCapability.offersFeature(path, baseURL: fixture), path)
+            let url = china.appendingPathComponent(String(path.dropFirst()))
+            do {
+                _ = try await transport.send(URLRequest(url: url))
+                XCTFail("sent without a backend: \(path)")
+            } catch APIError.notConfigured {
+            }
+        }
+        XCTAssertEqual(wire.calls, 0)
+        _ = try await transport.send(URLRequest(url: fixture.appendingPathComponent("api/friend/probe")))
+        XCTAssertEqual(wire.calls, 1)
+    }
 }
 
 private final class ChinaRouteRecorder: HTTPTransport {

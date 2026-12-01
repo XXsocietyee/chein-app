@@ -62,7 +62,7 @@ public enum ChinaReviewedRouteCapability {
         let key = normalized(path)
         // G7-routes: a `.missing` route has no backend controller, so no owner grant may open it.
         // The DEBUG/TEST E2E admission below stays possible (constant false in Release).
-        if isBackendMissing(key), !TestHostOnlyRouteAdmission.admits(key) { return false }
+        if isBackendMissing(path), !TestHostOnlyRouteAdmission.admits(key) { return false }
         // Prefix literals are not routes. Concrete children stay on their own keys.
         if key == "/api/workshop/purchased" || key == "/api/reward-pledge/versions"
             || key == "/api/friend/channel-invite" || key == "/api/friend/team-invite" { return false }
@@ -126,6 +126,7 @@ public enum ChinaReviewedRouteCapability {
     /// `admitsChinaProductionCall` refuses these before any owner grant, so every gate built on it
     /// (`offersFeature`, `isHiddenFromChinaReviewed`, the production leases) hides the feature.
     public static func isBackendMissing(_ path: String) -> Bool {
+        if marks[literalKey(path)] == .missing { return true }
         let key = normalized(path)
         // An exact live row wins over a `{}` or prefix row.
         if marks[key] == .liveInProduction { return false }
@@ -147,6 +148,27 @@ public enum ChinaReviewedRouteCapability {
             let trimmed = prefix ? String(key.dropLast()) : key
             return (segments: trimmed.split(separator: "/", omittingEmptySubsequences: false).map(String.init), prefix: prefix)
         }
+
+    /// G7-routes cross-check (tests only). Every catalog row, wired pattern, owner grant and lease path that
+    /// `admitsChinaProductionCall` can open. A screen on the China production composition reaches the network only
+    /// through `ChinaReviewedProductionTransport`, so this is every route a production-admitted screen can call.
+    static var admissionCandidatePaths: Set<String> {
+        var all = Set(marks.keys).union(wiredPatterns).union(backendAbsentGrantPaths)
+        let grants: [Set<String>] = [
+            memberGiftClaimOwnerGrant, journeyReferralOwnerGrant, popupCloseOwnerGrant, wp07CommerceOwnerGrant,
+            wp04OwnerGrant, wp06PartialPagesOwnerGrant, imRecipientPreviewGrant, channelsSocialOwnerGrant,
+            beGapImOwnerGrant, creatorEditorAndOrderCenterOwnerGrant, socialRoamOwnerGrant, wp09PresetGrant,
+            playRuntimeOwnerGrant, videoBountyOwnerGrant, hostTipSurfaceGrant, playerParityBOwnerGrant,
+            playerGapOwnerGrant, creatorStudioOwnerGrant, clubAndMerchantCoopOwnerGrant, playGapOwnerGrant,
+            playCreatorTailOwnerGrant, workshopModOwnerGrant, beGapMerchantOwnerGrant, merchantOpsWp03OwnerGrant,
+            externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
+            playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
+            PublishingTabRoutes.productionOwnerGrant
+        ]
+        for grant in grants { all.formUnion(grant) }
+        all.formUnion(moneyAreaOwnerGrant.keys)
+        return all
+    }
 
     /// G7-routes. Admitted grant paths with no `marks` row that no controller serves either (chengyin master and
     /// feature/wave2-integrated-1130). A row ending in `/` covers every child: the backend has no controller for that
