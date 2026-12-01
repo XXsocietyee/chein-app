@@ -95,6 +95,10 @@ S = {
     'playFragment.tap': ('Tap to keep it', '轻触收下'),
     'playFragment.visit %lld': ('Visit %lld', '第 %lld 个到访'),
     'playFragment.step %lld': ('My step %lld', '我的第 %lld 步'),
+    # index.wxml .sheet-dist
+    'playPlace.distance': ('Distance', '距离'),
+    'playPlace.walk': ('Min walk', '分钟步行'),
+    'playPlace.hours': ('Open', '开放'),
 }
 
 

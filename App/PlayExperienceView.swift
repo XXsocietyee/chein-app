@@ -1933,6 +1933,16 @@ struct PlayThemeMusicKey: Equatable {
                     .foregroundStyle(palette.textPrimary)
                     .accessibilityIdentifier("playx.scan.prompt")
             }
+            if model.snapshot?.result.mode != 2 {
+                // MP l-play 地点卡 `.sheet-dist`: 距离 · 分钟步行 · 开放, each only when known.
+                let here = PlayHUDReading.gcj02(SessionBackgroundLocationTracker.shared.freshFix(maxAge: 30))
+                let meters: Double? = here.flatMap { here in
+                    guard let lat = node.latitude, let lng = node.longitude else { return nil }
+                    return PlayHUDGeometry.distanceMeters(fromLatitude: here.latitude, longitude: here.longitude, toLatitude: lat, longitude: lng)
+                }
+                let facts = PlayPlaceFacts.make(node: node, distanceMeters: meters, chinese: locale.language.languageCode?.identifier == "zh")
+                if !facts.isEmpty { PlayPlaceFactsRow(facts: facts) }
+            }
             if let address = node.address, !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Label {
                     Text(verbatim: address).fixedSize(horizontal: false, vertical: true)
