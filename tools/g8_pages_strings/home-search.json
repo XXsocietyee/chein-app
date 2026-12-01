@@ -1,0 +1,7 @@
+{
+  "searchMap.partialFailureNoResults": ["Some searches didn't finish. Try again before trusting these results.", "部分搜索没有完成，请重试后再确认结果"],
+  "searchMap.unified.failed": ["Content search didn't finish. Retry this page.", "内容搜索未完成，重试本页"],
+  "searchMap.startDate": ["Start date", "开始日期"],
+  "searchMap.endDate": ["End date", "结束日期"],
+  "searchMap.apply": ["Search", "搜索"]
+}

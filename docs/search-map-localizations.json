@@ -84,12 +84,12 @@
     "zh-Hans": "去登录"
   },
   "searchMap.partialFailure": {
-    "en": "Some results couldn't be refreshed",
-    "zh-Hans": "部分结果未能更新"
+    "en": "Some searches didn't finish. Results may be incomplete.",
+    "zh-Hans": "部分搜索没有完成，结果可能不全"
   },
   "searchMap.allFailed": {
-    "en": "Couldn't load search results",
-    "zh-Hans": "搜索结果加载失败"
+    "en": "Search is unavailable right now. Try again.",
+    "zh-Hans": "搜索服务暂不可用，请重试"
   },
   "searchMap.retry": {
     "en": "Retry",
@@ -128,20 +128,20 @@
     "zh-Hans": "取消"
   },
   "searchMap.apply": {
-    "en": "Apply",
-    "zh-Hans": "应用"
+    "en": "Search",
+    "zh-Hans": "搜索"
   },
   "searchMap.dates": {
     "en": "Dates",
     "zh-Hans": "日期"
   },
   "searchMap.startDate": {
-    "en": "Start date (YYYY-MM-DD)",
-    "zh-Hans": "开始日期（YYYY-MM-DD）"
+    "en": "Start date",
+    "zh-Hans": "开始日期"
   },
   "searchMap.endDate": {
-    "en": "End date (YYYY-MM-DD)",
-    "zh-Hans": "结束日期（YYYY-MM-DD）"
+    "en": "End date",
+    "zh-Hans": "结束日期"
   },
   "searchMap.dateFormat": {
     "en": "Use YYYY-MM-DD. Leave a field empty for no limit.",
@@ -488,8 +488,8 @@
     "zh-Hans": "换个关键词，或拖动地图看看别处"
   },
   "searchMap.w208.sheet.failed": {
-    "en": "Activities couldn't be loaded",
-    "zh-Hans": "活动没能加载出来"
+    "en": "Couldn't load activities",
+    "zh-Hans": "活动加载失败"
   },
   "searchMap.w208.sheet.refreshFailed": {
     "en": "This refresh didn't succeed",
@@ -504,8 +504,8 @@
     "zh-Hans": "正在更新地图结果…"
   },
   "searchMap.w208.sheet.refreshingNodes": {
-    "en": "Updating merchant spots…",
-    "zh-Hans": "正在更新商家点位…"
+    "en": "Updating merchant nodes…",
+    "zh-Hans": "正在更新商家节点…"
   },
   "searchMap.w208.sheet.title": {
     "en": "Search results",
@@ -540,8 +540,8 @@
     "zh-Hans": "更多查找方式"
   },
   "searchMap.placeholder.player": {
-    "en": "Search topics, activities and clubs",
-    "zh-Hans": "搜索主题、活动和俱乐部"
+    "en": "Search topics, activities, clubs and merchants",
+    "zh-Hans": "搜索主题、活动、俱乐部、商家"
   },
   "searchMap.routes.recent": {
     "en": "Recent routes",
@@ -630,5 +630,9 @@
   "searchMap.category.selected": {
     "en": "Selected category",
     "zh-Hans": "已选分类"
+  },
+  "searchMap.partialFailureNoResults": {
+    "en": "Some searches didn't finish. Try again before trusting these results.",
+    "zh-Hans": "部分搜索没有完成，请重试后再确认结果"
   }
 }

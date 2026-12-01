@@ -243139,13 +243139,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply"
+            "value": "Search"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用"
+            "value": "搜索"
           }
         }
       }
@@ -243556,13 +243556,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "End date (YYYY-MM-DD)"
+            "value": "End date"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结束日期（YYYY-MM-DD）"
+            "value": "结束日期"
           }
         }
       }
@@ -244763,13 +244763,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start date (YYYY-MM-DD)"
+            "value": "Start date"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始日期（YYYY-MM-DD）"
+            "value": "开始日期"
           }
         }
       }
@@ -392825,6 +392825,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld分前"
+          }
+        }
+      }
+    },
+    "searchMap.partialFailureNoResults": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some searches didn't finish. Try again before trusting these results."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分搜索没有完成，请重试后再确认结果"
+          }
+        }
+      }
+    },
+    "searchMap.unified.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Content search didn't finish. Retry this page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容搜索未完成，重试本页"
           }
         }
       }
