@@ -271,6 +271,20 @@ ET.indent(unit_scheme)
 ET.ElementTree(unit_scheme).write(scheme_dir/'QuestifyAppUnitTests.xcscheme',encoding='utf-8',xml_declaration=True)
 print(f'Included {len(unit_files)} app-unit sources in the separate QuestifyAppUnitTests scheme')
 
+# UI-only scheme. CI's ui-build packs exactly one xctestrun holding only
+# QuestifyUITests; the Questify scheme's shared plan also holds app-unit tests.
+ui_scheme=ET.Element('Scheme',LastUpgradeVersion='1500',version='1.3')
+ui_build=ET.SubElement(ui_scheme,'BuildAction',parallelizeBuildables='YES',buildImplicitDependencies='YES')
+ui_entries=ET.SubElement(ui_build,'BuildActionEntries')
+for reference in [entry,ui_entry]:
+    build=ET.SubElement(ui_entries,'BuildActionEntry',buildForTesting='YES',buildForRunning='NO',buildForProfiling='NO',buildForArchiving='NO',buildForAnalyzing='NO')
+    ET.SubElement(build,'BuildableReference',**reference)
+ui_action=ET.SubElement(ui_scheme,'TestAction',buildConfiguration='Debug',selectedDebuggerIdentifier='Xcode.DebuggerFoundation.Debugger.LLDB',selectedLauncherIdentifier='Xcode.IDEFoundation.Launcher.LLDB',shouldUseLaunchSchemeArgsEnv='YES')
+ui_testable=ET.SubElement(ET.SubElement(ui_action,'Testables'),'TestableReference',skipped='NO',parallelizable='NO')
+ET.SubElement(ui_testable,'BuildableReference',**ui_entry)
+ET.indent(ui_scheme)
+ET.ElementTree(ui_scheme).write(scheme_dir/'QuestifyUITests.xcscheme',encoding='utf-8',xml_declaration=True)
+
 # The unfiltered QuestifyAppUnitTests scheme above stays complete. These extra
 # plans only partition that same target; every discovered class stays in exactly
 # one shard. The Questify scheme plan does not skip any of them.
