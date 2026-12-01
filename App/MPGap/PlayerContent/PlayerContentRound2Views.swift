@@ -45,12 +45,14 @@ public struct ContextualReviewStarAndPhotoComposerView: View {
                                 Image(systemName: star <= rating ? "star.fill" : "star")
                                     .cyText(.sectionTitle)
                                     .foregroundStyle(star <= rating ? CYColor.brand : CYColor.textSecondary)
-                                    .frame(minWidth: 44, minHeight: 44)
+                                    .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text("\(star) 星"))
                         }
                     }
+                    .cyHaptic(.selection, trigger: rating)
                 }
 
                 Section {

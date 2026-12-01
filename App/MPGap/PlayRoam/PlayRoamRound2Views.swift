@@ -140,6 +140,7 @@ public struct RoamPOIDetailGapSections: View {
                 Button(LocalizedStringKey(isFavorited ? "roamSub.w208.poi.favorited" : "i18nR3.favorite"), systemImage: isFavorited ? "heart.fill" : "heart", action: onToggleFavorite)
                     .buttonStyle(.bordered)
                     .frame(maxWidth: .infinity)
+                    .cyHaptic(.selection, trigger: isFavorited)
                 Button("导航", systemImage: "location", action: onNavigate)
                     .buttonStyle(.bordered)
                     .frame(maxWidth: .infinity)

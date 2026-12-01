@@ -12,10 +12,10 @@ struct ClubGapPlayRecordPickerRow: View {
     @State private var state: LoadState = .idle
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
             if let selected {
                 // MP cmp-chip: the picked record with an ✕ that clears it.
-                HStack(spacing: 8) {
+                HStack(spacing: CYSpacing.sm) {
                     Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
@@ -27,7 +27,7 @@ struct ClubGapPlayRecordPickerRow: View {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
                     .buttonStyle(.borderless)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                     .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
@@ -41,7 +41,7 @@ struct ClubGapPlayRecordPickerRow: View {
                 Label("club.postRef.pick", systemImage: "flag")
             }
             .buttonStyle(.borderless)
-            .frame(minHeight: 44)
+            .frame(minHeight: CYSpacing.minTouchTarget)
             .accessibilityIdentifier("club.community.postRef")
         }
         .cySheet(isPresented: $showPicker) {

@@ -48,6 +48,8 @@ struct RoamPlaceNoteRows: View {
     let note: RoamPlaceNote
     @State private var sourcesOpen = false
     @State private var copied = false
+    /// Bumped on every copy so each copy gets its confirmation tap (`copied` only turns on once).
+    @State private var copyCount = 0
 
     var body: some View {
         Text(LocalizedStringKey(note.reason))
@@ -68,6 +70,7 @@ struct RoamPlaceNoteRows: View {
             } label: {
                 Text("roam.placeNote.sources")
             }
+            .cyHaptic(.success, trigger: copyCount)
             .accessibilityIdentifier("roam.placeNote.sources")
         }
     }
@@ -109,6 +112,7 @@ struct RoamPlaceNoteRows: View {
             .localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
         #endif
         copied = true
+        copyCount += 1
     }
 }
 

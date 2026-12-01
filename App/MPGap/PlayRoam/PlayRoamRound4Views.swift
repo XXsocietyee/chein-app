@@ -46,11 +46,12 @@ public struct JourneyFinishOfferCardView: View {
                 Text(verbatim: LocaleDisplay.yuanAmounts(in: offer.priceText, locale: locale))
                     .cyText(.sectionTitle, monospacedDigit: true)
                     .foregroundStyle(CYColor.brand)
+                    .fixedSize()
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                     .foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
             }
             .padding(CYSpacing.md)
-            .frame(minHeight: 44)
+            .frame(minHeight: CYSpacing.minTouchTarget)
             .background(CYColor.bgSurface)
             .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
@@ -170,6 +171,7 @@ public struct ObjectCardPileAndGridView: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 380)
+        .cyHaptic(.impactLight, trigger: isGathered)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

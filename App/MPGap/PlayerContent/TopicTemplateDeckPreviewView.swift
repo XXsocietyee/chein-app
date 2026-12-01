@@ -13,6 +13,9 @@ public struct TopicTemplateDeckPreviewView: View {
     /// R9-PC-A-N1: MP check / clock icons follow Dynamic Type.
     @ScaledMetric(relativeTo: .body) private var checkIconSide: CGFloat = 18
     @ScaledMetric(relativeTo: .footnote) private var clockIconSide: CGFloat = 14
+    /// The deck grows with Dynamic Type so the step list on a card back is not clipped at larger text sizes.
+    @ScaledMetric(relativeTo: .body) private var deckHeight: CGFloat = 280
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedIndex = 0
     @State private var flippedCardID: String?
 
@@ -40,7 +43,8 @@ public struct TopicTemplateDeckPreviewView: View {
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .automatic))
-                    .frame(height: 280)
+                    .frame(height: deckHeight)
+                    .cyHaptic(.impactLight, trigger: flippedCardID)
                 }
 
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
@@ -127,7 +131,7 @@ public struct TopicTemplateDeckPreviewView: View {
     private func deckCard(_ card: TopicTemplatePreviewCard) -> some View {
         let isFlipped = flippedCardID == card.id
         Button {
-            withAnimation {
+            withAnimation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion)) {
                 flippedCardID = isFlipped ? nil : card.id
             }
         } label: {

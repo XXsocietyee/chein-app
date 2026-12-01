@@ -65,7 +65,7 @@ struct CityHoldButton: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
             done = false
-            withAnimation(CityTokens.pressSpring) { progress = 0 }
+            withAnimation(reduceMotion ? CityTokens.reducedFade : CityTokens.pressSpring) { progress = 0 }
         }
     }
 }

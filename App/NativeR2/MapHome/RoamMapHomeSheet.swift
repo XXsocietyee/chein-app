@@ -164,6 +164,7 @@ import QuestifyCore
         }
         .onChange(of: model.searchPhase) { _, phase in announceSearch(phase) }
         .refreshable { model.reloadGeneration += 1 }
+        .cyHaptic(.selection, trigger: showsCityTab)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { mapMenu }
         }

@@ -49,6 +49,7 @@ import SwiftUI
                 .accessibilityIdentifier("nativeR2.city.lobby.role")
             }
         }
+        .cyHaptic(.selection, trigger: role)
         .accessibilityIdentifier("orientLobby.screen")
     }
 

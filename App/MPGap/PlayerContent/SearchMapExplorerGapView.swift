@@ -63,8 +63,11 @@ public struct SearchMapExplorerGapView: View {
                                 width: selectedPlace?.id == place.id ? 34 : 28,
                                 height: selectedPlace?.id == place.id ? 34 : 28
                             )
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: place.title))
                 }
             }
         }
@@ -140,7 +143,7 @@ public struct SearchMapExplorerGapView: View {
             .buttonStyle(.bordered)
             .controlSize(.large)
             .padding(.horizontal)
-            .padding(.bottom, 8)
+            .padding(.bottom, CYSpacing.sm)
         }
         .sheet(item: $selectedPlace) { place in
             NavigationStack {

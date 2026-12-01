@@ -66,13 +66,20 @@ import SwiftUI
             }
             .safeAreaInset(edge: .bottom) {
                 if node != nil {
-                    actions.padding()
+                    actions.padding().background(.bar)
                 }
             }
         }
         .presentationDetents([.medium, .large])
         .sensoryFeedback(.success, trigger: arrival.phase == .succeeded, condition: CYHapticTransition.isOn)
+        .cyHaptic(.warning, trigger: isRejected, where: CYHapticTransition.turnedOn)
         .accessibilityIdentifier("nativeR2.freeExplore.arrival")
+    }
+
+    /// A refused arrival (too far, closed, …): the footer line gets a warning tap, like the success seal gets `.success`.
+    private var isRejected: Bool {
+        if case .rejected = arrival.phase { return true }
+        return false
     }
 
     /// The same rule copy as `FreeExplorationLockCard`.

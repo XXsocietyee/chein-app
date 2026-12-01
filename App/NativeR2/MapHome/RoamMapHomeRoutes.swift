@@ -174,6 +174,7 @@ import QuestifyCore
             }
         }
         .task(id: routeID) { await load() }
+        .refreshable { await load(refreshing: true) }
         .accessibilityIdentifier("officialRoute.detail")
     }
 
@@ -225,8 +226,8 @@ import QuestifyCore
         return monogram + ".circle.fill"
     }
 
-    private func load() async {
-        state = .loading
+    private func load(refreshing: Bool = false) async {
+        if !refreshing { state = .loading }
         do {
             let detail = try await reader.detail(routeID)
             state = .ready(detail)

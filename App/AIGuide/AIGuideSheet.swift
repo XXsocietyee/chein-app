@@ -8,11 +8,12 @@ struct AIGuideToolbarButton: View {
     var journal: AIGuideJournal?
     let open: () -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: open) {
             Label { AIGuideIdentityText(surface: surface) } icon: {
-                Image(systemName: "sparkles").symbolEffect(.bounce, value: journal?.arrivals ?? 0)
+                Image(systemName: "sparkles").symbolEffect(.bounce, value: reduceMotion ? 0 : (journal?.arrivals ?? 0))
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: journal?.arrivals ?? 0)
@@ -158,12 +159,13 @@ struct AIReadAloudButton: View {
     let id: String
     let text: String
     let voice: AIVoiceOut
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let speaking = voice.speakingID == id
         Button { voice.toggle(id: id, text: text) } label: {
             Image(systemName: speaking ? "stop.circle" : "speaker.wave.2")
-                .symbolEffect(.variableColor.iterative, isActive: speaking)
+                .symbolEffect(.variableColor.iterative, isActive: speaking && !reduceMotion)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
