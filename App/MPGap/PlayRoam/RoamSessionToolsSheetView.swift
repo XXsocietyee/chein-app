@@ -71,6 +71,7 @@ struct RoamSessionToolsSheetView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .accessibilityIdentifier("roamTools.sheet")
     }
 
