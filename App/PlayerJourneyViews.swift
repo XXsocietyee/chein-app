@@ -332,7 +332,7 @@ extension AppSession {
                 }
                 ForEach(visible) { row in
                     VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                        Button { returnFocusID = row.id; selected = Selection(record: row, scope: reader.scope) } label: { ParticipationRow(record: row) }
+                        Button { returnFocusID = row.id; selected = Selection(record: row, scope: reader.scope) } label: { ParticipationRow(record: row).contentShape(Rectangle()) }
                             .buttonStyle(.plain).accessibilityIdentifier("playerJourney.participation.\(row.id)")
                             .accessibilityFocused($focusedParticipationID, equals: row.id)
                         // MP mycanyu「查看报名凭证」→ 票夹 focused on this registration (PLY-22-1).
@@ -714,6 +714,7 @@ private struct ParticipationCoverPlaceholder: View {
                                 Text(verbatim: "0").monospacedDigit()
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
+                            .contentShape(Rectangle())
                     }.buttonStyle(.plain).disabled(row.destination == nil)
                 }
                 if let issue { Text(LocalizedStringKey(issue)).cyText(.bodyCompact).foregroundStyle(.secondary) }

@@ -291,6 +291,8 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
     @State private var note: LocalizedStringKey?
     @State private var serverNote: String?
     @State private var tone: CYStatusTone = .neutral
+    /// Bumped once per shown scan outcome, so the same result twice in a row still gives its haptic.
+    @State private var outcomeTick = 0
 
     var body: some View {
         if service != nil {
@@ -300,6 +302,8 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
                 if let serverNote { Text(verbatim: serverNote).cyText(.meta).foregroundStyle(color) }
                 else if let note { Text(note).cyText(.meta).foregroundStyle(color) }
             }
+            // Ticket verification is a submit result: success or error haptic with the outcome line.
+            .sensoryFeedback(trigger: [outcomeTick, tone == .success ? 1 : 0]) { _, new in new[1] == 1 ? .success : .error }
             .cySheet(isPresented: $scanning) { Group {
                 NativeQRScanner { raw in scanning = false; Task { await verify(raw) } }
             }.cySheet(detents: [.large]) }
@@ -310,6 +314,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
 
     private func show(_ key: LocalizedStringKey?, server: String? = nil, tone: CYStatusTone) {
         note = key; serverNote = server.flatMap { $0.isEmpty ? nil : $0 }; self.tone = tone
+        outcomeTick += 1
     }
 
     private func verify(_ raw: String) async {
@@ -380,6 +385,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
                 } else { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
             } header: { Text("parityB.alt.title") } footer: { Text("parityB.alt.footer") }
             .task(id: "\(topicID):\(taskID)") { await load() }
+            .cyHaptic(.success, trigger: saved, where: CYHapticTransition.turnedOn)
         }
     }
 
@@ -526,6 +532,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
                     }
                 }
             }
+            .sensoryFeedback(.selection, trigger: picked)
             .appNavigationTitle("parityB.circle.pick")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

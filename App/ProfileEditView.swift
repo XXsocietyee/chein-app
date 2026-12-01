@@ -816,6 +816,7 @@ struct ProfileEditView: View {
         }
         .background(ProfileAvatarOwnerAnchor(model: model).frame(width: 0, height: 0))
         .sensoryFeedback(.success, trigger: savedTick)
+        .cyHaptic(.error, trigger: saveFailed, where: CYHapticTransition.turnedOn)
         // A3-03: pushed page → inline title. A3-02 (T&C §3): the system back and its swipe while nothing is unsaved;
         // only while the draft is dirty does the same-looking guarded back ask first.
         .cyPageTitle("profile.edit.title")

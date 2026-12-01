@@ -145,6 +145,7 @@ struct MemberRecordsBadge: Identifiable, Equatable {
             if let onOpenStamps {
                 Button(action: onOpenStamps) {
                     tile(Text(verbatim: countText(values.stamps)), label: "passport.stamps.title", id: "account.records.stamps")
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(.isButton)
@@ -264,7 +265,7 @@ struct MemberRecordsBadge: Identifiable, Equatable {
         }
         .frame(minWidth: minWidth, maxWidth: maxWidth, alignment: .top)
         if let onOpenBadges {
-            Button(action: onOpenBadges) { label }
+            Button(action: onOpenBadges) { label.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)

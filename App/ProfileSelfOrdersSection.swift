@@ -130,6 +130,8 @@ struct ProfileSelfOrderSelection: Identifiable, Hashable {
                 Text(verbatim: created).font(.subheadline).foregroundStyle(.secondary)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+            // Explicit `Color`: inside a list Button the `.primary` style resolves to the tint.
+            .foregroundStyle(Color.primary)
     }
 }
 @MainActor struct ProfileSelfOrdersBrowser: View {
@@ -137,7 +139,7 @@ struct ProfileSelfOrderSelection: Identifiable, Hashable {
     let ticketReader: (any TicketWalletReading)?
     var body: some View {
         if reader.isCurrentContext { ProfileOrdersView(reader: reader, ticketReader: ticketReader) }
-        else { Text("social.changed") }
+        else { ContentUnavailableView("social.changed", systemImage: "arrow.uturn.backward.circle") }
     }
 }
 @MainActor struct ProfileSelfOrderDestination: View {
@@ -147,6 +149,6 @@ struct ProfileSelfOrderSelection: Identifiable, Hashable {
     var body: some View {
         if reader.isCurrentContext {
             ProfileOrderDetailView(id: selection.orderID, reader: reader, ticketReader: ticketReader)
-        } else { Text("social.changed") }
+        } else { ContentUnavailableView("social.changed", systemImage: "arrow.uturn.backward.circle") }
     }
 }

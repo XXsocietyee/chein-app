@@ -107,7 +107,7 @@ struct CollectionAlbumHead: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
         }
-        .sensoryFeedback(.selection, trigger: active)
+        // The segmented head already ticks on a segment change (`CollectionAlbumHead`); a second tick here doubled it.
         .navigationTitle(Text("u10.album.title"))
         .navigationBarTitleDisplayMode(.inline)
         .cyDomainPageBackground()
