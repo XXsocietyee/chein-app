@@ -281,7 +281,7 @@ import QuestifyCore
 
             if let amount = editor.amount {
                 Stepper(
-                    "\(amount.label)：\(amount.value)",
+                    appLocalized("g6a11y.labelValue \(amount.label) \(String(amount.value))", locale: locale),
                     value: Binding(
                         get: { amount.value },
                         set: { model.onAmount(path: path, amount: $0) }

@@ -14,7 +14,9 @@ S = {
     # NativeGameKitsC accusation deck: VoiceOver twin of tap / horizontal swipe
     # Reader-locale punctuation for player text and spoken table cells
     'g6a11y.quoted %@': ('“%@”', '「%@」'),
-    'g6a11y.qa.cell %@ %@': ('%1$@: %2$@', '%1$@：%2$@'),
+    'g6a11y.labelValue %@ %@': ('%1$@: %2$@', '%1$@：%2$@'),
+    # CityNodeRedeemView: the "redeem another" pill was hard-coded Chinese in every language
+    'g6a11y.cityRedeem.nextOther': ('Redeem another player or stop', '核销其他玩家或节点'),
     'g6a11y.accusation.flip.hint': ('Swipe up or down to see the next or previous suspect.', '上下轻扫可查看下一位或上一位嫌疑人。'),
 }
 

@@ -390771,7 +390771,7 @@
         }
       }
     },
-    "g6a11y.qa.cell %@ %@": {
+    "g6a11y.labelValue %@ %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -390784,6 +390784,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@：%2$@"
+          }
+        }
+      }
+    },
+    "g6a11y.cityRedeem.nextOther": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redeem another player or stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销其他玩家或节点"
           }
         }
       }
