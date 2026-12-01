@@ -30,6 +30,15 @@ import QuestifyCore
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// MP 8a9e0242: 重试 only while retryable (always when there is no 返回地图 to offer instead).
+    private var showsRetry: Bool { coordinator.retryable || onBackToMap == nil }
+
+    private var errorPrimary: (title: LocalizedStringKey, action: () -> Void) {
+        if showsRetry { return (title: "playx.poi.retry", action: { _ = Task { await onRefresh() } }) }
+        let back = onBackToMap
+        return (title: "playx.poi.backToMap", action: { back?() })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xl) {
             switch coordinator.state {
@@ -46,9 +55,11 @@ import QuestifyCore
                     kind: .failure,
                     title: Text("playx.poi.loadFailed"),
                     detail: coordinator.errorMessage.isEmpty ? Text("playx.poi.checkNetwork") : Text(verbatim: readable(coordinator.errorMessage)),
-                    primary: (title: "playx.poi.retry", action: { _ = Task { await onRefresh() } }),
-                    primaryStyle: .secondary,
-                    secondaryVerbatim: onBackToMap.map { back in (title: appLocalized("playx.poi.backToMap", locale: locale), action: back) }
+                    // MP 8a9e0242: 重试 only when a retry can change the answer; otherwise 返回地图 is the one action.
+                    primary: errorPrimary,
+                    primaryStyle: showsRetry ? .secondary : .primary,
+                    secondaryVerbatim: showsRetry
+                        ? onBackToMap.map { back in (title: appLocalized("playx.poi.backToMap", locale: locale), action: back) } : nil
                 )
 
             case .photo, .quiz:
@@ -428,16 +439,23 @@ import QuestifyCore
 
     private func load(_ model: ChallengePOICoordinator) async {
         guard let reader else {
-            if let seed { apply(seed, to: model) } else { model.applyLoadError(appLocalized("playx.poi.notFound", locale: locale)) }
+            if let seed { apply(seed, to: model) } else { model.applyLoadError(appLocalized("playx.poi.notFound", locale: locale), retryable: false) }
             return
         }
         do {
             let node = try await reader.roamNodeDetail(id: poiID)
+            // MP `_load`: another node on a 200 is 地点暂时打不开 and a retry would not change it.
+            guard node.poiId == poiID else {
+                model.applyLoadError(G5J.string("g5j.poi.cannotOpen", locale: locale), retryable: false)
+                return
+            }
             apply(node, to: model)
         } catch is CancellationError {
             return
         } catch {
-            model.applyLoadError(appLocalized("playx.poi.checkNetwork", locale: locale))
+            let retryable = ChallengePOIRules.loadRetryable(error)
+            model.applyLoadError(retryable ? appLocalized("playx.poi.checkNetwork", locale: locale)
+                                           : G5J.string("g5j.poi.cannotOpen", locale: locale), retryable: retryable)
         }
     }
 
@@ -457,8 +475,8 @@ import QuestifyCore
             optionIDs: quiz ? node.quizOptions.map(\.id) : nil,
             photoRequireDesc: node.photoRequireDesc, badgeCode: node.badgeCode))
         guard !node.completed else { return }
-        if node.status != 1 { model.applyLoadError(appLocalized("playx.poi.notOpen", locale: locale)); return }
-        if !quiz && !node.photoRequired { model.applyLoadError(appLocalized("playx.poi.notConfigured", locale: locale)) }
+        if node.status != 1 { model.applyLoadError(appLocalized("playx.poi.notOpen", locale: locale), retryable: false); return }
+        if !quiz && !node.photoRequired { model.applyLoadError(appLocalized("playx.poi.notConfigured", locale: locale), retryable: false) }
     }
 
     private func currentGCJ02Coordinate() async -> (latitude: Double, longitude: Double)? {

@@ -39,6 +39,8 @@ S = {
     'g5j.ticket.nodes %@': ('Stops %@', '节点 %@'),
     'g5j.ticket.score %lld': ('%lld pts', '%lld 分'),
     'g5j.ticket.rank %lld': ('No. %lld', '第 %lld 名'),
+    # pages/play/poi-challenge/index.js _load (fix/1130-ui-b): res.msg || 地点暂时打不开
+    'g5j.poi.cannotOpen': ("This place can't be opened right now", '地点暂时打不开'),
 }
 
 

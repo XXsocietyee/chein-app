@@ -133,6 +133,16 @@ public struct ChallengePOINode: Codable, Equatable, Sendable {
 }
 
 public enum ChallengePOIRules {
+    /// MP poi-challenge `_load`: `fail` (network) → retryable; `successStatusAbnormal` → retryable unless the code is
+    /// 401 / 403 / 404.
+    public static func loadRetryable(_ error: Error) -> Bool {
+        switch error {
+        case APIError.unauthorized: return false
+        case APIError.httpStatus(let code), APIError.businessCode(let code): return ![401, 403, 404].contains(code)
+        default: return true
+        }
+    }
+
     /// Pre-write rejection codes from `pages/play/poi-challenge/index.js` (`PREWRITE_REJECTIONS`).
     public static let prewriteRejectionCodes: Set<Int> = [1001, 1002, 1003, 1004, 1009, 1011, 1013]
 
@@ -219,6 +229,10 @@ public enum ChallengePOIRules {
     public private(set) var medal: ChallengePOIMedal?
     public private(set) var alreadyClaimed: Bool = false
     public private(set) var errorMessage: String = ""
+    /// MP 8a9e0242 (fix/1130-ui-b poi-challenge `retryable`): false when a retry cannot change the answer (missing
+    /// place, another node on a 200, 暂未开放, not configured, HTTP / business 401 · 403 · 404). The error state then
+    /// offers only 返回地图.
+    public private(set) var retryable = true
     public private(set) var submitting: Bool = false
     public private(set) var unknownSubmission: Bool = false
 
@@ -235,10 +249,12 @@ public enum ChallengePOIRules {
         self.distanceMeters = arrival.distanceMeters
         self.state = ChallengePOIRules.initialStep(for: loaded)
         self.errorMessage = ""
+        self.retryable = true
         self.unknownSubmission = false
     }
 
-    public func applyLoadError(_ message: String) {
+    public func applyLoadError(_ message: String, retryable: Bool = true) {
+        self.retryable = retryable
         self.state = .error
         self.errorMessage = message.isEmpty ? W8Text.t("加载挑战失败，请重试", "Could not load the challenge. Please retry.") : message
     }

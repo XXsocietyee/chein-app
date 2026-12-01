@@ -1,6 +1,23 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "g5j.poi.cannotOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This place can't be opened right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地点暂时打不开"
+          }
+        }
+      }
+    },
     "g5j.settle.dim.play": {
       "extractionState": "manual",
       "localizations": {
