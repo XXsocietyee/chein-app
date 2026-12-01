@@ -28,6 +28,8 @@ sides changing the same language value in this batch.
 | g6-perf | b64cb15c9 | none. |
 | g6-a11y (PARTIAL; merged on lead instruction) | 3276a7474 | **IMInboxViews.swift**: g6-perf `CYAsyncImage` kept inside g6-a11y's `Group { … }.accessibilityHidden(true)`. **PlayerJourneyViews.swift**: integration's B7 date logic kept, plus g6-a11y spoken range label. pbxproj / app-unit shard test plans regenerated. xcstrings: JSON merge. |
 
+| g2-pages-ops | 6f0f301ef | **MerchantOnboardingView.swift**: both new states kept (WP-03 claim sheet + pages-ops owned-club handover). **MerchantGapRound4.swift** `acceptOperatorInvite`: kept `{token, requestId}` — MP `pages/merchant/team/index.js:810-818` sends `requestId`. **test_coop_fixture_lifecycle_diagnostic**: pin recomputed over both changes (pages-ops 帖文 / loadFailed + G6-a11y rows) → 547068d9, both reasons kept. xcstrings: JSON merge. |
+
 ## G6-a11y owner fixes applied by the integrator (lead instruction 12-01)
 
 | item | file | fix | pin / test |
@@ -45,7 +47,7 @@ sides changing the same language value in this batch.
 
 Contract checks: full `Tests/ContractChecks` run before and after these fixes — identical result (42 modules fail on both, all pre-existing; e.g. `test_accessibility_hardening_wave` PlayerGapViews pasteboard). Swift not compiled here.
 
-Not merged (STATUS not DONE at last fetch): g1-play-shell, g2-launch, g2-pages-ops, g3-content-render,
+Not merged (STATUS not DONE at last fetch): g1-play-shell, g2-launch, g3-content-render,
 g4-known-gaps, g4-wp11 (all PARTIAL).
 
 CI ledger: 6 retirement reviews added (tests removed by c88f0d399, e27cf126a, 376403dcb, 8c03910b4). `check` → PASS.
