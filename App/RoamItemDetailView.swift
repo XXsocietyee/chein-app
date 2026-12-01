@@ -244,7 +244,11 @@ struct RoamItemDetailView: View {
                 if let tags = node.tags { LabeledContent("roam.tags", value: tags) }
                 if let template = node.templateTitle { LabeledContent("roam.template", value: template) }
                 if let radius = node.radiusM, radius > 0 {
-                    LabeledContent("roam.checkInRadius") { Text(verbatim: "\(radius) m") }
+                    LabeledContent("roam.checkInRadius") {
+                        // G6-a11y: "50 m" is spoken as the letter "m" in Chinese; VoiceOver hears the full unit.
+                        Text(verbatim: "\(radius) m")
+                            .accessibilityLabel(Text(Measurement(value: Double(radius), unit: UnitLength.meters).formatted(.measurement(width: .wide, usage: .asProvided))))
+                    }
                 }
                 if let xp = place.xp, xp >= 0 { LabeledContent("roam.potentialXP") { Text(xp, format: .number) } }
                 PlatformExternalMapHost(destination: .init(name: node.name, address: node.merchantAddress ?? place.address, latitude: node.coordinate?.latitude, longitude: node.coordinate?.longitude), scope: mediaScope, makeModel: makeExternalMaps)

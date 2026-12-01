@@ -708,6 +708,7 @@ struct ProfileEditView: View {
                                 switch phone {
                                 case .masked(let value):
                                     Text(verbatim: value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : value).monospacedDigit()
+                                        .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : value))
                                 case .unbound: Text("profile.phone.unbound")
                                 case .unavailable: Text("profile.phone.unavailable")
                                 }

@@ -225,6 +225,7 @@ import SwiftUI
                         .font(.subheadline).foregroundStyle(.secondary)
                         if let terms = item.termsMode { Text(verbatim: terms).font(.subheadline).foregroundStyle(.secondary) }
                     }
+                    .accessibilityElement(children: .combine)
                     ForEach(item.stores, id: \.offerId) { store in
                         // mp-journey r3: MP `{merchantName} · 可用 / 暂不可用` (free-explore/index.wxml:22); the valid-until date
                         // stays as the second line (the store's own fact, shown once the server sends it).
@@ -267,7 +268,7 @@ import SwiftUI
                 // MKT-7-3: MP `支付：{paymentText} · 报名：{registrationText}` under the order number; mp-journey r3 (sweep 19:15):
                 // hidden while neither status has arrived, so "confirming · confirming" never reads as data.
                 if order.paymentStatus != nil || order.registrationStatus != nil {
-                    Text("freeBundle.order.statusLine \(Self.paymentText(order.paymentStatus)) \(Self.registrationText(order.registrationStatus))")
+                    Text("freeBundle.order.statusLine \(Self.paymentText(order.paymentStatus, locale: locale)) \(Self.registrationText(order.registrationStatus, locale: locale))")
                         .font(.subheadline).foregroundStyle(.secondary)
                         .accessibilityIdentifier("freeBundle.order.statusLine")
                 }
@@ -287,7 +288,7 @@ import SwiftUI
                             HStack(spacing: 4) {
                                 Text(verbatim: chapterName(unit.chapterId) ?? appLocalized("freeBundle.unit.fallback \(index + 1)", locale: locale))
                                 Text(verbatim: "·").accessibilityHidden(true)
-                                Self.statusText(unit.status)
+                                Self.statusText(unit.status, locale: locale)
                             }
                             .accessibilityElement(children: .combine)
                             let content = bundle.chapterContent(chapterID: unit.chapterId).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -330,7 +331,7 @@ import SwiftUI
                     // MP `{shopName || chapterName || 预约} · {statusText}` over the start time.
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: "\(reservationHeading(reservation, bundle: bundle)) · \(Self.statusString(reservation.status))")
+                            Text(verbatim: "\(reservationHeading(reservation, bundle: bundle)) · \(Self.statusString(reservation.status, locale: locale))")
                             Text(verbatim: Self.startAtText(reservation.startAt, locale: locale))
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
@@ -462,10 +463,11 @@ import SwiftUI
         if let zone = TimeZone(identifier: "Asia/Shanghai") { style.timeZone = zone }
         return Date(timeIntervalSince1970: Double(millis) / 1_000).formatted(style)
     }
-    static func statusString(_ raw: String) -> String {
-        knownStatuses.contains(raw) ? String(localized: String.LocalizationValue("freeBundle.status." + raw)) : "—"
+    /// `locale` is the in-app language (Settings › Language), so a status never falls back to the system language.
+    static func statusString(_ raw: String, locale: Locale = .current) -> String {
+        knownStatuses.contains(raw) ? appLocalized(String.LocalizationValue("freeBundle.status." + raw), locale: locale) : "—"
     }
-    static func statusText(_ raw: String) -> Text { Text(verbatim: statusString(raw)) }
+    static func statusText(_ raw: String, locale: Locale = .current) -> Text { Text(verbatim: statusString(raw, locale: locale)) }
     /// MP `paymentText`: 0 待支付 · 1 支付中 · 2 已支付 · 3 支付失败 · 4 已退款, else 支付状态确认中.
     static func orderSectionHasRows(_ order: FreeExploreLaunchOrder, paidAmountKnown: Bool) -> Bool {
         if order.registrationNo != nil || paidAmountKnown { return true }
@@ -473,13 +475,13 @@ import SwiftUI
         if let hold = order.bundle?.refundHold, refundHoldTitle(hold.state) != nil { return true }
         return false
     }
-    static func paymentText(_ status: Int?) -> String {
-        guard let status, (0...4).contains(status) else { return appLocalized("freeBundle.payment.unknown", locale: Locale.current) }
-        return String(localized: String.LocalizationValue("freeBundle.payment." + String(status)))
+    static func paymentText(_ status: Int?, locale: Locale = .current) -> String {
+        guard let status, (0...4).contains(status) else { return appLocalized("freeBundle.payment.unknown", locale: locale) }
+        return appLocalized(String.LocalizationValue("freeBundle.payment." + String(status)), locale: locale)
     }
     /// MP `registrationText`: 1 待支付 · 2 报名成功 · 3 已取消 · 4 已过期, else 报名状态确认中.
-    static func registrationText(_ status: Int?) -> String {
-        guard let status, (1...4).contains(status) else { return appLocalized("freeBundle.registration.unknown", locale: Locale.current) }
-        return String(localized: String.LocalizationValue("freeBundle.registration." + String(status)))
+    static func registrationText(_ status: Int?, locale: Locale = .current) -> String {
+        guard let status, (1...4).contains(status) else { return appLocalized("freeBundle.registration.unknown", locale: locale) }
+        return appLocalized(String.LocalizationValue("freeBundle.registration." + String(status)), locale: locale)
     }
 }

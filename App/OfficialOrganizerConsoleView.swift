@@ -297,6 +297,8 @@ struct OfficialOrganizerConsoleView: View {
         Text(verbatim: controlText)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(model.state?.control == .paused ? CYColor.warningText : Color.secondary)
+            // An unread control state is drawn as "—"; VoiceOver says "Unknown" instead of "dash".
+            .accessibilityLabel(model.state?.control == nil ? Text("growth.unknownValue") : Text(verbatim: controlText))
     }
     /// Page-model empty / unknown notice. R3: the blocker/risk count line is gone (the MP lists them in 发布活动).
     @ViewBuilder private var snapshotSection: some View {

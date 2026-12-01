@@ -11,6 +11,7 @@ import SwiftUI
     @Environment(\.dismiss) private var dismiss
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var pendingProof: PlayStoreDayPreparedProof?
     @State private var showingProof = false
     @State private var confirmRevoke = false
@@ -191,7 +192,7 @@ import SwiftUI
                 .accessibilityIdentifier("storeDayPage.tag")
             Group {
                 if let name = node.name { Text(verbatim: name) } else { Text("playStoreDay.name.untitled", tableName: "PlayStoreDay") }
-            }.cyText(.pageTitle).foregroundStyle(CYColor.textPrimary).accessibilityIdentifier("storeDayPage.name")
+            }.cyText(.pageTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader).accessibilityIdentifier("storeDayPage.name")
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 if let open = openText {
                     metaRow(label: Text("playStoreDay.meta.open", tableName: "PlayStoreDay"), value: Text(verbatim: open)).accessibilityIdentifier("storeDayPage.meta.open")
@@ -399,7 +400,8 @@ import SwiftUI
                     }.frame(minHeight: CYSpacing.minTouchTarget)
                 }.buttonStyle(.plain).disabled(model.receipt != .unknown).accessibilityIdentifier("storeDayPage.degraded")
             }
-            HStack(spacing: CYSpacing.md) {
+            // AX sizes: the address control, the primary action and 更多 stack, so the primary title is never squeezed.
+            bottomBarLayout {
                 // fix-1128b #21 (J-11a): MP mp-cta__ghost shows 地址 and reads 导航去这里.
                 mapControl(node, label: L("playStoreDay.cta.address"), id: "storeDayPage.cta.address",
                            spoken: L("playStoreDay.cta.navigateHere")).fixedSize()
@@ -426,6 +428,11 @@ import SwiftUI
             }
         }
         .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.md).background(.bar)
+    }
+    private var bottomBarLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.md))
     }
     @ViewBuilder private func primaryButton(_ node: PlayStoreDayNode) -> some View {
         let action = PlayStoreDayPrimaryAction.resolve(node, receipt: model.receipt, arriveRetry: model.arriveRetry)

@@ -44,7 +44,7 @@ import SwiftUI
                         }
                         // MP oi-role-note: "role：note", only for a known role.
                         if let note = row.roleNoteTuple {
-                            (roleText(row) + Text(verbatim: c.t("：", ": ")) + Text(verbatim: c.t(note.zh, note.en)))
+                            (roleText(row) + Text(verbatim: roleNoteSeparator) + Text(verbatim: c.t(note.zh, note.en)))
                                 .font(.caption).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -76,6 +76,10 @@ import SwiftUI
             .accessibilityIdentifier("official.inbox.content")
             }
         }.appNavigationTitle("official.inbox.title").navigationBarTitleDisplayMode(.inline)
+    }
+    /// "role：note" in Chinese (full-width colon), "role: note" elsewhere; escaped so no CJK punctuation is a literal.
+    private var roleNoteSeparator: String {
+        locale.language.languageCode?.identifier == "zh" ? "\u{FF1A}" : ": "
     }
     /// MP oi-event + oi-meta: the event title (未命名官方活动 when blank) and "(city ‖ 全国) · role".
     @ViewBuilder private func inviteHead(_ row: OfficialPartyInvite) -> some View {

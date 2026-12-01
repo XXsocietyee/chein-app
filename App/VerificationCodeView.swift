@@ -91,7 +91,7 @@ extension EnvironmentValues {
         if model.phase == .chooseSeat, model.target.kind == .ticket, model.seatCount > 1 {
             // MP pages/play/components/scene-qr-ticket/index.wxml:5-11: 选择本次出示的席位 · 本单共 N 席 · 确认席位并生成码.
             VStack(spacing: CYSpacing.md) {
-                Text("verificationCode.phase.chooseSeat").cyText(.sectionTitle).accessibilityIdentifier("verificationCode.phase")
+                Text("verificationCode.phase.chooseSeat").cyText(.sectionTitle).accessibilityAddTraits(.isHeader).accessibilityIdentifier("verificationCode.phase")
                 Text("ticketSeat.summary \(model.seatCount)")
                     .cyText(.bodyCompact).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Picker("ticketSeat.picker", selection: $pickedSeat) {

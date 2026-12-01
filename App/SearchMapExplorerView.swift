@@ -358,8 +358,13 @@ import SwiftUI
         } label: {
             Label(LocalizedStringKey(selectedPin == id ? "searchMap.placeSelected" : "searchMap.selectPlace"), systemImage: selectedPin == id ? "checkmark.circle.fill" : "mappin")
         }.frame(minHeight: 44).accessibilityIdentifier("searchMap.select." + id)
-            .accessibilityLabel(Text(LocalizedStringKey(selectedPin == id ? "searchMap.placeSelected" : "searchMap.selectPlace")) + Text(verbatim: ": " + title))
+            .accessibilityLabel(joinedLabel(selectedPin == id ? "searchMap.placeSelected" : "searchMap.selectPlace", title))
             .accessibilityAddTraits(selectedPin == id ? .isSelected : [])
+    }
+    /// VoiceOver "action, place": the locale's own separator (a full-width comma in Chinese, never an English ": ").
+    private func joinedLabel(_ key: String, _ title: String) -> Text {
+        let action = appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
+        return Text(verbatim: appJoinedPair(action, title, locale: locale))
     }
     private var pins: [SearchMapPin] {
         var result: [SearchMapPin] = []
@@ -432,7 +437,7 @@ import SwiftUI
             Button { openPublicLayerDetail(item) } label: {
                 Text("searchMap.place.details").frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent).controlSize(.large)
-                .accessibilityLabel(Text("searchMap.place.details") + Text(verbatim: ": " + item.title))
+                .accessibilityLabel(joinedLabel("searchMap.place.details", item.title))
                 .accessibilityIdentifier("searchMap.selected.publicLayer.\(item.key.type.rawValue).\(item.key.id)")
         }
     }
@@ -576,7 +581,7 @@ import SwiftUI
         }
     }
     @ViewBuilder private func nearbyContent(_ value: SearchMapNearbyResults) -> some View {
-        if value.city.resolved { Text(verbatim: value.city.city).font(.headline) }
+        if value.city.resolved { Text(verbatim: value.city.city).font(.headline).accessibilityAddTraits(.isHeader) }
         else if value.city.manualInputRequired || value.cityFailed {
             Text(LocalizedStringKey(value.city.worthRetrying ? "searchMap.cityRateLimited" : "searchMap.cityManual")).font(.footnote)
         }

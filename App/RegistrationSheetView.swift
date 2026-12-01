@@ -33,6 +33,7 @@ struct RegistrationSheetView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.registrationHidesFixtureNotice) private var hidesFixtureNotice
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Coordinator 07:45 (P32): a design fixture renders the Release sheet, where money is on, so the fee rows, the
     /// Pay with row and the method-labelled button ("Pay ¥12.50 with WeChat Pay") show; `.offlineFixture` keeps writes offline.
     private var paymentsOpen: Bool { PlayAreaPopupCopy.paymentsOpen || hidesFixtureNotice }
@@ -429,7 +430,7 @@ struct RegistrationSheetView: View {
                         .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         if name.isEmpty { Text("registrationParity.activityNamePending").cyText(.cardTitle) }
-                        else { Text(verbatim: name).cyText(.cardTitle).lineLimit(2) }
+                        else { Text(verbatim: name).cyText(.cardTitle).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2) }
                         if let dateText {
                             Label { Text(verbatim: dateText) } icon: { Image(systemName: "calendar") }
                                 .cyText(.meta).foregroundStyle(CYColor.textSecondary)
@@ -779,8 +780,9 @@ struct RegistrationSheetView: View {
                         .cyHaptic(.warning, trigger: blockedTaps)
                         .onChange(of: blockedTaps) { _, _ in toastMessage = blockReason(copy) }
                         .accessibilityHint(blockReason(copy) ?? "")
+                        // The spoken name is the visible title (e.g. "Pay ¥12.50 with WeChat Pay"), so VoiceOver and Voice Control match the screen.
                         .pageTemplateControl(
-                            label: Text("registration.form.review"),
+                            label: submitLabelText(copy, blocked: blocked).map { Text(verbatim: $0) } ?? Text("registration.form.review"),
                             hint: blockReason(copy).map { Text(verbatim: $0) },
                             traits: .isButton
                         )

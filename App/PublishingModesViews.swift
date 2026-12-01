@@ -670,6 +670,7 @@ extension QuickPublishingView {
         let action = localClear.action(field, draft: $draft, account: account, draftID: draftID, allowed: { mayClear })
         return Button(action: action) {
             Label("publishModes.clear", systemImage: "xmark.circle.fill").labelStyle(.iconOnly).foregroundStyle(.tertiary)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.borderless)
             .disabled(!mayClear || !localClear.canClear(field, draft: draft, account: account, draftID: draftID))
             .accessibilityIdentifier("publishModes.activity.clear." + field.id)
@@ -1252,9 +1253,11 @@ struct ActivityPublishingTimeRangeDraft {
                                 Text(place.address).font(.footnote).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            if selected?.id == place.id { Image(systemName: "checkmark").foregroundStyle(CYColor.brand) }
+                            if selected?.id == place.id { Image(systemName: "checkmark").foregroundStyle(CYColor.brand).accessibilityHidden(true) }
                         }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(selected?.id == place.id ? .isSelected : [])
                 }
                 if rows.isEmpty && !busy && !failed && provider != nil { ContentUnavailableView("publishModes.searchPlace", systemImage: "mappin.and.ellipse").listRowBackground(Color.clear) }
             }.searchable(text: $keyword).onSubmit(of: .search) { Task { await search() } }
@@ -1436,13 +1439,14 @@ struct ActivityPublishingTimeRangeDraft {
     let avatar: URL?
     let isOwner: Bool
     let onRemove: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: CYSpacing.sm) {
             CYAvatarView(url: avatar, name: name ?? "", size: .sm)
                 .accessibilityHidden(true)
             if let name, !name.isEmpty {
-                Text(verbatim: name).lineLimit(1)
+                Text(verbatim: name).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             } else {
                 Text("publishModes.collaborator.unnamed").foregroundStyle(.secondary)
             }

@@ -130,6 +130,7 @@ import SwiftUI
         memberColumns {
             HStack(alignment: .top, spacing: 12) {
                 CYAvatarView(url: member.avatar.flatMap { URL(string: $0) }, name: member.nickname ?? "—", size: .md)
+                    .accessibilityHidden(true) // G6-a11y: the row already reads the name; the avatar's label repeated it.
                 VStack(alignment: .leading, spacing: 4) {
                     if let nickname = member.nickname { Text(verbatim: nickname).font(.headline).fixedSize(horizontal: false, vertical: true) }
                     else { Text("profile.inviteHistory.nicknameUnknown").font(.headline).fixedSize(horizontal: false, vertical: true) }

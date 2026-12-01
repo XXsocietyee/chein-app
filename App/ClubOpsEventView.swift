@@ -394,6 +394,8 @@ import SwiftUI
         } icon: {
             Image(systemName: "calendar")
         }
+        // G6-a11y: topic · recurrence and the waitlist line are one stop where the row stands alone (series list).
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("clubOpsEvent.series.row.\(row.id)")
     }
     private var title: Text {

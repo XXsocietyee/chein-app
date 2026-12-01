@@ -266,7 +266,12 @@ enum OfficialDetailID {
                     if event.paused, let reason = event.pausedReason, !reason.isEmpty { Text(verbatim: reason) }
                     if reader.isAuthenticated {
                         if event.signed == true {
-                            if event.isV2 { LabeledContent("official.completedTasks", value: "\(event.completedMissionCount)/\(event.missions.count)") }
+                            if event.isV2 {
+                                LabeledContent {
+                                    Text(verbatim: "\(event.completedMissionCount)/\(event.missions.count)")
+                                        .accessibilityLabel(Text("g6a11y.official.tasksOf \(event.completedMissionCount) \(event.missions.count)"))
+                                } label: { Text("official.completedTasks") }
+                            }
                             // Missing progress is an em dash (page state), a literal 0 stays "0".
                             else { LabeledContent("official.progress", value: page.progressText) }
                         }
@@ -547,6 +552,7 @@ struct OfficialCollectiveCount: View {
     var body: some View {
         if let current, let threshold {
             Text(verbatim: "\(current) / \(threshold)").monospacedDigit()
+                .accessibilityLabel(Text("g6a11y.official.collective.ofGoal \(current) \(threshold)"))
         } else if let threshold {
             Text("activityR3.official.detail.collective.goal \(threshold)").monospacedDigit().foregroundStyle(.secondary)
         }

@@ -244,6 +244,7 @@ struct AccountCollectionCouponShopLine: View {
 /// A separate borderless 44 pt button so the row's own push stays intact. Hidden without both coordinates.
 struct AccountCollectionCouponNavigateButton: View {
     let coupon: AccountCollectionCoupon
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var destination: PlatformMapDestination? {
         guard coupon.hasShopNavigation else { return nil }
         let value = PlatformMapDestination(name: coupon.shopName ?? coupon.shopAddress ?? "", address: coupon.shopAddress,
@@ -255,13 +256,22 @@ struct AccountCollectionCouponNavigateButton: View {
             Button {
                 Task { _ = await NativePlatformMapOpener().open(destination) }
             } label: {
-                Label("accountCollection.coupon.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
+                navigateLabel
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
             .padding(.vertical, 8)
             .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
             .accessibilityIdentifier("accountCollection.coupon.list.navigate")
+        }
+    }
+    /// G6-a11y: at accessibility sizes the capsule keeps to its icon so it fits the row's reserved trailing space
+    /// instead of covering the shop address; VoiceOver still reads the full label.
+    @ViewBuilder private var navigateLabel: some View {
+        if typeSize.isAccessibilitySize {
+            Label("accountCollection.coupon.navigate", systemImage: "arrow.triangle.turn.up.right.diamond").labelStyle(.iconOnly)
+        } else {
+            Label("accountCollection.coupon.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
         }
     }
 }

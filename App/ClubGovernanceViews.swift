@@ -1839,6 +1839,8 @@ struct ClubGovernanceReadView: View {
                     if !dateRange.isEmpty {
                         Label { Text(verbatim: dateRange.joined(separator: " ~ ")) } icon: { Image(systemName: "calendar") }
                             .font(.subheadline).foregroundStyle(.secondary)
+                            // G6-a11y: VoiceOver reads "from … to …", not the tilde.
+                            .accessibilityLabel(dateRange.count == 2 ? Text("official.w206.window.range.spoken \(dateRange[0]) \(dateRange[1])") : Text(verbatim: dateRange.joined(separator: " ~ ")))
                     }
                     if let verifyMode = value["verifyModeText"].text, !verifyMode.isEmpty {
                         Label { Text(verbatim: verifyMode) } icon: { Image(systemName: "clock") }

@@ -301,6 +301,7 @@ extension AppSession {
     @Environment(\.participationBundleEntryEnabled) private var bundleEntryEnabled
     @Environment(\.participationCharacterProbe) private var characterProbe
     @Environment(\.participationModifyEditor) private var modifyEditor
+    @Environment(\.locale) private var locale
     var body: some View {
         List {
             // mp-mine r3: MP mycanyu sits behind its login gate; signed out, only the sign-in state shows (no tabs).
@@ -341,6 +342,7 @@ extension AppSession {
                         if row.id > 0 {
                             Button("playerJourney.viewVoucher") { open(.ticket(registrationID: row.id)) }
                                 .buttonStyle(.bordered)
+                                .accessibilityLabel(Text(verbatim: voucherLabel(row)))
                             .accessibilityIdentifier("playerJourney.viewVoucher.\(row.id)")
                         }
                     }
@@ -387,6 +389,11 @@ extension AppSession {
             .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
     }
+    /// G6-a11y: every row has the same 查看报名凭证 button, so VoiceOver names the participation it belongs to.
+    private func voucherLabel(_ row: ParticipationRecord) -> String {
+        let name = row.name ?? appLocalized("playerJourney.sourceUntitled", locale: locale)
+        return appJoinedPair(appLocalized("playerJourney.viewVoucher", locale: locale), name, locale: locale)
+    }
     private func resetPresentation() {
         nextRoute = nil; returnFocusID = nil; focusedParticipationID = nil; selected = nil
     }
@@ -431,7 +438,7 @@ private struct ParticipationRow: View {
                 }
                 .cyText(.cardTitle).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 Label {
-                    if let range = ParticipationDateText.range(start: record.order.ownerStartDate, end: record.order.ownerEndDate) { Text(verbatim: range).monospacedDigit() }
+                    if let range = ParticipationDateText.range(start: record.order.ownerStartDate, end: record.order.ownerEndDate) { Text(verbatim: range).monospacedDigit().accessibilityLabel(Self.spokenRange(range)) }
                     else { Text("playerJourney.timeTBD") }
                 } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon) }
                 .cyText(.meta).foregroundStyle(.secondary)
@@ -449,6 +456,19 @@ private struct ParticipationRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+    }
+}
+extension ParticipationRow {
+    /// G6-a11y: VoiceOver read "05.01 - 05.03" as decimals; speak month names and "to" / 至 instead.
+    static func spokenRange(_ range: String) -> Text {
+        let days = range.components(separatedBy: " - ").map(spokenDay)
+        if days.count == 2 { return Text("official.w206.window.range.spoken \(days[0]) \(days[1])") }
+        return Text(verbatim: days.joined(separator: " "))
+    }
+    private static func spokenDay(_ value: String) -> String {
+        let parts = value.split(separator: ".").compactMap { Int($0) }
+        guard parts.count == 2 else { return value }
+        return PageTemplateVoiceOver.monthDay(month: parts[0], day: parts[1])
     }
 }
 private extension ParticipationRecord {
@@ -687,6 +707,7 @@ private struct ParticipationCoverPlaceholder: View {
     @State private var issue: String?
     @State private var loading = false
     @State private var generation = UUID()
+    @Environment(\.locale) private var locale
     var body: some View {
         List {
             if !reader.isAuthenticated { PlayerJourneyLogin(signIn: signIn) }
@@ -707,7 +728,7 @@ private struct ParticipationCoverPlaceholder: View {
                                 else if done == 0 { Text("playerJourney.notStarted") }
                                 // a11y-dt r3: VoiceOver reads "3 of 5" instead of "3 slash 5".
                                 if let done { Text(verbatim: "\(done) / \(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(done) \(total)")) }
-                                else { Text(verbatim: "— / \(total)").monospacedDigit() }
+                                else { Text(verbatim: "— / \(total)").monospacedDigit().accessibilityLabel(unknownOfTotal(total)) }
                             } else if row.total == nil {
                                 Text(verbatim: "—").monospacedDigit().accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)).accessibilityIdentifier("playerJourney.completed.unknown")
                             } else {
@@ -721,6 +742,11 @@ private struct ParticipationCoverPlaceholder: View {
         }.cyGroupedSurface().navigationTitle("playerJourney.completed").navigationBarTitleDisplayMode(.inline)
         .task(id: reader.scope) { rows = nil; await load() }.refreshable { await load() }
         .onDisappear { generation = UUID() }
+    }
+    /// G6-a11y: "— / 5" was read "dash slash 5"; VoiceOver says "Unknown of 5" / "未知，共 5".
+    private func unknownOfTotal(_ total: Int) -> Text {
+        let unknown = String(localized: LocalizedStringResource("curA11y.unknown", table: "CurA11y", locale: locale))
+        return Text("a11y.value.ofTotalText \(unknown) \(String(total))")
     }
     private func load() async {
         let request = UUID(); generation = request; let scope = reader.scope

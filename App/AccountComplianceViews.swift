@@ -551,10 +551,10 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             }
             Section {
                 if let document {
-                    Text(document.title).font(.headline)
+                    Text(document.title).font(.headline).accessibilityAddTraits(.isHeader)
                     Text(document.intro)
                     ForEach(Array(document.sections.enumerated()), id: \.offset) { _, section in
-                        Text(section.heading).font(.headline); Text(section.body)
+                        Text(section.heading).font(.headline).accessibilityAddTraits(.isHeader); Text(section.body)
                     }
                     // Source content stays exact; availability is not release approval.
                     Toggle("fixr3.deregister.agreeNotice", isOn: $agreement)
@@ -1004,7 +1004,7 @@ struct ComplianceHeader: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(LocalizedStringKey(names[stage])))
-                .accessibilityValue(Text(verbatim: "\(stage + 1)/3"))
+                .accessibilityValue(Text("g6a11y.compliance.step \(stage + 1) \(3)"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

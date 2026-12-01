@@ -336,6 +336,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                .accessibilityLabel(Text(verbatim: joinSpokenLabel(club, action: action)))
                 .accessibilityIdentifier(section == .nearby ? identifier + ".join" : "club.card." + (action == .join ? "join" : "apply"))
             }
         case .pending:
@@ -347,6 +348,12 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         case .owner, .none:
             EmptyView()
         }
+    }
+    /// VoiceOver: the pill names its club ("Join, <club>"), so a list of Join buttons is not ambiguous.
+    private func joinSpokenLabel(_ club: ClubRecord, action: CYClubCardAction) -> String {
+        let verb: String = action == .join ? appLocalized("club.action.join", locale: locale) : appLocalized("club.action.apply", locale: locale)
+        let name = club.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? verb : appJoinedPair(verb, name, locale: locale)
     }
     /// Join in place: one tap from the list. Anything the coordinator cannot do from here falls back to the detail.
     private func joinInline(_ club: ClubRecord, action: CYClubCardAction) {

@@ -26,6 +26,8 @@ struct ProfileOrdersView: View {
     @State private var orderQuery = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var payButtonsTypeSize
+    @Environment(\.locale) private var rowLocale
+    @Environment(\.openURL) private var rowOpenURL
     private var payButtonsLayout: AnyLayout {
         payButtonsTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
     }
@@ -72,6 +74,9 @@ struct ProfileOrdersView: View {
             NavigationLink { ProfileOrderDetailView(id: order.id, reader: reader, lifecycleCoordinator: lifecycleCoordinator, mediaScope: mediaScope, makeExternalMaps: makeExternalMaps, ticketReader: ticketReader, orderSupport: orderSupport, lookedUpOrderID: lookedUpOrderID, onOpenedOrder: { [owner = filterOwner] in lookupOpenedOrder($0, expectedOwner: owner) }) } label: {
                 ProfileOrderRow(order: order, historyState: order.historyState(now: now), statusKey: order.historyTagKey(now: now), showsPayButtons: showsPayButtons(order))
             }
+            // G6-a11y: the card's address button sits inside the link label, which VoiceOver reads as one element;
+            // the map hand-off stays reachable as a named action on the card.
+            .accessibilityActions { orderRowMapAction(order) }
             .accessibilityIdentifier("profile.order.\(order.id)")
             // NIT-R11-1: MP order-history card shows its buttons (index.wxml:84-90); a visible menu makes them discoverable.
             if hasCardAction(order), !showsPayButtons(order) {
@@ -80,6 +85,7 @@ struct ProfileOrdersView: View {
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel(Text("a11y.label.moreFor \(orderRowTitle(order))"))
                 .accessibilityIdentifier("profile.order.cardMenu.\(order.id)")
             }
         }
@@ -108,6 +114,19 @@ struct ProfileOrdersView: View {
         // swipe action and context menu; it opens the reviewed cancel flow (MP confirm + 处理中).
         .swipeActions(edge: .trailing, allowsFullSwipe: false) { cardExitButton(order) }
         .contextMenu { cardExitButton(order) }
+    }
+    /// G6-a11y: names the order on its per-row ⋯ menu ("More for X"), since every row has one.
+    private func orderRowTitle(_ order: ProfileOrder) -> String {
+        if let title = order.title, !title.isEmpty { return title }
+        return appLocalized("profile.orders.untitled", locale: rowLocale)
+    }
+    @ViewBuilder private func orderRowMapAction(_ order: ProfileOrder) -> some View {
+        if let location = order.addressName?.trimmingCharacters(in: .whitespaces), !location.isEmpty,
+           location.lowercased() != "null", let url = ProfileOrderRow.mapURL(location) {
+            Button { rowOpenURL(url) } label: {
+                Text(verbatim: CoreLoopCopy(locale: rowLocale).t("在地图中打开", "Open in Maps"))
+            }
+        }
     }
     private func showsPayButtons(_ order: ProfileOrder) -> Bool {
         hasCardAction(order) && order.cardPayNowShown
@@ -817,6 +836,7 @@ struct ProfileOrderTicketTimeRow: View {
 /// FIN-17-5 (handoff MC-35, MP hero 578:2298): paid amount, then the order name and a status chip, before any row.
 private struct ProfileOrderHeroSection: View {
     let order: ProfileOrder
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var title: String? {
         let value = order.title?.trimmingCharacters(in: .whitespacesAndNewlines)
         return value?.isEmpty == false ? value : nil
@@ -845,7 +865,7 @@ private struct ProfileOrderHeroSection: View {
                     .accessibilityLabel(order.actualPaidAmount.map { Text(verbatim: ProfileOrderYuan.text($0)) } ?? Text("activity.priceUnknown"))
                 if let title {
                     Text(verbatim: title).font(.headline).foregroundStyle(.primary)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
                 }
                 Group {
                     if let statusText { Text(verbatim: statusText) } else { Text(stateKey) }

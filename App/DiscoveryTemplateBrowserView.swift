@@ -230,8 +230,6 @@ struct DiscoveryTemplateBrowserView: View {
             title
         }
         .pageTemplateControl(label: title, traits: selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityValue(title)
-        .accessibilityHint(title)
     }
 
     /// MP shelf/index.wxml topic block: skeleton / error / empty replace the whole shelf; otherwise the 精选 rail,
@@ -313,7 +311,6 @@ struct DiscoveryTemplateBrowserView: View {
                         }
                         .accessibilityLabel(Text("discovery.clearFilters"))
                         .accessibilityValue(Text(verbatim: clearFilterSpoken))
-                        .accessibilityHint(Text("discovery.clearFilters"))
                     }
                 }
                 .pageTemplateReadingOrder(20)
@@ -458,7 +455,7 @@ struct DiscoveryTemplateBrowserView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .interactive))
-            .aspectRatio(16.0 / 13.0, contentMode: .fit)
+            .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 2.0 / 3.0 : 16.0 / 13.0, contentMode: .fit)
             .accessibilityIdentifier("discovery.featuredGames")
         } // MP shelf rails have no section title (shelf/index.wxml:20, 48).
     }
@@ -697,7 +694,6 @@ private struct DiscoveryTemplateShelfTitle: ViewModifier {
             }
         }
         .accessibilityLabel(Text(verbatim: title))
-        .accessibilityValue(Text(verbatim: title))
         .accessibilityHint(Text(verbatim: hint))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -857,6 +853,7 @@ private struct DiscoveryShelfFeaturedGameTile: View {
     let item: DiscoveryPlayTemplate
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .body) private var propSide: CGFloat = 36
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var groupColor: Color {
         switch TemplateShelfCardCopy.group(item.title) {
@@ -886,7 +883,7 @@ private struct DiscoveryShelfFeaturedGameTile: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     DiscoveryTitle(text: item.title, fallback: "discovery.untitledPlay").font(.headline).foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     if let short = TemplateShelfCardCopy.short(item.title) {
                         Text(verbatim: locale.pick(short.zh, short.en)).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }

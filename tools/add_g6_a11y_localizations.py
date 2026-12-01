@@ -20,6 +20,9 @@ S = {
     'g6a11y.accusation.flip.hint': ('Swipe up or down to see the next or previous suspect.', '上下轻扫可查看下一位或上一位嫌疑人。'),
 }
 
+# Screen-audit strings (one file so parallel audits merge cleanly): key -> [en, zh-Hans].
+S.update({k: tuple(v) for k, v in json.loads((ROOT / 'tools/g6_a11y_strings.json').read_text(encoding='utf-8')).items()})
+
 
 def unit(value):
     return {'stringUnit': {'state': 'translated', 'value': value}}
