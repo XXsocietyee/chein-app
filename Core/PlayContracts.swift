@@ -227,6 +227,30 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
     }
 }
 
+/// MP wave2 `_openFaceDownRitual`: a number is the seconds; an object carries {title, prompt/hint, seconds/durationSeconds,
+/// enabled}. Seconds default 30, clamped to 5…120. `enabled: false` turns it off.
+public struct PlayFaceDownRitual: Equatable {
+    public let title: String?
+    public let hint: String?
+    public let seconds: Int
+    public init?(raw: PlayWireValue) {
+        var title: String?, hint: String?, rawSeconds: Double?
+        switch raw {
+        case .number(let value): rawSeconds = value
+        case .integer(let value): rawSeconds = Double(value)
+        case .object:
+            if case .bool(false) = raw["enabled"] { return nil }
+            title = raw["title"].text.flatMap { $0.isEmpty ? nil : $0 }
+            hint = (raw["prompt"].text ?? raw["hint"].text).flatMap { $0.isEmpty ? nil : $0 }
+            rawSeconds = raw["seconds"].double ?? raw["durationSeconds"].double
+        case .bool(true): rawSeconds = nil
+        default: return nil
+        }
+        let whole = rawSeconds.map { $0.rounded(.down) }.flatMap { $0.isFinite && $0 > 0 ? Int($0) : nil } ?? 30
+        self.title = title; self.hint = hint; seconds = max(5, min(120, whole))
+    }
+}
+
 public struct PlayChapter: Decodable, Equatable, Identifiable {
     public let id: Int
     public let name: String?
@@ -240,7 +264,9 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
     /// VIDEO-r11-1: chapter film and its poster (MP pages/play/index.js:4911). Raw; the player gates the host.
     public let videoURL: String?
     public let videoPosterURL: String?
-    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl }
+    /// MP wave2 `chapter.faceDownRitual` (alias `face_down_ritual`): the 三十秒留白仪式 config; nil when absent or off.
+    public let faceDownRitual: PlayFaceDownRitual?
+    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl, faceDownRitual, face_down_ritual }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = try c.playInt(.chapterId), id > 0 else { throw APIError.malformedResponse }
@@ -250,6 +276,9 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
         if let value = try? c.decodeIfPresent(Bool.self, forKey: .chapterLocked) { chapterLocked = value }
         else { chapterLocked = nil }
         images = PlayStationImageResolver.list((try? c.decodeIfPresent(PlayWireValue.self, forKey: .imgArr)) ?? nil)
+        let ritual = ((try? c.decodeIfPresent(PlayWireValue.self, forKey: .faceDownRitual)) ?? nil)
+            ?? ((try? c.decodeIfPresent(PlayWireValue.self, forKey: .face_down_ritual)) ?? nil)
+        faceDownRitual = ritual.flatMap(PlayFaceDownRitual.init(raw:))
         videoURL = (try? c.decodeIfPresent(String.self, forKey: .videoUrl)) ?? nil
         videoPosterURL = (try? c.decodeIfPresent(String.self, forKey: .videoPosterUrl)) ?? nil
     }

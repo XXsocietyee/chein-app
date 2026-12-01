@@ -141,6 +141,18 @@ S = {
     'playDock.hint': ('Hint', '提示'),
     'playDock.hint.a11y': ('Open the hint', '打开提示'),
     'playDock.noHint': ('No hint for this stop yet', '当前关卡暂无提示'),
+    # MP wave2 .fd-ritual
+    'playRitual.title': ('Thirty seconds of quiet', '三十秒留白仪式'),
+    'playRitual.hint %lld': ('Lay the phone face down for %lld seconds and listen to the street right now', '将手机正面朝下静置 %lld 秒，听听此刻的街道'),
+    'playRitual.active': ('Face down sensed, counting quietly…', '已感知扣放，正在静默计时…'),
+    'playRitual.activeFallback': ('Quiet gazing, hold still a moment…', '静默凝视中，请保持片刻宁静…'),
+    'playRitual.done': ('This moment has been gently held; back to the story', '此刻已被轻轻接住，继续回到故事'),
+    'playRitual.finished': ('Done', '完成'),
+    'playRitual.fallback': ('Gaze quietly for 30 seconds', '静默凝视 30 秒'),
+    'playRitual.continue': ('Continue', '继续'),
+    'playRitual.continue.a11y': ('Continue the story', '继续故事'),
+    'playRitual.skip': ('Not now', '先收起'),
+    'playRitual.skip.a11y': ('Skip the ritual', '跳过仪式'),
 }
 
 

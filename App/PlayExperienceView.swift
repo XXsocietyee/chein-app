@@ -53,6 +53,9 @@ struct PlayThemeMusicKey: Equatable {
     /// MP wave2 thumb dock / 线索册 drawer over the story.
     @State private var showClueDrawer = false
     @State private var dockToast: String?
+    /// MP wave2 三十秒留白仪式: the chapter whose ritual is up, and the chapters that already showed it.
+    @State private var ritualChapter: Int?
+    @State private var ritualShown: Set<Int> = []
     /// 背包 on the play HUD: the theme (or team) backpack pushed over the play map.
     @State private var showBackpack = false
     /// PLAY-1: MP 章节结算 half sheet (journey/stage-end) when a chapter's last place is done; 底部 = 继续.
@@ -382,6 +385,11 @@ struct PlayThemeMusicKey: Equatable {
                            openBackpack: (backpackModel != nil || teamBackpackModel != nil) ? { showBackpack = true } : nil)
         }
         .cyToast(verbatimMessage: $dockToast)
+        .fullScreenCover(isPresented: Binding(get: { ritualChapter != nil }, set: { if !$0 { ritualChapter = nil } })) {
+            if let id = ritualChapter, let ritual = model.snapshot?.result.chapters.first(where: { $0.id == id })?.faceDownRitual {
+                PlayFaceDownRitualView(ritual: ritual) { ritualChapter = nil }
+            }
+        }
         .sheet(isPresented: $showCharacter) {
             if let destination = characterDestination, let topicID = model.snapshot?.result.topicID, topicID > 0 {
                 NavigationStack { destination(topicID, activityIDForCharacter) }
@@ -671,6 +679,7 @@ struct PlayThemeMusicKey: Equatable {
                                         makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
                                         castModel: castModel, nodeDestination: { AnyView(storyGameDestination($0)) })
                                         .safeAreaInset(edge: .bottom) { storyDock }
+                                        .onAppear { offerRitual(chapter.id) }
                                     }
                                 } label: {
                                     if let title = chapter.name { Label { Text(verbatim: title) } icon: { Image(systemName: "book") } }
@@ -1269,6 +1278,14 @@ struct PlayThemeMusicKey: Equatable {
             return chapter.id
         })
     }
+    /// MP `openChapterFull`: once per chapter, not when reading a finished chapter back (read-only).
+    private func offerRitual(_ chapterID: Int) {
+        guard !ritualShown.contains(chapterID), let snapshot = model.snapshot,
+              snapshot.result.chapters.first(where: { $0.id == chapterID })?.faceDownRitual != nil,
+              !doneChapterIDs.contains(chapterID) else { return }
+        ritualShown.insert(chapterID)
+        ritualChapter = chapterID
+    }
     /// MP wave2 `.play-dock` under the story: 地图 opens the route map, 线索册 the drawer, 提示 the current stop's hint
     /// (MP `onDockHint`; no current stop → 当前关卡暂无提示).
     private var storyDock: some View {
@@ -1296,6 +1313,7 @@ struct PlayThemeMusicKey: Equatable {
                 makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
                 castModel: castModel, nodeDestination: { AnyView(storyGameDestination($0)) })
                 .safeAreaInset(edge: .bottom) { storyDock }
+                .onAppear { offerRitual(chapterID) }
         } else {
             ContentUnavailableView("play.nr2.reader.locked", systemImage: "lock",
                                    description: Text("play.nr2.reader.locked.detail"))
