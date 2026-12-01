@@ -1,0 +1,169 @@
+mini_path,lane,app_screen,map_status,feature
+pages/index/index,home,App/HomeFeedView.swift,exists,首页发现流 (推荐路线/近期活动/继续探索/固定入口)
+pages/template/index,home,App/DiscoveryTemplateBrowserView.swift,partial,发布与玩法模板库 Tab
+pages/talent/list/index,club,App/ClubHomeView.swift,exists,俱乐部 Tab (帖文/俱乐部双栏与未读消息入口)
+pages/member/index/index,member,App/AccountView.swift,exists,我的主页 Tab (身份卡/票夹入口/资产预览/权益)
+pages/roam/index,modes,App/RoamBrowserView.swift,exists,漫游首页与漫游护照 Tab
+pages/play/index,play,App/PlayExperienceView.swift,partial,游玩运行态主容器 (剧本/定向/自由探索/背包/入场码)
+pages/play/merchant/index,play,App/PlayStoreDayMerchantView.swift,gated,探店日商家互动与核销页
+pages/play/circle/index,modes,App/PlayPlayerAndCircleViews.swift,dropped:retired-redirect-shell-in-xcx,商圈自由探索旧版重定向壳
+pages/play/poi-challenge/index,modes,App/PlayKitTimedChallengeView.swift,partial,据点限时/传感器挑战组件页
+pages/playkit/index/index,play,,UNMAPPED,
+pages/publishkit/index/index,editor,,UNMAPPED,
+pages/activity/detail/index,home,App/ActivityDetailView.swift,exists,活动详情页 (票种/集合点/报名状态)
+pages/activity/baoming/baoming,home,App/RegistrationSheetView.swift,exists,活动报名结算页
+pages/activity/list/index,home,App/OfficialEventsBrowserView.swift,exists,官方活动列表页
+pages/activity/official-detail/index,home,App/OfficialEventDetailView.swift,exists,官方活动详情页
+pages/activity/official-inbox/index,home,App/OfficialPrivateViews.swift,exists,官方活动邀约收件箱
+pages/activity/official-mine/index,home,App/OfficialPrivateViews.swift,exists,我发布的官方活动与广播
+pages/activity/official-organizer/index,home,App/OfficialOrganizerConsoleView.swift,exists,官方活动主办控制台
+subpackageA/pages/myproject/index,member,App/CreatorContentViews.swift,partial,我的项目 (主题/活动/模板三栏管理)
+subpackageA/pages/infomation/infomation,member,App/SocialGuideViews.swift,partial,城瘾玩法指南列表
+subpackageA/pages/infomationdetail/infomationdetail,member,App/SocialGuideViews.swift,exists,玩法详情文档页
+subpackageA/pages/assetcenter/income-detail/income-detail,member,App/WalletCommerceViews.swift,exists,收益明细 (含主办分润四栏)
+subpackageA/pages/assetcenter/earnings/index,member,App/WalletCommerceViews.swift,exists,账户收益总览与提现入口
+subpackageA/pages/assetcenter/analysis/index,member,App/WalletCommerceViews.swift,exists,资产余额变动分析明细
+subpackageA/pages/video-bounty/index,member,,UNMAPPED,
+subpackageP3/pages/growthcenter/index/index,profile,App/GrowthCenterView.swift,exists,成长中心 (等级/经验/已完成路线)
+subpackageP3/pages/growthcenter/leaderboard/index,profile,App/GrowthLeaderboardView.swift,exists,完整排行榜
+subpackageP3/pages/stamp-camera/index/index,profile,App/RoamStampCameraView.swift,exists,印章相机拍摄与合成页
+subpackageP3/pages/stamp-album/index/index,profile,App/RoamStampViews.swift,exists,集邮册拼贴画廊
+subpackageP3/pages/badge-wall/index/index,profile,App/ObjectBadgeViews.swift,exists,勋章墙展示页
+subpackageP3/pages/badge-3d/index,profile,App/ObjectBadgeViews.swift,exists,3D 勋章预览页
+subpackageP3/pages/object-cards/index/index,profile,App/ObjectCardViews.swift,exists,藏品册 (物件卡收集与重命名)
+subpackageB/pages/im/list/index,home,App/MessagingHomeView.swift,partial,消息中心列表 (私信/系统通知)
+subpackageB/pages/im/chat/index,home,App/MessagingHistoryView.swift,partial,聊天会话详情页
+pages/publish/fabu/index,editor,App/ProjectEditView.swift,gated,专业主题编辑器
+pages/publish/temp/index,editor,App/TemplateAuthoringView.swift,gated,节点玩法模板编辑器
+pages/publish/activity/index,editor,App/PublishingModesViews.swift,exists,发布活动三步向导
+pages/publish/template-intro/index,editor,App/TemplateAuthoringIntroExperience.swift,exists,创建节点玩法引导页
+pages/club/apply/index,club,App/ClubGovernanceViews.swift,partial,申请成为俱乐部主理人
+pages/club/badges/index,club,App/ClubBadgeManagementView.swift,partial,俱乐部专属勋章管理与授予
+pages/club/create/index,club,App/ClubOperationsViews.swift,partial,创建俱乐部
+pages/club/customer-detail/index,club,App/ClubOpsCustomerViews.swift,exists,俱乐部客户详情与标签备注
+pages/club/customers/index,club,App/ClubOpsCustomerViews.swift,exists,俱乐部客户名册
+pages/club/detail/index,club,App/ClubDetailView.swift,partial,俱乐部主页 (帖子/活动/概览/管理四栏)
+pages/club/edit/index,club,App/ClubOperationsViews.swift,partial,编辑俱乐部资料与解散
+pages/club/enroll/index,club,App/ClubEnrollmentView.swift,exists,俱乐部主题报名名单管理
+pages/club/checkin-detail/index,club,App/ClubGovernanceViews.swift,exists,俱乐部核销记录详情与退票
+pages/club/event-ops/index,club,App/ClubOpsEventView.swift,exists,俱乐部活动运营 (场次/名单/候补)
+pages/club/governance/index,club,App/ClubOpsGovernanceSections.swift,partial,俱乐部社区治理与处罚申诉
+pages/club/group-code/index,club,App/ClubGovernanceViews.swift,partial,俱乐部团核销码签发页
+pages/club/join-requests/index,club,App/ClubManagementView.swift,gated,俱乐部入会申请审核
+pages/club/notify/index,club,App/ClubOpsNotifySections.swift,exists,俱乐部群发通知
+pages/club/payout-receiver/index,club,,UNMAPPED,
+pages/club/roles/index,club,App/ClubOpsGovernanceSections.swift,gated,俱乐部成员角色与权限分配
+pages/club/settlement/index,club,App/ClubOpsSettlementViews.swift,exists,俱乐部结算与分润汇总
+pages/club/topic-detail/index,club,App/ClubGovernanceViews.swift,partial,俱乐部主办主题运营控台
+pages/club/topic-story/index,club,App/ClubGovernanceViews.swift,exists,俱乐部剧情与节点答案查看
+pages/club/workbench/index,club,App/ClubDetailView.swift,merged-into:pages/club/detail/index,俱乐部工作台旧版跳转壳
+pages/topic/index/index,home,App/TopicDetailView.swift,exists,主题详情页 (详情/路线节点/路线三栏与报名)
+pages/topic/merchantinfo/merchantinfo,home,App/MerchantContentViews.swift,exists,主题商家视角与章节承接
+pages/topic/merchantapply/index,merchant,App/MerchantContentEditor.swift,exists,商家报名承接主题页
+pages/topic/pricing/index,home,App/PublisherLifecycleViews.swift,exists,主题定价与分润配置
+pages/topic/pricing/partner/index,home,App/PublisherLifecycleViews.swift,exists,合作方分润预览页
+pages/topic/catalog/index,home,,UNMAPPED,
+pages/merchant/index/index,merchant,App/MerchantHomeView.swift,exists,商家工作台主页
+pages/merchant/apply/index,merchant,App/MerchantOnboardingView.swift,gated,商家入驻申请
+pages/merchant/ledger/index,merchant,App/MerchantBusinessViews.swift,exists,商家核销与退款台账
+pages/merchant/ledger/order-detail/index,merchant,App/MerchantBusinessViews.swift,exists,商家核销订单详情
+pages/merchant/ledger/batch-detail/index,merchant,App/MerchantSettlementProgressView.swift,exists,商家对公结算批次详情
+pages/merchant/aftercare/index,merchant,App/MerchantBusinessViews.swift,exists,商家退款售后列表
+pages/merchant/predict/index,merchant,App/MerchantPredictionInboxView.swift,gated,商家竞猜待答收件箱
+pages/merchant/aftercare/detail/index,merchant,App/MerchantAftercareProgressView.swift,gated,商家退款售后详情与处理
+pages/merchant/profile/index,merchant,App/PublicMerchantHomeView.swift,exists,商家公开主页
+pages/merchant/marketing/index,merchant,App/MerchantMarketingView.swift,exists,商家营销中心看板
+pages/merchant/reviews/index,merchant,App/MerchantBusinessViews.swift,partial,商家口碑评价管理
+pages/merchant/marketing/ai-insight/index,merchant,App/MerchantMarketingView.swift,exists,AI 店铺参谋经营解读
+pages/merchant/relation/index,merchant,App/CoopRelationDiscoveryView.swift,exists,商家合作发现页
+pages/merchant/citynode/index,merchant,App/MerchantCityNodeHubView.swift,partial,成为城市节点管理中心
+pages/merchant/citynode/create/index,merchant,App/MerchantCityNodeCreateView.swift,exists,报名成为城市节点
+pages/merchant/decor/index,merchant,App/MerchantOperationsViews.swift,exists,品牌中心 (门店装修与经营设置)
+pages/merchant/decor/ai-npc/index,merchant,App/MerchantStoreCharacterView.swift,exists,AI 店铺角色配置
+pages/merchant/decor/coop-setting/index,merchant,App/MerchantOperationsViews.swift,gated,商家承接设置
+pages/merchant/decor/gallery/index,merchant,App/MerchantOperationsViews.swift,gated,门店相册管理
+pages/merchant/decor/perks/index,merchant,App/MerchantOperationsViews.swift,partial,门店常备权益管理
+pages/merchant/coop-center/index,merchant,App/MerchantCoopCenterView.swift,exists,商家合作中心 (官方活动/广场商机)
+pages/merchant/customer/index,merchant,App/MerchantBusinessViews.swift,exists,商家客户名册与分群导出
+pages/merchant/game-node/index,merchant,App/MerchantGameNodeView.swift,exists,本站准备与运行工作台
+pages/merchant/customer/detail/index,merchant,App/MerchantCustomerDetailSections.swift,partial,商家客户详情与互动记录
+pages/merchant/verify-records/index,merchant,App/MerchantBusinessViews.swift,exists,商家核销记录明细
+pages/merchant/bundle-reservations/index,merchant,,UNMAPPED,
+pages/merchant/payout-account/index,merchant,,UNMAPPED,
+pages/merchant/crm-campaigns/index,merchant,App/MerchantEngagementViews.swift,exists,商家客户触达与营销活动
+pages/merchant/team/index,merchant,App/MerchantBusinessViews.swift,exists,商家经营团队与员工权限
+pages/coop/list/index,club,App/CooperationBrowserView.swift,exists,协作邀请列表 (收到/发出/官方/章节)
+pages/coop/invite-detail/index,club,App/CooperationInviteDetailView.swift,exists,协作邀请详情与条款
+pages/coop/invite/index,club,App/CooperationContextualViews.swift,exists,发起协作邀请与批量邀约
+pages/coop/nearby/index,club,App/NearbyMerchantView.swift,exists,附近可合作商家发现
+pages/coop/finance/index,club,App/CoopFinanceProfitView.swift,exists,协作分润明细
+pages/coop/settlement-detail/index,club,App/CoopSettlementDetailView.swift,exists,协作与俱乐部结算单详情
+pages/square/detail/index,home,App/SquareDetailView.swift,exists,动态详情与评论互动
+pages/search2/index,home,App/GlobalSearchView.swift,exists,全局搜索入口 (历史/推荐/分类/筛选)
+pages/search2/result/index,home,App/GlobalSearchView.swift,merged-into:pages/search2/index,全局搜索结果页 (全部/路线/活动/俱乐部/商家)
+pages/searchmap/index,modes,App/SearchMapExplorerView.swift,merged-into:pages/search2/index,地图搜索点位与活动页
+pages/templatedetail/templatedetail,home,App/DiscoveryTemplateDetailView.swift,exists,玩法模板详情与节点交互预览
+pages/templatedetail/topic-preview/index,home,App/DiscoveryTemplateDetailView.swift,merged-into:pages/templatedetail/templatedetail,主题模板预览页
+pages/templatedetail/topic-detail/index,home,App/DiscoveryTemplateDetailView.swift,merged-into:pages/templatedetail/templatedetail,主题模板详情页
+pages/address/address,member,App/ProfileParticipantsView.swift,exists,常用参与人信息列表
+pages/addressinfo/addressinfo,member,App/ParticipantFormView.swift,exists,新增与编辑参与人信息
+pages/shezhi/shezhi,member,App/SettingsView.swift,exists,设置主页
+pages/shezhi/about/index,member,App/SettingsAboutView.swift,exists,关于城瘾与版本信息
+pages/shezhi/marketing/index,member,App/MarketingConsentOriginalPresentation.swift,exists,营销消息与优惠券偏好设置
+pages/gerenziliao/gerenziliao,member,App/ProfileEditView.swift,gated,编辑个人资料
+pages/userinfo/userinfo,member,App/SocialPublicProfileView.swift,exists,玩家公开个人主页
+pages/mylike/mylike,member,App/AccountCollectionFavoritesView.swift,exists,我的收藏 (帖文/主题)
+pages/crop/index,member,App/TemplateImageCropView.swift,exists,图片裁剪工具页
+subpackageMember/free-explore/index,modes,App/FreeExploreBundleLaunchView.swift,partial,自由探索权益包购买与退订
+subpackageMember/character/index,member,App/CharacterCardReadbackView.swift,partial,我的角色卡 (RPG 属性与称号)
+subpackageMember/orient-score/index,profile,App/OrientScoreView.swift,partial,本局定向计分与成绩核对
+subpackageMember/invoice/index,member,App/InvoiceLaunchHistoryView.swift,exists,我的发票记录列表
+subpackageMember/invoice-detail/index,member,App/InvoiceLaunchDetailView.swift,exists,发票详情页
+subpackageMember/invoice-apply/index,member,App/InvoiceLaunchApplyView.swift,exists,申请开具发票
+subpackageMember/invoice-titles/index,member,App/InvoiceLaunchTitlesView.swift,exists,发票抬头列表
+subpackageMember/invoice-title-edit/index,member,App/InvoiceLaunchTitleEditor.swift,exists,新增与编辑发票抬头
+subpackageMember/complaint/index,member,App/ProfileComplaintPreparationView.swift,exists,投诉与建议提交与进度
+subpackageMember/coupon-wallet/index,member,App/AccountCollectionCouponsView.swift,exists,玩家优惠券卡包
+subpackageMember/coupon-qr/index,member,App/CouponCodeView.swift,exists,优惠券动态核销码出示页
+subpackageMember/coupon/coupon,member,App/CouponManagementView.swift,exists,商家我发布的优惠券管理
+subpackageMember/mycanyu/mycanyu,member,App/PlayerJourneyViews.swift,exists,我的参与记录列表
+subpackageMember/mycanyuinfo/mycanyuinfo,member,App/PlayerJourneyViews.swift,exists,我的参与记录详情
+subpackageMember/myinvite/myinvite,member,App/SocialInviteHistoryView.swift,exists,好友邀请记录与奖励明细
+subpackageMember/order/order,member,App/ProfileOrdersView.swift,exists,我的订单列表 (9 状态筛选)
+subpackageMember/orderinfo/orderinfo,member,App/OrderLifecycleView.swift,exists,订单详情与状态时间线
+subpackageMember/points-history/index,member,App/ProfileWeeklyPointsSection.swift,exists,积分收支明细
+subpackageMember/report-mine/index,profile,App/SquareReportProgressView.swift,exists,我的举报记录列表
+subpackageMember/report-detail/index,profile,App/MemberReportProgressDetailView.swift,exists,举报处理进度详情与申诉
+subpackageMember/appeal-mine/index,member,App/MemberScoreAppealListView.swift,exists,我的信誉与计分申诉列表
+subpackageMember/signup/index,member,App/TicketWalletView.swift,exists,票夹 (待核销/游玩入场凭证)
+subpackageMember/tixianjilu/tixianjilu,member,App/WithdrawalHistoryView.swift,exists,提现记录列表
+subpackageMember/market/passes/index,member,,UNMAPPED,
+subpackageMember/market/pass/index,member,,UNMAPPED,
+subpackageMember/market/gift/index,member,,UNMAPPED,
+subpackageMember/market/membership/index,member,,UNMAPPED,
+subpackageMember/market/pass-order/index,member,,UNMAPPED,
+subpackageMember/market/library/index,member,,UNMAPPED,
+subpackageRoam/citynode-code/index,modes,App/VerificationCodeView.swift,exists,城市据点动态核销码页
+subpackageRoam/history/index,modes,App/RoamHistoryViews.swift,exists,漫游历史足迹列表与分享快照
+subpackageRoam/poi-detail/index,modes,App/RoamItemDetailView.swift,exists,漫游据点详情页
+subpackageRoam/session/index,modes,App/RoamSubpageParityViews.swift,exists,漫游单次行程记录详情
+subpackageRoam/nearby/index,modes,App/NearbyTeamViews.swift,exists,附近招募队伍与漫游据点地图
+subpackageRoam/citystamp/index,modes,App/RoamSubpageParityViews.swift,exists,城市印章拍照与交换三步流
+subpackageRoam/my-teams/index,modes,App/NearbyTeamViews.swift,exists,我的队伍与附近招募页
+subpackageRoam/official-routes/index,modes,App/RoamBrowserView.swift,exists,官方推荐漫游线路列表
+subpackageRoam/official-route/index,modes,App/RoamSubpageParityViews.swift,exists,官方推荐漫游线路详情
+subpackageTools/monthly-recap/index,modes,App/RoamPassportToolsViews.swift,exists,漫游月度回顾
+subpackageTools/exploration-goals/index,modes,App/RoamPassportPrivateToolsViews.swift,exists,个人探索目标管理
+subpackageTools/anniversary/index,modes,App/RoamPassportToolsViews.swift,exists,那年今日探索纪念
+subpackageTools/exploration-export/index,modes,App/RoamExplorationExportView.swift,exists,分块导出探索记录 (JSONL)
+pages/privacy/index,member,App/PrivacyProtectionView.swift,exists,隐私保护与同意撤回
+pages/agreement/index,member,App/SettingsLegalDocumentView.swift,exists,用户服务协议与法律文档
+pages/deregister/index,member,App/AccountComplianceViews.swift,exists,注销账号流程
+subpackageJourney/pages/report/index,profile,,UNMAPPED,
+subpackageJourney/pages/landing/index,profile,,UNMAPPED,
+subpackageJourney/pages/seats/index,profile,,UNMAPPED,
+subpackageJourney/pages/promo/index,profile,,UNMAPPED,
+subpackageJourney/pages/settle/index,profile,,UNMAPPED,
+pages/team/detail/index,club,App/TeamHomeView.swift,exists,队伍详情与成员管理
+pages/team/join/index,club,App/TeamHomeView.swift,exists,队伍邀请加入页
+subpackagePass/reveal/index,profile,,UNMAPPED,
