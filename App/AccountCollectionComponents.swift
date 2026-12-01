@@ -207,6 +207,7 @@ struct AccountCollectionReadLifecycle: ViewModifier {
     let cancel: () -> Void
     /// Appearing again (popping back, tab return) may use a lighter refresh; pull-to-refresh always uses `refresh`.
     var appearRefresh: (() async -> Void)? = nil
+    func refreshingOnReturn(_ refresh: @escaping () async -> Void) -> Self { var copy = self; copy.appearRefresh = refresh; return copy }
     @Environment(\.scenePhase) private var scenePhase
     @State private var visible = false
     @State private var needsRefresh = false

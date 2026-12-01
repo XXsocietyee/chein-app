@@ -161,7 +161,7 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
         .cySkeletonTiming(isLoading: isLoadingNow && reader.isAuthenticated && reader.isConfigured, visible: $skeletonShown)
         // mylike.js onPullDownRefresh parity. Native restyle r1 (spec §3.1): pull to refresh is the one refresh.
         .refreshable { await refresh() }
-        .modifier(AccountCollectionReadLifecycle(key: key, refresh: refresh, cancel: model.cancelPending, appearRefresh: refreshOnReturn))
+        .modifier(AccountCollectionReadLifecycle(key: key, refresh: refresh, cancel: model.cancelPending).refreshingOnReturn(refreshOnReturn))
         .modifier(TopicUnlikeFlow(controller: unlike) { unliked.insert($0) })
         .cySheet(isPresented: $showRecommendNote) {
             MemberFavoritesRecommendNoteSheet { showRecommendNote = false }
