@@ -251,6 +251,8 @@ struct FreeExplorationStoreName: View {
     @State private var showPlayTools = false
     /// mp-journey r3: MP 终章结局信 (`.ending`) opens as its own page once the ending is read.
     @State private var endingShown = false
+    /// MP index.js:7574-7580 (mode 2 碎片翻卡): the finished place's story fragment, flipped open once after completion.
+    @State private var fragment: FreeExplorationFragment?
     @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
     @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var playNarrationOn = PlatformNarrationAutoplayPreference.defaultValue
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
@@ -343,6 +345,15 @@ struct FreeExplorationStoreName: View {
             }
         }
         .cySheet(isPresented: $showEmergencyHelp) { PlayEmergencyHelpSheet() }
+        .onChange(of: model.reward) { _, receipt in
+            guard let id = receipt?["nodeId"].tolerantInteger, let snapshot = model.snapshot,
+                  let next = FreeExplorationFragment.make(nodeID: id, snapshot: snapshot) else { return }
+            fragment = next
+        }
+        .sheet(item: $fragment) { item in
+            FreeExplorationFragmentCard(fragment: item) { fragment = nil }
+                .presentationDetents([.medium])
+        }
         .sheet(isPresented: $showPlayTools) {
             PlayToolsAndLeadSheetView(
                 bgmEnabled: PlaySoundSettings.shared.musicBinding,
@@ -639,6 +650,9 @@ struct FreeExplorationStoreName: View {
     @Bindable var arrival: PlayArrivalService
     let nodeID: Int
     let context: PlayInteractionContext?
+    /// MP fe-story-gate.js:15, :38-46: the first free-exploration visit on this page explains the one location read.
+    @State private var askingPurpose = false
+    @AppStorage("play.freeVisit.purposeShown") private var purposeShown = false
     var body: some View {
         if let kind = arrival.offer(for: nodeID) {
             VStack(alignment: .leading, spacing: 8) {
@@ -664,7 +678,15 @@ struct FreeExplorationStoreName: View {
                 case .idle: EmptyView()
                 }
                 CYPillButton("playArrival.action", systemImage: "location.fill") {
+                    if kind == .freeVisit, !purposeShown { askingPurpose = true; return }
                     Task { await arrival.arrive(nodeID: nodeID, context: context) }
+                }
+                .alert(Text("playFree.visit.purposeTitle"), isPresented: $askingPurpose) {
+                    Button("playFree.visit.purposeConfirm") {
+                        purposeShown = true
+                        Task { await arrival.arrive(nodeID: nodeID, context: context) }
+                    }
+                    Button("action.cancel", role: .cancel) {}
                 }
                 .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
                 .accessibilityIdentifier("playArrival.action")
@@ -814,5 +836,62 @@ struct FreeExplorationHeroPerkAndGame: View {
         return text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
+    }
+}
+
+/// MP pages/play/components/fragment + fe-story-visit.js:48 `fragmentTitle`.
+struct FreeExplorationFragment: Identifiable, Equatable {
+    let id: Int
+    let step: String
+    let text: String
+    /// 「第 N 个到访 · 店名」 with story locks (N = places visited), else 「我的第 N 步 · 店名」 (N = places done).
+    static func make(nodeID: Int, snapshot: PlaySnapshot) -> FreeExplorationFragment? {
+        guard snapshot.result.mode == PlayGameplayMode.freeExploration.rawValue,
+              let node = snapshot.visibleNodes.first(where: { $0.id == nodeID }),
+              let text = node.fragmentText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        let nodes = snapshot.visibleNodes
+        let storyGate = nodes.contains { $0.storyLocked != nil }
+        let lead: String
+        if storyGate {
+            let visited = max(1, nodes.filter { snapshot.isVisited($0) || $0.id == nodeID }.count)
+            lead = W8Text.t("第 \(visited) 个到访", "Visit no. \(visited)")
+        } else {
+            let done = max(1, nodes.filter { snapshot.isDone($0) || $0.gameDone == true || $0.id == nodeID }.count)
+            lead = W8Text.t("我的第 \(done) 步", "My step \(done)")
+        }
+        return FreeExplorationFragment(id: nodeID, step: lead + " · " + (node.name ?? ""), text: text)
+    }
+}
+
+/// 故事碎片 · {step}, the fragment text and 轻触收下. Flips in once; under Reduce Motion it simply appears.
+struct FreeExplorationFragmentCard: View {
+    let fragment: FreeExplorationFragment
+    let onDone: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var flipped = false
+    var body: some View {
+        Button(action: onDone) {
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
+                Text("playFree.fragment.step \(fragment.step)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                Text(verbatim: fragment.text).cyText(.body).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("playFree.fragment.take").cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+            .padding(CYSpacing.xl)
+            .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(CYColor.bgRaised))
+            .rotation3DEffect(.degrees(flipped || reduceMotion ? 0 : 90), axis: (x: 0, y: 1, z: 0))
+            .opacity(flipped || reduceMotion ? 1 : 0)
+        }
+        .buttonStyle(.plain)
+        .padding(CYSpacing.pageHorizontal)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text("playFree.fragment.take"))
+        .accessibilityIdentifier("playFree.fragment")
+        .onAppear {
+            guard !reduceMotion else { flipped = true; return }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { flipped = true }
+        }
+        .sensoryFeedback(.success, trigger: flipped)
     }
 }

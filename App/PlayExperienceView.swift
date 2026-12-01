@@ -1064,7 +1064,7 @@ struct PlayThemeMusicKey: Equatable {
     }
     @ViewBuilder private var cityFinishSummary: some View {
         let snapshot = model.snapshot
-        let medals = model.reward.map { PlayRewardSection.medals(in: $0, locale: locale) } ?? []
+        let medals = (model.reward.map { PlayRewardSection.medals(in: $0, locale: locale) } ?? []) + nodeMedalItems(snapshot)
         let topic = snapshot?.result.topicName.flatMap { $0.isEmpty ? nil : $0 }
         let resultKey = finishResultKey(snapshot)
         // No result word while the report is unknown: the header falls back to the topic name, never an upgrade.
@@ -1250,7 +1250,7 @@ struct PlayThemeMusicKey: Equatable {
         let snapshot = model.snapshot
         let nodes = snapshot?.visibleNodes ?? []
         let done = snapshot.map { snapshot in nodes.filter { snapshot.isDone($0) }.count }
-        let medals = model.reward.map { PlayRewardSection.medals(in: $0, locale: locale) } ?? []
+        let medals = (model.reward.map { PlayRewardSection.medals(in: $0, locale: locale) } ?? []) + nodeMedalItems(snapshot)
         let topic = snapshot?.result.topicName.flatMap { $0.isEmpty ? nil : $0 }
         // Mini-program v13 medal screen: 主题通关 over `{topic} · 获得 N 枚勋章`; only stats it can read
         // (用时 h:mm:ss, 节点 done/total) — a missing one is left out rather than shown as a guess.
@@ -1301,6 +1301,17 @@ struct PlayThemeMusicKey: Equatable {
         // MP finish-result.js:28-29: 本章完成 for a finished chapter; unknown (report pending or unreadable) has no word.
         case .chapterDone: return "finish.result.chapterDone"
         case .unknown: return ""
+        }
+    }
+    /// MP finish-medals.js:46-53: rank medals this run really won, for stations still done — 「第 N 名 · 节点奖牌」,
+    /// named 专属徽章 when the station gave no medal name.
+    private func nodeMedalItems(_ snapshot: PlaySnapshot?) -> [CYMedalItem] {
+        guard let snapshot else { return [] }
+        return model.wonNodeMedals.compactMap { medal in
+            guard let node = snapshot.visibleNodes.first(where: { $0.id == medal.nodeID }), snapshot.isDone(node) else { return nil }
+            return CYMedalItem(id: "node-\(medal.nodeID)", name: medal.name ?? appLocalized("finishMedals.exclusive", locale: locale),
+                               subtitle: appLocalized("finishMedals.sub.node \(medal.rank)", locale: locale),
+                               imageURL: medal.imageURL, systemImage: "star.fill", mpDefault: .glassBadge)
         }
     }
     private static func finishClockText(_ seconds: Int) -> String? {

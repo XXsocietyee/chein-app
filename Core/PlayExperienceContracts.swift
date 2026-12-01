@@ -698,6 +698,13 @@ public struct PlayPuzzleSummary: Equatable {
     }
 }
 
+public struct PlayWonNodeMedal: Equatable, Sendable {
+    public let nodeID: Int
+    public let name: String?
+    public let imageURL: String?
+    public let rank: Int
+}
+
 /// MP `pages/play/utils/play-milestone.js` `buildMilestone(count)`: the finish 城市探索 rail over the player's cumulative
 /// completed topics. Tiers 1 / 5 / 10 / 30 / 100. Nil count (no read) means no rail, never a pretend 0.
 public struct PlayMilestone: Equatable {

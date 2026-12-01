@@ -92,6 +92,9 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
     public let storyLocked: Bool?
     public let visitedByTeam: Bool?
     public let fragmentText: String?
+    /// MP `node.medalName` / `node.medalImg`: the station's rank-medal art (only awarded with a receipt `medalRank`).
+    public let medalName: String?
+    public let medalImage: String?
     public let cardHookLong: String?
     /// When true the server hid the address; do not show `address` even if a stale value arrived.
     public let addressHidden: Bool?
@@ -110,7 +113,7 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         case players, photoRequireDesc, photoDesc, businessTime, openStatus, crowded, inStoreLoad, serviceCapacity, expectedWaitMinutes, quantityUnavailable, routeNodeState, lockReason, weatherLocked
         case unlockAfterNodeId, chapterId, xp, puzzleScore, completionMode, sensorType, advancedConfigJson, externalGame
         case imgUrl, imgHidden, storyImg, visited, visitTime, visitCheck, visitRadius, storyLocked, visitedByTeam
-        case fragmentText, cardHookLong, addressHidden, perk, feedbackText, picUrl, couponId
+        case fragmentText, medalName, medalImg, cardHookLong, addressHidden, perk, feedbackText, picUrl, couponId
     }
     private enum ServiceCapacityKeys: String, CodingKey { case perHour }
     public init(from decoder: Decoder) throws {
@@ -180,6 +183,8 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         storyLocked = (try? c.decodeIfPresent(Bool.self, forKey: .storyLocked)) ?? nil
         visitedByTeam = (try? c.decodeIfPresent(Bool.self, forKey: .visitedByTeam)) ?? nil
         fragmentText = (try? c.decodeIfPresent(String.self, forKey: .fragmentText)) ?? nil
+        medalName = ((try? c.decodeIfPresent(String.self, forKey: .medalName)) ?? nil).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        medalImage = ((try? c.decodeIfPresent(String.self, forKey: .medalImg)) ?? nil).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         cardHookLong = (try? c.decodeIfPresent(String.self, forKey: .cardHookLong)) ?? nil
         addressHidden = (try? c.decodeIfPresent(Bool.self, forKey: .addressHidden)) ?? nil
         perk = (try? c.decodeIfPresent(PlayNodePerk.self, forKey: .perk)) ?? nil

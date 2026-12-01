@@ -86,6 +86,15 @@ S = {
     'cast.voice.playFailed': ("This line can't play right now", '这句暂时放不了'),
     # pages/play/index.wxml:462-468 (two sound switches) + utils/sound-prefs.js
     'playTools.pref.narration': ('Narration', '旁白'),
+    # pages/play/utils/fe-story-gate.js:15, :39
+    'playFree.visit.purposeTitle': ('Use your location once to confirm you are here', '用一次位置确认你到了这里'),
+    'playFree.visit.purposeConfirm': ('Confirm location', '确认位置'),
+    # pages/play/utils/finish-medals.js:51-53
+    'finishMedals.exclusive': ('Exclusive badge', '专属徽章'),
+    'finishMedals.sub.node %lld': ('No. %lld · Station medal', '第 %lld 名 · 节点奖牌'),
+    # pages/play/components/fragment/index.wxml:3-5
+    'playFree.fragment.step %@': ('Story fragment · %@', '故事碎片 · %@'),
+    'playFree.fragment.take': ('Tap to keep', '轻触收下'),
 }
 
 
