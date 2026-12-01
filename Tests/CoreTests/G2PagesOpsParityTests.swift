@@ -49,5 +49,23 @@ final class G2PagesOpsParityTests: XCTestCase {
         XCTAssertNil(MerchantDeskTodayArrivals.parse(envelope: ["code": 200, "data": ["redeemed": "x"]]))
         XCTAssertNil(MerchantDeskTodayArrivals.parse(envelope: ["code": 500, "data": ["redeemed": []]]))
     }
+
+    /// MP utils/merchant-identity-policy.js normalizeOwnedClubs.
+    func testOwnedClubHandoverNormalisesLikeMiniProgram() {
+        let rows: [Any] = [
+            ["id": 5, "name": "城市夜跑", "status": 1, "delFlag": 0],
+            ["id": "6", "name": "", "status": 0],
+            ["id": 7, "name": "已删", "status": 1, "delFlag": 1],
+            ["id": 8, "name": "被拒", "status": 2, "delFlag": NSNull()],
+        ]
+        let clubs = MerchantOwnedClubHandover.normalize(rows)
+        XCTAssertEqual(clubs?.map(\.id), [5, 6, 8])
+        XCTAssertEqual(clubs?.map(\.canTransfer), [true, false, false])
+        XCTAssertEqual(clubs?.map(\.statusText), ["merchantApply.club.status.active", "merchantApply.club.status.pending", "merchantApply.club.status.rejected"])
+        XCTAssertNil(MerchantOwnedClubHandover.normalize([["id": 9, "status": 5]]))
+        XCTAssertNil(MerchantOwnedClubHandover.normalize([["name": "no id", "status": 1]]))
+        XCTAssertNil(MerchantOwnedClubHandover.normalize(nil))
+        XCTAssertEqual(MerchantOwnedClubHandover.parse(envelope: ["code": 200, "data": ["role": "club", "ownedClubs": []]])?.count, 0)
+    }
 }
 #endif

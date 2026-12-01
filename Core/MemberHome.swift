@@ -276,6 +276,13 @@ public struct MemberHomeService {
     public init(configuration: APIConfiguration, transport: any HTTPTransport) {
         self.configuration = configuration; self.transport = transport
     }
+    var configurationBaseURL: URL { configuration.baseURL }
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        try Task.checkCancellation()
+        let result = try await transport.send(request)
+        try Task.checkCancellation()
+        return result
+    }
     public func identity(token: String) async throws -> MemberIdentitySnapshot {
         let base: MemberIdentitySnapshot = try await read(AuthRequestBuilder(configuration: configuration).make(.userInfo, token: token))
         guard !base.countersReady, let request = try? countersRequest(token),
@@ -422,6 +429,9 @@ public struct MemberHomeSession: Equatable {
     }
     public func roleInfo() async throws -> MemberRoleInfo {
         try await read(requiresApproval: true) { try await $0.roleInfo(token: $1) }
+    }
+    func readApproved<T>(_ operation: (MemberHomeService, String) async throws -> T) async throws -> T {
+        try await read(requiresApproval: true, operation)
     }
     public func identityPage() async -> MemberHomePageState {
         await page(requiresApproval: false) { try await $0.identityPage(token: $1) }

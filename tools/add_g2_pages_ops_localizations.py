@@ -73,6 +73,16 @@ S = {
     'merchant.verifyToday.failed': ("Couldn't load today's redemptions", '今天的核销加载失败'),
     'merchant.verifyToday.freeExplore': ('Free explore', '自由探索'),
     'merchant.verifyToday.store': ('This store', '本店站点'),
+    # merchant/apply 主理人身份处理 (index.wxml:61-77; utils/merchant-identity-policy.js:52-66)
+    'merchantApply.club.header': ('Club host status', '主理人身份处理'),
+    'merchantApply.club.title': ('Hand over your clubs before the merchant account takes effect', '商家账号生效前，须完成俱乐部移交'),
+    'merchantApply.club.sub': ('Only active clubs can be handed over', '仅已生效的俱乐部可移交'),
+    'merchantApply.club.transfer': ('Hand over', '前往移交'),
+    'merchantApply.club.unnamed': ('Unnamed club', '未命名俱乐部'),
+    'merchantApply.club.status.active': ('Active · hand over first', '已生效，须先移交'),
+    'merchantApply.club.status.pending': ('Under review · cannot hand over yet', '待审核，暂不能移交'),
+    'merchantApply.club.status.rejected': ('Not approved · resolve first', '审核未通过，需先处置'),
+    'merchantApply.club.status.unknown': ('Status unconfirmed · cannot hand over yet', '状态待确认，暂不能移交'),
 }
 
 # Overrides only: never added to Localizable.xcstrings when the key lives in another table.
