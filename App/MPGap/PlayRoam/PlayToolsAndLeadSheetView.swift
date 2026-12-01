@@ -533,7 +533,7 @@ struct PlayJournalListView: View {
 
     private func rowLabel(_ row: PlayJournalRow) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            keyText(row.key)
+            Self.keyText(row.key)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(row.key == .now ? CYColor.brand : Color.secondary)
                 .frame(minWidth: 64, alignment: .leading)
@@ -553,7 +553,7 @@ struct PlayJournalListView: View {
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private func keyText(_ key: PlayJournalRow.Key) -> some View {
+    @ViewBuilder static func keyText(_ key: PlayJournalRow.Key) -> some View {
         switch key {
         case .station(let number):
             Text("playTools.journal.station \(number)")
@@ -576,6 +576,11 @@ struct PlayJournalStoryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                // MP components/story-sheet/index.wxml:7-8: the step label (第 N 站 / 我的第 K 步 / 此刻) above the text.
+                PlayJournalListView.keyText(row.key)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("playTools.journal.story.step")
                 if let cover = row.coverURL, let url = URL(string: cover) {
                     CYAsyncImage(url: url) { image in
                         image.resizable().scaledToFill()
