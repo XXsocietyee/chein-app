@@ -144,10 +144,10 @@ import UIKit
                     ZStack(alignment: .topLeading) {
                         Color(.secondarySystemBackground)
                         Circle().fill(CYColor.brand)
-                            .frame(width: geometry.size.width * 26 / 300, height: geometry.size.width * 26 / 300)
-                            .position(x: geometry.size.width * stage.ball.x / 300, y: geometry.size.height * stage.ball.y / 420)
+                            .frame(width: geometry.size.width * PlayKitBallRun.radius * 2 / PlayKitBallRun.width, height: geometry.size.width * PlayKitBallRun.radius * 2 / PlayKitBallRun.width)
+                            .position(x: geometry.size.width * stage.ball.x / PlayKitBallRun.width, y: geometry.size.height * stage.ball.y / PlayKitBallRun.height)
                     }.clipped()
-                }.aspectRatio(300.0 / 420.0, contentMode: .fit)
+                }.aspectRatio(PlayKitBallRun.width / PlayKitBallRun.height, contentMode: .fit)
                     .accessibilityElement(children: .ignore).accessibilityLabel(Text("playkit.ball.board"))
                 Text("playkit.ball.instruction").cyText(.bodyCompact)
             }
