@@ -164,7 +164,7 @@ public struct CYSectionHeader: View {
         self.action = action
     }
 
-    /// G11 section header: small grey caps title (`.isHeader`), a grey footnote subtitle, and a text-only S
+    /// G11 section header: small grey caps title (`.isHeader`), a grey footnote subtitle, and a blue text-link
     /// trailing action ("See All" style).
     public var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -211,24 +211,24 @@ public struct CYSectionHeader: View {
             Button(action: action) {
                 Text(actionTitle)
             }
-            .buttonStyle(CYDSButtonStyle(kind: .text, size: .s, fullWidth: false))
+            .buttonStyle(CYDSButtonStyle(kind: .text, fullWidth: false))
         }
     }
 }
 
 // MARK: - 3. Primary, Secondary & Destructive Button Styles
 
-/// The three button sizes of the G11 design system: L 52 pt, M 44 pt, S 32 pt. No other size exists.
-/// Full-width L for the page primary, M in sheets and cards, S in rows and chips.
+/// The ONE button size (owner verdict 2026-12-01, DESIGN-SYSTEM.md §6.1): every button is 52 pt. The type and
+/// the older size names stay so call sites keep compiling; every one of them is the 52 pt button.
 public enum CYButtonSize: Sendable, Hashable {
     case l
-    case m
-    case s
 
-    /// Pre-G11 names, kept until every call site is migrated (md → L, sm → M, xs → S).
+    /// Removed sizes. They all map to the one 52 pt size; do not use them in new code.
+    public static var m: CYButtonSize { .l }
+    public static var s: CYButtonSize { .l }
     public static var md: CYButtonSize { .l }
-    public static var sm: CYButtonSize { .m }
-    public static var xs: CYButtonSize { .s }
+    public static var sm: CYButtonSize { .l }
+    public static var xs: CYButtonSize { .l }
 
     var visualHeight: CGFloat { height }
 
@@ -243,13 +243,15 @@ public enum CYButtonSize: Sendable, Hashable {
 }
 
 /// The four button kinds of the G11 design system: primary (accent fill), secondary (raised fill),
-/// destructive (red text on the secondary fill) and text-only.
+/// destructive (red text on the secondary fill) and the text link (system blue, no underline).
 public enum CYButtonVariant: Sendable, Hashable {
     case primary
     case secondary
     case destructive
     case text
 
+    /// The text link, by its spec name.
+    public static var link: CYButtonVariant { .text }
     /// Pre-G11 names, kept until every call site is migrated.
     public static var ghost: CYButtonVariant { .text }
     public static var danger: CYButtonVariant { .destructive }
@@ -422,8 +424,8 @@ public struct CYDestructiveButtonStyle: ButtonStyle {
     }
 }
 
-/// The G11 button: 4 kinds (`primary`, `secondary`, `destructive`, `text`) × 3 sizes (`l` 52, `m` 44, `s` 32),
-/// pill-shaped (look radius and cut inside theme play), with an `isLoading` lock. `isPill` is ignored.
+/// The G11 button: 4 kinds (`primary`, `secondary`, `destructive`, `text` = blue link) in ONE size (52 pt),
+/// pill-shaped (look radius and cut inside theme play), with an `isLoading` lock. `size` and `isPill` are ignored.
 public struct CYButton<Label: View>: View {
     private let variant: CYButtonVariant
     private let size: CYButtonSize

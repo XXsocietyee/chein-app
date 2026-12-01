@@ -1,17 +1,21 @@
 import SwiftUI
 
-/// Standalone chip (G11: 32 pt pill drawn by the one button implementation). Also named `CYChip`.
+/// Filter chip (G11 name: `CYChip`). A 32 pt pill that ALWAYS carries an icon (owner verdict §6.5, as in the
+/// mini-program filters). Selected = accent fill (white on the player, black on the merchant), unselected =
+/// raised fill. Inside theme play it takes the look's radius, cut and colours. The touch target stays 44 pt.
 public struct CYFilterChip: View {
     private let titleKey: LocalizedStringKey?
     private let verbatim: String?
-    private let systemImage: String?
+    private let systemImage: String
     private let count: Int?
     private let isSelected: Bool
     private let action: () -> Void
 
+    @Environment(\.cyThemeLook) private var look
+
     public init(
         _ titleKey: LocalizedStringKey,
-        systemImage: String? = nil,
+        systemImage: String,
         count: Int? = nil,
         isSelected: Bool,
         action: @escaping () -> Void
@@ -26,7 +30,7 @@ public struct CYFilterChip: View {
 
     public init(
         verbatim title: String,
-        systemImage: String? = nil,
+        systemImage: String,
         count: Int? = nil,
         isSelected: Bool,
         action: @escaping () -> Void
@@ -49,15 +53,13 @@ public struct CYFilterChip: View {
         return (palette.textSecondary, palette.bgElevated, palette.textTertiary)
     }
 
-    /// G11 chip: an S-height (32 pt) pill. Selected = accent fill, unselected = raised fill. Inside theme play
-    /// it takes the look's radius, cut and colours. The touch target stays 44 pt.
     public var body: some View {
-        Button(action: action) {
+        let surface = CYDSSurface(look: look)
+        let shape = surface.controlShape
+        return Button(action: action) {
             HStack(spacing: CYSpacing.xs) {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                        .accessibilityHidden(true)
-                }
+                Image(systemName: systemImage)
+                    .accessibilityHidden(true)
                 if let verbatim {
                     Text(verbatim: verbatim)
                 } else if let titleKey {
@@ -68,9 +70,35 @@ public struct CYFilterChip: View {
                         .monospacedDigit()
                 }
             }
+            .cyText(.label, weight: .semibold)
+            .foregroundStyle(isSelected ? surface.onAccent : surface.text)
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.chip)
+            .background(isSelected ? surface.accent : surface.raised, in: shape)
+            .frame(minHeight: CYDS.Size.touch)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(CYDSButtonStyle(kind: isSelected ? .primary : .secondary, size: .s, fullWidth: false))
+        .buttonStyle(CYListRowButtonStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Default chip symbols for call sites that had no icon before §6.5. Screen lanes replace them with the
+/// mini-program filter's own icon.
+enum CYChipIcons {
+    static let all = "square.grid.2x2"
+    static let generic = "tag"
+
+    /// Home topic filter (`HomeTopicChip` raw values).
+    static func homeTopic(_ rawValue: String) -> String {
+        switch rawValue {
+        case "light": return "figure.walk"
+        case "movie": return "film"
+        case "hardcore": return "puzzlepiece"
+        case "solo": return "person"
+        case "shanghai": return "building.2"
+        default: return all
+        }
     }
 }
 
@@ -82,23 +110,35 @@ public struct CYChipRow<Item: Identifiable>: View where Item.ID == Int {
     private let allTitle: LocalizedStringKey
     private let items: [Item]
     private let name: (Item) -> String
+    private let allSystemImage: String
+    private let icon: (Item) -> String
     @Binding private var selection: Int?
 
-    public init(allTitle: LocalizedStringKey, items: [Item], selection: Binding<Int?>, name: @escaping (Item) -> String) {
+    /// `icon` returns the SF Symbol of an item's chip; every chip carries one.
+    public init(
+        allTitle: LocalizedStringKey,
+        allSystemImage: String = "square.grid.2x2",
+        items: [Item],
+        selection: Binding<Int?>,
+        icon: @escaping (Item) -> String = { _ in "tag" },
+        name: @escaping (Item) -> String
+    ) {
         self.allTitle = allTitle
+        self.allSystemImage = allSystemImage
         self.items = items
         self._selection = selection
+        self.icon = icon
         self.name = name
     }
 
     public var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYSpacing.sm) {
-                CYFilterChip(allTitle, isSelected: selection == nil) {
+                CYFilterChip(allTitle, systemImage: allSystemImage, isSelected: selection == nil) {
                     selection = nil
                 }
                 ForEach(items) { item in
-                    CYFilterChip(verbatim: name(item), isSelected: selection == item.id) {
+                    CYFilterChip(verbatim: name(item), systemImage: icon(item), isSelected: selection == item.id) {
                         selection = item.id
                     }
                 }
