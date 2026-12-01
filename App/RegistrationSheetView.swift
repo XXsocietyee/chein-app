@@ -286,8 +286,8 @@ struct RegistrationSheetView: View {
                 ForEach(flow.participants, id: \.id) { row in
                     Button {
                         showingParticipantSheet = false
+                        // MP baoming.js:573-585 selectAddress closes the popup silently (no toast); the row shows the pick.
                         flow.selectParticipant(id: row.id)
-                        toastMessage = PlayCloseCopy.text("已选择参与人", "Participant selected", locale)
                     } label: {
                         RegistrationPickerRow(title: row.fullName, subtitle: row.mobilePhone,
                                               selected: row.id == flow.selectedParticipantID)
@@ -960,9 +960,8 @@ struct RegistrationSheetView: View {
                             outcomeUnknown: flow.waitlistOutcomeUnknown, now: context.date)))
                             .foregroundStyle(.secondary).accessibilityIdentifier("registration.form.soldOutGuidance")
                     }
-                } else if ticket.remainingInventory == nil {
-                    Text("registration.form.inventoryUnknown").foregroundStyle(.secondary)
                 }
+                // MP baoming.wxml:144-155: the 费用明细 ticket row has no inventory line, so an unknown count adds nothing.
             }
         }
     }
