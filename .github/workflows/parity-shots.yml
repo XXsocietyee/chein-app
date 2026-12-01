@@ -3,6 +3,8 @@ name: Parity screenshots (MP vs app)
 # zh-Hans, light and dark, and uploads the PNGs as the `parity-shots` artifact (7 days).
 # Manual only. No secrets, no signing, no production hosts: every screen is a synthetic fixture with no network.
 on:
+  push:
+    branches: [parity/shots-run]
   workflow_dispatch:
     inputs:
       only:
