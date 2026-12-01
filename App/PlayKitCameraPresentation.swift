@@ -12,6 +12,20 @@ import PhotosUI
             if let image = phase.image { image.resizable().scaledToFit().opacity(frame.opacity) }
             else { Color.clear }
         }.padding(.horizontal, 16).allowsHitTesting(false).accessibilityHidden(true)
+            // MP `pcv__tip`: 「{title || 这一景} —— 把它套进轮廓里」 in a glass pill near the top of the viewfinder.
+            .overlay(alignment: .top) {
+                let name = frame.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                Group {
+                    if name.isEmpty { Text("playkit.photo.frameTip.scene") } else { Text("playkit.photo.frameTip \(name)") }
+                }
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background(.regularMaterial, in: Capsule())
+                .frame(maxWidth: 320)
+                .padding(.top, 96)
+                .allowsHitTesting(false)
+            }
     }
 }
 

@@ -4,6 +4,8 @@ import Foundation
 public struct PlayKitPhotoFrame: Equatable {
     public let imageURL: URL
     public let opacity: Double
+    /// MP `pcv__tip`: the station title shown on the viewfinder (empty = 这一景). Display only.
+    public var title: String = ""
     public init?(source: String?, opacityPercent: Double?, approvedHosts: Set<String>) {
         guard let url = PlayKitCameraAssets.approvedURL(source, hosts: approvedHosts) else { return nil }
         imageURL = url

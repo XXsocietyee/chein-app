@@ -100,9 +100,10 @@ extension PlayKitScreen {
             return nativeSubmit("SUBMIT_BLIND_TASTE", ["key": .string(selected.first ?? "")], valid: !selected.isEmpty,
                                 title: Text("playkit.branch.confirmPick"))
         case .photoCheck:
-            // MP objectcard pill: 完成 under the card, 继续 under a note; both close the kit.
+            // MP objectcard pill: 保存 under a freshly revealed card (the app only holds a receipt from this submission;
+            // a revisit has no card, see `cameraObjectCardForm`), 继续 under a note; both close the kit.
             guard raw["mode"].text == "CARD", projection.complete, presentation != .inline else { return nil }
-            return NativeGameSubmit(title: Text(LocalizedStringKey(model.objectCardReceipt != nil ? "playCard.done" : "playkit.music.continue")),
+            return NativeGameSubmit(title: Text(LocalizedStringKey(model.objectCardReceipt != nil ? "common.save" : "playkit.music.continue")),
                                     enabled: true, identifier: "playCard.finish", action: { dismiss() })
         default:
             return nil
@@ -129,19 +130,20 @@ extension PlayKitScreen {
                                         guard enabled, let point = PlayKitInputContract.imagePoint(x: Double(event.location.x), y: Double(event.location.y), viewWidth: Double(geometry.size.width), viewHeight: Double(geometry.size.height), imageWidth: Double(geometry.size.width), imageHeight: Double(geometry.size.height)) else { return }
                                         nativePrepare("SUBMIT_HIDDEN_OBJECT", ["x": .number(point.0), "y": .number(point.1)])
                                     })
-                                // MP `hd__dot`: a found target stays marked where it was found (server x / y in %).
+                                // MP `hd__dot`: a found target stays marked where it was found (server x / y in %): a solid
+                                // 14 pt dot in `--cy-color-status-success` ("找中 = 过,恒为成功绿").
                                 ForEach(hiddenFoundDots) { dot in
                                     Circle()
-                                        .strokeBorder(.white, lineWidth: 3)
-                                        .background(Circle().fill(Color.green.opacity(0.6)))
-                                        .frame(width: 28, height: 28)
+                                        .fill(NativeGameSkin.success.swiftUIColor)
+                                        .frame(width: 14, height: 14)
                                         .position(x: geometry.size.width * dot.x / 100, y: geometry.size.height * dot.y / 100)
                                         .accessibilityHidden(true)
                                         .allowsHitTesting(false)
                                 }
                             }
                         }
-                        .accessibilityLabel(Text("playkit.hidden.scene"))
+                        // MP `hd__scene` aria-label 在图上点中藏起来的目标.
+                        .accessibilityLabel(Text("playkit.hidden.sceneTarget"))
                         .accessibilityHint(Text("playkit.hidden.hint"))
                         .accessibilityAction(named: Text("playkit.hidden.center")) {
                             if enabled { nativePrepare("SUBMIT_HIDDEN_OBJECT", ["x": .number(0.5), "y": .number(0.5)]) }
@@ -175,20 +177,15 @@ extension PlayKitScreen {
                     .foregroundStyle(done ? Color.green : Color.primary)
                     .accessibilityAddTraits(done ? .isSelected : [])
                 }
+                // MP `hd__prog`: label size in var(--sub).
                 Text(verbatim: "\(foundCount) / \(total)")
-                    .font(.headline)
+                    .font(.footnote)
                     .monospacedDigit()
+                    .modifier(CameraSkinSub())
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(Text("playkit.hidden.progress \(foundCount) \(total)"))
                     .accessibilityIdentifier("playkit.hidden.progress")
-                // MP `stage.win('全找到了')` once every target is found.
-                if total > 0, foundCount >= total {
-                    Label("playkit.hidden.allFound", systemImage: "checkmark.seal.fill")
-                        .font(.headline)
-                        .foregroundStyle(CYColor.successText)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("playkit.hidden.allFound")
-                }
+                // MP `stage.win('全找到了')` is the verdict line under 通过 — drawn by the shell (`NativeGameVerdictLine`).
             } header: {
                 Text("nativeR2.gamesB.hidden.targets")
             }

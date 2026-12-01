@@ -432,8 +432,9 @@ private struct ChanceSymbolSize {
                     } else {
                         LabeledContent("journey.tier.label") { Text(verbatim: problem.tier) }
                     }
-                    if problem.advantage { Label("journey.advantage", systemImage: "plus.circle") }
-                    if problem.disadvantage { Label("journey.disadvantage", systemImage: "minus.circle") }
+                    // MP `jc__tag--good` / `--bad`: status success / danger.
+                    if problem.advantage { Label("journey.advantage", systemImage: "plus.circle").foregroundStyle(NativeGameSkin.success.swiftUIColor) }
+                    if problem.disadvantage { Label("journey.disadvantage", systemImage: "minus.circle").foregroundStyle(NativeGameSkin.danger.swiftUIColor) }
                 } header: {
                     Label("journey.check.title", systemImage: "dice.fill")
                 }
@@ -510,12 +511,18 @@ private struct ChanceSymbolSize {
                             } icon: {
                                 Image(systemName: diff >= 0 ? "checkmark.circle.fill" : "xmark.circle.fill")
                             }
+                            // MP `jc__verdict--ok` / `--no`.
+                            .foregroundStyle((receipt.success ?? (diff >= 0)) ? NativeGameSkin.success.swiftUIColor : NativeGameSkin.danger.swiftUIColor)
                             .accessibilityIdentifier("journey.check.margin")
                         } else if let success = receipt.success {
                             Label(success ? "journey.success" : "journey.failure",
                                   systemImage: success ? "checkmark.circle.fill" : "xmark.circle.fill")
                         }
-                        if let natKey = JourneyCheckNatTag.key(receipt.nat) { Text(natKey).font(.footnote) }
+                        // MP `jc__nat` (sub) / `.is-gold` for a natural 20.
+                        if let natKey = JourneyCheckNatTag.key(receipt.nat) {
+                            Text(natKey).font(.footnote.bold())
+                                .foregroundStyle(receipt.nat.uppercased() == "CRIT" ? CYCameraKitPalette.natGold : Color.secondary)
+                        }
                         // MP `jc__hint`: 还剩幸运，可以重掷一次.
                         if receipt.canReroll { Text("journey.rerollHint").font(.footnote).foregroundStyle(.secondary) }
                     }
@@ -544,7 +551,9 @@ private struct ChanceSymbolSize {
                             if receipt.settled, let success = receipt.success {
                                 Label(success ? "journey.settled.passed" : "journey.settled.missed",
                                       systemImage: success ? "checkmark.seal.fill" : "xmark.seal")
-                                    .font(.headline)
+                                    .font(.title2.weight(.black))
+                                    // MP `jc__verdict--big` ok / no.
+                                    .foregroundStyle(success ? NativeGameSkin.success.swiftUIColor : NativeGameSkin.danger.swiftUIColor)
                                     .accessibilityIdentifier("journey.check.settledVerdict")
                             }
                             if receipt.settled {
