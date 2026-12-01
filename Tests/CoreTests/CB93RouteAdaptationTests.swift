@@ -20,8 +20,9 @@ final class CB93RouteAdaptationTests: XCTestCase {
         ]
         XCTAssertEqual(Set(ChinaReviewedRouteAdaptation.routes.map(\.missing)), Set(expected.keys))
         for (missing, production) in expected {
-            // 2026-11-13 backend-final-gaps: the original paths are now served or never sent; the adaptation stays.
-            XCTAssertNotEqual(ChinaReviewedRouteCapability.mark(for: missing), .missing, missing)
+            // G7-routes (a1fc77109): the original paths have no controller on chengyin master or wave2-1130
+            // (ApiClubController serves /join, /quit, /settlement/summary only), so they are .missing; the adaptation stays.
+            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: missing), .missing, missing)
             XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: production), .liveInProduction, production)
             XCTAssertEqual(ChinaReviewedRouteAdaptation.productionPath(forMissing: missing), production, missing)
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(production), production)

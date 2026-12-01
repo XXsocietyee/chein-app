@@ -92,7 +92,9 @@ final class ChinaReviewedRouteCapabilityTests: XCTestCase {
             "/api/friend/channel-invite/receipt", "/api/friend/team-invite/picker",
             "/api/friend/team-invite/landing", "/api/friend/team-invite/mine"
         ] {
-            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: p), .liveInProduction, p)
+            // G7-routes (a1fc77109): no /api/friend controller on chengyin master or wave2-1130; the MP never calls these.
+            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: p), .missing, p)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(p), p)
         }
     }
 
@@ -146,14 +148,15 @@ final class ChinaReviewedRouteCapabilityTests: XCTestCase {
             approvedBaseURLs: ReviewedMarketLaunch.approvedBaseURLs,
             verifiedCapabilities: [.domesticChinaPhone, .digitalContentPayment, .merchantPayout, .usernamePassword]
         )
-        XCTAssertTrue(paid.showsRoute("/api/map/public-layers")) // d1092e29f: public map-layer read
+        // G7-routes (a1fc77109): ApiMapController has no /public-layers mapping, so even a fully verified China build hides it.
+        XCTAssertFalse(paid.showsRoute("/api/map/public-layers"))
         XCTAssertFalse(paid.showsRoute("/api/login"))
         XCTAssertFalse(paid.showsRoute("/api/withdrawal/create"))
         XCTAssertFalse(paid.showsRoute("/api/cart/list"))
         XCTAssertFalse(paid.showsRoute("/api/registration/pay"))
         XCTAssertTrue(paid.showsRoute("/api/play/help"))
         XCTAssertTrue(paid.showsRoute("/api/team/command"))
-        XCTAssertTrue(paid.showsRoute("/api/friend/request"))
+        XCTAssertFalse(paid.showsRoute("/api/friend/request")) // G7-routes (a1fc77109): no /api/friend controller
         XCTAssertTrue(paid.showsRoute("/api/activity/list"))
         XCTAssertTrue(paid.showsRoute("/api/withdrawal/list"))
         XCTAssertTrue(paid.showsRoute("/api/login/phone"))

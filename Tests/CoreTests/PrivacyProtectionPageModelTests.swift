@@ -103,7 +103,8 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertTrue(snapshot.deviceAgreementGranted)
         XCTAssertNil(snapshot.roamLocationEvent)
         XCTAssertTrue(snapshot.serverConsentHidden)
-        XCTAssertFalse(snapshot.usageRecordHistoryHidden) // 5f15cb741: /api/compliance/usage-records is live in production
+        // G7-routes (a1fc77109): ApiComplianceController maps only /consents and /consents/latest, so the history stays hidden.
+        XCTAssertTrue(snapshot.usageRecordHistoryHidden)
         XCTAssertTrue(snapshot.showsDeviceWithdrawal)
         XCTAssertEqual(model.phase.accessibilityIdentifier, PrivacyProtectionPageAccessibility.ready)
     }
@@ -145,9 +146,10 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertNil(PrivacyProtectionNumberFact.parse("00").literal)
         XCTAssertNil(PrivacyProtectionNumberFact.parse("0.0").literal)
         XCTAssertEqual(PrivacyProtectionNumberFact.parse("00").displayText, "—")
-        // The history is live (5f15cb741): unknown shows the dash, a literal zero shows 0 (never the other way round).
-        XCTAssertEqual(model.usageRecordCountText(.unknown), PrivacyProtectionNumberFact.unknownDisplay)
-        XCTAssertEqual(model.usageRecordCountText(.value(0)), "0")
+        // G7-routes (a1fc77109): /api/compliance/usage-records has no controller, so the history row is hidden and
+        // shows no count at all (never a fabricated 0). The dash/zero rule above still holds for the fact itself.
+        XCTAssertNil(model.usageRecordCountText(.unknown))
+        XCTAssertNil(model.usageRecordCountText(.value(0)))
         await model.reload()
         XCTAssertEqual(model.phase, .unknown)
     }
@@ -213,7 +215,7 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
         XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/compliance/usage-records"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
-        XCTAssertFalse(PrivacyProtectionPageModel.usageRecordHistoryHidden)
+        XCTAssertTrue(PrivacyProtectionPageModel.usageRecordHistoryHidden) // G7-routes: follows the .missing row above
         XCTAssertTrue(PrivacyProtectionPageModel.latestConsentRouteIsLive)
         XCTAssertNotEqual(PrivacyProtectionNumberFact.unknownDisplay, "0")
     }

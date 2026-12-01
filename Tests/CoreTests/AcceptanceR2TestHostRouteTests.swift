@@ -9,11 +9,13 @@ final class AcceptanceR2TestHostRouteTests: XCTestCase {
         super.tearDown()
     }
 
-    /// P2-6 (11-28): r3 production serves these routes, so they are admitted with or without the TEST host.
-    func testTopicEditRequestRoutesAreAdmittedOnProduction() {
+    /// G7-routes (a1fc77109, docs/parity-g7/routes-confirmed-missing.txt): /api/topic/edit-requests/* has no
+    /// controller on chengyin master or feature/wave2-integrated-1130 (ApiTopicController maps no edit-requests),
+    /// so production refuses them. Only the DEBUG/TEST E2E host admission (constant false in Release) opens them.
+    func testTopicEditRequestRoutesAreRefusedOnProductionWithoutABackend() {
         TestHostOnlyRouteAdmission.testHostActive = false
         for path in TestHostOnlyRouteAdmission.rawPaths {
-            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+            XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
         TestHostOnlyRouteAdmission.testHostActive = true
         for path in TestHostOnlyRouteAdmission.rawPaths {
