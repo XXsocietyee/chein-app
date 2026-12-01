@@ -321,7 +321,7 @@ import UIKit
             } else if scratchable {
                 CYScratchCard(
                     coverLabel: appLocalized("playkit.daily.lineForYou", locale: locale),
-                    coverColor: CYChanceKitPalette.slipCover,  // MP `cover-color="#C9CDD3"`
+                    coverColor: CYChanceKitPalette.slipCover,  // MP `cy-scratch cover-color` (slipCover)
                     threshold: 0.55,  // MP playkit-dailysign passes no threshold → cy-scratch default 0.55
                     revealed: isRevealed,
                     onReveal: { _ in withAnimation(CYMotion.resolve(CYMotion.release, reduceMotion: reduceMotion)) { stage = max(stage, 1) } }
