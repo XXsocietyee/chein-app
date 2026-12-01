@@ -107,6 +107,8 @@ public struct PlayExperienceDocument: Decodable, Equatable {
     public let contentVersion: String?
     /// Cast fields from this nodes read. `.null` when the route has no cast.
     public let castPayload: PlayWireValue
+    /// G3: MP `utils/walking-sync.js` corridor beats; root first, else `chapters[0].corridorBeats`. Empty when absent.
+    public let corridorBeats: [PlayCorridorBeat]
     public init(from decoder: Decoder) throws {
         base = try PlayNodesResult(from: decoder)
         let raw = try PlayWireValue(from: decoder)
@@ -131,6 +133,8 @@ public struct PlayExperienceDocument: Decodable, Equatable {
         else if let published = raw["publishedConfigVersion"].tolerantInteger, published > 0 { contentVersion = "p\(published)" }
         else { contentVersion = nil }
         castPayload = CastRuntimeFacts.payload(from: raw)
+        let rootBeats = PlayCorridorBeat.parse(raw["corridorBeats"])
+        corridorBeats = rootBeats.isEmpty ? PlayCorridorBeat.parse(raw["chapters"].array?.first?["corridorBeats"] ?? .null) : rootBeats
     }
 }
 public struct PlayNodeExtras: Equatable {
@@ -157,6 +161,10 @@ public struct PlayNodeExtras: Equatable {
     public let dispatchedTask: PlayRandomDispatchedTask?
     /// `photoCheck.mode`. `"RECORD"` is the skippable photo record; anything else is an ordinary photo.
     public let photoCheckMode: String?
+    /// G3: author `mistakeCooldownSec` (server clamps 0–15). Nil = not set; use `PlayMistakeCooldown.seconds`.
+    public let mistakeCooldownSec: Double?
+    /// G3: MP `remoteFallbackImage` (现场被围挡/找不到？查看实景参考图继续). Raw ref; may be `media-asset:<id>`.
+    public let remoteFallbackImage: String?
     init(raw: PlayWireValue) {
         merchantID = raw["merchantId"].tolerantInteger
         hint1 = raw["hint1"].text; hint2 = raw["hint2"].text; hintCost = raw["hintCost"].tolerantInteger
@@ -169,6 +177,9 @@ public struct PlayNodeExtras: Equatable {
         medalStyle = raw["medalStyle"].text.flatMap { $0.isEmpty ? nil : $0 } ?? "glow"; couponID = raw["couponId"].tolerantInteger
         dispatchedTask = PlayRandomDispatchedTask(wire: raw["dispatchedTask"])
         photoCheckMode = raw["photoCheck"]["mode"].text
+        mistakeCooldownSec = raw["mistakeCooldownSec"].parityNumber
+        let fallback = raw["remoteFallbackImage"].parityText
+        remoteFallbackImage = fallback.isEmpty ? nil : fallback
     }
 }
 

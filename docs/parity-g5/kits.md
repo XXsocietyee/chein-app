@@ -1,0 +1,58 @@
+# G5-kits: mini-game (playkit) rows of the wave2 game delta
+
+- Lane: G5-kits, branch `parity/g5-kits`, based on `origin/parity/g1-integration` (G1/G2/G4 lanes included).
+- MP truth: `XXsocietyee/chengyin` `origin/feature/wave2-integrated-1130`, `chengyinhub-xcx/pages/playkit/**`, `pages/play/utils/{playkit-view,client-capabilities,play-help-panel}.js`, `pages/play/components/play-verdict`.
+- Specs: `docs/parity-g3/mp-delta.md` "FOR G4 (game delta)" (branch `parity/g3-mp-delta`) and `docs/parity-g3/content-render.md` items 4–6 (branch `parity/g3-content-render`).
+- The G3 Core commit (`look` key, `corridorBeats`, `PlayNodeExtras.mistakeCooldownSec/remoteFallbackImage`, `StoryHandwriting`, `PlayMistakeCooldown`) was not on the base; it is cherry-picked here as 707bc7d48 because the kit rows build on it.
+- The default renderer is the native r2 game shell (`NativeR2Flags.games`, default on): qa / sort / match / classify go through `App/NativeR2/Games/*`; blindTaste uses the `PlayKitScreen` legacy body; hangman is `PlayKitHangmanView`. Every rule below is enforced in the shared `PlayKitScreen` write path (`prepare` / `nativePrepare`) as well as on the buttons.
+- Not edited (other lanes): `App/PlayExperienceView*`, `App/PlayHUD*`, `App/PlayInPlayTools*`, story/narration files, `App/Template*`. Rows that live only there are listed under "For the play-page lane".
+
+## Rows
+
+| # | row | MP evidence | app change | status | commit |
+|---|---|---|---|---|---|
+| 1 | Wrong-answer micro cooldown: rule | `pages/play/utils/playkit-view.js:138-146` `cooldownOf` (seg → playKit → 0; `>0 ? min(30, floor) : 0`); `pages/playkit/utils/mistake-cooldown.js:23-44` | `Core/PlayKitG5KitParity.swift` `PlayKitMistakeCooldownSource.seconds/isNewMistake`, `PlayKitCooldownClock` (1 s tick, `pct = round(left/total*100)`); tests | DONE | 34f903632 |
+| 2 | Cooldown: qa | `playkit-qa/index.js:209-218, 683`; wxml `:155-158`, CTA `{N} 秒后重试`, aria `冷却中 {N} 秒` | `App/PlayKitG5KitSupport.swift` `observeCooldown` (starts on a new judged wrong answer, clears on pass / background / teardown); notice `线索核对冷却中，{N} 秒后可再次作答` + bar (`App/PlayKitMistakeCooldownViews.swift`); `nativeSubmit` / `nativePrepare` / `prepare` blocked | DONE | 345678c7a |
+| 3 | Cooldown: sort / match / classify | `playkit-sort/index.js:95-102`, `playkit-match/index.js:105-120`, `playkit-classify/index.js:91-98`; wxml notice `…秒后可再次提交`, CTA `{N} 秒后重试` | same path; native bottom bar shows `{N} 秒后重试`, aria `冷却中 {N} 秒` | DONE | 345678c7a |
+| 4 | Cooldown: blindTaste | `playkit-blindtaste/index.js:49-69`; wxml `:36-38, 56-57` (`…秒后可再次作答`, CTA `{N}s 后可重试`, aria `{N} 秒后可确认`) | `submitButton` on the legacy body; also clears once a key is committed or the kit locks | DONE | 345678c7a |
+| 5 | Cooldown: hangman | `playkit-hangman/index.js:162-170, 197-200`; wxml `:54-56, 64-65` (CTA `{N}s 后可重试`, aria `{N} 秒后可提交`) | `App/PlayKitQuestoViews.swift` own ticker; keyboard, whole-word and pool submit blocked | DONE | 345678c7a |
+| 6 | Cooldown: barter / mixer | `playkit-barter/index.js:100`, `playkit-mixer/index.js:146` | The app has no barter / mixer renderer (`PlayKitScreenKind` has no case, `game.barter` / `game.mixer` are not declared in `PlayClientCapabilities`), so the server refuses those runs before start (fail-closed). The cooldown rule is ready in Core for when the kits exist | BLOCKED: needs two new kit renderers + Core actions (not a cooldown change) | — |
+| 7 | qa remote fallback reference image | `playkit-qa/index.wxml:21-22`; `playkit-view.js:148-154` `referenceUrlOf` | `PlayKitReferenceImage.source(in:playKit:)` (seg.referenceImage → seg.remoteFallbackImage → playKit.remoteFallbackImage); link reads `看不清？查看资料图`; with no reference but a question picture, `现场被围挡/找不到？查看实景参考图继续` (aria `现场被围挡或找不到，查看实景参考图继续`) opens it full screen | DONE | 34f903632, 345678c7a |
+| 8 | qa multi-select tag `多选` | `playkit-qa/index.wxml:9` `qa__multi-tag` (8234bf29) | `NativeGameScreenHost.nativeTitleText`: title + tag `多选` for mode PICK && multi | DONE | 345678c7a |
+| 9 | qa multi wrong → `重新选择` | `playkit-qa/index.js:565-580` (`_multiDismiss`), `settle` `:690-701` | After a judged wrong multi pick (not exhausted) the ticked rows become the red marks, the button reads `重新选择` and only clears the marks and the line (no resubmit); ticking an option does the same; exhausted → finished | DONE | 345678c7a |
+| 10 | Evidence table cue / column header / struck-row pick / hot rule opens | `playkit-qa/index.wxml:63-100`; `index.js:494-502` (#974) and `_paintTable` | `NativeQAEvidenceTable`: header `选`, cue `点行划掉 · 点右侧圆圈选中` (hidden from VoiceOver, as in MP), tapping the dot of a struck row restores and picks it, the flagged rule opens by itself until folded; rule rows say 已展开 / 已收起 | DONE | 345678c7a |
+| 11 | qa photo-mode CTAs | `playkit-qa/index.js:247, 306, 595` (`拍一张` / `上传中…` / failure) | `PlayKitPhotoInput`: capture stays `拍一张`; the upload button reads `上传中…` while uploading and `重试` after a failed upload | DONE | 345678c7a |
+| 12 | Hangman over-limit message | `playkit-hangman/index.js:146-160, 276-296`; wxml `:51` | Input is no longer cut to the cell count; more non-blank characters than cells shows `最多填 {N} 个字`, red field, submit off (`PlayKitHangmanProjection.overLimit`) | DONE | 34f903632, 345678c7a |
+| 13 | Strip `[手写]` from feedback / pass / wrong / answer text | `pages/playkit/utils/hand-mark.js`; qa `index.js:27`, hangman `:100-105` | `PlayKitHandMark.strip` in `PlayKitScreenProjection.feedback`, `PlayKitWrongReply`, hangman `feedback` / `stationFeedback(passText:)`, accusation `retryNote`, qa `answerText` | DONE (kit side). The station answer-right moment `passText` on the play page is for the play-page lane | 34f903632, 345678c7a |
+| 14 | note / profile draft flush on close / hide, drop when done | `playkit-note/index.js`, `playkit-profile/index.js` (`kitDraft.flush/drop`) | `PlayKitDraftStore` (UserDefaults, key = region namespace + account + run + node + kind, via `PlayAdvancedCoordinator.draftAccountScope`); saved on every edit, on background / inactive and on close; restored on reopen; dropped when the kit completes or the player chooses 放弃. Never uploaded | DONE | 34f903632, 345678c7a |
+| 15 | play-verdict tap-to-continue cue | `pages/play/components/play-verdict/index.wxml:30` `pv__cue` | `CYPlayVerdictOverlay` shows a faint `轻点任意处继续` under the verdict whenever a tap closes it (VoiceOver keeps the hint) | DONE | 345678c7a |
+| 16 | play-stage tap-to-continue cue | `playkit/components/play-stage/index.wxml:48` `st__cue` (`doneTap && !verdict`) | The native kit has no tap-anywhere surface after a self-judged finish; it shows the explicit `继续故事` button (`PlayGameOutcome.showsContinue`). Printing "tap anywhere" there would be false, so the cue is not added | DONE (native button by design, per mp-delta note) | — |
+| 17 | hintChallenge (charge ritual), kit side | `pages/play/play-help.wxml:12, 27-35`; `utils/play-help-panel.js:41-73, 204-266` | Core: `PlayHintChallenge` (target → count → targetTaps; `>0 ? min(12, floor) : 6`; layer → root), `PlayHelpRow.needsCharge` (every free first unlock), `PlayHintCharge` (tap; shake `|a| ≥ 1.85 g`, ≥ 260 ms apart). Kit hint sheet `NativeGameHintSheet` → `NativeGameHintChargeView`: `充能解锁提示 · {label}`, orb `0.35 + 0.65·p` with `{p}%`, aria `轻点信号球充能，当前进度 {p}%`, prompt or `摇一摇手机或轻点光球 {N} 次充能`, `取消` (aria `取消充能`); light haptic per tap, medium at 100 %, then `use` with no confirm; cost rows keep `查看将消耗 {cost} 积分`. Reduce Motion: the orb does not scale | DONE (kit sheet). The play-page / city `PlayHelpLadderPanel` still confirms; see below | 8be005fcd |
+| 18 | qa.table evidence table reachable | wave2 `pages/play/utils/client-capabilities.js:27` FEATURES has `qa.table`; server `QaEvidenceTableSupport` | `PlayClientCapabilities.features` declares `qa.table` (the native table view exists); `ContentContractV1.validateQA` ports the server table rules and messages (2–12 options with a table, single select, 2–5 columns, 2–12 rows, cells ≤ 24, rules ≤ 6, rules need a table). A malformed table falls back to plain options like MP `tableSpec` | DONE | f1e1df76f |
+| 19 | Compass: author kicker / hint, attemptId | `playkit-compass/index.js:370-371` `withAttempt({bearing}, freshAttempt(...))`; `index.wxml:40` | kicker / hint were already drawn by `NativeGameSensorKit` (G1). New: `PlayKitChallengeAttempt.kinds` includes compass, the native compass records the attempt id at begin and sends only a newer one | DONE | 56e53bdda |
+| 20 | photoCheck `照片已核验` / `XP_BADGE_ONLY` notes | `utils/sensor-contract.js:12-16`; `playkit-photocheck/index.wxml:21-22` | Already in `App/NativeR2/Games/CameraKits.swift:518-522` (G1); verified, no change | DONE (verified) | — |
+| 21 | Branch kit: core flow / countdown / faceDownRitual | `playkit-view.js:703-717`; `pages/play/index.js:4152-4235, 8459` | Core flow already matches (`PlayKitQuestionForms` / native choice kit). No countdown by design: the payload has no server clock (`PlayAdvancedState.remainingSeconds` is nil). `faceDownRitual` is a page-level overlay in MP (`pages/play/index.wxml:2113`) | DONE (flow). faceDownRitual: BLOCKED-ownership, play-page lane | — |
+
+## For the play-page lane (rows outside the kit files)
+
+Core is ready for each of these; only the view in a file owned by another lane is missing.
+
+- Legacy station card (gamePlay vm 1/3) cooldown with the 3 / 8 s difficulty default: `PlayNodeExtras.mistakeCooldownSec` + `PlayMistakeCooldown.seconds(explicit:difficulty:enabled:)`, the shared `PlayKitCooldownTicker` / `PlayKitCooldownNotice` (copy `线索核对冷却中，{N} 秒后可再次提交`, CTA `playkit.cooldown.retryIn`). File: `App/PlayExperienceView.swift` station card.
+- Legacy station card link `现场被围挡/找不到？查看实景参考图继续` (`playkit.reference.remoteFallback` / `…A11y`): `PlayNodeExtras.remoteFallbackImage`, then question image, then node photo; open with `PlayKitReferenceButton(title: "playkit.reference.remoteFallback")`.
+- `PlayHelpLadderPanel` (play page, city orientation): adopt `row.needsCharge` and present `NativeGameHintChargeView` like `NativeGameHintSheet` so both hint panels charge free rows.
+- Station answer-right moment `passText`: apply `PlayKitHandMark.strip`.
+- `faceDownRitual` (chapter and branch kit): page-level overlay.
+
+## Checks run here (no Swift toolchain in this container)
+
+- `python3 tools/generate_project.py` (new files registered), `python3 tools/check_scaffold.py` PASS, `tools/check_catalog_coverage.py` PASS (0 gaps), `tools/check_locale_format.py` PASS, `tools/check_a11y_lint.py` PASS.
+- New tests: `Tests/CoreTests/PlayKitG5KitParityTests.swift` (hand mark, cooldown seconds / trigger / clock, reference fallback, hangman over-limit, draft store, qa.table capability and validation, compass attemptId, hint challenge projection and charge). Not executed (no `swift`/`xcodebuild` here).
+- Strings: `tools/add_parity_g5_kits_localizations.py` (23 keys, en + zh-Hans, MP copy verbatim).
+
+## Counts
+
+- DONE: 19 rows (incl. 2 verified-only and 1 native-by-design).
+- BLOCKED: 2 (barter / mixer cooldown: no renderer; branch `faceDownRitual`: page-level, other lane).
+- Owner decisions: none new. Note for the owner: free hint rows in the kit sheet now need the charge ritual (wave2 MP behaviour), while the play-page panel still confirms until that lane adopts it.
+
+STATUS: DONE - every kit-side row is implemented or verified (cooldown in 6 kits, qa fallback image / 多选 / 重新选择 / table / photo CTAs, hangman over-limit, [手写] strip, drafts, verdict cue, hint charge, qa.table capability, compass attemptId); barter/mixer cooldown and faceDownRitual are BLOCKED outside this lane's files.

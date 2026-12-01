@@ -144,7 +144,8 @@ public struct PlayKitScreenProjection: Equatable {
         return PlayKitEstimateReadback(guess: guess, answer: answer, reveal: reveal?.isEmpty == false ? reveal : nil,
                                        exact: segment["tier"].text == "HIT" && guess != nil && guess == answer)
     }
-    public var feedback: String? { segment["lastFeedback"].text ?? segment["feedback"].text }
+    /// G5: MP `stripLeadingHandMark` — a leading `[手写]` marker is never shown in kit feedback.
+    public var feedback: String? { PlayKitHandMark.strip(segment["lastFeedback"].text ?? segment["feedback"].text) }
     public var options: [PlayKitOption] {
         if kind == .predict || kind == .blindTaste { return PlayKitOption.read(segment["options"], idKey: "key") }
         if kind == .branch { return PlayKitOption.read(segment["currentStep"]["options"]) }
@@ -157,8 +158,9 @@ public struct PlayKitScreenProjection: Equatable {
 /// device-reported submit carries it only when it is new since the run began (`freshAttempt`), never an old one.
 public enum PlayKitChallengeAttempt {
     public static let key = "attemptId"
-    /// The four device-reported kits in this lane that carry it (MP `playkit-view.js:1220-1229`).
-    public static let kinds: Set<PlayKitScreenKind> = [.reaction, .quietHold, .shout, .stopwatch]
+    /// The device-reported kits that carry it (MP `playkit-view.js:1220-1229`). G5: compass too — MP
+    /// `playkit-compass` submits `withAttempt({bearing}, {attemptId: freshAttempt(attemptId, attemptAtRun)})`.
+    public static let kinds: Set<PlayKitScreenKind> = [.reaction, .quietHold, .shout, .stopwatch, .compass]
     /// MP `attemptOf`: a positive safe integer (or all-digit string); anything else is no id.
     public static func id(_ value: PlayWireValue) -> Int? {
         if let number = value.integer, number > 0, number <= 9_007_199_254_740_991 { return number }
@@ -551,7 +553,7 @@ public enum PlayKitInputContract {
 
 /// CG-09 / CG-10: an optional reference picture attached to a puzzle. Absent means no entry.
 public enum PlayKitReferenceImage {
-    public static let keys = ["referenceImage", "referenceImageUrl"]
+    public static let keys = ["referenceImage", "referenceImageUrl", "remoteFallbackImage"]
     public static func source(in segment: PlayWireValue) -> String? {
         for key in keys {
             if let value = segment[key].text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty { return value }

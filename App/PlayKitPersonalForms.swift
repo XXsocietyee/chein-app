@@ -249,6 +249,11 @@ extension PlayKitScreen {
     @State private var cameraPurpose = false
     @State private var uploadReview = false
     @State private var mounted = false
+    private var uploadTitle: LocalizedStringKey {
+        if model.busy && model.uploadedPhoto == nil { return "playkit.photo.uploading" }
+        if model.uploadedPhoto == nil && model.issue != nil { return "playkit.photo.uploadRetry" }
+        return "playkit.photo.upload"
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             // N-KIT-FORMS: system buttons; the one prominent button is the current step (capture → upload → use).
@@ -271,7 +276,8 @@ extension PlayKitScreen {
             if capturedIdentity == identity, let output = model.output, case .photo(let bytes, _) = output {
                 if let image = UIImage(data: bytes) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240).accessibilityLabel(Text("playkit.photo.preview")) }
                 if bytes.count > 10 * 1024 * 1024 { Text("playkit.photo.tooLarge") }
-                Button { uploadReview = true } label: { Label("playkit.photo.upload", systemImage: "icloud.and.arrow.up").frame(maxWidth: .infinity) }
+                // MP qa photo CTA (670ab662): 上传中… while the picture goes up, 重试 after an upload that failed.
+                Button { uploadReview = true } label: { Label(uploadTitle, systemImage: "icloud.and.arrow.up").frame(maxWidth: .infinity) }
                     .modifier(PlayKitStepButtonStyle(prominent: photoStep == 1))
                     .disabled(!enabled || !model.canUpload || bytes.isEmpty || bytes.count > 10 * 1024 * 1024)
                 if !model.canUpload && model.uploadedPhoto == nil && !model.busy { Text("playkit.photo.uploadGate").cyText(.bodyCompact) }

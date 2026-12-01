@@ -377,6 +377,7 @@ public struct PlayNodesResult: Decodable, Equatable {
         case topicId, topicName, topicDesc, mode, playable, registered, leadSpectator, selfPlay, total, doneCount, teamId
         case timeNote, expiresAt, nodes, chapters, routeState, eggs
         case topicAiGenerated, productType, topicCover, topicAudioUrl
+        case look
         case lookJSON = "look_json"
         case storyUnlocked, storyTotal, runStartMode, altStations, perkOnly, puzzlePersonalBest
     }
@@ -403,7 +404,8 @@ public struct PlayNodesResult: Decodable, Equatable {
             aiGenerated: (try? c.decode(Bool.self, forKey: .topicAiGenerated)) == true,
             productType: PlayThemeServerFacts.lenientInt(c, .productType),
             coverURL: PlayThemeServerFacts.coverURL(coverRaw),
-            look: PlayThemeLookTokens.read(c, .lookJSON))
+            // G3: the server sends the topic look_json under `look` (PlayNodeQueryApplication data.put("look", …); MP reads d.look).
+            look: PlayThemeLookTokens.read(c, .look) ?? PlayThemeLookTokens.read(c, .lookJSON))
         let unlocked = try c.playInt(.storyUnlocked)
         let stories = try c.playInt(.storyTotal)
         if let unlocked, let stories, stories >= 0, (0...stories).contains(unlocked) {

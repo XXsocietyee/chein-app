@@ -160,6 +160,10 @@ public struct PlayHelpRow: Equatable, Identifiable {
     public var tappable: Bool { pending || state == .review || state == .free || state == .cost }
     /// First unlocks confirm; a re-view or a resend of the same request does not.
     public var needsConfirmation: Bool { !pending && (state == .free || state == .cost) }
+    /// G5 wave2 (`play-help.wxml` data-charge='1' on every free row): a free first unlock is charged, not confirmed.
+    public var needsCharge: Bool { !pending && state == .free }
+    /// The ritual for this row: its own (or the panel's) challenge, else the MP default of 6 taps.
+    public var charge: PlayHintChallenge { hintChallenge ?? PlayHintChallenge() }
     public var typeLabelKey: String { "playHelp.type." + (PlayHelpProjection.renderable.contains(type) ? type.lowercased() : "other") }
 }
 

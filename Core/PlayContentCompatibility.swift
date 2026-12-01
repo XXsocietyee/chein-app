@@ -101,8 +101,9 @@ public enum PlayClientCapabilities {
     /// Kits this build finishes as node answers: estimate, price pair, hidden object.
     static let kitAnswers = ["answer.estimate", "answer.pricePair", "answer.hiddenObject"]
     /// Letter-pool input on the Questo hangman and on TYPE questions, and the role card (`JourneyRoleViewSection`).
-    /// CAP-r11-1: MP FEATURES = hangman.pool, qa.letterPool, role.views (pages/play/utils/client-capabilities.js:22).
-    static let features = ["hangman.pool", "qa.letterPool", "role.views"]
+    /// CAP-r11-1: MP FEATURES = hangman.pool, qa.letterPool, qa.table, role.views (wave2 pages/play/utils/client-capabilities.js:27).
+    /// G5: qa.table is drawn by `NativeQAEvidenceTable` (rules, strike rows, pick dot); a malformed table falls back to options like MP `tableSpec`.
+    static let features = ["hangman.pool", "qa.letterPool", "qa.table", "role.views"]
     static let base = ["chapter.blocks", "station.list", "media.image", "media.audio", "media.photo",
                        "location.gps", "route.branch", "theme.runtime"]
     /// Advanced sections rendered by `PlayKitScreenKind` plus the Questo hangman in `PlayAdvancedView`.

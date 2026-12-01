@@ -45,6 +45,11 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @State var nativePlacement: [String: String] = [:]
     @State var nativeIndex: Int?
     @State var nativeChildSubmit: NativeGameSubmit?
+    // G5-kits: wrong-answer micro cooldown, the last attempt count seen, and the multi-pick 重新选择 dismissal.
+    @State var cooldown = PlayKitCooldownTicker()
+    @State var cooldownSeenAttempts: Int?
+    @State var qaMultiDismissedAttempts: Int?
+    /// G5-kits: the on-device note / profile draft key, fixed when the kit loaded (MP `kitDraft`).
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) var offlineWriteSession
@@ -88,7 +93,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         }
         // N-KIT-DARK: system confirmation dialog for discarding an unsaved answer.
         .confirmationDialog(Text("playkit.discardQuestion"), isPresented: $leaveReview, titleVisibility: .visible) {
-            Button("playkit.discard", role: .destructive) { leaveReview = false; clearTransient(); dismiss() }
+            Button("playkit.discard", role: .destructive) { leaveReview = false; dropKitDraft(); dirty = false; clearTransient(); dismiss() }
             Button("playkit.keepEditing", role: .cancel) { leaveReview = false }
         } message: {
             Text("playkit.discardBoundary")
@@ -102,6 +107,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             if !open { review = nil; reviewedCompletion = nil }
         }
         .onChange(of: dirty) { _, next in reportDirty?(next) }
+        .onChange(of: cooldownSignal) { _, _ in observeCooldown() }
         .onChange(of: text) { _, _ in saveKitDraft() }
         .onChange(of: answers) { _, _ in saveKitDraft() }
         .onChange(of: profileStep) { _, _ in saveKitDraft() }
@@ -112,11 +118,12 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         .onChange(of: model.isCurrent) { _, current in if !current { clearTransient() } }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
+                saveKitDraft()
                 review = nil; reviewedCompletion = nil
                 if phase == .background || device?.isAuthorizing != true { device?.cancel() }
                 // Specialized children own interruption semantics. Destroying a sensor
                 // child on OS-permission inactivity would cancel its first-use grant.
-                if phase == .background { childReset = UUID() }
+                if phase == .background { childReset = UUID(); cooldown.clear() }
             }
         }
         .onDisappear { clearTransient() }
@@ -194,7 +201,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             if let modelIssue = model.issue { PlayExperienceIssueView(issue: modelIssue) }
             if !model.isCurrent { Text("playkit.sessionChanged") }
             else if segment.object == nil { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
-            else { content; authoritativeResult }
+            else { content; cooldownNotice; authoritativeResult }
             recovery
         }
     }
@@ -311,12 +318,15 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         }
     }
     func prepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
+        // MP: submit is blocked while the wrong-answer cooldown runs.
+        guard !cooldownBlocksSubmit else { return }
         do { review = try model.review(kind: kind.rawValue, action: action, detail: payload); reviewedCompletion = completion; issue = nil; model.openPlayKitSheet() }
         catch { issue = error as? PlayExperienceError ?? .invalidAction }
     }
     func submitButton(_ action: String, payload: [String: PlayWireValue], valid: Bool = true) -> some View {
-        Button("playkit.review") { prepare(action, payload) }
-            .buttonStyle(.borderedProminent).disabled(!enabled || !valid)
+        Button { prepare(action, payload) } label: { cooldownTitle ?? Text("playkit.review") }
+            .buttonStyle(.borderedProminent).disabled(!enabled || !valid || cooldownBlocksSubmit)
+            .accessibilityLabel(cooldownAccessibilityLabel ?? Text("playkit.review"))
             .accessibilityIdentifier("playkit.submit." + kind.rawValue)
     }
     func artwork(_ url: String?) -> some View {
@@ -333,6 +343,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         if kind == .dailySign { text = segment["myText"].text ?? "" }
         if kind == .profile { answers = (segment["answers"].object ?? [:]).compactMapValues(\.text); avatarURL = segment["avatarUrl"].text ?? "" }
         restoreKitDraft()
+        cooldownSeenAttempts = segment["attempts"].integer
     }
     // MARK: Drafts (MP `utils/kit-draft.js`)
 
@@ -369,8 +380,14 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         guard projection.complete, let key = kitDraftKey else { return }
         PlayKitDraftStore().clear(key)
     }
+    /// 放弃 (discard on close): the draft goes with the answer.
+    func dropKitDraft() {
+        PlayKitDraftStore().clear(kitDraftKey)
+    }
     private func clearTransient() {
         if kind == .photoCheck { model.clearObjectCardReceipt() }
+        saveKitDraft()  // flush; the reset below clears `dirty`, so it never overwrites the draft with an empty one
+        cooldown.clear(); cooldownSeenAttempts = nil; qaMultiDismissedAttempts = nil
         lifetime = UUID(); review = nil; reviewedCompletion = nil; text = ""; selected = []; answers = [:]; avatarURL = ""; profileStep = 0
         dirty = false; reasoningFeedback = .init(); childReset = UUID(); device?.cancel()
         nativeResultShown = false; nativeExpectResult = false; nativeOrder = []; nativePlacement = [:]; nativeIndex = nil; nativeChildSubmit = nil

@@ -77,6 +77,12 @@ struct CYPlayVerdictOverlay: View {
                     }.frame(maxWidth: 360)
                 }
                 Spacer(minLength: 0)
+                if closable {
+                    // MP `pv__cue` (670ab662): a faint 轻点任意处继续 under the verdict; VoiceOver already hears the hint.
+                    Text("playVerdict.cue").cyText(.meta).foregroundStyle(.white.opacity(0.5))
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("playVerdict.cue")
+                }
             }
             .padding(.horizontal, CYSpacing.xxl).padding(.bottom, CYSpacing.xxl)
             .opacity(landed ? 1 : 0)
