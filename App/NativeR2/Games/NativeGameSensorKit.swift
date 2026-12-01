@@ -17,9 +17,18 @@ import SwiftUI
     let publish: (NativeGameSubmit?) -> Void
     /// MP `readfail` / `micdenied`: reports a failed read (true = permission denied or no sensor) without a review.
     let reportFailure: ((Bool) -> Void)?
+    /// MP ballshake `challenge` (session `challenge`) and `sharedChallenge` (team-owned session, `ownerType == 2`).
+    var challenge: PlayWireValue = .null
+    var sharedChallenge = false
     @State private var stage: PlayKitSensorStageModel
     /// MP `_attemptAtRun`: the server challenge id held when this run started; only a newer one goes with the submit.
     @State private var attemptAtRun: Int?
+    /// The attempt whose measured result was already sent (MP sends each finished run once).
+    @State private var autoSent: UUID?
+    /// MP `freshAttempt`: the server attemptId held when this run began; only a newer one is sent with the result.
+    @State private var sensorAttemptAtRun = 0
+    /// MP `cy-play-countin`: 3 → 2 → 1 (620 ms each) before a timed ballshake run starts; nil when not counting.
+    @State private var countIn: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -28,11 +37,13 @@ import SwiftUI
          revisionIdentity: String = "", currentRevisionIdentity: (() -> String)? = nil,
          makeSensorProvider: (@MainActor () -> any PlayKitSensorProviding)? = nil,
          reportFailure: ((Bool) -> Void)? = nil,
+         challenge: PlayWireValue = .null, sharedChallenge: Bool = false,
          publish: @escaping (NativeGameSubmit?) -> Void) {
         self.kind = kind; self.segment = segment; self.enabled = enabled; self.active = active
         self.onDirty = onDirty; self.requestReview = requestReview
         self.revisionIdentity = revisionIdentity; self.currentRevisionIdentity = currentRevisionIdentity
         self.publish = publish; self.reportFailure = reportFailure
+        self.challenge = challenge; self.sharedChallenge = sharedChallenge
         // Empty by default. Having a device implementation is not acceptance of a backend
         // contract, a privacy declaration or a sensor grant.
         _stage = State(initialValue: PlayKitSensorStageModel(kind: kind, segment: segment,
@@ -58,6 +69,13 @@ import SwiftUI
                     if next == .measured { submitRun() }
                 }
                 .onDisappear { stage.interrupt(.interrupted) }
+                .onChange(of: stage.phase) { _, next in autoAdvance(next) }
+                // MP: before a ballshake run, one shake = 开始 (same shake reader as the coin and dice).
+                .cyOnShake(enabled: kind == .ballShake && enabled && active && stage.supported
+                           && (stage.phase == .idle || stage.phase == .interrupted) && segment["skipped"].bool != true
+                           && challenge["success"].bool != true && (challenge["disabledReason"].text ?? "").isEmpty) {
+                    onDirty(); stage.begin(active: active)
+                }
             if let issue = stage.issue, issue == .permissionDenied || issue == .sensorUnavailable || issue == .configurationUnavailable {
                 Section { permissionView(issue) }
             } else if !stage.supported {
@@ -66,7 +84,7 @@ import SwiftUI
                 liveSection
                 if let issue = stage.issue {
                     Section {
-                        Label(LocalizedStringKey(issueKey(issue)), systemImage: "exclamationmark.triangle")
+                        Label(issueKey(issue), systemImage: "exclamationmark.triangle")
                             .foregroundStyle(CYColor.warningText)
                             .accessibilityIdentifier("playkit.sensor.issue")
                     }
@@ -127,14 +145,15 @@ import SwiftUI
             }
             switch kind {
             case .ballShake:
-                Text("playkit.ball.kicker \(stage.ball.goal)")
-                if stage.ball.limitSeconds > 0 { Text("playkit.ball.limitLine \(decimal(stage.ball.limitSeconds))") }
+                // MP: the kicker is the server's only; 撞够 N 次 stands in when it sends none. Seconds are whole.
+                if serverText("kicker") == nil { Text("playkit.ball.kicker \(stage.ball.goal)") }
+                if stage.ball.limitSeconds > 0 { Text("playkit.ball.limitSeconds \(Int(stage.ball.limitSeconds.rounded()))") }
             case .quietHold:
                 if serverText("kicker") == nil { Text("playkit.quiet.kicker") }
             case .shout:
                 if serverText("kicker") == nil { Text("playkit.shout.kicker") }
             case .compass:
-                if serverText("kicker") == nil { Text("playkit.compass.kicker") }
+                EmptyView() // MP `kicker` defaults to '' for the compass.
             default: EmptyView()
             }
             if segment["skipped"].bool == true { Text("playkit.sensor.skipped") }
@@ -158,6 +177,14 @@ import SwiftUI
                 CYLoadingState()
             } else if stage.phase == .calibrating {
                 NativeSensorCalibrationView(kind: kind, startedAt: stage.calibrationStartedAt ?? Date(), seconds: stage.calibrationSeconds)
+            } else if let countIn {
+                Text(verbatim: "\(countIn)")
+                    .cyText(.dataXL)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel(Text("playkit.countIn \(countIn)"))
+                    .accessibilityIdentifier("playkit.countIn")
             }
             board
         } header: {
@@ -167,6 +194,7 @@ import SwiftUI
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: stage.ball.hits) { old, next in kind == .ballShake && next > old }
+        .sensoryFeedback(.impact(weight: .medium), trigger: stage.ball.kicks) { old, next in kind == .ballShake && next > old }
         .sensoryFeedback(.warning, trigger: kind == .quietHold && stage.quiet.exceeded, condition: CYHapticTransition.turnedOn)
         .sensoryFeedback(.alignment, trigger: kind == .compass && stage.compass.aligned, condition: CYHapticTransition.turnedOn)
         .sensoryFeedback(.success, trigger: stage.phase == .measured, condition: CYHapticTransition.turnedOn)
@@ -175,7 +203,20 @@ import SwiftUI
     @ViewBuilder private var board: some View {
         switch kind {
         case .ballShake:
-            bigValue("\(stage.ball.hits) / \(stage.ball.goal)", label: "playkit.ball.hits")
+            // MP `g-figure`: {hits}/ {goal} 次, or the team's {progress}/ {goal} 次（本队） in a shared challenge.
+            if sharedChallenge, challenge.object != nil {
+                bigValue("\(challenge["progress"].integer ?? 0)/ \(challenge["goal"].integer ?? stage.ball.goal)", label: "playkit.ball.teamUnit")
+                Text("playkit.ball.sharedLine \(stage.ball.hits)").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                bigValue("\(stage.ball.hits)/ \(stage.ball.goal)", label: "playkit.ball.unit")
+            }
+            if let reason = challenge["disabledReason"].text, !reason.isEmpty {
+                if reason == "CHALLENGE_LIMIT" { Text("playkit.ball.limitUsed").foregroundStyle(.secondary) }
+                else { Text(verbatim: reason).foregroundStyle(.secondary) }
+            }
+            if challenge["success"].bool == true {
+                Label("playkit.ball.challengeDone", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+            }
                 .accessibilityLabel(Text("playkit.ball.hits"))
                 .accessibilityValue(Text("a11y.value.ofTotal \(stage.ball.hits) \(stage.ball.goal)"))
             if stage.ball.limitSeconds > 0 {
@@ -201,7 +242,9 @@ import SwiftUI
             .aspectRatio(300.0 / 420.0, contentMode: .fit)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("playkit.ball.board"))
-            Text("playkit.ball.instruction").font(.footnote).foregroundStyle(.secondary)
+            if stage.phase == .measured, stage.ball.hits >= stage.ball.goal {
+                Label("playkit.ball.win", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            }
             if NativeR2Flags.motion2 {
                 // Motion r2 R4: each hit from the kit's CoreMotion reader stirs the snow globe; it settles after.
                 MotionR2SnowGlobe(shakes: stage.ball.hits)
@@ -284,7 +327,11 @@ import SwiftUI
             }
             .foregroundStyle(.green)
         } else if stage.phase == .running, stage.compass.heading == nil {
-            Text("playkit.compass.waitingHeading").foregroundStyle(.secondary)
+            Text("playkit.compass.how").foregroundStyle(.secondary)
+        } else if stage.phase == .measured, !done {
+            // MP `_finish`: 对准了，保持了 N 秒, then 这次的方向交上去了 once it is sent.
+            Label("playkit.compass.win \(decimal(stage.compass.holdSeconds))", systemImage: "scope").foregroundStyle(.green)
+            if autoSent == stage.attempt { Text("playkit.compass.sent").foregroundStyle(.secondary) }
         } else if done {
             Text("playkit.compass.doneLine").foregroundStyle(.secondary)
             Label("playkit.compass.doneMark", systemImage: "checkmark.circle.fill")
@@ -365,11 +412,11 @@ import SwiftUI
     // MARK: Bottom-bar action
 
     private var submitKey: String {
-        "\(stage.phase.rawValue)|\(enabled)|\(active)|\(stage.supported)|\(stage.payload != nil)"
+        "\(stage.phase.rawValue)|\(enabled)|\(active)|\(stage.supported)|\(stage.payload != nil)|\(challenge["success"].bool == true)|\(challenge["disabledReason"].text ?? "")|\(challenge.object != nil)"
     }
 
     private var primaryAction: NativeGameSubmit? {
-        // MP: once skipped the start button is gone (`wx:elif="{{!skipped}}"`).
+        // MP: once skipped the start button is gone (`wx:elif="{{!skipped}}"`); a done compass hides it too.
         guard segment["skipped"].bool != true else { return nil }
         if audioKit {
             // MP buttons: 开始 → 准备中 (listening / server start) → 安静中 | 喊！ while running.
@@ -389,16 +436,25 @@ import SwiftUI
                                         identifier: "playkit.sensor.review", action: { submitRun() })
             }
         }
+        if kind == .compass, segment["done"].bool == true { return nil }
+        // MP: a finished or used-up team challenge greys 开始 / 免费重试.
+        let challengeClosed = kind == .ballShake && (challenge["success"].bool == true || !(challenge["disabledReason"].text ?? "").isEmpty)
         switch stage.phase {
         case .measured:
             return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && active && stage.payload != nil,
-                                    identifier: "playkit.sensor.review", action: { submitRun() })
+                                    identifier: "playkit.sensor.review", action: {
+                guard let payload = stage.payload else { return }
+                requestReview(stage.submitAction, payload, {})
+            })
+        case .running where kind == .ballShake && sharedChallenge && challenge.object != nil:
+            return NativeGameSubmit(title: Text("playkit.ball.submitHits"), enabled: enabled && active,
+                                    identifier: "playkit.ball.submitHits", action: { stage.finishBallRun() })
         case .ready:
             return NativeGameSubmit(title: Text("playkit.sensor.reviewStart"), enabled: enabled && active,
                                     identifier: "playkit.sensor.start", action: { startRun() })
         case .idle, .interrupted:
-            return NativeGameSubmit(title: Text(LocalizedStringKey(kind == .compass ? "playkit.compass.begin" : "playkit.sensor.calibrate")),
-                                    enabled: enabled && active && stage.supported,
+            return NativeGameSubmit(title: Text(LocalizedStringKey(startKey)),
+                                    enabled: enabled && active && stage.supported && !challengeClosed,
                                     identifier: "playkit.sensor.calibrate", action: { onDirty(); stage.begin(active: active) })
         default:
             return nil
@@ -432,11 +488,81 @@ import SwiftUI
     private func plain(_ number: Double) -> String {
         number.isFinite ? number.formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US_POSIX"))) : "—"
     }
-    /// MP read-failure toasts are per kit: quiethold 声音读取失败，请重试或退出; shout 声音读取中断，可重试或退出.
-    private func issueKey(_ issue: PlayKitSensorError) -> String {
-        if issue == .missingSamples, kind == .quietHold { return "playkit.quiet.readFailed" }
-        if issue == .missingSamples, kind == .shout { return "playkit.shout.readFailed" }
-        return "playkit.sensor.error." + issue.rawValue
+
+    /// MP: ballshake and compass have one 开始 button; the audio kits keep theirs.
+    private var startKey: String {
+        switch kind {
+        case .compass: return "playkit.compass.begin"
+        case .ballShake: return challenge.object != nil ? "playkit.ball.retryFree" : "playkit.sensor.reviewStart"
+        default: return "playkit.sensor.calibrate"
+        }
+    }
+
+    /// MP per-kit lines for a broken run (ballshake js:179-274, compass wxml:34); read-failure toasts for the
+    /// audio kits: quiethold 声音读取失败，请重试或退出; shout 声音读取中断，可重试或退出.
+    private func issueKey(_ issue: PlayKitSensorError) -> LocalizedStringKey {
+        switch (kind, issue) {
+        case (.quietHold, .missingSamples): return "playkit.quiet.readFailed"
+        case (.shout, .missingSamples): return "playkit.shout.readFailed"
+        case (.ballShake, .interrupted): return "playkit.ball.notice.interrupted"
+        case (.ballShake, .missingSamples): return "playkit.ball.notice.readLost"
+        case (.ballShake, .sensorUnavailable): return "playkit.ball.notice.unavailable"
+        case (.compass, .missingSamples), (.compass, .sensorUnavailable): return "playkit.compass.noData"
+        default: return LocalizedStringKey("playkit.sensor.error." + issue.rawValue)
+        }
+    }
+
+    /// MP `attemptOf`: a positive safe integer (or digit string), otherwise none.
+    static func attempt(_ value: PlayWireValue) -> Int {
+        if let number = value.integer, number > 0 { return number }
+        if let text = value.text?.trimmingCharacters(in: .whitespaces), !text.isEmpty, text.allSatisfy(\.isASCII), let number = Int(text), number > 0 { return number }
+        return 0
+    }
+
+    /// MP flow for ballshake / compass: after calibration the run starts by itself (START_CHALLENGE), and a
+    /// finished run is sent by itself (`_finish` / goal / timeout). The host sends these without a review sheet.
+    private func autoAdvance(_ phase: PlayKitSensorStageModel.Phase) {
+        guard [.ballShake, .compass].contains(kind), enabled, active else { return }
+        switch phase {
+        case .calibrating where kind == .ballShake:
+            sensorAttemptAtRun = Self.attempt(segment["attemptId"])
+        case .running where kind == .compass:
+            // MP `compass:start` → START_CHALLENGE {game}: the server issues the attemptId for this run.
+            sensorAttemptAtRun = Self.attempt(segment["attemptId"])
+            // The run keeps going while it is sent (MP fires `start` and runs); its acknowledgement bumps the session
+            // version, which must not interrupt the open run.
+            requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
+                stage.adoptRevision(currentRevisionIdentity?() ?? revisionIdentity)
+            }
+        case .ready where kind == .ballShake:
+            let token = stage.attempt
+            let start = {
+                requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
+                    if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
+                }
+            }
+            // MP play-stage `_afterCalibrate`: a timed run counts in first; Reduce Motion skips it.
+            guard stage.ball.limitSeconds > 0, !reduceMotion else { start(); return }
+            Task { @MainActor in
+                for value in [3, 2, 1] {
+                    countIn = value
+                    try? await Task.sleep(for: .milliseconds(620))
+                    guard stage.attempt == token, stage.phase == .ready else { countIn = nil; return }
+                }
+                countIn = nil
+                try? await Task.sleep(for: .milliseconds(260))
+                guard stage.attempt == token, stage.phase == .ready else { return }
+                start()
+            }
+        case .measured:
+            guard autoSent != stage.attempt, var payload = stage.payload else { return }
+            autoSent = stage.attempt
+            let current = Self.attempt(segment["attemptId"])
+            if current > 0, current != sensorAttemptAtRun { payload["attemptId"] = .integer(Int64(current)) }
+            requestReview(stage.submitAction, payload, {})
+        default:
+            break
+        }
     }
 }
 

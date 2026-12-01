@@ -286,6 +286,13 @@ import UIKit
         self.revisionIdentity = revisionIdentity
         openStream(afterAcknowledgement: true); return true
     }
+    /// MP 提交本次撞击: a team ballshake run can be handed in before its goal or time is up.
+    func finishBallRun() {
+        guard kind == .ballShake, phase == .running else { return }
+        ball.finishNow(); phase = .measured
+    }
+    /// The compass START_CHALLENGE acknowledgement belongs to the open run: take its revision without restarting.
+    func adoptRevision(_ next: String) { revisionIdentity = next }
     func updateRevision(_ next: String, segment: PlayWireValue) {
         guard revisionIdentity != next else { return }
         interrupt(.interrupted); revisionIdentity = next
@@ -342,7 +349,8 @@ import UIKit
     }
     private func ingest(_ sample: PlayKitSensorSample) {
         switch sample {
-        case let .acceleration(x, y, _, timestamp) where kind == .ballShake:
+        case let .acceleration(x, y, z, timestamp) where kind == .ballShake:
+            ball.kickIfShaken(x: x, y: y, z: z, timestamp: timestamp, randomUnit: Double.random(in: 0...1))
             ball.ingest(x: x, y: y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); phase = Phase(rawValue: ball.phase.rawValue) ?? .interrupted
         case let .soundPeak(peak, timestamp) where kind == .quietHold:
             quiet.ingest(peak: peak, timestamp: timestamp); phase = Phase(rawValue: quiet.phase.rawValue) ?? .interrupted

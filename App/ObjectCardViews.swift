@@ -318,6 +318,8 @@ extension EnvironmentValues {
     let media: (any ObjectCardImageLoading)?
     let expectedScope: UUID
     let currentScope: () -> UUID
+    /// MP `cy-spin-card` broken photo: when set, a failed image shows this title (or 这张卡) + 照片没读出来.
+    var brokenTitle: String? = nil
     @State private var image: UIImage?
     @State private var loadedKey: Key?
     @State private var failed = false
@@ -332,6 +334,10 @@ extension EnvironmentValues {
             else {
                 Image(systemName: "photo").cyText(.display).accessibilityHidden(true)
                 if loading { ProgressView("objects.loading") }
+                else if failed, let brokenTitle {
+                    Text(verbatim: brokenTitle.isEmpty ? appLocalized("playCard.thisCard", locale: .current) : brokenTitle).font(.headline)
+                    Text("playCard.photoUnreadable").cyText(.meta)
+                }
                 else { Text(media == nil ? "objects.mediaDisabled" : failed ? "objects.mediaFailed" : "objects.noImage").cyText(.meta) }
             }
         }.accessibilityElement(children: .combine).accessibilityLabel(Text(verbatim: label))

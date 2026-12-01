@@ -55,7 +55,8 @@ public struct PlayKitHangmanProjection: Equatable {
     public let poolMalformed: Bool
 
     public init(segment: PlayWireValue) {
-        title = segment["title"].text ?? ""
+        // MP `albumKit`: an R5 album is always titled 相册; the segment title is ignored.
+        title = r5 ? "" : (segment["title"].text ?? "")
         slots = (segment["slots"].array ?? []).enumerated().map { offset, row in
             let kind = PlayKitHangmanSlot.Kind(rawValue: row["kind"].text ?? "") ?? .blank
             let index = row["i"].integer ?? offset
@@ -102,7 +103,8 @@ public struct PlayKitHangmanProjection: Equatable {
         }
         guard parsed.contains(where: \.isEditable) else { throw PlayExperienceError.malformed }
         if segment["length"] != .null { guard segment["length"].integer == parsed.count else { throw PlayExperienceError.malformed } }
-        title = segment["title"].text ?? ""
+        // MP `albumKit`: an R5 album is always titled 相册; the segment title is ignored.
+        title = r5 ? "" : (segment["title"].text ?? "")
         slots = parsed
         solved = segment["solved"].bool == true
         display = solved ? (segment["display"].text ?? "") : ""
@@ -420,7 +422,8 @@ public struct PlayKitAlbumProjection: Equatable {
         let r5 = outcomeRulesVersion == 1
         done = segment["done"].bool == true
         completionEnabled = r5
-        title = segment["title"].text ?? ""
+        // MP `albumKit`: an R5 album is always titled 相册; the segment title is ignored.
+        title = r5 ? "" : (segment["title"].text ?? "")
         // Before completion, R5 images are author art; only the completion receipt is player evidence.
         let rows = r5 && !done ? [] : (segment["images"].array ?? [])
         photos = rows.enumerated().compactMap { offset, row in
@@ -449,6 +452,46 @@ public enum PlayKitPublishedWrites {
 }
 
 /// Photo upload outcome for album completion. Failure stays failed and does not mint a request id.
+/// MP `playkit-album` `uploaded` / `uploadFailure` ('' | retry | review_pending | rejected | reselect).
+public enum PlayKitAlbumUploadState: String, Equatable, Sendable {
+    case none, uploaded, retry, reviewPending, rejected, reselect
+
+    /// The status line above the CTA (nil = no line).
+    public var lineKey: String? {
+        switch self {
+        case .reviewPending: return "playkit.album.status.reviewPending"
+        case .rejected: return "playkit.album.status.rejected"
+        case .retry: return "playkit.album.status.retry"
+        case .reselect: return "playkit.album.status.reselect"
+        case .none, .uploaded: return nil
+        }
+    }
+    /// MP CTA label order: review_pending → retry → uploaded → reselect/rejected → default.
+    public var ctaKey: String {
+        switch self {
+        case .reviewPending: return "playkit.album.cta.review"
+        case .retry: return "playkit.album.cta.retryUpload"
+        case .uploaded: return "playkit.album.cta.resubmit"
+        case .reselect, .rejected: return "playkit.album.cta.reselect"
+        case .none: return "playkit.album.complete"
+        }
+    }
+    /// 重新选择照片 as a second action after an upload or a retryable failure.
+    public var offersReselect: Bool { self == .uploaded || self == .retry }
+
+    /// MP `onUploadFailed`: a retryable failure (network / 5xx / unknown) re-sends the same photo; anything else
+    /// asks for a new one. The app's upload adapter reports no moderation state, so review_pending / rejected
+    /// only come from a server rejection that says so.
+    public static func failure(_ issue: PlayExperienceError?) -> Self {
+        switch issue {
+        case .some(.unknownResult), .some(.busy), .some(.persistenceUnavailable): return .retry
+        case .some(.rejected(_, let message)) where (message ?? "").contains("审核中"): return .reviewPending
+        case .some(.rejected(_, let message)) where (message ?? "").contains("审核"): return .rejected
+        default: return .reselect
+        }
+    }
+}
+
 public enum PlayAlbumUploadOutcome: Equatable, Sendable {
     case failed
     case ready(String)

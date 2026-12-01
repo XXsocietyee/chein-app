@@ -6,9 +6,18 @@ public struct PlayKitSensorContinuity: Equatable {
     public static let maximumGap: TimeInterval = 0.25
     /// MP quiethold / shout `GAP_MS = 500`: a microphone gap of half a second or more fails the run (`>=`).
     public static let audioMaximumGap: TimeInterval = 0.5
+    /// MP limits per sensor: ballshake `SENSOR_GAP_MS = 3500`, compass `FRAME_GAP_MS = 500`;
+    /// sound uses `audioMaximumGap` (quiethold / shout `GAP_MS = 500`).
+    public static func maximumGap(for kind: PlayKitSensorKind) -> TimeInterval {
+        switch kind {
+        case .acceleration: return 3.5
+        case .heading: return 0.5
+        default: return maximumGap
+        }
+    }
     public let kind: PlayKitSensorKind
-    private var gap: TimeInterval { kind == .soundPeak ? Self.audioMaximumGap : Self.maximumGap }
-    /// Audio follows the MP `>= GAP_MS` rule; the other sensors keep their `> 0.25 s` rule.
+    private var gap: TimeInterval { kind == .soundPeak ? Self.audioMaximumGap : Self.maximumGap(for: kind) }
+    /// Audio follows the MP `>= GAP_MS` rule; the other sensors keep their `> maximumGap(for:)` rule.
     private func tooLate(_ elapsed: TimeInterval) -> Bool { kind == .soundPeak ? elapsed >= gap : elapsed > gap }
     private var beganAt: TimeInterval
     private var lastReceivedAt: TimeInterval?
@@ -41,8 +50,9 @@ public struct PlayKitSensorContinuity: Equatable {
     }
 }
 
-/// A compass attempt has no START_CHALLENGE. The only submit value is an actual
-/// measured magnetic bearing, after a continuous fresh, accurate, aligned hold.
+/// The only submit value is an actual measured magnetic bearing, after a continuous
+/// fresh, aligned hold. MP `isLowAccuracy`: iOS heading accuracy is not a reliability
+/// grade, so it never blocks alignment; `lowAccuracy` only drives the drift hint.
 public struct PlayKitCompassRun: Equatable {
     public enum Phase: String { case idle, running, measured, interrupted }
     public private(set) var phase = Phase.idle
@@ -70,11 +80,11 @@ public struct PlayKitCompassRun: Equatable {
         guard phase == .running, [bearing, accuracy, timestamp].allSatisfy(\.isFinite),
               (0..<360).contains(bearing), timestamp >= 0 else { return }
         if let lastAt, timestamp <= lastAt { return }
-        if let lastAt, timestamp - lastAt > PlayKitSensorContinuity.maximumGap { interrupt(); return }
+        if let lastAt, timestamp - lastAt > PlayKitSensorContinuity.maximumGap(for: .heading) { interrupt(); return }
         let previous = lastAt, wasAligned = aligned, previousHeading = heading
         lastAt = timestamp; heading = bearing; self.accuracy = accuracy
-        lowAccuracy = accuracy < 0 || accuracy > tolerance
-        aligned = !lowAccuracy && Self.angleDifference(bearing, target) <= tolerance
+        lowAccuracy = accuracy < 0
+        aligned = Self.angleDifference(bearing, target) <= tolerance
             && Self.angleDifference(Self.normalized(bearing.rounded()), target) <= tolerance
         needleDegrees = Self.continuous(target - bearing, previous: previousHeading == nil ? nil : needleDegrees)
         roseDegrees = Self.continuous(-bearing, previous: previousHeading == nil ? nil : roseDegrees)

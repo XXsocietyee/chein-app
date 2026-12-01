@@ -45,8 +45,8 @@ extension EnvironmentValues {
     }
     @ViewBuilder private var stationLine: some View {
         switch (stage.ordinal, stage.stationName) {
-        case let (ordinal?, name?): Text("playGame.stage.station \(ordinal) \(name)")
-        case let (ordinal?, nil): Text("playGame.stage.stationNumber \(ordinal)")
+        // MP play-stage `head.station`: only 第N站 — the station name is not repeated beside the number.
+        case let (ordinal?, _): Text("playGame.stage.stationNumber \(ordinal)")
         case let (nil, name?): Text(verbatim: name)
         case (nil, nil): EmptyView()
         }

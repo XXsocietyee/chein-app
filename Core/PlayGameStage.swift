@@ -1,6 +1,6 @@
 import Foundation
 
-/// Story framing for a station game: 「第N站 · 站名」, its chapter and the station's
+/// Story framing for a station game: 「第N站」, its chapter and the station's
 /// lead line. Read only from the current route read; nothing is invented when a
 /// field is missing, so a nil part simply is not shown.
 public struct PlayGameStage: Equatable {
@@ -19,9 +19,9 @@ public struct PlayGameStage: Equatable {
     /// True when there is anything worth drawing above the game.
     public var isEmpty: Bool { ordinal == nil && stationName == nil && chapterTitle == nil && lead == nil }
 
-    /// Stations are numbered in route order: `sortId` when every station carries
-    /// one, otherwise the order the server returned them. Hidden stations keep their
-    /// place so numbers never shift as the route unfolds.
+    /// MP `game-shell.js` `stationIndex`: the station number is the map place number — stations with
+    /// coordinates counted in route order (`sortId` when every station carries one, otherwise server order),
+    /// continuous across chapters. A station without coordinates gets no number (only its chapter is shown).
     public static func resolve(nodeID: Int, nodes: [PlayNode], chapters: [PlayChapter] = [], chapterTitle: String? = nil) -> PlayGameStage? {
         guard let node = nodes.first(where: { $0.id == nodeID }) else { return nil }
         let ordered: [PlayNode]
@@ -31,18 +31,48 @@ public struct PlayGameStage: Equatable {
                 return a == b ? lhs.offset < rhs.offset : a < b
             }.map(\.element)
         } else { ordered = nodes }
-        let ordinal = ordered.firstIndex(where: { $0.id == nodeID }).map { $0 + 1 }
+        let places = ordered.filter(Self.hasPlace)
+        let ordinal = Self.hasPlace(node) ? places.firstIndex(where: { $0.id == nodeID }).map { $0 + 1 } : nil
         let chapter = clean(chapterTitle) ?? node.chapterID.flatMap { id in chapters.first { $0.id == id }?.name }
-        return PlayGameStage(ordinal: ordinal, stationName: node.name, chapterTitle: chapter, lead: node.hookText)
+        return PlayGameStage(ordinal: ordinal, stationName: node.name, chapterTitle: chapter, lead: storyLead(node))
     }
 
-    /// The first non-empty line, trimmed. A lead is one sentence of story, not a page.
-    static func leadLine(_ text: String?) -> String? {
-        guard let text else { return nil }
-        return text.components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first { !$0.isEmpty }
+    static func hasPlace(_ node: PlayNode) -> Bool {
+        guard let lat = node.latitude, let lng = node.longitude else { return false }
+        return lat != 0 && lng != 0
     }
+
+    /// MP `NODE_DESC_FALLBACK`: the placeholder description is not this station's line.
+    static let descriptionFallback = "走到这里，留意四周——故事就藏在细节里。"
+
+    /// MP `storyLead`: hook → description (not the placeholder) → story, first sentence of the first one that is
+    /// not the same as the station's title or question.
+    static func storyLead(_ node: PlayNode) -> String? {
+        let same = [node.gameTitle, node.name, node.question].compactMap { oneLine($0) }.filter { !$0.isEmpty }
+        let description = node.description == descriptionFallback ? nil : node.description
+        for candidate in [node.hookText, description, node.storyText] {
+            guard let line = firstSentence(candidate) else { continue }
+            let bare = line.replacingOccurrences(of: "[。！？!?]$", with: "", options: .regularExpression)
+            if !same.contains(line), !same.contains(bare) { return line }
+        }
+        return nil
+    }
+
+    static func oneLine(_ text: String?) -> String? {
+        guard let text else { return nil }
+        return text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// MP `firstSentence`: one line, up to the first 。！？!? (kept); longer than 40 characters → 39 + 「…」.
+    static func firstSentence(_ text: String?) -> String? {
+        guard let line = oneLine(text), !line.isEmpty else { return nil }
+        let sentence: String
+        if let end = line.firstIndex(where: { "。！？!?".contains($0) }) { sentence = String(line[...end]) } else { sentence = line }
+        return sentence.count <= 40 ? sentence : String(sentence.prefix(39)) + "…"
+    }
+
+    /// A lead is already one sentence; the stored value is only trimmed.
+    static func leadLine(_ text: String?) -> String? { clean(text) }
 
     static func clean(_ text: String?) -> String? {
         guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }

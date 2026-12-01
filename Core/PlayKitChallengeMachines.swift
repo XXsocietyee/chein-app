@@ -138,7 +138,7 @@ public struct PlayKitQuietRun: Equatable {
 }
 
 /// Physical board state. The player tilts the device; wall contacts are measured,
-/// while passed/submitted remain server-owned. Source board uses 0.05 m/s² tilt scale.
+/// while passed/submitted remain server-owned. Source board uses 0.05 px/frame² per g of tilt.
 public struct PlayKitBallRun: Equatable {
     public enum Phase: String { case idle, calibrating, ready, running, measured, interrupted }
     public private(set) var phase = Phase.idle
@@ -153,7 +153,7 @@ public struct PlayKitBallRun: Equatable {
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.phase == rhs.phase && lhs.x == rhs.x && lhs.y == rhs.y && lhs.hits == rhs.hits && lhs.elapsedSeconds == rhs.elapsedSeconds && lhs.goal == rhs.goal && lhs.limitSeconds == rhs.limitSeconds
     }
-    public mutating func calibrate() { phase = .calibrating; samples = []; firstAt = nil; lastAt = nil; hits = 0; x = 150; y = 210; vx = 0; vy = 0 }
+    public mutating func calibrate() { phase = .calibrating; samples = []; firstAt = nil; lastAt = nil; hits = 0; x = 150; y = 210; vx = 0; vy = 0; lastKickAt = nil }
     public mutating func beginAfterAcknowledgement() { guard phase == .ready else { return }; phase = .running; lastAt = nil; runAt = nil; elapsedSeconds = 0 }
     public mutating func ingest(x ax: Double, y ay: Double, timestamp: TimeInterval, randomUnit: Double) {
         guard [.calibrating, .running].contains(phase), [ax, ay, timestamp, randomUnit].allSatisfy(\.isFinite), timestamp >= 0 else { return }
@@ -171,18 +171,46 @@ public struct PlayKitBallRun: Equatable {
         }
         if runAt == nil { runAt = timestamp }
         guard let previous, let runAt else { return }
-        guard timestamp - previous <= 0.25 else { interrupt(); return }
+        guard timestamp - previous <= PlayKitSensorContinuity.maximumGap(for: .acceleration) else { interrupt(); return }
         elapsedSeconds = timestamp - runAt
         let frames = min(3, (timestamp - previous) / 0.016)
-        vx = (vx - (ax - zeroX) * 0.05 * frames) * pow(0.999, frames)
-        vy = (vy + (ay - zeroY) * 0.05 * frames) * pow(0.999, frames)
+        // MP `GRAVITY = 0.05` px/frame² per g; the provider reports m/s², so convert back to g.
+        let gx = (ax - zeroX) / 9.80665, gy = (ay - zeroY) / 9.80665
+        vx = (vx - gx * 0.05 * frames) * pow(0.999, frames)
+        vy = (vy + gy * 0.05 * frames) * pow(0.999, frames)
         x += vx * frames; y += vy * frames
         let jitter = (min(1, max(0, randomUnit)) - 0.5) * 0.5
-        if x < 13 || x > 287 { x = min(287, max(13, x)); vx = -vx * 0.98 + jitter; hits += 1 }
-        if y < 13 || y > 407 { y = min(407, max(13, y)); vy = -vy * 0.98 - jitter; hits += 1 }
+        // MP counts at most one contact per frame, so a corner is one hit, not two.
+        var touched = false
+        if x < 13 || x > 287 { x = min(287, max(13, x)); vx = -vx * 0.98 + jitter; touched = true }
+        if y < 13 || y > 407 { y = min(407, max(13, y)); vy = -vy * 0.98 - jitter; touched = true }
+        if touched { hits += 1 }
         if hits >= goal || (limitSeconds > 0 && elapsedSeconds >= limitSeconds) { phase = .measured }
     }
     public mutating func interrupt() { if phase != .measured { phase = .interrupted; samples = []; firstAt = nil; lastAt = nil; runAt = nil; hits = 0 } }
+
+    /// MP `onSubmitHits` (team challenge): end the run now and hand in the hits so far.
+    public mutating func finishNow() { if phase == .running { phase = .measured } }
+    /// MP `utils/play-shake.js`: a shake is |x|+|y|+|z| above 26 m/s² (26/9.80665 g).
+    public static let shakeMagnitude = 26.0
+    /// MP ballshake `KICK` px/frame and `KICK_GAP_MS`.
+    public static let kickImpulse = 9.0, kickGap: TimeInterval = 0.25
+    private var lastKickAt: TimeInterval?
+    /// MP `_kick`: while running, a shake gives the ball a push in a random direction. Only the speed changes;
+    /// hits still come from wall contacts. Returns true when a kick landed (for the medium haptic).
+    @discardableResult
+    public mutating func kickIfShaken(x ax: Double, y ay: Double, z az: Double, timestamp: TimeInterval, randomUnit: Double) -> Bool {
+        guard phase == .running, [ax, ay, az, timestamp, randomUnit].allSatisfy(\.isFinite),
+              abs(ax) + abs(ay) + abs(az) > Self.shakeMagnitude else { return false }
+        if let lastKickAt, timestamp - lastKickAt <= Self.kickGap { return false }
+        lastKickAt = timestamp
+        let angle = min(1, max(0, randomUnit)) * 2 * Double.pi
+        vx += cos(angle) * Self.kickImpulse; vy += sin(angle) * Self.kickImpulse
+        kicks += 1
+        return true
+    }
+    /// Kicks this run (drives the haptic in the view).
+    public private(set) var kicks = 0
 }
 
 /// Read model for `pages/play/poi-challenge/index` (`PlayKitTimedChallengeView`).

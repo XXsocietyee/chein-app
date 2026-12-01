@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreMotion
 import UIKit
 import VisionKit
 
@@ -56,12 +57,13 @@ import VisionKit
             VStack(alignment: .leading, spacing: 12) {
                 if denied {
                         ContentUnavailableView {
-                            Label("nativeR2.gamesB.camera.denied.title", systemImage: "camera.slash")
+                            // MP `utils/media-denied.js`: 打开相机和相册 / 去设置 (the iOS path stays in the hint).
+                            Label("playkit.media.denied.title", systemImage: "camera.slash")
                         } description: {
                             Text("nativeR2.gamesB.camera.denied.hint")
                         } actions: { CYStateActions {
                             if let url = CameraKitSettings.url {
-                                Button("playkit.media.openSettings") { openURL(url) }
+                                Button("playkit.media.goSettings") { openURL(url) }
                                     .buttonStyle(.borderedProminent)
                                     .accessibilityIdentifier("playkit.photo.openSettings")
                             }
@@ -330,7 +332,12 @@ import VisionKit
     var approvedHosts: Set<String> = []
     var complete: (() -> Void)? = nil
     var close: () -> Void
+    /// MP `uploaded` / `uploadFailure`: drives the status line, the CTA label and 重新选择照片.
+    var upload: PlayKitAlbumUploadState = .none
+    var reselect: (() -> Void)? = nil
     @State private var current = 0
+    @State private var pageWidth: CGFloat = 0
+    @State private var openedAt = Date()
     var body: some View {
         VStack(spacing: 16) {
             Group {
@@ -340,7 +347,11 @@ import VisionKit
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("playkit.album.title")
             if projection.photos.isEmpty {
-                ContentUnavailableView("playkit.album.title", systemImage: "photo.on.rectangle")
+                // MP: an R5 album before completion is the bare glass — no photo, no count.
+                RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+                    .fill(.quaternary)
+                    .frame(minHeight: 320)
+                    .accessibilityHidden(true)
             } else {
                 TabView(selection: $current) {
                     ForEach(Array(projection.photos.enumerated()), id: \.element.id) { index, photo in
@@ -352,6 +363,13 @@ import VisionKit
                 .tabViewStyle(.page(indexDisplayMode: .automatic))
                 .indexViewStyle(.page(backgroundDisplayMode: .always))
                 .frame(minHeight: 320)
+                // MP album-glass: tap the left 30% / right 70% for the previous / next photo; the ring wraps.
+                .background(GeometryReader { geometry in
+                    Color.clear
+                        .onAppear { pageWidth = geometry.size.width }
+                        .onChange(of: geometry.size.width) { _, width in pageWidth = width }
+                })
+                .simultaneousGesture(SpatialTapGesture().onEnded { value in sideTap(value.location.x) })
                 .accessibilityLabel(Text("playkit.album.carousel"))
                 .accessibilityIdentifier("playkit.album.ring")
                 // MP `album`: page count right under the photos, then the photo's line (only when it has one).
@@ -373,13 +391,25 @@ import VisionKit
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("playkit.album.locked")
             }
-            if projection.completionEnabled && !projection.done, let complete {
-                Button(action: complete) {
-                    Label("playkit.album.complete", systemImage: "camera").frame(maxWidth: .infinity)
+            if projection.completionEnabled && !projection.done {
+                if let line = upload.lineKey {
+                    Text(LocalizedStringKey(line))
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("playkit.album.status")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .accessibilityIdentifier("playkit.album.complete")
+                if let complete {
+                    Button(action: complete) {
+                        Label(LocalizedStringKey(upload.ctaKey), systemImage: "camera").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("playkit.album.complete")
+                }
+                if upload.offersReselect, let reselect {
+                    Button("playkit.album.cta.reselect", action: reselect)
+                        .accessibilityIdentifier("playkit.album.reselect")
+                }
             }
             Button("playkit.album.close", action: close)
                 .buttonStyle(.bordered)
@@ -390,6 +420,22 @@ import VisionKit
         .frame(maxWidth: .infinity)
         .accessibilityIdentifier("playkit.album.view")
         .cyDomainScreen(.game)
+        .onAppear { openedAt = Date(); current = 0 }
+        // MP: when the album finishes while open (> 0.5 s), it closes itself 1.2 s later to reveal 继续故事.
+        .onChange(of: projection.done) { old, next in
+            guard !old, next, Date().timeIntervalSince(openedAt) > 0.5 else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1200))
+                close()
+            }
+        }
+    }
+
+    private func sideTap(_ x: CGFloat) {
+        let count = projection.photos.count
+        guard count > 1, pageWidth > 0 else { return }
+        if x < pageWidth * 0.3 { current = (current - 1 + count) % count }
+        else if x > pageWidth * 0.7 { current = (current + 1) % count }
     }
 }
 
@@ -429,7 +475,16 @@ import VisionKit
     let isCurrent: () -> Bool
     @State private var scope = UUID()
     @State private var appeared = false
+    /// MP: the full-screen `playkit-objectcard` shows one still; inline (story flow) the kit falls back to
+    /// `playkit-photocheck`, whose card is the `cy-spin-card` turntable.
+    var inline = false
+    @State private var frame = 0
     @Environment(\.playObjectCardPlace) private var pagePlace
+    /// MP spin-card turntable: the frame where the current drag started.
+    @State private var dragStartFrame: Int?
+    /// MP spin-card single frame: the card follows the phone's tilt, ±11°.
+    @State private var tilt = CardTiltReader()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var card: ObjectCard { receipt.card }
     /// MP `oc__form` 地点: the page's 「主题名 · 节点名」, empty without it.
     private var place: String { pagePlace ?? "" }
@@ -445,10 +500,58 @@ import VisionKit
             if isCurrent() {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
-                        // MP `_showInfo`: one still, cutout → source → frames[0] (the 3D turn lives in the collection).
-                        ObjectCardArtwork(url: card.thumbnail, label: card.title,
-                                          media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() })
-                            .frame(maxWidth: .infinity, minHeight: 240)
+                        if inline {
+                            ObjectCardArtwork(url: card.frame(at: frame).isEmpty ? card.thumbnail : card.frame(at: frame), label: card.title,
+                                              media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() },
+                                              brokenTitle: card.title)
+                                .frame(maxWidth: .infinity, minHeight: 240)
+                                .rotation3DEffect(.degrees(tilt.pitch), axis: (x: 1, y: 0, z: 0))
+                                .rotation3DEffect(.degrees(tilt.roll), axis: (x: 0, y: 1, z: 0))
+                                .onAppear { if !card.hasRotationFrames && !reduceMotion { tilt.start() } }
+                                .onDisappear { tilt.stop() }
+                                // MP `cy-spin-card`: drag sideways to turn the card, one frame per 30 pt.
+                                .gesture(DragGesture(minimumDistance: 8).onChanged { value in
+                                    guard isCurrent(), card.hasRotationFrames else { return }
+                                    let start = dragStartFrame ?? frame
+                                    if dragStartFrame == nil { dragStartFrame = start }
+                                    let count = card.frames.count
+                                    let step = Int((value.translation.width / 30).rounded(.towardZero))
+                                    frame = ((start + step) % count + count) % count
+                                }.onEnded { _ in dragStartFrame = nil })
+                                .accessibilityLabel(Text("playCard.spinLabel \(card.title)"))
+                                .accessibilityAdjustableAction { direction in
+                                    guard isCurrent(), card.hasRotationFrames else { return }
+                                    switch direction { case .increment: move(1); case .decrement: move(-1); @unknown default: break }
+                                }
+                            // MP `sc__cap`: the caption sits under the card title on the card.
+                            if !card.caption.isEmpty {
+                                Text(verbatim: card.caption).font(.footnote).foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("playCard.caption")
+                            }
+                            if card.hasRotationFrames {
+                                Text("playCard.dragHint").font(.footnote).foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity)
+                                    .accessibilityIdentifier("playCard.dragHint")
+                                HStack {
+                                    Button("objects.previous", systemImage: "chevron.backward") { move(-1) }
+                                        .labelStyle(.iconOnly)
+                                        .accessibilityIdentifier("playCard.previous")
+                                    Spacer()
+                                    Text(verbatim: "\(frame + 1) / \(card.frames.count)").monospacedDigit().foregroundStyle(.secondary)
+                                    Spacer()
+                                    Button("objects.next", systemImage: "chevron.forward") { move(1) }
+                                        .labelStyle(.iconOnly)
+                                        .accessibilityIdentifier("playCard.next")
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        } else {
+                            // MP `_showInfo`: one still, cutout → source → frames[0] (the 3D turn lives in the collection).
+                            ObjectCardArtwork(url: card.thumbnail, label: card.title,
+                                              media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() },
+                                              brokenTitle: card.title)
+                                .frame(maxWidth: .infinity, minHeight: 240)
+                        }
                         // MP `oc__form`: 名称 · 分类 (when sent) → 物品信息 · 地点 → 已收进藏品册 (· 3D 生成中…); no caption,
                         // no card style.
                         LabeledContent("objects.name") { Text(verbatim: card.title).font(.headline) }
@@ -478,6 +581,37 @@ import VisionKit
         .sensoryFeedback(.success, trigger: appeared, condition: CYHapticTransition.isOn)
         .onAppear { withAnimation(.easeOut) { appeared = true } }
         .onDisappear { scope = UUID() }
+    }
+
+    private func move(_ delta: Int) {
+        guard isCurrent(), card.hasRotationFrames else { return }
+        frame = ((frame + delta) % card.frames.count + card.frames.count) % card.frames.count
+    }
+}
+
+/// MP `cy-spin-card` tilt: device attitude relative to where the card was first seen, clamped to ±11°.
+@MainActor @Observable final class CardTiltReader {
+    private(set) var pitch = 0.0
+    private(set) var roll = 0.0
+    @ObservationIgnored private let manager = CMMotionManager()
+    @ObservationIgnored private var base: (pitch: Double, roll: Double)?
+
+    func start() {
+        guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
+        base = nil
+        manager.deviceMotionUpdateInterval = 1.0 / 30
+        manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
+            guard let self, let motion else { return }
+            let p = motion.attitude.pitch * 180 / .pi, r = motion.attitude.roll * 180 / .pi
+            if self.base == nil { self.base = (p, r) }
+            guard let base = self.base else { return }
+            self.pitch = min(11, max(-11, p - base.pitch))
+            self.roll = min(11, max(-11, r - base.roll))
+        }
+    }
+    func stop() {
+        manager.stopDeviceMotionUpdates()
+        pitch = 0; roll = 0; base = nil
     }
 }
 
@@ -555,13 +689,14 @@ extension PlayKitScreen {
     private var cameraPhotoReason: String? {
         guard raw["passed"].bool != true else { return nil }
         guard raw["degraded"].bool == true || (raw["tries"].integer ?? 0) > 0 else { return nil }
-        let reason = raw["lastReason"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // MP `tidyText` (utils/keep-numerals.js) on the photo-check reason.
+        let reason = PlayKitTerminalProjection.tidy(raw["lastReason"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
         return reason.isEmpty ? nil : reason
     }
     @ViewBuilder private var cameraObjectCardForm: some View {
         if let receipt = model.objectCardReceipt {
             CameraObjectCardRevealView(receipt: receipt, approvedHosts: approvedArtworkHosts,
-                isCurrent: { model.isCurrent && model.objectCardReceipt == receipt })
+                isCurrent: { model.isCurrent && model.objectCardReceipt == receipt }, inline: presentation == .inline)
                 .id("\(receipt.sessionID):\(receipt.nodeID):\(receipt.version):\(receipt.card.id)")
         } else if model.phase == "submitting" {
             // MP 处理中… · 背景越干净，效果越好; after 45 s 这次没等到结果，再拍一次.

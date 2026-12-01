@@ -48,11 +48,11 @@ extension PlayKitScreen {
             let options = projection.options
             guard !projection.complete, raw["currentStep"]["terminal"].bool != true, options.count > 1 else { return nil }
             let choice = selected.first ?? ""
-            return nativeSubmit("CHOOSE", ["optionId": .string(choice)], valid: options.contains { $0.id == choice },
+            return nativeSubmit("CHOOSE", ["optionId": .string(choice)], valid: options.contains { $0.id == choice } && ChoiceBranchKit.writable(raw),
                                 title: Text("playkit.branch.confirmPick"), identifier: "playkit.submit.branch")
         case .coinFlip:
-            return NativeGameSubmit(title: Text("playkit.coin.flip"), enabled: enabled, busy: model.phase == "submitting",
-                                    identifier: "playkit.coin.flip", action: { nativePrepare("FLIP_COIN") })
+            // MP `playkit-coinflip`: the screen deliberately has no button; the coin itself is the tap target.
+            return nil
         case .diceRoll:
             // MP: 掷骰子 for d6, 掷 D20 for the D20 check.
             let d20 = raw["mode"].text == "d20"
@@ -219,17 +219,24 @@ extension PlayKitScreen {
     @Binding var stage: Int
     @State private var eyesClosed = false
     @State private var peeked = false
+    /// When the 按住，闭上眼 press began (nil = eyes open).
+    @State private var holdStart: Date?
     private var raw: PlayWireValue { context.segment }
 
-    /// MP `startStage`: an answered or judged kit opens on the answer step.
+    /// MP `startStage`: only a solved kit (`selectedKey || locked`) opens on the answer step; a remount after a
+    /// wrong answer starts again at 小样拿到了.
     static func stage(_ raw: PlayWireValue, local: Int) -> Int {
-        if raw["solved"].bool == true || (raw["attempts"].integer ?? 0) > 0 { return 2 }
+        if raw["solved"].bool == true { return 2 }
         if let key = raw["selectedKey"].text, !key.isEmpty { return 2 }
         return min(max(local, 0), 2)
     }
     private var current: Int { Self.stage(raw, local: stage) }
     private var pick: Binding<String> {
-        Binding(get: { context.selection.wrappedValue.first ?? "" },
+        // MP `selectedKey: seg.solved ? seg.lastKey : ''`: a solved kit shows the cup that was right.
+        Binding(get: {
+                    if raw["solved"].bool == true, let last = raw["lastKey"].text, !last.isEmpty { return last }
+                    return context.selection.wrappedValue.first ?? ""
+                },
                 set: { context.selection.wrappedValue = $0.isEmpty ? [] : [$0]; context.markDirty() })
     }
     private var stepsSentence: String? {
@@ -246,20 +253,19 @@ extension PlayKitScreen {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
-            ForEach(Array(Self.stepKeys.enumerated()), id: \.offset) { index, key in
-                Label(LocalizedStringKey(key), systemImage: index <= current ? "\(index + 1).circle.fill" : "\(index + 1).circle")
-                    .foregroundStyle(index <= current ? Color.primary : Color.secondary)
+            // MP `steps` is only the step row's aria-label (玩法步骤：…), never visible text.
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(Self.stepKeys.enumerated()), id: \.offset) { index, key in
+                    Label(LocalizedStringKey(key), systemImage: index <= current ? "\(index + 1).circle.fill" : "\(index + 1).circle")
+                        .foregroundStyle(index <= current ? Color.primary : Color.secondary)
+                }
             }
-        } footer: {
-            if let sentence = stepsSentence { Text(verbatim: sentence) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stepsSentence.map { Text(verbatim: $0) } ?? Text("playkit.blind.stepsA11y"))
         }
         if current < 2 { samples }
         if current == 2 { answers }
-        if raw["solved"].bool == true {
-            Section { Label("playkit.result.passed", systemImage: "checkmark.circle") }
-        } else if (raw["attempts"].integer ?? 0) > 0 {
-            Section { Label("playkitLegacy.blind.tryAgain", systemImage: "arrow.clockwise") }
-        }
+        // MP: no pass / try-again line inside the kit; a wrong pick just unlocks the rows again.
     }
 
     /// MP `bt__cups`: one cup per option, only its letter on it (a blind tasting never names the cup).
@@ -283,17 +289,46 @@ extension PlayKitScreen {
                 .sensoryFeedback(.impact(weight: .light), trigger: stage)
                 .accessibilityIdentifier("playkit.blindTaste.got")
             } else {
-                Button {
-                    peeked = false
-                    eyesClosed = true
-                } label: {
-                    Label("playkit.blind.closeEyes", systemImage: "eye.slash").frame(maxWidth: .infinity)
+                // MP `bt__dark`: while the button is held the eyes stay closed — 3 → 好, 别睁眼，慢慢尝 / 尝好了，松手睁眼.
+                if let holdStart {
+                    TimelineView(.periodic(from: holdStart, by: 1)) { timeline in
+                        let left = max(0, 3 - Int(timeline.date.timeIntervalSince(holdStart)))
+                        VStack(spacing: 12) {
+                            Text(verbatim: left > 0 ? "\(left)" : "").font(.largeTitle.bold()).monospacedDigit()
+                            if left == 0 { Text("playkit.blind.ready").font(.largeTitle.bold()) }
+                            Text(left > 0 ? LocalizedStringKey("playkit.blind.dontPeek") : LocalizedStringKey("playkit.blind.releaseOpen"))
+                                .font(.headline)
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 180)
+                        .background(Color.black, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                        .sensoryFeedback(.impact(weight: .medium), trigger: left == 0)
+                    }
+                    .accessibilityHidden(true)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!context.enabled)
-                .accessibilityIdentifier("playkit.blindTaste.closeEyes")
-                .fullScreenCover(isPresented: $eyesClosed) {
+                // MP: 按住，闭上眼 is a press-and-hold (touchstart closes, touchend opens; letting go early is a peek).
+                // Screen readers take the MP `onEyesTap` path: activate to close, activate again to open.
+                Text("playkit.blind.holdClose")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .foregroundStyle(.white)
+                    .background(context.enabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.gray), in: Capsule())
+                    .contentShape(Capsule())
+                    .onLongPressGesture(minimumDuration: 600, maximumDistance: 80, perform: {}, onPressingChanged: { pressing in
+                        guard context.enabled else { return }
+                        if pressing { peeked = false; holdStart = Date() }
+                        else if let start = holdStart {
+                            holdStart = nil
+                            if Date().timeIntervalSince(start) >= 3 { stage = 2 } else { peeked = true }
+                        }
+                    })
+                    .sensoryFeedback(.impact(weight: .light), trigger: holdStart != nil)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("playkit.blind.holdClose.a11y"))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { guard context.enabled else { return }; peeked = false; eyesClosed = true }
+                    .accessibilityIdentifier("playkit.blindTaste.closeEyes")
+                    .fullScreenCover(isPresented: $eyesClosed) {
                     BlindTasteEyesClosedView { tasted in
                         eyesClosed = false
                         if tasted { stage = 2 } else { peeked = true }
@@ -334,7 +369,8 @@ extension PlayKitScreen {
         } header: {
             Text("playkitLegacy.blind.question")
         } footer: {
-            if let xp = raw["xpLabel"].text, !xp.isEmpty { Text(verbatim: xp) }
+            // MP `xpLabel`: 答对 +N XP, built from the server `xp`.
+            if let xp = raw["xp"].integer, xp > 0 { Text("playkit.blind.xp \(xp)") }
         }
     }
 }

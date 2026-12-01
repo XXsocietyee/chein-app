@@ -654,13 +654,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result will appear shortly"
+            "value": "Flipping…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "稍后显示结果"
+            "value": "翻着…"
           }
         }
       }
@@ -671,13 +671,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow compass check and begin"
+            "value": "Start"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查罗盘权限并开始"
+            "value": "开始"
           }
         }
       }
@@ -779,7 +779,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向左转"
+            "value": "往左转"
           }
         }
       }
@@ -796,7 +796,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向右转"
+            "value": "往右转"
           }
         }
       }
@@ -4213,7 +4213,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算确认中"
+            "value": "结果确认中"
           }
         }
       }
@@ -4377,13 +4377,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Album. Swipe to switch photos."
+            "value": "Album. Swipe or tap either side to switch photos."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "相册，左右滑动切换"
+            "value": "相册，左右滑动或轻点两侧切换"
           }
         }
       }
