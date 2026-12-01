@@ -1,3 +1,5 @@
 {
-  "g8.mine.collection.medals": ["Medals", "勋章"]
+  "g8.mine.collection.medals": ["Medals", "勋章"],
+  "g8.settings.invoice": ["Invoices", "发票"],
+  "g8.marketing.loading": ["Loading…", "正在加载…"]
 }
