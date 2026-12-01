@@ -183,7 +183,8 @@ import UIKit
         chapterStoryWatched.cyThemeLook(themeLook)
     }
     private var themeLook: CYThemeLook? {
-        model.snapshot?.result.topicID.flatMap { themeReader?.facts(topicID: $0)?.look }
+        // MP play-look.js:55-57: a look without a palette keeps each chapter's own atmosphere palette.
+        model.snapshot?.result.topicID.flatMap { themeReader?.facts(topicID: $0)?.look }?.resolved(chapterPalette: chapter?.atmosphere?.rawValue)
     }
 
     private var chapterStoryWatched: some View {
@@ -361,7 +362,8 @@ import UIKit
         }
         .overlay {
             // MP story-scene.js: particles follow the paragraph being read (a dream block switches to 苏醒).
-            if visible { NR2StorySceneLayer(scene: storyScene, reduceMotion: reduceMotion || playReducedMotion).ignoresSafeArea() }
+            // MP look-fx.js:21-30: every non-legacy look turns the scene dust off.
+            if visible, themeLook == nil { NR2StorySceneLayer(scene: storyScene, reduceMotion: reduceMotion || playReducedMotion).ignoresSafeArea() }
         }
     }
 
@@ -567,7 +569,9 @@ import UIKit
 
     @ViewBuilder private var chapterStationFooter: some View {
         if let position = chapterPosition {
-            Text("chapterStory.footer.station \(position.number) \(position.total)")
+            // MP cast-play.js:196-200: 「{章名} · 第x站 / 共y站」 on cast themes.
+            (castModel?.config != nil && !(position.name ?? "").isEmpty ? Text(verbatim: (position.name ?? "") + " · ") : Text(verbatim: ""))
+                + Text("chapterStory.footer.station \(position.number) \(position.total)")
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .center)

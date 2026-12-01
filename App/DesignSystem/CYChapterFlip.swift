@@ -387,7 +387,8 @@ enum CYStoryFont {
     static func font(storyFont: String?, hand: Bool) -> Font {
         if hand { return .custom("LongCang-Regular", size: 17, relativeTo: .body) }
         switch storyFont?.uppercased() {
-        case "SONG": return .system(.body, design: .serif)
+        // MP index.wxss:1937 "Songti SC","STSong": a CJK Song face; system body when it is not installed.
+        case "SONG": return .custom("Songti SC", size: 17, relativeTo: .body)
         case "KAI": return .custom("Kaiti SC", size: 17, relativeTo: .body)
         case "HEI": return .system(.body, design: .default)
         case "BOLD": return .system(.body, design: .default).weight(.black).italic()
