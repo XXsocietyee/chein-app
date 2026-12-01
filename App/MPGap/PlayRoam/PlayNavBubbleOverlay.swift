@@ -39,7 +39,7 @@ private struct PlayNavBubbleHost: ViewModifier {
                     .font(.subheadline.weight(.semibold))
                     // MP index.wxss:330-334 `.navbubble`: accent fill with inverse text (a high-contrast mono pill).
                     // It stays at the top: on the city run the bottom is the sheet's peek, which would cover it.
-                    .foregroundStyle(Color(uiColor: .systemBackground))
+                    .foregroundStyle(.background)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .background(Color.primary, in: .capsule)
