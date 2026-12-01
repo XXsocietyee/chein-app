@@ -273,6 +273,8 @@ enum DesignFixtureRegistry {
             if let qr = MainActor.assumeIsolated({ QRScanFixtures.make(name) }) { return qr }
             // G1 / G7-G8 / parity-b player views on a synthetic transport (GParityFixtures): g-<view>[-<non-happy state>]
             if let g = MainActor.assumeIsolated({ GParityFixtures.make(name) }) { return g }
+            // G8-shots: MP-vs-app comparison screens (ParityShotsFixtures): shots-<screen>
+            if let shots = MainActor.assumeIsolated({ ParityShotsFixtures.make(name) }) { return shots }
             // Handovers 59–62: error sentences, permission primers, compliance pages, search filters.
             if let cur6 = MainActor.assumeIsolated({ CurFixtures6.make(name) }) { return cur6 }
             if let preview = MainActor.assumeIsolated({ IMRecipientPreviewFixtures.make(name) }) { return preview }
