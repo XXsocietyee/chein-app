@@ -23,6 +23,15 @@ final class ProfileOrderSourcePresentationTests: XCTestCase {
         XCTAssertEqual(ProfileOrderTimeRangeText.text(start: "2026-10-01", end: "2026-10-02"), "10.01 00:00 - 10.02 00:00")
     }
 
+    func testSpokenMomentsMatchTheShownRange() throws {
+        // G6-a11y: the spoken form reads the same two ends the card shows, as numbers.
+        let ends = try XCTUnwrap(ProfileOrderTimeRangeText.moments(start: "2026/1/3 7:00", end: "2026-10-02T18:30:59"))
+        XCTAssertEqual(ends.start, ProfileOrderTimeRangeText.Moment(month: 1, day: 3, hour: 7, minute: 0))
+        XCTAssertEqual(ends.end, ProfileOrderTimeRangeText.Moment(month: 10, day: 2, hour: 18, minute: 30))
+        XCTAssertNil(ProfileOrderTimeRangeText.moments(start: "2026-10-01 09:00:00", end: nil))
+        XCTAssertNil(ProfileOrderTimeRangeText.moments(start: "soon", end: "2026-10-02 09:00"))
+    }
+
     func testTimeRangeRequiresBothValidEnds() {
         XCTAssertNil(ProfileOrderTimeRangeText.text(start: "2026-10-01 09:00:00", end: nil))
         XCTAssertNil(ProfileOrderTimeRangeText.text(start: nil, end: "2026-10-01 09:00:00"))

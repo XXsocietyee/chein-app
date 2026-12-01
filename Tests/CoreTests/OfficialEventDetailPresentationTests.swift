@@ -107,6 +107,9 @@ final class OfficialEventDetailPresentationTests: XCTestCase {
         XCTAssertEqual(facts.map(\.id), ["participants", "progress", "duration", "dates", "scope", "tasks"])
         XCTAssertEqual(facts[0].value, .verbatim("12")); XCTAssertEqual(facts[0].sub, .hidden)
         XCTAssertEqual(facts[1].value, .verbatim("1/2")); XCTAssertEqual(facts[1].sub, .key("official.detailParity.fact.progressTasks"))
+        // G6-a11y: the "N/M" fact carries its numbers so VoiceOver says "1 of 2"; other facts carry none.
+        XCTAssertEqual(facts[1].count, OfficialDetailFactCount(done: 1, total: 2))
+        XCTAssertNil(facts[0].count); XCTAssertNil(facts[5].count)
         XCTAssertEqual(facts[2].value, .days(3))
         XCTAssertEqual(facts[3].value, .verbatim("1.1\u{2013}1.3")); XCTAssertEqual(facts[3].sub, .hidden)
         XCTAssertEqual(facts[4].value, .key("official.detailParity.fact.nationwide"))
