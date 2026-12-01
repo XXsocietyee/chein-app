@@ -62,8 +62,13 @@ private final class JourneyFakeHTTP: HTTPTransport {
         let open = try receipt(#"{"settled":false,"rerolled":false,"dice":[12],"total":15,"dc":12,"mods":[{"label":"夜色","value":1,"applied":true}],"breakdown":{"die":12,"skill":{"label":"敏捷","value":2},"situational":{"applied":1},"momentum":-1}}"#)
         XCTAssertEqual(open.breakdownRows.map(\.label), [.die, .skill("敏捷"), .mod("夜色"), .momentum])
         XCTAssertEqual(open.breakdownRows.map(\.value), ["12", "+2", "+1", "-1"])
-        let capped = try receipt(#"{"settled":false,"rerolled":false,"mods":[{"label":"夜色","value":3,"applied":true}],"breakdown":{"situational":{"applied":2},"skill":{"hidden":true}}}"#)
-        XCTAssertEqual(capped.breakdownRows.map(\.label), [.hiddenBonus, .situational])
+        // MP pages/play/utils/playkit-view.js:432-435: a hidden breakdown.skill hides the whole receipt (d941d6e6d).
+        let hiddenSkill = try receipt(#"{"settled":false,"rerolled":false,"mods":[{"label":"夜色","value":3,"applied":true}],"breakdown":{"situational":{"applied":2},"skill":{"hidden":true}}}"#)
+        XCTAssertTrue(hiddenSkill.detailsHidden); XCTAssertTrue(hiddenSkill.breakdownRows.isEmpty)
+        // playkit-view.js:455: named mods that do not add up to the applied value collapse into 条件修正.
+        let capped = try receipt(#"{"settled":false,"rerolled":false,"mods":[{"label":"夜色","value":3,"applied":true}],"breakdown":{"situational":{"applied":2}}}"#)
+        XCTAssertEqual(capped.breakdownRows.map(\.label), [.situational])
+        XCTAssertEqual(capped.breakdownRows.map(\.value), ["+2"])
         let hidden = try receipt(#"{"settled":false,"rerolled":false,"detailsHidden":true,"dice":[9],"total":11,"dc":12}"#)
         XCTAssertTrue(hidden.detailsHidden); XCTAssertNil(hidden.total); XCTAssertTrue(hidden.dice.isEmpty); XCTAssertTrue(hidden.breakdownRows.isEmpty)
     }

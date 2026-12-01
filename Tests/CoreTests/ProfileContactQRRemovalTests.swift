@@ -13,14 +13,16 @@ final class ProfileContactQRRemovalTests: XCTestCase {
     func testNoProposalPreservesExactQRBytesAndExistingPayloadKeys() throws {
         let original = try snapshot(), payload = try ProfileEditPayload(draft: original.draft, preserving: original)
         XCTAssertEqual(Array(payload.wechat.utf8), Array(original.wechat.utf8)); XCTAssertFalse(payload.removesContactQR)
-        XCTAssertEqual(Set(try json(payload).keys), Set(["name", "introduction", "avatar", "wechat", "casePics", "tagIds"]))
+        // MP gerenziliao.js:709 omits `name` when the nickname is unchanged (6f93d297b).
+        XCTAssertEqual(Set(try json(payload).keys), Set(["introduction", "avatar", "wechat", "casePics", "tagIds"]))
     }
     func testExplicitRemovalSerializesOnlyEmptyWechatWithNoNewCapabilityFields() throws {
         let original = try snapshot(); var draft = original.draft; draft.removesContactQR = true
         let payload = try ProfileEditPayload(draft: draft, preserving: original), object = try json(payload)
         XCTAssertEqual(object["wechat"] as? String, ""); XCTAssertTrue(payload.removesContactQR)
         XCTAssertNil(object["removesContactQR"]); XCTAssertNil(object["member_id"]); XCTAssertNil(object["accountID"])
-        XCTAssertEqual(Set(object.keys), Set(["name", "introduction", "avatar", "wechat", "casePics", "tagIds"]))
+        // MP gerenziliao.js:709 omits `name` when the nickname is unchanged (6f93d297b).
+        XCTAssertEqual(Set(object.keys), Set(["introduction", "avatar", "wechat", "casePics", "tagIds"]))
     }
     func testRemovalPreservesOtherTextMediaPreferencesAndCaseProposal() throws {
         let original = try snapshot(); var draft = original.draft

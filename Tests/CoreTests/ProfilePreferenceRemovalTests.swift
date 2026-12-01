@@ -57,7 +57,8 @@ final class ProfilePreferenceRemovalTests: XCTestCase {
         XCTAssertEqual(payload.preferenceIDs, [4]); XCTAssertEqual(payload.tagIds, "4")
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any])
         XCTAssertNil(object["preferenceIDs"]); XCTAssertNil(object["preferenceNames"]); XCTAssertNil(object["member_id"])
-        XCTAssertEqual(Set(object.keys), Set(["name", "introduction", "avatar", "wechat", "casePics", "tagIds"]))
+        // MP gerenziliao.js:709 omits `name` when the nickname is unchanged (6f93d297b).
+        XCTAssertEqual(Set(object.keys), Set(["introduction", "avatar", "wechat", "casePics", "tagIds"]))
         XCTAssertEqual(payload.wechat, original.wechat); XCTAssertEqual(payload.casePics, original.casePics); XCTAssertEqual(payload.avatar, original.avatar)
     }
     func testClearIsExplicitEmptyStringAndReadbackRequiresTheExactSelection() throws {

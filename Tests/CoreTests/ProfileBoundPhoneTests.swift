@@ -53,7 +53,8 @@ final class ProfileBoundPhoneTests: XCTestCase {
         let payload = try ProfileEditPayload(draft: value.draft, preserving: value)
         let data = try JSONEncoder().encode(payload)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertEqual(Set(object.keys), ["name", "introduction", "avatar", "wechat", "casePics", "tagIds"])
+        // MP gerenziliao.js:709 omits `name` when the nickname is unchanged (6f93d297b).
+        XCTAssertEqual(Set(object.keys), ["introduction", "avatar", "wechat", "casePics", "tagIds"])
         XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("138"))
     }
     func testReadOnlyMetadataDoesNotAlterAvatarHashOrPayloadReadbackFields() throws {

@@ -48,7 +48,8 @@ final class ProfileCasePictureSubsetTests: XCTestCase {
         draft.casePictureSubset = try .init(source: source.casePics, retainedIndices: [1,3])
         let payload = try ProfileEditPayload(draft: draft, preserving: source)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any])
-        XCTAssertEqual(Set(object.keys), Set(["name","introduction","avatar","wechat","casePics","tagIds"]))
+        // MP gerenziliao.js:709 omits `name` when the nickname is unchanged (6f93d297b).
+        XCTAssertEqual(Set(object.keys), Set(["introduction","avatar","wechat","casePics","tagIds"]))
         XCTAssertEqual(payload.casePics, " duplicate ;last")
         XCTAssertEqual(payload.avatar, source.avatar); XCTAssertEqual(payload.wechat, source.wechat); XCTAssertEqual(payload.tagIds, source.tagIds)
         XCTAssertNil(object["casePictureSubset"])
