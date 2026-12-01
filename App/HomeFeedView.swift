@@ -250,20 +250,10 @@ import UIKit
             .accessibilityIdentifier("homeFeed.kind")
             .accessibilityLabel(Text("homeFeed.content"))
             if kind == .topics, !model.pagination.items.isEmpty || !topicQuery.isEmpty {
-                HStack(spacing: CYSpacing.sm) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                    TextField("homeFeed.localSearch.prompt", text: Binding(get: { topicQuery }, set: { topicQuery = String($0.prefix(32)) }))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.search)
-                        .accessibilityIdentifier("homeFeed.localSearch")
-                    if !topicQuery.isEmpty {
-                        Button { topicQuery = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel(Text("homeFeed.localSearch.clear"))
-                            .accessibilityIdentifier("homeFeed.localSearch.clear")
-                    }
-                }
+                // MP wave2 首页 local search (≤ 32 characters), the kit search row.
+                CYFormSearchRow(prompt: Text("homeFeed.localSearch.prompt"),
+                                text: Binding(get: { topicQuery }, set: { topicQuery = String($0.prefix(32)) }),
+                                identifier: "homeFeed.localSearch")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CYSpacing.sm) {
                         ForEach(HomeTopicChip.allCases, id: \.self) { chip in
