@@ -83,6 +83,12 @@ S = {
     # index.wxml .chpick visit state
     'mpd.chapters.visitSub': ('Unlocks when you visit', '到访后解锁'),
     'mpd.chapters.state.visit': ('Unlocks when you visit', '到访后解锁'),
+    # components/advanced-game
+    'playx.advanced.preparing': ('Preparing the game…', '正在准备玩法…'),
+    'playx.advanced.random.title': ('Random cards', '随机卡'),
+    'playx.advanced.random.count %lld %lld': ('Turned %1$lld / %2$lld', '已翻开 %1$lld / %2$lld'),
+    'playx.advanced.random.draw': ('Turn one over', '翻开一张'),
+    'playx.advanced.random.drawing': ('Turning…', '翻开中…'),
 }
 
 
