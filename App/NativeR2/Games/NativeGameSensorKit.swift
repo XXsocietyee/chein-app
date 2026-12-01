@@ -250,7 +250,7 @@ import SwiftUI
                 if let edge = stage.ball.lastEdge, stage.ball.hits > 0 {
                     edgeGlow(edge, depth: geometry.size.width * 0.256)
                         .opacity(reduceMotion ? 0.5 : 1)
-                        .keyframeAnimator(initialValue: reduceMotion ? 1.0 : 0.0, trigger: stage.ball.hits) { content, value in
+                        .keyframeAnimator(initialValue: reduceMotion ? 1.0 : 0.0, trigger: stage.ball.hits) { [reduceMotion] content, value in
                             content.opacity(reduceMotion ? 1 : value)
                         } keyframes: { _ in
                             LinearKeyframe(1.0, duration: 0.001)

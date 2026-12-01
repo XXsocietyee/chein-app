@@ -59,7 +59,6 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
                         return AnyView(PublisherLifecycleNavigationLink(session: session, resource: resource))
                     },
                     reviewOwner: session.contextualReviews?.coordinator(.topic(id)),
-                    allReviews: session.topicAllReviewsReader,
                     guestSignIn: session.account == nil ? { promptGuestSignIn() } : nil,
                     selfPlayDestination: { AnyView(SessionTopicSelfPlayView(session: session, topic: $0, ticketSource: ticketSource)) },
                     selfPlayOffered: { _ in session.topicSelfPlayOnSale },
@@ -68,7 +67,8 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
                     },
                     playDestination: { topicID in
                         AnyView(SessionPlayRuntimeView(session: session, destination: .journey(.topic(topicID))))
-                    })
+                    },
+                    allReviews: session.topicAllReviewsReader)
                     .id(session.contentDetailRevision)
                     // K12: a chapter-supply row opens merchantinfo. Nil in Release, so the lineup stays on the partner page.
                     .environment(\.pricingChapterProjectDestination, PlayerLaunch.merchantCenterEnabled ? { topicID in

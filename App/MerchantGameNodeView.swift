@@ -288,7 +288,7 @@ enum MerchantGameNodeCopy {
                     .accessibilityIdentifier("gameNode.status")
             }
             Text(verbatim: summaryText).font(.subheadline).accessibilityIdentifier("gameNode.summary")
-            adaptiveRow {
+            adaptiveRow().callAsFunction {
                 fact(Text(verbatim: station.capacity.map(String.init) ?? "—"), "merchantGameNode.fact.capacity")
                 fact(Text(verbatim: String(station.pendingVerificationCount)), "merchantGameNode.fact.pending")
                 fact(MerchantGameNodeCopy.text(station.playable ? "merchantGameNode.fact.playable" : "merchantGameNode.fact.notPlayable"), "merchantGameNode.fact.playerState")
@@ -331,7 +331,7 @@ enum MerchantGameNodeCopy {
     }
     private func invitation(_ station: MerchantGameNodeStation) -> some View {
         card("merchantGameNode.invite.title", "merchantGameNode.invite.sub", id: "gameNode.invitation") {
-            adaptiveRow {
+            adaptiveRow().callAsFunction {
                 if station.canDecline {
                     Button { c.openDecline() } label: { MerchantGameNodeCopy.text("merchantGameNode.invite.decline").frame(maxWidth: .infinity) }
                         .buttonStyle(.bordered).disabled(writeBlocked).accessibilityIdentifier("gameNode.decline")
@@ -442,7 +442,7 @@ enum MerchantGameNodeCopy {
                 .buttonStyle(.borderedProminent).disabled(writeBlocked).accessibilityIdentifier("gameNode.verify.scan")
             }
             if station.playable || (station.canVerify && c.permitsWrites) {
-                adaptiveRow(spacing: CYSpacing.sm) {
+                adaptiveRow(spacing: CYSpacing.sm).callAsFunction {
                     if station.playable {
                         Button { Task { await c.showCheckin() } } label: { MerchantGameNodeCopy.text("merchantGameNode.run.checkin").frame(maxWidth: .infinity) }
                             .buttonStyle(CYPillButtonStyle(style: .secondary, compact: true))

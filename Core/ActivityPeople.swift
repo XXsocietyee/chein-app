@@ -47,10 +47,11 @@ public struct ActivityPeople: Decodable, Equatable {
         let person: ActivityPerson
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: PersonKeys.self)
+            // MP wave2 (a3b2b2ca): the public lineup sends only memberNickname; memberRealName is kept for older servers.
+            let nickname = ActivityPeople.nonempty(try values.decodeIfPresent(String.self, forKey: .memberNickname))
+            let realName = ActivityPeople.nonempty(try values.decodeIfPresent(String.self, forKey: .memberRealName))
             person = ActivityPerson(memberID: ActivityPeople.memberID(values),
-                                    // MP wave2 (a3b2b2ca): the public lineup sends only memberNickname; memberRealName is kept for older servers.
-                                    name: ActivityPeople.nonempty(try values.decodeIfPresent(String.self, forKey: .memberNickname))
-                                        ?? ActivityPeople.nonempty(try values.decodeIfPresent(String.self, forKey: .memberRealName)),
+                                    name: nickname ?? realName,
                                     avatarURL: (try? values.decodeIfPresent(String.self, forKey: .memberAvatar)) ?? nil)
         }
     }

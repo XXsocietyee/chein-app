@@ -68,7 +68,7 @@ extension PlayKitScreen {
                     finished: projection.complete || raw["passed"].bool == true,
                     passed: raw["passed"].bool == true,
                     wrongID: nativeQAWrongID, tags: { nativeQATags($0) },
-                    strikeKey: "\(model.state?.sessionID ?? 0)|\(model.state?.nodeID ?? "")",
+                    strikeKey: "\(model.state?.sessionID ?? 0)|\(model.state?.nodeID ?? 0)",
                     onDirty: { dirty = true })
             } else {
                 Section {
@@ -810,7 +810,8 @@ extension PlayKitScreen {
                 let id = row["id"].text ?? row["id"].integer.map(String.init) ?? ""
                 guard !id.isEmpty, id == options[index].id else { return nil }
                 let cells = (0..<columns.count).map { column -> String in
-                    let cell = row["cells"].array?.indices.contains(column) == true ? row["cells"][column] : .null
+                    let cellRow = row["cells"].array ?? []
+                    let cell = cellRow.indices.contains(column) ? cellRow[column] : .null
                     return cell.text ?? cell.integer.map(String.init) ?? cell.double.map { String($0) } ?? ""
                 }
                 built.append(Row(id: id, cells: cells, label: options[index].label))

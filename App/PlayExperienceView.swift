@@ -1505,6 +1505,9 @@ struct PlayThemeMusicKey: Equatable {
 }
 
 @MainActor private struct PlayExperienceNodeView: View {
+    private var journeyNodeNames: [Int: String] {
+        Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.name.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
+    }
     let nodeID: Int
     @Bindable var model: PlayExperienceCoordinator
     let device: PlayDeviceCaptureCoordinator?
