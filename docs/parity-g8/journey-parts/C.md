@@ -195,14 +195,16 @@ App: `App/PassMembershipViews.swift` (`PassRevealView`, `PassKeyFrames`).
 
 | screen | SAME | NATIVE-EQUIVALENT | FIX fixed | FIX blocked |
 |---|---|---|---|---|
-| 成长中心 | 9 | 6 | 4 | 1 |
-| 完整排行榜 | 8 | 2 | 2 | 0 |
-| 收集册 · 勋章 (badge wall) | 4 | 6 | 6 | 2 |
+| 成长中心 | 13 | 9 | 4 | 1 |
+| 完整排行榜 | 9 | 2 | 2 | 0 |
+| 收集册 · 勋章 (badge wall) | 6 | 12 | 6 | 2 |
 | 3D 徽章 | 3 | 2 | 2 | 1 |
 | 集邮相机 | 2 | 2 | 5 | 4 |
-| 收集册 · 邮票 | 5 | 3 | 0 | 6 |
-| 收集册 · 藏品 | 7 | 6 | 1 | 1 |
+| 收集册 · 邮票 | 5 | 4 | 0 | 5 |
+| 收集册 · 藏品 | 8 | 7 | 1 | 1 |
 | 通行证 · 钥匙开场 | 8 | 3 | 0 | 0 |
+
+(Counts are verdicts, not rows: a row with a fixed copy gap and a native rendering note counts in both columns.)
 
 FIX-BLOCKED list (reason):
 1. 成长中心 visible 新徽章已点亮 row — MP has it screen-reader-only; `Tests/AppUITests/GrowthBadgeStampParityFlowTests.swift:25-27` pins the visible element (owner decision to switch it to an `AccessibilityNotification.Announcement`).
