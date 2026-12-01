@@ -10,6 +10,15 @@ final class PlayKitCameraContractTests: XCTestCase {
         XCTAssertNil(PlayKitPhotoFrame(source:"https://example.com:8443/frame.png",opacityPercent:nil,approvedHosts:["example.com"]))
         XCTAssertNotNil(PlayKitPhotoFrame(source:"https://example.com/frame.png",opacityPercent:nil,approvedHosts:["example.com"]))
     }
+    func testFrameTitleIsDisplayOnlyAndEmptyByDefault() {
+        // MP `pcv__tip`: {{title || '这一景'}}; the view picks the fallback when the title is empty.
+        var frame = PlayKitPhotoFrame(source:"https://example.com/f.png",opacityPercent:nil,approvedHosts:["example.com"])!
+        XCTAssertEqual(frame.title,"")
+        let plain = frame
+        frame.title = "老街牌坊"
+        XCTAssertEqual(frame.title,"老街牌坊")
+        XCTAssertEqual(frame.imageURL,plain.imageURL); XCTAssertEqual(frame.opacity,plain.opacity)
+    }
     func testFrameOpacityHonorsZeroAndClampsSourceRange() {
         func frame(_ value:Double?)->PlayKitPhotoFrame { PlayKitPhotoFrame(source:"https://example.com/f.png",opacityPercent:value,approvedHosts:["example.com"])! }
         XCTAssertEqual(frame(nil).opacity,0.4);XCTAssertEqual(frame(.nan).opacity,0.4)

@@ -660,6 +660,21 @@ import VisionKit
     }
 }
 
+/// MP `sc__bub`: the merchant's reply in a white bubble with black text, centred.
+private struct CameraScanBubble: View {
+    let text: String
+    var body: some View {
+        Text(verbatim: text)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(Color.black)
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(maxWidth: .infinity)
+            .environment(\.colorScheme, .light)
+            .accessibilityIdentifier("playkit.scan.reply")
+    }
+}
+
 // MARK: - Stage skin tones (lead `NativeGameSkin`, MP play-surface var(--sub) / var(--soft))
 
 /// MP `color: var(--sub)`: the stage skin's sub colour inside the shell, the system secondary outside it.
@@ -858,7 +873,12 @@ extension PlayKitScreen {
                             .foregroundStyle(.secondary)
                     }
                 }
-                if !reply.isEmpty, scanKind != "OVERLAY" { Text(verbatim: reply).font(.headline) }
+                // MP: 语音 puts the reply under the voice bar as `sc__sub` (small, grey); 图片 / 文字 in the white bubble
+                // (`sc__bub`: "给玩家的话", white with black text, not the stage colours).
+                if !reply.isEmpty, scanKind == "VOICE" {
+                    Text(verbatim: reply).font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                } else if !reply.isEmpty, scanKind != "OVERLAY" { CameraScanBubble(text: reply) }
             }
             if raw["kind"].text == "OVERLAY" || raw["overlayUrl"].text?.isEmpty == false {
                 Section {
@@ -869,7 +889,7 @@ extension PlayKitScreen {
                     }
                     artwork(raw["overlayUrl"].text)
                     // MP `sc__bub`: the 显形 reply sits with the revealed picture.
-                    if scanKind == "OVERLAY", !reply.isEmpty { Text(verbatim: reply).font(.headline) }
+                    if scanKind == "OVERLAY", !reply.isEmpty { CameraScanBubble(text: reply) }
                     if ["PLANE", "MARKER"].contains(raw["arMode"].text ?? "") {
                         PlayKitSpatialRevealButton(segment: raw, approval: spatialApproval, identity: runtimeIdentity, active: model.isCurrent)
                     }
