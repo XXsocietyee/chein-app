@@ -332,10 +332,8 @@ extension PlayKitScreen {
                 }
             }
             // G8: MP qa draws only the play-stage 限时条 for its deadline (`NativeGameLimitBar` below), no extra line.
-            if kind != .qa, let source = PlayKitReferenceImage.source(in: raw) {
-                PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: raw),
-                    approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue)
-            }
+            // G8-kits: MP only builds `referenceUrl` for the qa family (playkit-view.js:624; qa / hangman wxml), which
+            // draw their own 实景参考图 link — no other kit shows a reference photo.
             if let deadline = model.state?.deadlineAt, raw["writable"].bool != false, nativeTerminal == nil {
                 // MP play-stage 限时条 (branch, qa, estimate, …): counts down to the server deadline; the server judges it.
                 NativeGameLimitBar(deadlineAt: deadline)
