@@ -77,7 +77,7 @@ import SwiftUI
         .onChange(of: current()) { _, valid in if !valid { retireScreen() } }
         .onChange(of: scene) { _, phase in if phase != .active { retireScreen() } }
         .onDisappear { retireScreen() }
-        .confirmationDialog(Text("d7.chain.retry.title"), isPresented: $retryPresented, titleVisibility: .visible) {
+        .cyDialogSheet(Text("d7.chain.retry.title"), isPresented: $retryPresented, titleVisibility: .visible) {
             Button("d7.channelActivity.retry") {
                 run { current in await flow.retryOriginal(); guard current() else { return }; await refreshAfterSettlement() }
             }

@@ -813,7 +813,7 @@ struct ClubGovernanceReadView: View {
                                             submit: { loadCustomersNow() }))
         .safeAreaInset(edge: .bottom) { topicPrimaryFooter }
         // CLB-G13b (MP wxml:340-345): centred confirm with 再想想 / 结束活动, then FINISH.
-        .alert(Text("club.topic.directorEnd.title"), isPresented: $directorEndConfirm) {
+        .cyDialogSheet(Text("club.topic.directorEnd.title"), isPresented: $directorEndConfirm) {
             Button("club.topic.directorEnd.cancel", role: .cancel) {}
             Button("club.topic.primary.running", role: .destructive) { sendDirector(.finish) }
         } message: {

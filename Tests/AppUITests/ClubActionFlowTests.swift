@@ -46,7 +46,8 @@ final class ClubActionFlowTests: XCTestCase {
         // Its accessibility tree exposes both a wrapper and the actionable button with
         // this identifier. Resolve a hittable descendant inside the actual dialog,
         // rather than asking the ambiguous application-wide query for one element.
-        let dialog = app.sheets.firstMatch
+        // G11: the confirmation is the design-system dialog sheet (`cyDialogSheet`), not a system dialog.
+        let dialog = app.otherElements["cy.dialogSheet"]
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), app.debugDescription)
         let title = action == "apply" ? "Apply to join" : action == "leave" ? "Leave club" : "Join club"
         XCTAssertEqual(dialog.label, title)

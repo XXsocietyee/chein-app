@@ -798,7 +798,7 @@ struct JourneySeatsView: View {
                 }
             }
         }
-        .confirmationDialog(Text("mp.seats.goStart"), isPresented: $confirmStart, titleVisibility: .visible) {
+        .cyDialogSheet(Text("mp.seats.goStart"), isPresented: $confirmStart, titleVisibility: .visible) {
             Button("mp.seats.goStart") { onStart() }
         } message: {
             Text("mp.seats.holdCaption")

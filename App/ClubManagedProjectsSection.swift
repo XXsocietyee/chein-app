@@ -123,7 +123,7 @@ struct ClubManagedProjectPermissions: Equatable {
                 sessionPicker(picker)
                     .presentationDetents([.medium, .large])
             }
-            .confirmationDialog(Text("club.projects.sessionTools"), isPresented: toolDialogShown, titleVisibility: .visible) {
+            .cyDialogSheet(Text("club.projects.sessionTools"), isPresented: toolDialogShown, titleVisibility: .visible) {
                 if let target = toolTarget {
                     ForEach(permissions.tools) { tool in
                         Button(toolTitle(tool)) { openTool(tool, target: target) }

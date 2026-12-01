@@ -355,7 +355,7 @@ struct ClubOperationsWorkspaceView: View {
         }
         .interactiveDismissDisabled(dirty || state.locksForm)
         .modifier(ClubCreateHostAutoOpen(active: hostAutoOpenActive, identity: identity, governance: hostApplication))
-        .confirmationDialog("club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
+        .cyDialogSheet("club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
             if !profileDraftEnabled {
                 Button("club.ops.discard", role: .destructive) { dismiss() }
             } else {
@@ -562,7 +562,7 @@ struct ClubOperationsWorkspaceView: View {
         reviewProfileButton(value)
             .disabled(loading || state.locksForm || profileDraftBlocked || !dirty)
             .accessibilityIdentifier("club.ops.reviewProfile")
-            .alert("clubR8b.edit.saveFailed", isPresented: editSaveFailedPresented) {
+            .cyDialogSheet("clubR8b.edit.saveFailed", isPresented: editSaveFailedPresented) {
                 Button("clubR8b.edit.saveAgain") {
                     state = .idle
                     saveProfile(value)

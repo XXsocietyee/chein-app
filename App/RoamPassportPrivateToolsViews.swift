@@ -389,8 +389,8 @@ struct RoamPrivatePageScope: Hashable {
             if configured { activate() } else { retire() }
         }
         .onDisappear { retire(leaving: true) }
-        .alert("roam.capsule.lockedTip", isPresented: $lockedTip) { Button("roam.private.ok", role: .cancel) {} }
-        .confirmationDialog("roam.capsule.confirmTitle", isPresented: Binding(get: { model.review != nil }, set: { if !$0 { model.cancelReview() } }), titleVisibility: .visible) {
+        .cyDialogSheet("roam.capsule.lockedTip", isPresented: $lockedTip) { Button("roam.private.ok", role: .cancel) {} }
+        .cyDialogSheet("roam.capsule.confirmTitle", isPresented: Binding(get: { model.review != nil }, set: { if !$0 { model.cancelReview() } }), titleVisibility: .visible) {
             Button("roam.capsule.seal") {
                 page.settle(write: true, {
                     await SessionOfflineSyncModel.shared.performWriteOptIn(
@@ -404,7 +404,7 @@ struct RoamPrivatePageScope: Hashable {
                 .accessibilityIdentifier("roam.capsule.confirmSeal")
             Button("roam.private.notNow", role: .cancel) { model.cancelReview() }
         } message: { Text("roam.capsule.confirmMessage \(capsuleText(model.review?.unlockDate))") }
-        .confirmationDialog("roam.capsule.deleteTitle", isPresented: Binding(get: { model.deleteReview != nil }, set: { if !$0 { model.cancelDelete() } }), titleVisibility: .visible) {
+        .cyDialogSheet("roam.capsule.deleteTitle", isPresented: Binding(get: { model.deleteReview != nil }, set: { if !$0 { model.cancelDelete() } }), titleVisibility: .visible) {
             Button("roam.capsule.delete", role: .destructive) { page.settle(write: true, { await model.confirmDelete() }, refresh: { await model.load() }) }
                 .accessibilityIdentifier("roam.capsule.confirmDelete")
             Button("roam.private.notNow", role: .cancel) { model.cancelDelete() }
@@ -762,7 +762,7 @@ extension RoamGoalState {
             if configured { activate() } else { retire() }
         }
         .onDisappear { retire(leaving: true) }
-        .confirmationDialog("roam.goals.cancelTitle", isPresented: Binding(get: { model.cancelReview != nil }, set: { if !$0 { model.keepGoal() } }), titleVisibility: .visible) {
+        .cyDialogSheet("roam.goals.cancelTitle", isPresented: Binding(get: { model.cancelReview != nil }, set: { if !$0 { model.keepGoal() } }), titleVisibility: .visible) {
             Button("roam.goals.cancelGoal", role: .destructive) { page.settle(write: true, { await model.confirmCancel() }, refresh: { await model.load() }, finished: Self.cancelSettled(model)) }.accessibilityIdentifier("roam.goals.confirmCancel")
             Button("roam.goals.keep", role: .cancel) { model.keepGoal() }
         } message: { Text("roam.goals.cancelMessage") }

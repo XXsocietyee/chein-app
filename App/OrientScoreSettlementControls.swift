@@ -194,13 +194,13 @@ import QuestifyCore
                 }
             }
             .accessibilityElement(children: .contain)
-            .confirmationDialog("orientScore.resume.confirmTitle", isPresented: $confirmResume, titleVisibility: .visible) {
+            .cyDialogSheet("orientScore.resume.confirmTitle", isPresented: $confirmResume, titleVisibility: .visible) {
                 Button("orientScore.pending.resume") { Task { await model.resumeSync() } }
                 Button("common.cancel", role: .cancel) {}
             } message: {
                 Text("orientScore.resume.confirmMessage")
             }
-            .confirmationDialog("orientScore.manual.confirmTitle", isPresented: $confirmManual, titleVisibility: .visible) {
+            .cyDialogSheet("orientScore.manual.confirmTitle", isPresented: $confirmManual, titleVisibility: .visible) {
                 Button("orientScore.manual.confirm") { Task { await model.requestManualReview() } }
                 Button("common.cancel", role: .cancel) {}
             } message: {

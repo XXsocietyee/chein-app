@@ -165,7 +165,7 @@ struct ClubActionPanel: View {
     /// G-032 (design P1): the system confirmation dialog (an action sheet with a destructive 退出), as Settings uses
     /// to sign out, instead of a custom sheet. The leave consequences are the dialog's message, one per line.
     private func confirmationPresenter<Content: View>(_ content: Content) -> some View {
-        content.confirmationDialog(Text(verbatim: confirmation.map { confirmationTitle($0) } ?? ""),
+        content.cyDialogSheet(Text(verbatim: confirmation.map { confirmationTitle($0) } ?? ""),
                                    isPresented: confirmationPresented, titleVisibility: .visible,
                                    presenting: confirmation) { value in
             confirmButton(value, confirmIdentifier: "club.action.confirm")
@@ -179,7 +179,7 @@ struct ClubActionPanel: View {
         } message: { value in
             Text(verbatim: confirmationBody(value))
         }
-        .alert(Text("club.quit.alt"), isPresented: $showsQuitAltHint) {
+        .cyDialogSheet(Text("club.quit.alt"), isPresented: $showsQuitAltHint) {
             Button("club.quit.altOK", role: .cancel) {}
         } message: {
             Text("club.quit.altHint")

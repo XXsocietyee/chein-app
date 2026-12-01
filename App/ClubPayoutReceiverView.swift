@@ -42,7 +42,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
         .navigationTitle(Text("payoutReceiver.title", tableName: "PayoutReceiver")).navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task { await load() }
-        .alert(String(localized: LocalizedStringResource("payoutReceiver.bind.confirmTitle", table: "PayoutReceiver", locale: locale)),
+        .cyDialogSheet(String(localized: LocalizedStringResource("payoutReceiver.bind.confirmTitle", table: "PayoutReceiver", locale: locale)),
                isPresented: $confirmingBind) {
             Button(String(localized: LocalizedStringResource("payoutReceiver.bind", table: "PayoutReceiver", locale: locale))) {
                 confirmingBind = false
@@ -54,7 +54,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
             Text(verbatim: String(localized: LocalizedStringResource("payoutReceiver.bind.consent", table: "PayoutReceiver", locale: locale)))
         }
         // CLB-payout-receiver-02 (fix-r3-club-b): MP danger-actions `club.personal-receiver.unbind` copy.
-        .confirmationDialog(String(localized: LocalizedStringResource("clubR3b.payout.unbindTitle", locale: locale)),
+        .cyDialogSheet(String(localized: LocalizedStringResource("clubR3b.payout.unbindTitle", locale: locale)),
                             isPresented: $confirmingUnbind, titleVisibility: .visible) {
             Button(String(localized: LocalizedStringResource("payoutReceiver.unbind", table: "PayoutReceiver", locale: locale)), role: .destructive) {
                 confirmingUnbind = false

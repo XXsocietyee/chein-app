@@ -863,7 +863,7 @@ private struct MessagingBubble: View {
             }
             .accessibilityLabel(Text("im.chat.more"))
             .accessibilityIdentifier("im.chat.more")
-            .alert(Text("im.reportPeer.noPeerMessage"), isPresented: $peerReportClosed) {
+            .cyDialogSheet(Text("im.reportPeer.noPeerMessage"), isPresented: $peerReportClosed) {
                 Button("d7.channelChat.ok", role: .cancel) {}
             }
             .cySheet(isPresented: $showPeerReport) {

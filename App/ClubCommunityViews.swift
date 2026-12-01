@@ -1240,7 +1240,7 @@ private struct ClubPostDraftExitDialog: ViewModifier {
     let delete: () -> Void
 
     func body(content: Content) -> some View {
-        content.confirmationDialog(Text("club.community.draftTitle"), isPresented: $isPresented, titleVisibility: .visible) {
+        content.cyDialogSheet(Text("club.community.draftTitle"), isPresented: $isPresented, titleVisibility: .visible) {
             Button("club.community.draftSave", action: save)
             Button("club.community.draftDelete", role: .destructive, action: delete)
             Button("club.community.draftKeep", role: .cancel) {}

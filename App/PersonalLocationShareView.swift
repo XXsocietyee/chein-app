@@ -174,7 +174,7 @@ import SwiftUI
             coordinator.confirmationEntryDisappeared(presentationId: presentationId)
             cancelConfirmation()
         }
-        .confirmationDialog(localized("personalLocationShare.confirmTitle", confirmationTicket.map { String($0.recipientId) } ?? ""),
+        .cyDialogSheet(localized("personalLocationShare.confirmTitle", confirmationTicket.map { String($0.recipientId) } ?? ""),
             isPresented: presentsConfirmation, titleVisibility: .visible) {
             if let ticket = confirmationTicket {
                 Button(ticket.allowsFirstPermissionRequest ? localized("personalLocationShare.confirmFirstPermission") : localized("personalLocationShare.confirmExistingPermission")) {

@@ -1266,7 +1266,7 @@ private struct PassOrderRefusedWrites: View {
             }
         }
         .padding(.vertical, 4)
-        .confirmationDialog(Text("mp.passOrder.cancel"), isPresented: $confirmCancel, titleVisibility: .visible) {
+        .cyDialogSheet(Text("mp.passOrder.cancel"), isPresented: $confirmCancel, titleVisibility: .visible) {
             Button(role: .destructive) { refuse(.cancel) } label: { Text("mp.passOrder.cancel") }
             Button(role: .cancel) {} label: { Text("common.cancel") }
         }

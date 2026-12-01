@@ -91,7 +91,7 @@ import SwiftUI
             }
         }
         .refreshable { await coordinator.pins.reload() }
-        .confirmationDialog(copy.text("p23.confirm.title"),
+        .cyDialogSheet(copy.text("p23.confirm.title"),
                             isPresented: Binding(get: { pinSelection != nil }, set: { shown in if !shown { pinSelection = nil } }),
                             titleVisibility: .visible, presenting: pinSelection) { selection in
             // confirmRemoval re-checks canStart and the current selection, so a stale tap only reports the change.
@@ -99,7 +99,7 @@ import SwiftUI
                 .disabled(!coordinator.canStart || !selectionIsCurrent(selection))
             Button(copy.text("p23.cancel"), role: .cancel) { pinSelection = nil }
         }
-        .alert(copy.text("p23.changed"), isPresented: $localIssue) {
+        .cyDialogSheet(copy.text("p23.changed"), isPresented: $localIssue) {
             Button(copy.text("p23.ok")) { localIssue = false }
         }
         .onChange(of: coordinator.pins.isCurrent) { _, current in if !current { retireRead() } }

@@ -340,7 +340,7 @@ struct OwnMediaRow: View {
         .disabled(busy)
         .accessibilityIdentifier("member.privacy.homeCity.toggle")
         .accessibilityHint(Text("member.privacy.sheetBody", tableName: "MemberProfile"))
-        .confirmationDialog(Text("homeCityConsent.title"), isPresented: $confirmEnable, titleVisibility: .visible) {
+        .cyDialogSheet(Text("homeCityConsent.title"), isPresented: $confirmEnable, titleVisibility: .visible) {
             Button("homeCityConsent.agree") { Task { await write(enabled: true) } }
                 .accessibilityLabel(Text("homeCityConsent.agree"))
                 .accessibilityValue(Text("member.privacy.homeCity.on", tableName: "MemberProfile"))

@@ -185,7 +185,7 @@ import SwiftUI
         .navigationTitle(ClubOpsEventFormCopy.title(route)).navigationBarTitleDisplayMode(.inline)
         // mp-club r3 C-07b (MP event-ops wxml:278-281 `cy-modal compact`): a centered confirm with the MP title, one
         // content line and 再想想 / 取消本场 (danger), no top bar and no swipe-away, so a system alert, not a sheet.
-        .alert(Text("clubOpsEvent.cancel.confirmTitle", tableName: "ClubOpsEvent"),
+        .cyDialogSheet(Text("clubOpsEvent.cancel.confirmTitle", tableName: "ClubOpsEvent"),
                isPresented: Binding(get: { cancelConfirmReview != nil }, set: { if !$0 { cancelConfirmReview = nil } })) {
             Button(role: .cancel) { cancelConfirmReview = nil } label: { Text("clubOpsEvent.cancel.keep", tableName: "ClubOpsEvent") }
             Button(role: .destructive) {
@@ -217,7 +217,7 @@ import SwiftUI
             }
         } }
         .interactiveDismissDisabled(dirty || busy || locked)
-        .confirmationDialog(Text(verbatim: appLocalized("club.gov.discardTitle", locale: locale)), isPresented: $showDiscard, titleVisibility: .visible) {
+        .cyDialogSheet(Text(verbatim: appLocalized("club.gov.discardTitle", locale: locale)), isPresented: $showDiscard, titleVisibility: .visible) {
             Button(role: .destructive) {
                 showDiscard = false; retirePresentation(); coordinator.cancelReview(); dismiss()
             } label: { Text(verbatim: appLocalized("club.gov.discard", locale: locale)) }

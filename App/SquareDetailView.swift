@@ -270,7 +270,7 @@ import SwiftUI
             }
         }
         .onChange(of: key) { _, _ in showsAuthorProfile = false; blockTarget = nil }
-        .alert(
+        .cyDialogSheet(
             Text(verbatim: String(localized: LocalizedStringResource("ugc.safety.block.confirmTitle", table: "UGCSafety", locale: locale))),
             isPresented: Binding(get: { blockTarget != nil }, set: { if !$0 { blockTarget = nil } }),
             presenting: blockTarget
@@ -293,7 +293,7 @@ import SwiftUI
         } message: { _ in
             Text(verbatim: String(localized: LocalizedStringResource("ugc.safety.block.confirmMessage", table: "UGCSafety", locale: locale)))
         }
-        .alert(
+        .cyDialogSheet(
             Text(verbatim: String(localized: LocalizedStringResource(String.LocalizationValue(blockFailureKey ?? "ugc.safety.error.submitFailed"), table: "UGCSafety", locale: locale))),
             isPresented: Binding(get: { blockFailureKey != nil }, set: { if !$0 { blockFailureKey = nil } })
         ) {
@@ -316,7 +316,7 @@ import SwiftUI
             if case .done(let target)? = phase { if case .post = target { post = nil; comments = SquareCommentPagination() } else { Task { await reload() } } }
         }
         .onChange(of: key) { _, _ in deletion?.retire(); legacyDeleteConfirm = false; legacyCommentTarget = nil; legacyCommentDeleteFailed = false }
-        .confirmationDialog(Text("square.xcx.delete.commentTitle"), isPresented: Binding(get: { legacyCommentTarget != nil }, set: { if !$0 { legacyCommentTarget = nil } }), titleVisibility: .visible, presenting: legacyCommentTarget) { comment in
+        .cyDialogSheet(Text("square.xcx.delete.commentTitle"), isPresented: Binding(get: { legacyCommentTarget != nil }, set: { if !$0 { legacyCommentTarget = nil } }), titleVisibility: .visible, presenting: legacyCommentTarget) { comment in
             Button("square.xcx.delete.commentConfirm", role: .destructive) {
                 let commentID = comment.id
                 legacyCommentTarget = nil
@@ -325,7 +325,7 @@ import SwiftUI
         } message: { _ in
             Text("square.xcx.delete.commentIrreversible")
         }
-        .confirmationDialog(Text(legacyPostDeleteTitle), isPresented: $legacyDeleteConfirm, titleVisibility: .visible) {
+        .cyDialogSheet(Text(legacyPostDeleteTitle), isPresented: $legacyDeleteConfirm, titleVisibility: .visible) {
             Button("square.xcx.delete.postConfirm", role: .destructive) {
                 if let postID = post?.id { Task { await deleteLegacyPost(postID) } }
             }

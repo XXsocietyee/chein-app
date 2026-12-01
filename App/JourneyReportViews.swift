@@ -871,6 +871,8 @@ extension JourneySettleBinding {
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
             // G11: settlement, ranking, rating and share are plain player black, never the route look.
             .cyPlainPlayer()
+            // G11 §6.10: the screen edge glow marks the settlement moment (refs-1201/edgeglow.jpg).
+            .motionR2EdgeGlowOnAppear()
     }
 }
 
@@ -1047,7 +1049,7 @@ struct JourneySettleView: View {
             posterSaver.notice = nil
         }
         .cyToast(verbatimMessage: $posterToast, tone: posterToastTone)
-        .alert(Text("g5j.settle.photosTitle", tableName: G5J.table), isPresented: $posterSaver.permissionPrompt) {
+        .cyDialogSheet(Text("g5j.settle.photosTitle", tableName: G5J.table), isPresented: $posterSaver.permissionPrompt) {
             Button { posterSaver.openSettings() } label: { G5J.text("g5j.settle.openSettings") }
             Button(role: .cancel) { posterSaver.dropPending() } label: { G5J.text("g5j.settle.notNow") }
         } message: {

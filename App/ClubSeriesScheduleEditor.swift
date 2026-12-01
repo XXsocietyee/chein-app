@@ -117,7 +117,7 @@ import SwiftUI
                         .accessibilityIdentifier("club.schedule.reset")
                 }
             }
-            .confirmationDialog(ClubSeriesScheduleRemovalCopy.confirmTitle(day: pendingRemoval?.day ?? "", locale: locale),
+            .cyDialogSheet(ClubSeriesScheduleRemovalCopy.confirmTitle(day: pendingRemoval?.day ?? "", locale: locale),
                                 isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                                 titleVisibility: .visible) {
                 Button("club.schedule.remove", role: .destructive) {

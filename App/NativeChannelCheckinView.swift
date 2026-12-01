@@ -86,7 +86,7 @@ import SwiftUI
         .onChange(of: current()) { _, valid in if !valid { stop() } }
         .onChange(of: scene) { _, value in if value != .active { stop() } }
         .onDisappear { stop() }
-        .confirmationDialog(appLocalized("d7.checkin.retry.title", locale: locale), isPresented: $retry, titleVisibility: .visible) {
+        .cyDialogSheet(appLocalized("d7.checkin.retry.title", locale: locale), isPresented: $retry, titleVisibility: .visible) {
             Button(appLocalized("d7.channelActivity.retry", locale: locale)) {
                 run { current in await flow.retryOriginal(); guard current() else { return }; await refreshSettled() }
             }

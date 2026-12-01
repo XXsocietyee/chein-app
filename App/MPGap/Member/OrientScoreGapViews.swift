@@ -203,7 +203,7 @@ public struct OrientScoreSettlementGapSection: View {
                     .buttonStyle(.cy(.secondary, .m, fullWidth: false))
                     .disabled(busy)
                     .accessibilityIdentifier("orientScore.sync")
-                    .confirmationDialog("orientScore.sync.confirmTitle", isPresented: $confirmSync, titleVisibility: .visible) {
+                    .cyDialogSheet("orientScore.sync.confirmTitle", isPresented: $confirmSync, titleVisibility: .visible) {
                         Button("orientScore.write.confirm", action: onSync)
                         Button("common.cancel", role: .cancel) {}
                     } message: {
@@ -222,7 +222,7 @@ public struct OrientScoreSettlementGapSection: View {
                     .buttonStyle(.cy(.primary, .m, fullWidth: false))
                     .disabled(busy)
                     .accessibilityIdentifier("orientScore.settle")
-                    .confirmationDialog("orientScore.settle.confirmTitle", isPresented: $confirmSettle, titleVisibility: .visible) {
+                    .cyDialogSheet("orientScore.settle.confirmTitle", isPresented: $confirmSettle, titleVisibility: .visible) {
                         Button("orientScore.write.confirm", action: onSettle)
                         Button("common.cancel", role: .cancel) {}
                     } message: {

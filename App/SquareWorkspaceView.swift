@@ -253,12 +253,12 @@ import UniformTypeIdentifiers
         .onChange(of: draft) { _, _ in coordinator.cancelReview() }
         .onChange(of: lane) { _, _ in coordinator.cancelReview(); options = []; localMedia.invalidate(); coordinator.clearRevisions() }
         .cyToast(message: $toastMessage, tone: .info)
-        .alert(Text(verbatim: appLocalized("squareWorkspace.issue", locale: locale)), isPresented: $issue) {
+        .cyDialogSheet(Text(verbatim: appLocalized("squareWorkspace.issue", locale: locale)), isPresented: $issue) {
             Button { issue = false } label: { Text(verbatim: appLocalized("squareWorkspace.close", locale: locale)) }
         } message: {
             Text(verbatim: appLocalized("squareWorkspace.issueDetail", locale: locale))
         }
-        .confirmationDialog(
+        .cyDialogSheet(
             Text(verbatim: appLocalized("squareWorkspace.withdrawConfirm", locale: locale)),
             isPresented: Binding(get: { locationReview != nil }, set: { if !$0 { locationReview = nil } }),
             titleVisibility: .visible,

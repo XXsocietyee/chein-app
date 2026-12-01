@@ -150,7 +150,7 @@ import SwiftUI
         .cySheet(isPresented: Binding(get: { flow.review != nil && flow.selected != nil }, set: { if !$0 { flow.cancelReview() } })) {
             reviewSheet
         }
-        .confirmationDialog(localized("blacklist.settleTitle"), isPresented: $confirmingSettlement, titleVisibility: .visible) {
+        .cyDialogSheet(localized("blacklist.settleTitle"), isPresented: $confirmingSettlement, titleVisibility: .visible) {
             Button(localized("blacklist.settleConfirm"), role: .destructive) {
                 guard let original = settlement else { return }; settlement = nil
                 performPresented { await flow.settleOriginal(confirmed: original) }

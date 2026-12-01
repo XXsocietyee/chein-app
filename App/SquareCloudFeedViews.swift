@@ -262,7 +262,7 @@ struct SquareCloudPostActions: View {
                 }
             }
         }
-        .confirmationDialog(
+        .cyDialogSheet(
             Text("square.cloud.delete.named \(SquarePostExcerpt.text(summary))"),
             isPresented: $confirmingDelete,
             titleVisibility: .visible

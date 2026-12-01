@@ -72,13 +72,13 @@ import SwiftUI
                 }
             }
         }
-        .confirmationDialog("poll.discard", isPresented: $discard, titleVisibility: .visible) {
+        .cyDialogSheet("poll.discard", isPresented: $discard, titleVisibility: .visible) {
             Button("poll.discardConfirm", role: .destructive) { owner.cancelReview(); question = ""; options = ["", ""]; dismiss() }
             Button("action.cancel", role: .cancel) {}
         }
         .interactiveDismissDisabled(creating && draftChanged && owner.visiblePoll == nil)
         .onAppear { model.observe(); sourceActive = true; owner.resume() }
-        .confirmationDialog("poll.retryCreate.confirmTitle", isPresented: $confirmOriginalRetry, titleVisibility: .visible) {
+        .cyDialogSheet("poll.retryCreate.confirmTitle", isPresented: $confirmOriginalRetry, titleVisibility: .visible) {
             Button("poll.retryCreate.confirm") { run(.retry) }
             Button("action.cancel", role: .cancel) {}
         } message: {

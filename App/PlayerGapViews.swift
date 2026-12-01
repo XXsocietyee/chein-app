@@ -488,7 +488,7 @@ struct LeadMemberActionsSection: View {
                 }
                 if let message { Text(verbatim: message).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
             }
-            .confirmationDialog("playerGap.lead.arriveTitle", isPresented: $askLocation, titleVisibility: .visible) {
+            .cyDialogSheet("playerGap.lead.arriveTitle", isPresented: $askLocation, titleVisibility: .visible) {
                 Button("playerGap.lead.arriveConfirm") { arrive() }
             } message: { Text("playerGap.lead.arriveMessage") }
         }
@@ -712,7 +712,7 @@ struct CityFavoriteNodesSection: View {
                 }
             }
             .task { await load() }
-            .confirmationDialog(Text("playerGap.cityFavorites.removeTitle"), isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
+            .cyDialogSheet(Text("playerGap.cityFavorites.removeTitle"), isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                                 titleVisibility: .visible, presenting: pendingRemoval) { node in
                 Button("playerGap.cityFavorites.remove", role: .destructive) { Task { await remove(node) } }
                 Button("action.cancel", role: .cancel) { pendingRemoval = nil }

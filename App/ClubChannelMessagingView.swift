@@ -210,7 +210,7 @@ public struct ClubChannelMessagingView: View {
                     .onAppear { markOpenChannelRead() }
             }
         }
-        .confirmationDialog(
+        .cyDialogSheet(
             copy("举报频道「#\(reportDialogChannelName)」", "Report channel #\(reportDialogChannelName)"),
             isPresented: $showReportChannelDialog,
             titleVisibility: .visible
@@ -1371,7 +1371,7 @@ private struct ChannelRosterModerationPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(
+            .cyDialogSheet(
                 Text(verbatim: copy("移出 \(removalName)？", "Remove \(removalName)?")),
                 isPresented: flag($pendingRemoval)
             ) {
@@ -1380,7 +1380,7 @@ private struct ChannelRosterModerationPrompts: ViewModifier {
             } message: {
                 Text(verbatim: copy("对方会离开俱乐部和群聊，之后可以重新申请加入。", "They leave the club and its chats. They can apply to join again later."))
             }
-            .alert(
+            .cyDialogSheet(
                 Text(verbatim: copy("确认封禁 \(banName)", "Ban \(banName)?")),
                 isPresented: flag($pendingBan)
             ) {
@@ -1391,7 +1391,7 @@ private struct ChannelRosterModerationPrompts: ViewModifier {
             } message: {
                 Text(verbatim: copy("封禁后对方立即失去成员身份与群聊入口；解封只恢复申请资格，成员身份不会自动恢复。", "They lose membership and chat access at once. Lifting the ban only lets them apply again; membership is not restored."))
             }
-            .alert(
+            .cyDialogSheet(
                 Text(verbatim: copy("解除 \(unbanName) 的封禁", "Lift the ban on \(unbanName)?")),
                 isPresented: unbanShown
             ) {
@@ -1686,7 +1686,7 @@ struct ChannelMessageModerationPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .confirmationDialog(
+            .cyDialogSheet(
                 copy("举报该消息", "Report message"),
                 isPresented: reportShown,
                 titleVisibility: .visible,
@@ -1705,7 +1705,7 @@ struct ChannelMessageModerationPrompts: ViewModifier {
             } message: { _ in
                 Text(verbatim: copy("确认举报？平台将尽快处理。", "Report this message? We'll review it as soon as possible."))
             }
-            .confirmationDialog(
+            .cyDialogSheet(
                 deleteIsOwn ? copy("撤回这条消息？", "Recall this message?") : copy("删除这条消息？", "Delete this message?"),
                 isPresented: deleteShown,
                 titleVisibility: .visible,
@@ -1719,7 +1719,7 @@ struct ChannelMessageModerationPrompts: ViewModifier {
             } message: { _ in
                 Text(verbatim: copy("频道里的所有人都将看不到这条消息，此操作无法撤销。", "Everyone in the channel will stop seeing it. This can't be undone."))
             }
-            .confirmationDialog(
+            .cyDialogSheet(
                 copy("拉黑 \(blockName)？", "Block \(blockName)?"),
                 isPresented: blockShown,
                 titleVisibility: .visible,

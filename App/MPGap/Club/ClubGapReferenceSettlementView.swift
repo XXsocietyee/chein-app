@@ -76,7 +76,7 @@ public struct ClubGapFEReferenceSettlementSection: View {
                 Text(verbatim: FEReferenceSettlementCopy.moneyGateNote)
             }
         }
-        .alert(
+        .cyDialogSheet(
             "标记已线下结清？",
             isPresented: Binding(
                 get: { settlingIDs != nil },

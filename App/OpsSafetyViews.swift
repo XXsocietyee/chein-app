@@ -100,7 +100,7 @@ struct AIOutgoingSensitiveConfirmation: ViewModifier {
     /// Called for "go back and edit" and for any dismissal, so a bound confirmation can be dropped.
     var cancel: () -> Void = {}
     func body(content: Content) -> some View {
-        content.confirmationDialog(Text(LocalizedStringKey("opsSafety.ai.sensitive.title"), tableName: "OpsSafety"),
+        content.cyDialogSheet(Text(LocalizedStringKey("opsSafety.ai.sensitive.title"), tableName: "OpsSafety"),
                                    isPresented: Binding(get: { !findings.isEmpty }, set: { if !$0 { findings = []; cancel() } }),
                                    titleVisibility: .visible) {
             Button(role: .destructive) { findings = []; send() } label: { opsText("opsSafety.ai.sensitive.send") }
