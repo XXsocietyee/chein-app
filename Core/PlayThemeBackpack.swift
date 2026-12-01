@@ -175,6 +175,15 @@ public struct PlayThemeBackpack: Equatable, Sendable {
         if let name = (catalog + (view["contents"].array ?? [])).first(where: { $0["id"].text == key }).flatMap({ PlayThemeText.clean($0["name"].text) }) { return .server(name) }
         return key.hasPrefix("counter.") ? .genericNumber : .genericSupply
     }
+
+    /// MP theme-backpack.js:160 `_applyThemeView`: within the same session, the first event the previous read did not
+    /// have becomes a toast with its name, or 获得新线索. A first read or a new session shows nothing.
+    public static func newEventToast(previous: PlayThemeBackpack?, next: PlayThemeBackpack?) -> String? {
+        guard let previous, let next, let session = next.sessionID, previous.sessionID == session else { return nil }
+        let known = Set(previous.clues.map(\.id))
+        guard let added = next.clues.first(where: { $0.id.hasPrefix("event:") && !known.contains($0.id) }) else { return nil }
+        return added.name ?? W8Text.t("获得新线索", "New clue found")
+    }
 }
 
 extension PlayExperienceService {

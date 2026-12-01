@@ -44,7 +44,7 @@ public enum OrientScoreReviewOutcome: Error, Equatable {
         if case .submitting = state { return }
         guard submitter != nil else { state = .unavailable; return }
         guard let reason = try? OrientSessionScoreReason.normalized(raw) else {
-            state = .failed(W8Text.t("请填写 1 到 500 字的理由", "Enter a reason of 1 to 500 characters"))
+            state = .failed(W8Text.t("请填写 1–500 字的理由", "Enter a reason of 1–500 characters"))
             return
         }
         if retainedKey == nil { retainedKey = makeKey() }

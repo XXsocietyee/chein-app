@@ -171,6 +171,8 @@ import MapKit
                     }
                 }
                 rankingSection
+                // MP pages/play/index.wxml:1457-1474 城市探索: the cumulative-theme milestone rail; no read, no rail.
+                if let milestone = model.milestone { PlayMilestoneSection(milestone: milestone) }
                 if let scoreDestination {
                     Section {
                         NavigationLink { scoreDestination } label: {
@@ -198,6 +200,7 @@ import MapKit
                     }
                 }
             }
+            .task { await model.loadMilestone() }
             .navigationTitle(Text(LocalizedStringKey(titleKey)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -396,4 +399,35 @@ import MapKit
 struct CityOrientationScoreRank: Equatable {
     let rank: Int
     let provisional: Bool
+}
+
+/// MP play-milestone.js + pages/play/index.wxml:1461-1473: 「你已完成第 N 个主题」, the next-tier line and a rail over
+/// 1 / 5 / 10 / 30 / 100 with past / current / future tiers.
+@MainActor struct PlayMilestoneSection: View {
+    let milestone: PlayMilestone
+    var body: some View {
+        Section("playMilestone.section") {
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                Text(verbatim: milestone.title).font(.body.weight(.medium))
+                Text(verbatim: milestone.nextText).font(.subheadline).foregroundStyle(.secondary)
+                ProgressView(value: Double(milestone.progress), total: 100)
+                    .tint(CYColor.brand)
+                    .accessibilityHidden(true)
+                HStack {
+                    ForEach(milestone.tiers, id: \.value) { tier in
+                        Text(verbatim: String(tier.value))
+                            .font(.caption.weight(tier.state == .current ? .bold : .regular))
+                            .monospacedDigit()
+                            .foregroundStyle(tier.state == .future ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
+                        if tier.value != milestone.tiers.last?.value { Spacer(minLength: 0) }
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: milestone.title + "，" + milestone.nextText))
+            .accessibilityIdentifier("playMilestone.rail")
+        }
+    }
 }

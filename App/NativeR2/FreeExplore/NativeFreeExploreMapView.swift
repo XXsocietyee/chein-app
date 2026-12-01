@@ -643,7 +643,7 @@ import SwiftUI
                     VStack(alignment: .leading, spacing: 6) {
                         FreeExplorationStoreName(name: place.name).font(.headline)
                         if let time = place.visitTimeText {
-                            Text("playFree.story.visitedOn \(LocaleDisplay.civil(time, locale: locale))").font(.subheadline).foregroundStyle(.secondary)
+                            Text("playFree.story.visitedOn \(FreeExplorationVisitDate.dayText(time, chinese: locale.language.languageCode?.identifier == "zh") ?? LocaleDisplay.civil(time, locale: locale))").font(.subheadline).foregroundStyle(.secondary)
                         }
                         ForEach(Array(place.paragraphs.enumerated()), id: \.offset) { _, paragraph in
                             Text(verbatim: paragraph)

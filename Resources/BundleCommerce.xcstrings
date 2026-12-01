@@ -471,13 +471,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirming. Please don't submit again."
+            "value": "Confirming the cancellation result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在确认，请勿重复提交"
+            "value": "正在确认取消结果"
           }
         }
       }
@@ -563,13 +563,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn't confirm how this cancellation is handled. Try again later."
+            "value": "Cancellation result pending. Refresh later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法确认取消方式，请稍后再试"
+            "value": "取消结果确认中，请稍后刷新"
           }
         }
       }
@@ -675,13 +675,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use this month's waiver"
+            "value": "Use this month's free cancellation"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用本月豁免次数"
+            "value": "使用每月免费取消"
           }
         }
       }
@@ -803,13 +803,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This merchant is still open"
+            "value": "This merchant is still usable; no change needed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这家商家仍在营业，无需更换"
+            "value": "商家仍可使用，无需更换"
           }
         }
       }
@@ -1077,13 +1077,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check status"
+            "value": "Recheck"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询提交结果"
+            "value": "重新确认"
           }
         }
       }
@@ -1111,13 +1111,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't review right now. Nothing was sent."
+            "value": "Review not submitted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法评价，未发送任何内容"
+            "value": "评价未提交"
           }
         }
       }
@@ -1145,13 +1145,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn't confirm whether your review was submitted"
+            "value": "Review result pending. Tap Recheck."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "评价是否提交成功尚未确认"
+            "value": "评价结果确认中，请点「重新确认」"
           }
         }
       }

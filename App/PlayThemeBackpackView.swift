@@ -105,6 +105,10 @@ import SwiftUI
             }
         }
         .cyToast(verbatimMessage: $backpackToastMessage)
+        // MP theme-backpack.js:160: a newly arrived event in the same session toasts its name or 获得新线索.
+        .onChange(of: model.displayedBackpack) { old, new in
+            if let message = PlayThemeBackpack.newEventToast(previous: old, next: new) { backpackToastMessage = message }
+        }
     }
 
     @ViewBuilder private func content(_ bag: PlayThemeBackpack) -> some View {
@@ -207,6 +211,10 @@ import SwiftUI
                     case .none: EmptyView()
                     }
                     if let content = clue.content { Text(verbatim: content).textSelection(.enabled) }
+                    // MP theme-backpack.js:58: a clue with neither text nor images reads 暂无可显示的内容.
+                    if clue.content == nil, !clue.blocks.contains(where: { $0.text != nil || $0.imageCount > 0 }) {
+                        Text(copy("暂无可显示的内容", "Nothing to show yet")).cyText(.meta).foregroundStyle(.secondary)
+                    }
                     ForEach(Array(clue.blocks.enumerated()), id: \.offset) { _, block in
                         if let source = block.source { Text(verbatim: source).cyText(.meta).foregroundStyle(.secondary) }
                         if let text = block.text { Text(verbatim: text).textSelection(.enabled) }
@@ -249,6 +257,14 @@ import SwiftUI
                 }
             }
         }
+        // MP theme-backpack.wxml:45-46: the latest recovery and task receipt lines above the task rows.
+        if !gameplay.recoveryText.isEmpty || !gameplay.questReceiptText.isEmpty {
+            Section {
+                if !gameplay.recoveryText.isEmpty { Text(verbatim: gameplay.recoveryText).cyText(.meta) }
+                if !gameplay.questReceiptText.isEmpty { Text(verbatim: gameplay.questReceiptText).cyText(.meta) }
+            }
+            .accessibilityIdentifier("playx.backpack.receipt")
+        }
         if !gameplay.actionRows.isEmpty {
             Section(copy("主题行动", "Theme Actions")) {
                 ForEach(Array(gameplay.actionRows.enumerated()), id: \.element.id) { idx, row in
@@ -261,6 +277,8 @@ import SwiftUI
                         if !row.costText.isEmpty {
                             Text(verbatim: row.costText).cyText(.caption).foregroundStyle(.secondary)
                         }
+                        if !row.proofText.isEmpty { Text(verbatim: row.proofText).cyText(.caption).foregroundStyle(.secondary) }
+                        if !row.chargeNote.isEmpty { Text(verbatim: row.chargeNote).cyText(.caption).foregroundStyle(.secondary) }
                         Button(row.actionLabel) {
                             let tap = gameplay.tapGameplayAction(index: idx)
                             if let operation = tap.immediateOperation, let content = tap.contentId, self.gameplay == nil {
@@ -371,12 +389,13 @@ import SwiftUI
                     .accessibilityIdentifier("playx.backpack.action.loading")
             case .sending: ProgressView(copy("正在确认操作结果", "Confirming the result"))
             case .active:
-                Text(copy("上一条操作仍在处理中，请刷新确认结果。", "The previous action is still in progress. Refresh to check its result."))
+                // MP theme-backpack.js:120/243/473.
+                Text(copy("请先确认上一条操作", "Confirm the previous action first"))
                     .accessibilityIdentifier("playx.backpack.action.active")
             case .unknown:
                 Text(copy("操作结果未确认，点击重试", "Result unconfirmed. Retry the original action."))
                     .accessibilityIdentifier("playx.backpack.action.unknown")
-                Text(copy("重试会使用同一局、同一操作编号和原始选择，不会创建新操作。", "Retry keeps the same session, action ID and original choices. It does not create a new action."))
+                Text(copy("操作结果待确认，请勿重复提交", "Result pending. Don't submit again."))
                     .cyText(.bodyCompact)
                 Button(copy("重试上一条操作", "Retry original action")) { Task { await actions.recover() } }
                     .disabled(!actions.canRecover).accessibilityIdentifier("playx.backpack.action.recover")

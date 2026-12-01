@@ -138,6 +138,16 @@ public struct PlayCompletionReview: Equatable {
     public private(set) var phase: Phase = .idle
     public private(set) var issue: PlayExperienceError?
     public private(set) var reward: PlayWireValue?
+    /// MP `_wonMedals` (index.js:7608-7618): rank medals this run actually won — a receipt `medalRank > 0` on a station
+    /// that has medal art. Shown on the finish medal stack as 「第 N 名 · 节点奖牌」 while that station stays done.
+    public private(set) var wonNodeMedals: [PlayWonNodeMedal] = []
+    private func noteWonMedal(_ receipt: PlayWireValue, nodeID: Int) {
+        guard let rank = receipt["medalRank"].tolerantInteger, rank > 0,
+              let node = snapshot?.visibleNodes.first(where: { $0.id == nodeID }),
+              node.medalName != nil || node.medalImage != nil,
+              !wonNodeMedals.contains(where: { $0.nodeID == nodeID }) else { return }
+        wonNodeMedals.append(PlayWonNodeMedal(nodeID: nodeID, name: node.medalName, imageURL: node.medalImage, rank: rank))
+    }
     /// mp-journey r3: MP `_applyAiScore` — the AI 参考分 a photo receipt carried, kept per node for the stop card.
     public private(set) var aiScores: [Int: PlayAIScoreCard] = [:]
     public private(set) var hint: PlayHintReceipt?
@@ -150,6 +160,13 @@ public struct PlayCompletionReview: Equatable {
     /// is not failed by the free-exploration ending read.
     public private(set) var freeEndingUnavailable = false
     public private(set) var lead: PlayLeadProgress?
+    /// Latest 队长放行 line for a member, and a counter so the same line twice still shows (MP `diegetic(cue)`).
+    public private(set) var leadReleaseCue: String?
+    public private(set) var leadReleaseCueCount = 0
+    /// MP `_leadHolds(chapterId)`: the captain has not released this chapter yet.
+    public func leadHolds(chapterID: Int) -> Bool {
+        PlayLeadChapterHold.holds(lead: lead, chapterID: chapterID, chapterOrder: snapshot?.result.chapters.map(\.id) ?? [])
+    }
     public private(set) var clock = PlayRunClock()
     public private(set) var remoteRunSaveFailed = false
     public private(set) var unresolved = false
@@ -206,6 +223,10 @@ public struct PlayCompletionReview: Equatable {
     private var advancedReadyNodeIDs: Set<Int> = []
     private var hintUnknownNodes: Set<Int> = []
     private var unknownHintRequests: [String: [Int: Int]] = [:]
+    /// MP sound-prefs.js `member`: the account the two sound switches are stored under on this device.
+    public var soundMember: String? {
+        currentSession().map { $0.namespace + ":" + String($0.accountID) }
+    }
     public var identity: String? {
         currentSession().map { PlayRunStorageKey.make(session: $0, scope: scope) + ":" + String($0.epoch) }
     }
@@ -267,7 +288,7 @@ public struct PlayCompletionReview: Equatable {
     private func retireChildRead(generation request: UInt64) {
         guard generation == request else { return }
         generation &+= 1; loadedSession = nil; snapshot = nil; castPayload = .null; extras = [:]
-        reward = nil; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []
+        reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []
         // Keep durable completion/pause records and pending thought keys intact.
         // Nothing about a changed mode proves an earlier mutation's outcome.
         thoughtSyncNonce = UUID(); thoughtSyncInFlight = false
@@ -304,7 +325,7 @@ public struct PlayCompletionReview: Equatable {
         storyArchive = nil; storyArchiveSource = nil
         guard let session = currentSession(), scope.isValid else { phase = .failed; issue = .staleSession; return }
         if authorityOwner != session {
-            reward = nil; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; leadNotice = nil
+            reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; leadNotice = nil
             advancedReadyNodeIDs = []; submitRecovery = nil; arrivalFailure = nil
             hintUnknownNodes = Set((unknownHintRequests[PlayRunStorageKey.make(session: session, scope: scope)] ?? [:]).keys)
             leaderOutcomeUnknown = unknownLeaderKeys.contains(PlayRunStorageKey.make(session: session, scope: scope))
@@ -370,7 +391,7 @@ public struct PlayCompletionReview: Equatable {
             unresolved = pending != nil || !hintUnknownNodes.isEmpty || leaderOutcomeUnknown
             let mode = PlayGameplayMode(serverValue: snapshot.result.mode)
             if authorityMode != mode {
-                reward = nil; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false
+                reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false
                 advancedReadyNodeIDs = []
             }
             authorityMode = mode
@@ -631,7 +652,9 @@ public struct PlayCompletionReview: Equatable {
             guard receipt["nodeId"].tolerantInteger == review.nodeID else { throw PlayExperienceError.malformed }
             let acknowledged = try await recovery.transition(dispatched, to: .acknowledged, key: key)
             ticket = acknowledged; try check(session, request); cachedCompletion = acknowledged
-            reward = receipt; noteAIScore(receipt); submitRecovery = nil; arrivalFailure = nil; phase = .needsReadback; await load()
+            reward = receipt; noteAIScore(receipt); submitRecovery = nil; arrivalFailure = nil
+            noteWonMedal(receipt, nodeID: review.nodeID)
+            phase = .needsReadback; await load()
         } catch {
             guard generation == request else { return }
             guard currentSession() == session else { invalidate(); return }
@@ -796,6 +819,19 @@ public struct PlayCompletionReview: Equatable {
                 self.onUnauthorized(session)
             })
     }
+    /// MP pages/play/index.js `loadMilestone` (finish 城市探索 rail): nil until read, and stays nil on any failure.
+    public private(set) var milestone: PlayMilestone?
+    public func loadMilestone() async {
+        guard service.enabled.contains(.reads), let session = loadedSession, session == currentSession(), let snapshot else {
+            milestone = nil; return
+        }
+        let request = generation, token = session.token
+        let topicID = snapshot.result.topicID, completed = snapshot.route?.status == "COMPLETED"
+        milestone = nil
+        guard let rows = try? await service.request("api/play/my-completed", postWithoutBody: true, capability: .reads, token: token),
+              generation == request, currentSession() == session else { return }
+        milestone = PlayMilestone(count: PlayMilestone.completedTopicCount(rows, currentTopicID: topicID, currentCompleted: completed))
+    }
     /// Free exploration reads its own ending only after authoritative redemption.
     /// No orientation leaderboard or completion command is inferred from card count.
     public func loadFreeExplorationEnding() async {
@@ -877,7 +913,12 @@ public struct PlayCompletionReview: Equatable {
             // newer than the one already applied lands; "latest issued" would starve
             // every response once a GET is slower than the poll interval.
             guard claimLeadRead(epoch) else { return }
+            let previous = lead
             lead = result; leadReadFailed = false
+            // MP index.js:5736 (P-35): a member hears when the captain releases a new chapter.
+            if !result.isLeader, let cue = PlayLeadChapterHold.releaseCue(previous: previous, next: result) {
+                leadReleaseCue = cue; leadReleaseCueCount &+= 1
+            }
         } catch {
             guard generation == request, currentSession() == session else { fail(error, session: session, generation: request); return }
             if polling && Task.isCancelled { return }
@@ -1122,7 +1163,7 @@ public struct PlayCompletionReview: Equatable {
         thoughtSyncNonce = UUID(); thoughtSyncInFlight = false; pendingThoughtKeys = []; thoughtClaimSessionID = nil; thoughtSyncPhase = .idle
         chapterStories = [:]; storyVariables = [:]; storyVoices = [:]; storyThoughts = []
         compatibility = nil; contentVersion = nil
-        generation &+= 1; loadedSession = nil; authorityMode = nil; snapshot = nil; castPayload = .null; extras = [:]; reward = nil; aiScores = [:]; hint = nil; cachedCompletion = nil
+        generation &+= 1; loadedSession = nil; authorityMode = nil; snapshot = nil; castPayload = .null; extras = [:]; reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; cachedCompletion = nil
         ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; clock.restore(nil); phase = .idle
         submitRecovery = nil; arrivalFailure = nil
     }

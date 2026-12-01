@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(QuestifyCore)
+import QuestifyCore
+#endif
 
 /// Chapter opening gate (mini-program `publish/components/chapter-gate` + `play/components/chapter-flip` gate mode):
 /// big chapter number, "Chapter N of T", title, optional line, progress bars, "Tap to continue".
@@ -97,6 +100,8 @@ struct CYChapterEndCard: View {
     let title: String?
     let stats: [CYStoryStat]
     let nextTitle: String?
+    /// D-82 chapter reward (MP chapter-flip-data.js:57); nil hides the row.
+    var reward: String? = nil
     let onContinue: () -> Void
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
@@ -133,6 +138,11 @@ struct CYChapterEndCard: View {
                 } else {
                     statStrip(axis: .horizontal, labelLines: 2)
                 }
+            }
+            if let reward, !reward.isEmpty {
+                Label { Text("chapterFlip.reward \(reward)") } icon: { Image(systemName: "gift") }
+                    .cyText(.body).foregroundStyle(.white)
+                    .accessibilityIdentifier("chapterFlip.end.reward")
             }
             Group {
                 if let nextTitle, !nextTitle.isEmpty {
@@ -181,5 +191,190 @@ struct CYChapterEndCard: View {
                 ForEach(shown) { stat in statCell(stat, axis: axis, labelLines: labelLines) }
             }
         }
+    }
+}
+
+/// MP story-scene.js: slow particles behind the reading column that cross-fade (≈1.5 s) to the current scene.
+/// Reduce Motion (system or the play setting) draws a still field at the target scene; nothing moves.
+@MainActor struct NR2StorySceneLayer: View {
+    let scene: PlayStoryScene
+    var reduceMotion = false
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var from = PlayStoryScene.city.params
+    @State private var changedAt = Date.distantPast
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+            Canvas { canvas, size in
+                let elapsed = reduceMotion ? 1 : context.date.timeIntervalSince(changedAt) / 1.5
+                let p = PlayStoryScene.blend(from, scene.params, elapsed)
+                let count = Int(p.density * 70)
+                let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+                // Light mode darkens the same hue so the motes stay visible on a light page.
+                let shade = colorScheme == .dark ? 1.0 : 0.55
+                let tint = Color(red: p.red / 255 * shade, green: p.green / 255 * shade, blue: p.blue / 255 * shade)
+                for index in 0..<count {
+                    // Deterministic seeds per particle: stable positions, drift by the scene's velocity.
+                    let seedX = Double((index &* 7919) % 1000) / 1000, seedY = Double((index &* 104_729) % 1000) / 1000
+                    var x = (seedX + p.vx * time * 0.02).truncatingRemainder(dividingBy: 1)
+                    var y = (seedY + p.vy * time * 0.02).truncatingRemainder(dividingBy: 1)
+                    if x < 0 { x += 1 }; if y < 0 { y += 1 }
+                    let radius = (1 + Double(index % 3)) * p.size
+                    let rect = CGRect(x: x * size.width, y: y * size.height, width: radius * 2, height: radius * 2)
+                    let alpha = p.alpha * (0.4 + 0.6 * Double((index &* 31) % 10) / 10) * (colorScheme == .dark ? 1 : 0.55)
+                    canvas.fill(Path(ellipseIn: rect), with: .color(tint.opacity(alpha)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: scene) { old, _ in
+            from = PlayStoryScene.blend(from, old.params, reduceMotion ? 1 : Date().timeIntervalSince(changedAt) / 1.5)
+            changedAt = Date()
+        }
+        .onAppear { from = scene.params }
+    }
+}
+
+/// MP pages/play/utils/pack-detail.js (S4): the closed card pack's live details — a diagonal sheen sweeping left to
+/// right every 3 s, a ±6 pt float on a 3 s round trip, and a press squash (0.96 → 1.04 → 1). Off under Reduce Motion
+/// and once the pack is opening; the pack's own tear animation is untouched.
+struct CYPackLiveDetail: ViewModifier {
+    let active: Bool
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !active)) { context in
+            let t = active ? context.date.timeIntervalSinceReferenceDate : 0
+            let sweep = (t.truncatingRemainder(dividingBy: 3)) / 3          // 0…1 every 3 s
+            let float = active ? sin(t / 3 * 2 * .pi) * 6 : 0               // ±6 pt, 3 s round trip
+            content
+                .overlay {
+                    if active {
+                        GeometryReader { proxy in
+                            LinearGradient(colors: [.clear, .white.opacity(0.45), .clear], startPoint: .leading, endPoint: .trailing)
+                                .frame(width: proxy.size.width * 0.35)
+                                .rotationEffect(.degrees(18))
+                                .offset(x: -proxy.size.width * 0.4 + sweep * proxy.size.width * 1.4)
+                                .blendMode(.plusLighter)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
+                }
+                .offset(y: float)
+        }
+    }
+}
+
+/// The pack's press squash: 0.96 while held, a 1.04 overshoot on release, then 1. Reduce Motion keeps it still.
+struct CYPackSquashButtonStyle: ButtonStyle {
+    let enabled: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(enabled && configuration.isPressed ? 0.96 : 1)
+            .animation(enabled ? .spring(response: 0.26, dampingFraction: 0.45) : nil, value: configuration.isPressed)
+    }
+}
+
+/// MP index.js:2132-2200 「门店分身」 figure: opaque grey faces (28…114) so overlaps leave no seams, a breathing float
+/// (±5 pt, ~8.8 s cycle) and a drag to turn ±38°. Reduce Motion draws it still; the drag still turns it.
+struct CYNPCFigure: View {
+    var reduceMotion = false
+    @State private var turn: Double = 0
+    @State private var dragStart: Double?
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+            Canvas { canvas, size in
+                let lift = reduceMotion ? 0 : sin(context.date.timeIntervalSinceReferenceDate / 1.4) * 5
+                for face in PlayNPCFigure.faces(degrees: turn, width: size.width, height: size.height, lift: lift) {
+                    var path = Path()
+                    // Grow each triangle 0.4 pt from its centroid to cover anti-aliasing hairlines.
+                    let mx = face.points.map { $0.x }.reduce(0, +) / 3, my = face.points.map { $0.y }.reduce(0, +) / 3
+                    for (index, point) in face.points.enumerated() {
+                        let dx = point.x - mx, dy = point.y - my, length = max(1, (dx * dx + dy * dy).squareRoot())
+                        let p = CGPoint(x: point.x + dx / length * 0.4, y: point.y + dy / length * 0.4)
+                        if index == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                    }
+                    path.closeSubpath()
+                    let grey = (28 + face.shade * 86) / 255
+                    canvas.fill(path, with: .color(Color(white: grey)))
+                }
+            }
+        }
+        .gesture(DragGesture(minimumDistance: 2)
+            .onChanged { value in
+                let start = dragStart ?? turn
+                dragStart = start
+                turn = max(-38, min(38, start + value.translation.width * 0.35))
+            }
+            .onEnded { _ in dragStart = nil })
+        .accessibilityHidden(true)
+    }
+}
+
+/// MP components/look-transition (theme-look.js TRANSITIONS): cover → swap → reveal, ≤ 350 ms in all. `coverage` 0…1
+/// is how much of the page is covered. Each kind is drawn natively; none runs under Reduce Motion.
+struct CYLookTransition: View {
+    let kind: String
+    let coverage: Double
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size, p = max(0, min(1, coverage))
+            let fill = CYColor.bgPage
+            ZStack(alignment: .leading) {
+                switch kind {
+                case "IRIS", "INK":
+                    let diameter = (size.width * size.width + size.height * size.height).squareRoot() * p
+                    Circle().fill(fill).frame(width: diameter, height: diameter)
+                        .blur(radius: kind == "INK" ? 18 * (1 - p) : 0)
+                        .position(x: size.width / 2, y: size.height / 2)
+                case "WIPE":
+                    Rectangle().fill(fill).frame(width: size.width * p)
+                case "GUST":
+                    Rectangle().fill(fill).frame(width: size.width * 1.4 * p, height: size.height * 1.4)
+                        .rotationEffect(.degrees(-12)).offset(x: -size.width * 0.2)
+                case "CURTAIN":
+                    HStack(spacing: 0) {
+                        Rectangle().fill(fill).frame(width: size.width / 2 * p)
+                        Spacer(minLength: 0)
+                        Rectangle().fill(fill).frame(width: size.width / 2 * p)
+                    }
+                case "SHUTTER":
+                    VStack(spacing: 0) {
+                        ForEach(0..<8, id: \.self) { _ in
+                            Rectangle().fill(fill).frame(height: size.height / 8 * p).frame(maxHeight: size.height / 8, alignment: .top)
+                        }
+                    }
+                case "PIXEL":
+                    let columns = 6, rows = 8
+                    ForEach(0..<(columns * rows), id: \.self) { index in
+                        let threshold = Double((index * 37) % (columns * rows)) / Double(columns * rows)
+                        Rectangle().fill(fill)
+                            .frame(width: size.width / Double(columns) + 1, height: size.height / Double(rows) + 1)
+                            .position(x: (Double(index % columns) + 0.5) * size.width / Double(columns),
+                                      y: (Double(index / columns) + 0.5) * size.height / Double(rows))
+                            .opacity(p > threshold ? 1 : 0)
+                    }
+                case "STATIC", "GLITCH", "SURGE":
+                    VStack(spacing: 0) {
+                        ForEach(0..<6, id: \.self) { band in
+                            let lag = Double((band * 5) % 6) / 12
+                            Rectangle().fill(fill).frame(width: size.width * max(0, min(1, (p - lag) / (1 - lag))))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: band.isMultiple(of: 2) ? .leading : .trailing)
+                        }
+                    }
+                case "PAGE":
+                    Rectangle().fill(fill)
+                        .rotation3DEffect(.degrees((1 - p) * 90), axis: (x: 0, y: 1, z: 0), anchor: .leading)
+                case "ZOOM", "WARP":
+                    Rectangle().fill(fill).opacity(p).scaleEffect(1 + (1 - p) * 0.3)
+                default:
+                    Rectangle().fill(fill).opacity(p)
+                }
+            }
+            .frame(width: size.width, height: size.height, alignment: .leading)
+        }
+        .allowsHitTesting(coverage > 0.5)
+        .accessibilityHidden(true)
     }
 }

@@ -66,7 +66,14 @@ import SwiftUI
                                 if row.selected { Label("sharedPlan.selected", systemImage: "checkmark.seal").cyText(.bodyCompact) }
                                 Text(row.summary).font(.subheadline).foregroundStyle(.secondary)
                                 Text("sharedPlan.needs \(amounts(row.cost, p))").cyText(.bodyCompact)
-                                Text(row.conditionsMet ? "sharedPlan.conditions.met" : "sharedPlan.conditions.unmet").cyText(.bodyCompact).foregroundStyle(.secondary)
+                                // MP theme-plans.js:29: 还缺线索：A、B before the met / unmet line.
+                                Group {
+                                    if !row.missingClues.isEmpty {
+                                        Text("sharedPlan.missingClues \(row.missingClues.joined(separator: "、"))")
+                                    } else {
+                                        Text(row.conditionsMet ? "sharedPlan.conditions.met" : "sharedPlan.conditions.unmet")
+                                    }
+                                }.cyText(.bodyCompact).foregroundStyle(.secondary)
                             }.modifier(SharedPlanSelectionMark(selected: selectedEnding == row.endingKey))
                         }.disabled(model.busy || model.pending != nil).accessibilityIdentifier("sharedPlan.row.\(row.endingKey)")
                     }
@@ -77,6 +84,7 @@ import SwiftUI
                         Text("sharedPlan.ownIntent \(amounts(row.ownIntent, p))")
                         Text(intentStatusKey(row))
                         ForEach(row.confirmed.keys.sorted(), id: \.self) { team in Text("sharedPlan.confirmedTeam \(team) \(amounts(row.confirmed[team] ?? [], p))").cyText(.meta) }
+                        if row.confirmed.isEmpty { Text("sharedPlan.noneConfirmed").cyText(.meta) } // MP theme-plans.js:24
                         if let reason = row.reason { Text(reason).cyText(.meta) }
                         if p.allows(.intent, row: row) {
                             ForEach(row.cost, id: \.itemID) { cost in

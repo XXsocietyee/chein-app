@@ -66,10 +66,98 @@ final class PlayFullStoryH3Tests: XCTestCase {
         XCTAssertEqual(ChapterReadingPositionStore.resumeTarget(saved: "block.3", rendered: ["cover", "block.3"]), "block.3")
         XCTAssertNil(ChapterReadingPositionStore.resumeTarget(saved: "block.3", rendered: ["block.3"]))
         XCTAssertNil(ChapterReadingPositionStore.resumeTarget(saved: "block.9", rendered: ["cover", "block.3"]))
+        // MP story-resume.js `gates`: the opening gate is remembered per run and content version.
+        XCTAssertFalse(store.gateSeen(key))
+        store.markGateSeen(key)
+        XCTAssertTrue(store.gateSeen(key))
+        XCTAssertFalse(store.gateSeen(ChapterReadingPositionStore.key(runIdentity: "run2", contentVersion: "s2", chapterID: 8)))
+        XCTAssertFalse(store.gateSeen(nil))
     }
     private func wire(_ source: String) throws -> PlayWireValue { try JSONDecoder().decode(PlayWireValue.self, from: Data(source.utf8)) }
     private func snapshot(nodes: String) throws -> PlaySnapshot {
         let data = "{\"topicId\":9,\"mode\":1,\"playable\":true,\"registered\":true,\"nodes\":\(nodes),\"chapters\":[{\"chapterId\":8,\"name\":\"Chapter\"}]}"
         return try PlaySnapshot(scope: .topic(9), result: wire(data).decoded())
+    }
+}
+
+/// MP pages/play/utils/story-narration.js and sound-prefs.js.
+@MainActor final class PlayStoryNarrationTests: XCTestCase {
+    private func voice(_ key: String) -> ChapterStoryVoice { ChapterStoryVoice(key: key, url: "https://media.example/\(key).m4a") }
+    func testEachLineOnceInOrderNewBatchPreemptsAndDuckFlipsOnlyOnChange() {
+        var started: [String] = [], halts = 0, ducks: [Bool] = []
+        let queue = PlayStoryNarrationQueue(on: true, start: { started.append($0.key) }, halt: { halts += 1 }, duck: { ducks.append($0) })
+        XCTAssertTrue(queue.reveal([voice("a"), voice("b")]))
+        XCTAssertEqual(started, ["a"]); XCTAssertEqual(ducks, [true])
+        queue.finished()
+        XCTAssertEqual(started, ["a", "b"]); XCTAssertEqual(ducks, [true])
+        XCTAssertFalse(queue.reveal([voice("a")]))           // read once
+        queue.reveal([voice("c"), voice("d")])              // preempts b
+        XCTAssertEqual(halts, 1); XCTAssertEqual(started.last, "c")
+        queue.stop()
+        XCTAssertNil(queue.current); XCTAssertEqual(ducks, [true, false])
+        queue.finished()                                      // late end after stop: nothing
+        XCTAssertEqual(started.count, 3)
+    }
+    func testOffStillMarksReadSoOnStartsFromTheNextLine() {
+        var started: [String] = []
+        let queue = PlayStoryNarrationQueue(on: false, start: { started.append($0.key) }, halt: {}, duck: { _ in })
+        XCTAssertFalse(queue.reveal([voice("a")]))
+        queue.setOn(true)
+        XCTAssertFalse(queue.reveal([voice("a")]))
+        XCTAssertTrue(queue.reveal([voice("b")]))
+        XCTAssertEqual(started, ["b"])
+        XCTAssertFalse(queue.reveal([ChapterStoryVoice(key: "x", url: "http://insecure/x.m4a")]))
+    }
+    func testSoundPreferencesPerAccountWithLegacyMusicSeed() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlayStoryNarrationTests"))
+        defaults.removePersistentDomain(forName: "PlayStoryNarrationTests")
+        defaults.set(false, forKey: PlatformBGMPreference.storageKey)
+        let first = PlaySoundPreferences.read(member: "cn:7", defaults: defaults)
+        XCTAssertTrue(first.voiceOn); XCTAssertFalse(first.musicOn)
+        XCTAssertEqual(defaults.object(forKey: "play.musicOn.cn:7") as? Bool, false)
+        PlaySoundPreferences.write(member: "cn:7", music: false, on: false, defaults: defaults)
+        XCTAssertFalse(PlaySoundPreferences.read(member: "cn:7", defaults: defaults).voiceOn)
+        XCTAssertTrue(PlaySoundPreferences.read(member: "cn:8", defaults: defaults).voiceOn)
+    }
+    func testTextBlockVoiceHangsOnItsFirstParagraphWithChapterKey() throws {
+        let block = try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"type":"text","key":"k1","content":"一\n二","voice":"https://m.example/v.m4a"}"#.utf8))
+        let voice = try XCTUnwrap(ChapterStoryVoice(block: block, chapterID: 8))
+        XCTAssertEqual(voice.key, "8|k1")
+        XCTAssertNil(ChapterStoryVoice(block: try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"type":"text","voice":"ftp://x"}"#.utf8)), chapterID: 8))
+    }
+}
+
+/// MP pages/play/utils/story-scene.js.
+final class PlayStorySceneTests: XCTestCase {
+    func testSceneForAtmosphereAndDreamAndBlend() {
+        XCTAssertEqual(PlayStoryScene.scene(for: nil, inDream: false), .city)
+        XCTAssertEqual(PlayStoryScene.scene(for: .blue, inDream: false), .hush)
+        XCTAssertEqual(PlayStoryScene.scene(for: .yellow, inDream: false), .afternoon)
+        XCTAssertEqual(PlayStoryScene.scene(for: .white, inDream: true), .awake)
+        XCTAssertEqual(PlayStoryScene.blend(PlayStoryScene.city.params, PlayStoryScene.office.params, 1), PlayStoryScene.office.params)
+        XCTAssertEqual(PlayStoryScene.blend(PlayStoryScene.city.params, PlayStoryScene.office.params, 0), PlayStoryScene.city.params)
+        XCTAssertEqual(PlayStoryScene.afternoon.params.density, 0.95)
+    }
+}
+
+/// MP pages/play/utils/npc-figure.js.
+final class PlayNPCFigureTests: XCTestCase {
+    func testFigureProjectsCullsAndSortsWithinBounds() {
+        let front = PlayNPCFigure.faces(degrees: 0, width: 200, height: 260)
+        XCTAssertFalse(front.isEmpty)
+        XCTAssertLessThan(front.count, PlayNPCFigure.model.faces.count)       // back faces culled
+        XCTAssertTrue(front.allSatisfy { (0.26...1).contains($0.shade) })
+        XCTAssertTrue(front.allSatisfy { $0.points.allSatisfy { (0...200).contains($0.x) && (0...260).contains($0.y) } })
+        XCTAssertNotEqual(front.map(\.shade), PlayNPCFigure.faces(degrees: 38, width: 200, height: 260).map(\.shade))
+    }
+}
+
+/// MP pages/play/utils/theme-look.js `resolveTransition`.
+final class PlayThemeTransitionTests: XCTestCase {
+    func testAutoFollowsStyleAndUnknownFallsBack() {
+        XCTAssertEqual(PlayThemeLookTokens(style: "PAPER", palette: nil, neon: nil)?.transition, "PAGE")
+        XCTAssertEqual(PlayThemeLookTokens(style: "CYBER", palette: nil, neon: nil, transition: "AUTO")?.transition, "SURGE")
+        XCTAssertEqual(PlayThemeLookTokens(style: "SURVIVAL", palette: nil, neon: nil, transition: "curtain")?.transition, "CURTAIN")
+        XCTAssertEqual(PlayThemeLookTokens(style: "STARDUST", palette: nil, neon: nil, transition: "BOGUS")?.transition, "IRIS")
     }
 }

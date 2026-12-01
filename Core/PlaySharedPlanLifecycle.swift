@@ -24,10 +24,11 @@ public enum PlaySharedPlanAction: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .intent: return "意向由当前队长签署，但不锁定或消耗物资。"
         case .confirm: return "仅锁定本队原意向中的物资；托管不是执行完成。"
-        case .change: return "释放方案锁、本轮投票与签名；不会释放独立交易锁。所有队伍须重新核对。"
-        case .withdraw, .rejectAll: return "会影响当前方案、票轮或签名；仅代表本队当前队长。"
-        case .execute: return "仅原系统确认各队签名、准确托管、真实操作 PASS 与费用后结算。选定不等于已执行。"
-        case .start: return "开始只是原操作实例建立，仍须进入真实题组；不会由界面制造 PASS。"
+        // MP theme-plans.js:131-134 modal copy for 改案 / 撤回 / 拒绝全部 / 执行.
+        case .change: return "改案只释放方案锁定的物资和本轮投票、签名；交易锁定的物资不会释放。请确认后确认。"
+        case .withdraw, .rejectAll: return "这次操作会影响当前票轮与签名，请确认后确认。"
+        case .execute: return "操作通过后才会消耗已确认物资，结果以确认的操作记录为准。"
+        case .start: return "开始后进入本站操作任务，通过后才算完成。"
         case .cancel: return "取消当前本队方案操作及其对应证明；不会执行方案或推断退款。"
         default: return "按当前原票轮、版本和队长签署；结果以本次原回执为准。"
         }
@@ -49,6 +50,8 @@ public struct PlaySharedPlanRow: Equatable, Identifiable {
     public let signatureCurrent, ownConfirmed, selected, conditionsMet, started: Bool
     public let canFund, canVote, canAccept, canExecute, canStart: Bool
     public let reason: String?
+    /// MP theme-plans.js:29: the public clue names the server says are still missing (names only, never content).
+    public let missingClues: [String]
     init(_ plan: PlayWireValue, world: PlayWireValue, player: PlayWireValue) throws {
         guard let ending = plan["endingKey"].text, PlaySharedPlanAmount.validKey(ending),
               let title = plan["title"].text, plan["summary"] == .null || plan["summary"].text != nil,
@@ -56,6 +59,7 @@ public struct PlaySharedPlanRow: Equatable, Identifiable {
               let vote = plan["actions"]["canVote"].bool, let accept = plan["actions"]["canAccept"].bool,
               let execute = plan["actions"]["canExecute"].bool else { throw PlayExperienceError.malformed }
         endingKey = ending; self.title = title; self.summary = plan["summary"].text ?? ""; conditionsMet = conditions
+        missingClues = (plan["missingClues"].array ?? []).compactMap { $0.text }.filter { !$0.isEmpty }
         let proposalKey = plan["proposalKey"].text, version = plan["version"].integer
         self.proposalKey = proposalKey; self.version = version
         let proposals = world["proposals"].array ?? []
@@ -92,7 +96,8 @@ public struct PlaySharedPlanRow: Equatable, Identifiable {
             && op["epoch"].integer == player["authorityEpoch"].integer && (op["receiptId"].integer ?? 0) > 0
         canFund = fund; canVote = vote; canAccept = accept; canExecute = execute
         canStart = selected && (operationNodeID ?? 0) > 0 && (bindingVersion ?? 0) > 0 && tool["enabled"].bool == true && tool["operation"].text == "OPERATION_START"
-        reason = plan["actions"]["disabledReason"].text ?? tool["disabledReason"].text
+        // MP theme-plans.js:8 reasonText(PLAN_WORDING): player words, never the raw code.
+        reason = (plan["actions"]["disabledReason"].text ?? tool["disabledReason"].text).map(PlayThemeGameplayReasons.planText)
     }
 }
 public struct PlaySharedPlanProjection: Equatable {

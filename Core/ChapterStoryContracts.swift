@@ -13,6 +13,12 @@ public struct ChapterStoryDocument: Equatable {
     /// chapter gate and end card rather than in the flow (mini-program l-editor v2).
     public var openingLine: String? { capLine("open") }
     public var closingLine: String? { capLine("end") }
+    /// MP story-narration.js: the cap blocks' own `voice` recordings (read when the line is shown).
+    public var openingVoice: ChapterStoryVoice? { capVoice("open") }
+    public var closingVoice: ChapterStoryVoice? { capVoice("end") }
+    private func capVoice(_ kind: String) -> ChapterStoryVoice? {
+        blocks.last { $0["type"].text == "cap" && $0["cap"].text == kind }.flatMap { ChapterStoryVoice(block: $0, chapterID: chapterID) }
+    }
     private func capLine(_ kind: String) -> String? {
         blocks.last { $0["type"].text == "cap" && $0["cap"].text == kind }.flatMap { ParticipationRecord.text($0["content"]) }
     }
@@ -49,6 +55,23 @@ extension ProjectChapterAtmosphere {
     }
 }
 
+/// MP pages/play/index.js:3908 `voiceOf`: a text / cap block's pure-voice recording, hung on the first paragraph the
+/// block lays out. The key is chapter + block key (or the URL), so re-laying the chapter still knows it is the same line.
+/// Only https is kept here; the player also requires an approved media host.
+public struct ChapterStoryVoice: Equatable, Hashable, Sendable {
+    public let key: String
+    public let url: String
+    public init(key: String, url: String) { self.key = key; self.url = url }
+    init?(block: PlayWireValue, chapterID: Int) {
+        guard var url = block["voice"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !url.isEmpty else { return nil }
+        if url.lowercased().hasPrefix("http://") { url = "https://" + url.dropFirst("http://".count) }
+        guard url.lowercased().hasPrefix("https://") else { return nil }
+        let blockKey = block["key"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.key = "\(chapterID)|" + ((blockKey?.isEmpty == false ? blockKey : nil) ?? url)
+        self.url = url
+    }
+}
+
 public struct ChapterStorySegment: Equatable, Identifiable {
     public enum Content: Equatable {
         case text(String), image(String), audio(String), voice(speaker: String, text: String)
@@ -72,6 +95,8 @@ public struct ChapterStorySegment: Equatable, Identifiable {
     public let odd: Int
     /// Author alt text: image accessibility label, or the same-version transcript of an audio block.
     public var alt: String? = nil
+    /// MP story-narration.js: this paragraph's narration, read once when it scrolls into view.
+    public var voice: ChapterStoryVoice? = nil
 }
 public struct ChapterStoryDreamImage: Equatable { public let url: String; public let line: String? }
 /// One reading-column paragraph with an optional margin speaker. Never a bubble.
@@ -117,6 +142,90 @@ public enum PlatformBGMPreference {
         (defaults.object(forKey: storageKey) as? Bool) ?? defaultValue
     }
     public static func set(_ enabled: Bool, in defaults: UserDefaults) { defaults.set(enabled, forKey: storageKey) }
+}
+
+/// MP pages/play/utils/sound-prefs.js (2026-11-25 owner): the play tools have exactly two independent switches.
+/// 旁白 (`voiceOn`): every human voice — chapter narration and the station voice guide. 背景音乐 (`musicOn`): all music —
+/// theme loop, chapter music clip and station music. Stored per account on this device; unreadable means on. When
+/// music was never stored it is seeded from the legacy keys (either one stored false means off) and written at once;
+/// 旁白 always defaults on.
+/// MP pages/play/utils/story-narration.js `createStoryNarration`, as pure state: one voice at a time; each key is read
+/// once; a newly revealed batch replaces what is playing and what is queued; with 旁白 off, reveals are still recorded
+/// as read, so switching it on starts from the next paragraph; background / leaving stops without queueing.
+/// `start` and `halt` are the caller's player; `duck` flips only when the ducked state changes.
+@MainActor public final class PlayStoryNarrationQueue {
+    public private(set) var isOn: Bool
+    public private(set) var current: ChapterStoryVoice?
+    private var queue: [ChapterStoryVoice] = []
+    private var seen = Set<String>()
+    private var ducked = false
+    private let start: (ChapterStoryVoice) -> Void
+    private let halt: () -> Void
+    private let duck: (Bool) -> Void
+    public init(on: Bool, start: @escaping (ChapterStoryVoice) -> Void, halt: @escaping () -> Void, duck: @escaping (Bool) -> Void) {
+        isOn = on; self.start = start; self.halt = halt; self.duck = duck
+    }
+    private func setDuck(_ value: Bool) {
+        guard ducked != value else { return }
+        ducked = value; duck(value)
+    }
+    private func play(_ item: ChapterStoryVoice) {
+        current = item; setDuck(true); start(item)
+    }
+    /// Paragraphs that just came into view, in display order. Returns true when one started.
+    @discardableResult public func reveal(_ list: [ChapterStoryVoice]) -> Bool {
+        var fresh: [ChapterStoryVoice] = []
+        for item in list where !item.key.isEmpty && item.url.lowercased().hasPrefix("https://") && !seen.contains(item.key) {
+            seen.insert(item.key); fresh.append(item)
+        }
+        guard isOn, let first = fresh.first else { return false }
+        queue = Array(fresh.dropFirst())
+        if current != nil { halt() }
+        play(first)
+        return true
+    }
+    /// The player finished or failed the current line: go on to the next queued one.
+    public func finished() {
+        guard current != nil else { return }
+        current = nil
+        if isOn, !queue.isEmpty { play(queue.removeFirst()); return }
+        queue = []
+        setDuck(false)
+    }
+    public func setOn(_ value: Bool) {
+        isOn = value
+        if !value { stop() }
+    }
+    /// Background, leaving the flow or switching off: stop, drop the queue, lift the music. No resume.
+    public func stop() {
+        queue = []
+        if current != nil { halt() }
+        current = nil
+        setDuck(false)
+    }
+}
+
+public enum PlaySoundPreferences {
+    public static let voiceKey = "play.voiceOn"
+    public static let musicKey = "play.musicOn"
+    public static func key(_ base: String, member: String?) -> String {
+        let id = member?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return id.isEmpty ? base : base + "." + id
+    }
+    public static func read(member: String?, defaults: UserDefaults = .standard) -> (voiceOn: Bool, musicOn: Bool) {
+        let voice = defaults.object(forKey: key(voiceKey, member: member)) as? Bool
+        var music = defaults.object(forKey: key(musicKey, member: member)) as? Bool
+        if music == nil {
+            let seeded = (defaults.object(forKey: PlatformNarrationAutoplayPreference.storageKey) as? Bool) != false
+                && (defaults.object(forKey: PlatformBGMPreference.storageKey) as? Bool) != false
+            defaults.set(seeded, forKey: key(musicKey, member: member))
+            music = seeded
+        }
+        return (voice ?? true, music ?? true)
+    }
+    public static func write(member: String?, music: Bool, on: Bool, defaults: UserDefaults = .standard) {
+        defaults.set(on, forKey: key(music ? musicKey : voiceKey, member: member))
+    }
 }
 
 /// `utils/motion-preference.js`. Primary key wins when it is a bool, including false.
@@ -175,26 +284,28 @@ public enum ChapterStoryProjection {
         var result: [ChapterStorySegment] = []
         var mood: String?
         var odd = 0
-        func append(_ content: ChapterStorySegment.Content, id: String, alt: String? = nil) {
-            result.append(.init(id: id, content: content, mood: mood, odd: odd, alt: alt))
+        func append(_ content: ChapterStorySegment.Content, id: String, alt: String? = nil, voice: ChapterStoryVoice? = nil) {
+            result.append(.init(id: id, content: content, mood: mood, odd: odd, alt: alt, voice: voice))
         }
         func fill(_ text: String) -> String {
             let value = substitute(text, variables: variables)
             return cast.map { CastStoryVariables.fill(value, profile: $0.profile, config: $0.config) } ?? value
         }
-        func paragraphs(_ raw: String?, prefix: String, who: String? = nil) {
+        func paragraphs(_ raw: String?, prefix: String, who: String? = nil, voice: ChapterStoryVoice? = nil) {
             guard let raw else { return }
             var named = false
+            var voice = voice
             for (index, value) in raw.components(separatedBy: .newlines).enumerated() {
                 let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !trimmed.isEmpty else { continue }
                 // `who` is drawn once, in the margin beside the first paragraph; never a 「某某：」 prefix.
                 if let who, !named {
                     named = true
-                    append(.line(.init(speaker: .named(who), text: fill(trimmed))), id: "\(prefix).\(index)")
+                    append(.line(.init(speaker: .named(who), text: fill(trimmed))), id: "\(prefix).\(index)", voice: voice)
                 } else {
-                    append(.text(fill(trimmed)), id: "\(prefix).\(index)")
+                    append(.text(fill(trimmed)), id: "\(prefix).\(index)", voice: voice)
                 }
+                voice = nil
             }
         }
         func altText(_ raw: PlayWireValue) -> String? { ParticipationRecord.text(raw["altText"]) }
@@ -245,7 +356,8 @@ public enum ChapterStoryProjection {
                     if !lines.isEmpty { append(.optionalReading(subtitle: subtitle?.isEmpty == false ? subtitle : nil, paragraphs: lines), id: id) }
                 } else {
                     let who = block["who"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    paragraphs(block["content"].text, prefix: id, who: who?.isEmpty == false ? who : nil)
+                    paragraphs(block["content"].text, prefix: id, who: who?.isEmpty == false ? who : nil,
+                               voice: ChapterStoryVoice(block: block, chapterID: chapter.chapterID))
                 }
                 odd = previousOdd
             case "line":
@@ -306,5 +418,109 @@ public enum ChapterStoryProjection {
             }
         }
         return result
+    }
+}
+
+/// MP pages/play/utils/story-scene.js: the particle layer behind the story flow changes with the plot. Parameters are
+/// the prototype's SC table (density, colour, size, drift, alpha). Atmosphere → scene; a dream block → `awake`.
+public enum PlayStoryScene: String, CaseIterable, Sendable {
+    case void, awake, city, afternoon, hush, grown, office
+    public struct Params: Equatable, Sendable {
+        public let density: Double, red: Double, green: Double, blue: Double, size: Double, vx: Double, vy: Double, alpha: Double
+    }
+    public var params: Params {
+        switch self {
+        case .void: return .init(density: 0.06, red: 255, green: 255, blue: 255, size: 0.9, vx: 0, vy: -0.04, alpha: 0.35)
+        case .awake: return .init(density: 0.4, red: 200, green: 215, blue: 255, size: 1, vx: 0, vy: -0.12, alpha: 0.6)
+        case .city: return .init(density: 0.35, red: 255, green: 225, blue: 190, size: 1, vx: 0.05, vy: -0.05, alpha: 0.5)
+        case .afternoon: return .init(density: 0.95, red: 255, green: 212, blue: 140, size: 1.7, vx: 0.04, vy: -0.2, alpha: 0.85)
+        case .hush: return .init(density: 0.8, red: 236, green: 240, blue: 246, size: 1.2, vx: 0, vy: 0.01, alpha: 0.45)
+        case .grown: return .init(density: 0.5, red: 210, green: 215, blue: 220, size: 1, vx: 0, vy: -0.3, alpha: 0.5)
+        case .office: return .init(density: 0.9, red: 190, green: 236, blue: 255, size: 1.1, vx: 0, vy: 0, alpha: 0.55)
+        }
+    }
+    /// `sceneFor(mood, inDream)`: DEFAULT city, BLUE hush, RED grown, YELLOW afternoon, WHITE office.
+    public static func scene(for atmosphere: ProjectChapterAtmosphere?, inDream: Bool) -> PlayStoryScene {
+        if inDream { return .awake }
+        switch atmosphere {
+        case .blue?: return .hush
+        case .red?: return .grown
+        case .yellow?: return .afternoon
+        case .white?: return .office
+        default: return .city
+        }
+    }
+    /// `step(cur, name, k)`: one interpolation step toward the target; k ≥ 1 lands at once (Reduce Motion).
+    public static func blend(_ from: Params, _ to: Params, _ k: Double) -> Params {
+        let t = max(0, min(1, k))
+        func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * t }
+        return .init(density: mix(from.density, to.density), red: mix(from.red, to.red), green: mix(from.green, to.green),
+                     blue: mix(from.blue, to.blue), size: mix(from.size, to.size), vx: mix(from.vx, to.vx),
+                     vy: mix(from.vy, to.vy), alpha: mix(from.alpha, to.alpha))
+    }
+}
+
+/// MP pages/play/utils/npc-figure.js: the shop avatar's low-poly figure, generated in code (no model asset) — head,
+/// torso, shoulders, neck and two arms; rotated about Y, weak-perspective projected, back faces culled, painter-sorted
+/// and shaded by one light from the upper left front. Pure geometry: colours stay at the call site.
+public enum PlayNPCFigure {
+    public struct Face: Equatable { public let points: [(x: Double, y: Double)]; public let shade: Double
+        public static func == (a: Face, b: Face) -> Bool { a.shade == b.shade && a.points.count == b.points.count } }
+    public typealias Vec = (x: Double, y: Double, z: Double)
+
+    public static let model: (verts: [Vec], faces: [[Int]]) = {
+        var verts: [Vec] = [], faces: [[Int]] = []
+        func ring(_ n: Int) -> [(Double, Double)] { (0..<n).map { let a = Double($0) / Double(n) * 2 * .pi; return (cos(a), sin(a)) } }
+        func tube(_ cx: Double, _ cz: Double, _ y0: Double, _ r0: Double, _ y1: Double, _ r1: Double, _ seg: Int, top: Bool, bottom: Bool) {
+            let c = ring(seg), base = verts.count
+            for i in 0..<seg { verts.append((cx + c[i].0 * r0, y0, cz + c[i].1 * r0)) }
+            for i in 0..<seg { verts.append((cx + c[i].0 * r1, y1, cz + c[i].1 * r1)) }
+            for i in 0..<seg { let j = (i + 1) % seg; faces.append([base + i, base + j, base + seg + j]); faces.append([base + i, base + seg + j, base + seg + i]) }
+            if top { let t = verts.count; verts.append((cx, y1, cz)); for i in 0..<seg { faces.append([base + seg + i, base + seg + (i + 1) % seg, t]) } }
+            if bottom { let b = verts.count; verts.append((cx, y0, cz)); for i in 0..<seg { faces.append([base + (i + 1) % seg, base + i, b]) } }
+        }
+        func sphere(_ cx: Double, _ cy: Double, _ cz: Double, _ r: Double, _ seg: Int, _ rings: Int) {
+            let base = verts.count
+            for k in 0...rings {
+                let phi = Double(k) / Double(rings) * .pi, y = cos(phi) * r, rr = sin(phi) * r
+                for i in 0..<seg { let a = Double(i) / Double(seg) * 2 * .pi; verts.append((cx + cos(a) * rr, cy + y, cz + sin(a) * rr)) }
+            }
+            for k in 0..<rings { for i in 0..<seg {
+                let j = (i + 1) % seg, r0 = base + k * seg, r1 = base + (k + 1) * seg
+                faces.append([r0 + i, r0 + j, r1 + j]); faces.append([r0 + i, r1 + j, r1 + i])
+            } }
+        }
+        sphere(0, 0.74, 0, 0.185, 14, 10)
+        tube(0, 0, -0.60, 0.235, 0.30, 0.255, 16, top: false, bottom: true)
+        tube(0, 0, 0.30, 0.255, 0.46, 0.215, 16, top: true, bottom: false)
+        tube(0, 0, 0.46, 0.09, 0.58, 0.085, 10, top: true, bottom: false)
+        tube(-0.255, 0, -0.22, 0.05, 0.34, 0.062, 10, top: true, bottom: true)
+        tube(0.255, 0, -0.22, 0.05, 0.34, 0.062, 10, top: true, bottom: true)
+        return (verts, faces)
+    }()
+
+    /// Visible faces, far to near, for a turn of `degrees` (clamped by the caller to ±38) in a `width`×`height` box.
+    public static func faces(degrees: Double, width: Double, height: Double, lift: Double = 0) -> [Face] {
+        let rad = degrees * .pi / 180, cs = cos(rad), sn = sin(rad)
+        let s = min(width, height) * 0.55, cx = width / 2, cy = height / 2 + lift, dist = 4.2
+        let projected: [(x: Double, y: Double, z: Double)] = model.verts.map { v in
+            let x = v.x * cs + v.z * sn, zz = -v.x * sn + v.z * cs, k = dist / (dist - zz)
+            return (cx + x * s * k, cy - v.y * s * k, -zz)
+        }
+        let light = (x: -0.45, y: 0.78, z: 0.44)
+        var out: [(z: Double, face: Face)] = []
+        for f in model.faces {
+            let a = projected[f[0]], b = projected[f[1]], c = projected[f[2]]
+            let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
+            guard area < 0 else { continue }
+            let A = model.verts[f[0]], B = model.verts[f[1]], C = model.verts[f[2]]
+            let ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z, vx = C.x - A.x, vy = C.y - A.y, vz = C.z - A.z
+            let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+            let rx = nx * cs + nz * sn, rz = -nx * sn + nz * cs
+            let len = max(1e-9, (rx * rx + ny * ny + rz * rz).squareRoot())
+            let d = (rx * light.x + ny * light.y + rz * light.z) / len
+            out.append(((a.z + b.z + c.z) / 3, Face(points: [(a.x, a.y), (b.x, b.y), (c.x, c.y)], shade: max(0, min(1, 0.26 + max(0, d) * 0.74)))))
+        }
+        return out.sorted { $0.z > $1.z }.map(\.face)
     }
 }

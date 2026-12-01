@@ -9,12 +9,25 @@ import SwiftUI
     let total: Int?
     let title: String?
     let opening: String?
+    /// MP chapter-flip-data.js:62-71 opening stats: 站 / 距离 / 预计, each only when the run has it.
+    var stats: [CYStoryStat] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let number, let total {
                 Text("play.nr2.reader.chapter \(number) \(total)")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .monospacedDigit()
+            }
+            if !stats.isEmpty {
+                HStack(spacing: CYSpacing.lg) {
+                    ForEach(stats.filter { $0.value != nil }) { stat in
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: stat.value ?? "").font(.headline).monospacedDigit()
+                            Text(LocalizedStringKey(stat.key)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
             }
             if let title, !title.isEmpty {
                 Text(verbatim: title).font(.largeTitle.bold())
@@ -110,6 +123,10 @@ import SwiftUI
     let done: Int
     let total: Int
     let nextTitle: String?
+    /// MP chapter-flip-data.js:51-57: 用时, 本章得分 (scored chapters only) and the chapter reward; nil hides each row.
+    var elapsed: String? = nil
+    var puzzleScore: Int? = nil
+    var reward: String? = nil
     let onContinue: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -119,8 +136,14 @@ import SwiftUI
                     .accessibilityIdentifier("chapterStory.closingLine")
             }
             Divider()
+            if let elapsed { LabeledContent("chapterFlip.stat.time") { Text(verbatim: elapsed).monospacedDigit() } }
+            if let puzzleScore { LabeledContent("chapterFlip.stat.chapterScore") { Text(verbatim: String(puzzleScore)).monospacedDigit() } }
             LabeledContent("play.nr2.reader.stopsDone") {
                 Text("play.nr2.route.progressValue \(done) \(total)").monospacedDigit()
+            }
+            if let reward, !reward.isEmpty {
+                LabeledContent("chapterFlip.rewardLabel") { Text(verbatim: reward).multilineTextAlignment(.trailing) }
+                    .accessibilityIdentifier("chapterFlip.end.reward")
             }
             if let nextTitle, !nextTitle.isEmpty {
                 LabeledContent {
@@ -162,6 +185,8 @@ import SwiftUI
     let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
     /// The reader's guarded selection (identity / presentation checks live there).
     let select: (String) -> Void
+    /// MP `CLIP_VOLUME`: the chapter music clip drops to 0.3 while story narration speaks (never paused).
+    var ducked = false
     @State private var model: PlatformAudioPlayback?
     @State private var review = false
     @State private var playAfterSelect = false
@@ -185,6 +210,10 @@ import SwiftUI
 
     var body: some View {
         VStack(spacing: 0) {
+            Color.clear.frame(width: 0, height: 0)
+                .onChange(of: ducked) { _, now in model?.setVolume(now ? 0.3 : 1) }
+                .onChange(of: state) { _, now in if now == .playing { model?.setVolume(ducked ? 0.3 : 1) } }
+                .accessibilityHidden(true)
             NR2StoryAudioProgress(isActive: isLoaded)
                 .opacity(isLoaded ? 1 : 0)
             HStack(spacing: 12) {

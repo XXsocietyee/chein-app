@@ -52,4 +52,17 @@ private final class BackpackHTTP: HTTPTransport {
         await model.refresh()
         XCTAssertEqual(model.phase, .ready); XCTAssertEqual(model.backpack?.used, 1)
     }
+
+    /// MP theme-backpack.js:160: a new event in the same session toasts its name, or 获得新线索 when it has none.
+    func testNewEventToastMirrorsMiniProgram() throws {
+        let before = try PlayThemeBackpack(wire(#"{"sessionId":61,"events":[{"id":"e1","name":"Bell"}]}"#))
+        let named = try PlayThemeBackpack(wire(#"{"sessionId":61,"events":[{"id":"e1","name":"Bell"},{"id":"e2","name":"Key"}]}"#))
+        let unnamed = try PlayThemeBackpack(wire(#"{"sessionId":61,"events":[{"id":"e1","name":"Bell"},{"id":"e3"}]}"#))
+        let otherRun = try PlayThemeBackpack(wire(#"{"sessionId":62,"events":[{"id":"e9","name":"Door"}]}"#))
+        XCTAssertEqual(PlayThemeBackpack.newEventToast(previous: before, next: named), "Key")
+        XCTAssertEqual(PlayThemeBackpack.newEventToast(previous: before, next: unnamed), "获得新线索")
+        XCTAssertNil(PlayThemeBackpack.newEventToast(previous: before, next: before))
+        XCTAssertNil(PlayThemeBackpack.newEventToast(previous: before, next: otherRun))
+        XCTAssertNil(PlayThemeBackpack.newEventToast(previous: nil, next: named))
+    }
 }
