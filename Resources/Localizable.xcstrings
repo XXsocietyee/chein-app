@@ -90561,13 +90561,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera access is off. Turn it on in Settings, then try again."
+            "value": "The camera couldn't start"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "相机权限未开启，请在设置中开启后重试。"
+            "value": "相机没能启动"
           }
         }
       }
@@ -153258,13 +153258,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't change the filter. Your previous cards are still shown."
+            "value": "This category didn't load. Tap it again to try."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "切换分类失败，仍显示上次加载的物件卡"
+            "value": "这一类没读到，再点一次试试"
           }
         }
       }
@@ -153306,13 +153306,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image generation is in progress"
+            "value": "Generating 3D"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图像正在生成中"
+            "value": "3D 生成中"
           }
         }
       }
@@ -153338,13 +153338,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Information"
+            "value": "Item information"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "信息"
+            "value": "物品信息"
           }
         }
       }
@@ -153354,13 +153354,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Object details"
+            "value": "Collectible"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "物件详情"
+            "value": "藏品"
           }
         }
       }
@@ -231330,7 +231330,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存到“文件”"
+            "value": "保存到手机"
           }
         }
       }
@@ -231398,7 +231398,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "准备期间记录有变化，请重新准备导出。"
+            "value": "来源已变化，已有部分不完整，请重新准备"
           }
         }
       }
@@ -232299,7 +232299,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试"
+            "value": "以原操作重试"
           }
         }
       }
@@ -237561,7 +237561,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本月记录加载失败，请重试。"
+            "value": "暂时没读到，请重试"
           }
         }
       }
@@ -385545,6 +385545,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "去设置"
+          }
+        }
+      }
+    },
+    "roam.goals.rowUnit.routes %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld route"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld routes"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条路线"
+          }
+        }
+      }
+    },
+    "badge3d.loading.glow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the glowing badge…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备发光徽章…"
+          }
+        }
+      }
+    },
+    "media.stamp.phase.p3.failed.upload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo didn't upload. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片上传失败，请重试"
+          }
+        }
+      }
+    },
+    "media.stamp.phase.p3.failed.create": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It wasn't saved. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存失败，请重试"
           }
         }
       }

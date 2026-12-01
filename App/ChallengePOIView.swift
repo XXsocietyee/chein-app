@@ -480,7 +480,8 @@ private struct ChallengePOITitle: ViewModifier {
     let badgeCode: String?
     @EnvironmentObject private var session: AppSession
     var body: some View {
-        ObjectBadgeWallView(reader: session.profileReader, media: session.makeObjectCardImageLoader(), focusBadgeCode: badgeCode)
+        // G1-collect: MP badge-wall?badgeCode opens inside 收集册 (album-head), on the 勋章 segment.
+        SessionCollectionAlbumView(initial: .medal, focusBadgeCode: badgeCode)
     }
 }
 

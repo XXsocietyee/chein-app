@@ -538,6 +538,10 @@ struct SessionRootView: View {
                 }
                 .sensoryFeedback(.success, trigger: session.account?.id, condition: CYHapticTransition.becameSet)
                 .environment(\.growthSessionProfile, session.account.map { GrowthSessionProfile(name: $0.nickname, avatar: $0.avatar) })
+                // G1-collect: badge / stamp / object entries open the MP 收集册 (album-head) on their segment.
+                .environment(\.collectionAlbumHost, { segment, badgeCode in
+                    AnyView(SessionCollectionAlbumView(initial: segment, focusBadgeCode: badgeCode).environmentObject(session))
+                })
                 .environment(\.publisherIdentityRegistrationSource, session.publishingSession.map { account in
                     PublisherIdentityRegistrationSource(account: account, make: { session.makePublisherIdentityRegistrationService() })
                 })

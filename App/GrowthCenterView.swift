@@ -205,7 +205,12 @@ extension RootTabSwitch {
     @ViewBuilder private func footprint(_ overview: GrowthCenterOverview) -> some View {
         // 我的足迹 in the mini-program order: 探索值, 徽章 (枚), 完成主题 (个), 累计距离 (km); level sits in the header.
         if !Self.footprintEmpty(overview) { Section {
-            GrowthCenterMetricRow("growth.experience") { GrowthCenterInteger(value: overview.center.value?.experience) }.accessibilityIdentifier("growth.experience")
+            // G1-collect: MP growth-overview stat('exp', '探索值', …, 'EXP') — the unit follows a known value only.
+            GrowthCenterMetricRow("growth.experience") {
+                if GrowthCenterFormatting.nonnegative(overview.center.value?.experience) != nil {
+                    HStack(spacing: 2) { GrowthCenterInteger(value: overview.center.value?.experience); Text("growth.unit.exp") }
+                } else { GrowthCenterInteger(value: overview.center.value?.experience) }
+            }.accessibilityIdentifier("growth.experience")
             GrowthCenterMetricRow("growth.badgeCount") { growthCount(overview.center.value?.badges.count, unit: "u10.growth.unit.badge") }
                 .accessibilityIdentifier("growth.badgeCount")
             GrowthCenterMetricRow("growth.completedTopics") { growthCount(overview.completedTopicCount, unit: "u10.growth.unit.topic") }.accessibilityIdentifier("growth.completedTopics")
@@ -343,7 +348,10 @@ struct GrowthProfileDisc: View {
 
 /// gc-badge-row: initial tile, name and the obtained date shown directly (GROWTH-2: MP removed 查看获得时刻 / 查看 / 收起).
 struct GrowthBadgeMomentRow: View {
-    @Environment(\.locale) private var locale
+    /// MP growthcenter `unlockDate`: `yyyy-MM-dd HH:mm` (China time, already validated) → `yyyy.MM.dd`.
+    static func unlockDate(_ moment: String) -> String {
+        String(moment.prefix(10)).replacingOccurrences(of: "-", with: ".")
+    }
     @Environment(\.cyPalette) private var palette
     let badge: GrowthCenterBadge
     private var iconURL: String? {
@@ -373,8 +381,9 @@ struct GrowthBadgeMomentRow: View {
                 GrowthCenterName(name: badge.displayName, fallback: "growth.badge.unnamed")
                     .cyText(.cardTitle).foregroundStyle(palette.textPrimary)
                 // MP unlockDate: no unlock_time → no date line (no stand-in text).
+                // G1-collect: MP unlockDate() shows the obtained day alone as YYYY.MM.DD (no 获得于 prefix).
                 if let moment = GrowthCenterFormatting.badgeMoment(badge.obtainedAt) {
-                    Text("u10.growth.badge.obtained \(LocaleDisplay.civil(moment, locale: locale))")
+                    Text(verbatim: Self.unlockDate(moment))
                         .cyText(.meta).foregroundStyle(palette.textSecondary)
                 }
             }

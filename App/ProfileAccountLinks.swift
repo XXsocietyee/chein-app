@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor
 struct ProfileAccountLinks: View {
     let reader: any ProfileReading
+    @Environment(\.collectionAlbumHost) private var collectionAlbumHost
     var scoreAppealsDestination: (@MainActor () -> AnyView)? = nil
     var ordersDestination: (@MainActor () -> AnyView)? = nil
     var participantReader: (any ProfileReading)? = nil
@@ -39,7 +40,10 @@ struct ProfileAccountLinks: View {
         }.accessibilityIdentifier("profile.open.participants")
     }
     private var badgeRow: some View {
-        NavigationLink { ObjectBadgeWallView(reader: reader) } label: {
+        NavigationLink {
+            // G1-collect: MP 收集册 · 勋章 opens the book (album-head) when the host injects it.
+            if let collectionAlbumHost { collectionAlbumHost(.medal, nil) } else { ObjectBadgeWallView(reader: reader) }
+        } label: {
             // MP cy-profile index.wxml:336 收集册 · 勋章 pile: `/subpackageMember/images/album/medal-3d.png`.
             Label { Text("profile.badges.title") } icon: { AccountPublishMPGlyph(MPAsset.BadgeMedal.medal3d, side: 22) }
         }.accessibilityIdentifier("profile.open.badges")

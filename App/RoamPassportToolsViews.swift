@@ -974,16 +974,8 @@ struct RoamRecapShareCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private var card: some View { RoamRecapShareFace(month: month, routes: routes, places: places, stamps: stamps) }
     var body: some View {
-        VStack(spacing: CYSpacing.md) {
-            card
-            ShareLink(item: renderedImage(), preview: SharePreview(Text("roam.tools.recap"), image: renderedImage())) {
-                // TRECAP-5: catalog key, not inline copy.
-                Label { Text("roam.tools.recap.shareCard") } icon: { Image(systemName: "square.and.arrow.up") }
-                    .cyText(.body, weight: .semibold).frame(maxWidth: .infinity, minHeight: 48)
-            }
-            .buttonStyle(.cySecondary)
-            .accessibilityIdentifier("roam.tools.recap.share")
-        }
+        // G1-collect: MP monthly-recap shows the counts (tu-hero / tu-stats) with no share action, so no ShareLink here.
+        card
     }
     @MainActor private func renderedImage() -> (Image) {
         let renderer = ImageRenderer(content: card.frame(width: 340).environment(\.locale, locale).environment(\.colorScheme, .dark))
