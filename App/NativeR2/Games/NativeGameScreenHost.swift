@@ -35,6 +35,8 @@ enum NativeGameKits {
         .branch: ["CHOOSE"],
         .classify: ["SUBMIT_CLASSIFY"],
         .compare: ["SUBMIT_COMPARE"],
+        // G8 sort group: MP match 连好了 sends straight from the tap too.
+        .match: ["SUBMIT_MATCH"],
         .ballShake: ["START_CHALLENGE", "SUBMIT_BALL_SHAKE"],
         .compass: ["START_CHALLENGE", "SUBMIT_COMPASS"],
         // MP barter 就这样换 / mixer 就是这一轨 send straight away.
@@ -320,7 +322,13 @@ extension PlayKitScreen {
             }
             ForEach(nativeHeaderTextKeys, id: \.self) { key in
                 if let value = raw[key].text, !value.isEmpty {
-                    Text(verbatim: value).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if key == "prompt", nativePromptIsHeading {
+                        // G8: MP sort / match / classify / compare draw `prompt` as the stage heading (sheet title, 800).
+                        Text(verbatim: value).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                    } else {
+                        Text(verbatim: value).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             // G8: MP qa draws only the play-stage 限时条 for its deadline (`NativeGameLimitBar` below), no extra line.
