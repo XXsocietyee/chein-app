@@ -34,6 +34,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @State var reviewedCompletion: (() -> Void)?
     @State var issue: PlayExperienceError?
     @State var leaveReview = false
+    /// G11: 放弃 was tapped in the discard sheet; the kit closes once that sheet has gone.
+    @State var discardConfirmed = false
     @State var childReset = UUID()
     @State var sessionIdentity: Int?
     @State var loaded = false
@@ -78,13 +80,9 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         .safeAreaInset(edge: .bottom) {
             if presentation == .sheet, !usesNativeGame, let item = review { reviewPanel(item) }
         }
-        // N-KIT-DARK: system confirmation dialog for discarding an unsaved answer.
-        .confirmationDialog(Text("playkit.discardQuestion"), isPresented: $leaveReview, titleVisibility: .visible) {
-            Button("playkit.discard", role: .destructive) { leaveReview = false; dropKitDraft(); dirty = false; clearTransient(); dismiss() }
-            Button("playkit.keepEditing", role: .cancel) { leaveReview = false }
-        } message: {
-            Text("playkit.discardBoundary")
-        }
+        // G11: discarding an unsaved answer is confirmed in a `CYSheet` with 放弃 / 继续编辑 pinned at the bottom.
+        // The exit runs after the sheet is gone, so a pushed kit never pops under a closing sheet.
+        .cySheet(isPresented: $leaveReview, onDismiss: { finishDiscard() }) { discardSheet }
         .onAppear {
             loadInitial()
             PlayStageAnalytics.track(analytics, .stageEnter, nodeID: model.state?.nodeID, kit: kind.rawValue)
@@ -119,6 +117,32 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     private var stackedReview: Binding<PlayKitActionReview?> {
         // Native r2 games: the review is always its own sheet over the game (the shell owns the bottom bar).
         Binding(get: { presentation == .sheet && !usesNativeGame ? nil : review }, set: { review = $0 })
+    }
+    private var discardSheet: some View {
+        CYSheet("playkit.discardQuestion", onClose: { leaveReview = false }) {
+            Text("playkit.discardBoundary")
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYButton("playkit.discard", variant: .destructive, size: .m) {
+                    discardConfirmed = true
+                    leaveReview = false
+                }
+                .accessibilityIdentifier("playkit.discard")
+                CYButton("playkit.keepEditing", variant: .secondary, size: .m) { leaveReview = false }
+                    .accessibilityIdentifier("playkit.keepEditing")
+            }
+        }
+    }
+    private func finishDiscard() {
+        guard discardConfirmed else { return }
+        discardConfirmed = false
+        dropKitDraft()
+        dirty = false
+        clearTransient()
+        dismiss()
     }
     private func cancelReview() {
         review = nil

@@ -521,10 +521,10 @@ typealias PlayKitAccusationWrite = (String) -> Void
         }
         .frame(maxWidth: .infinity)
         // Owner rule 2: the MP confirm / clue popups are native sheets with detents, not a dimmed overlay.
-        .sheet(isPresented: $confirmOpen) {
+        .cySheet(isPresented: $confirmOpen) {
             if let suspect = suspect { confirmPanel(suspect) }
         }
-        .sheet(isPresented: clueShown) {
+        .cySheet(isPresented: clueShown) {
             if let openClue, projection.clues.indices.contains(openClue) { cluePanel(projection.clues[openClue]) }
         }
         .onChange(of: projection.suspects.count) { _, count in current = min(current, max(0, count - 1)) }
@@ -670,13 +670,14 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 Text("playkit.questo.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     .multilineTextAlignment(.center).accessibilityIdentifier("playkit.accusation.unavailable")
             }
-            CYPillButton("playkit.accusation.confirm") {
+        } footer: {
+            CYButton("playkit.accusation.confirm", size: .m) {
                 guard let accuse else { unavailable = true; return }
                 confirmOpen = false
                 accuse(suspect.id)
             }
             .accessibilityIdentifier("playkit.accusation.confirm")
-            CYPillButton("playkit.accusation.thinkAgain", style: .tertiary) { confirmOpen = false }
+            CYButton("playkit.accusation.thinkAgain", variant: .secondary, size: .m) { confirmOpen = false }
                 .accessibilityIdentifier("playkit.accusation.cancel")
         }
         .accessibilityIdentifier("playkit.accusation.confirmPanel")
@@ -695,7 +696,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
             if !clue.text.isEmpty {
                 Text(verbatim: clue.text).cyText(.body).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
             }
-            CYPillButton("playkit.accusation.collapse", style: .secondary) { openClue = nil }
+        } footer: {
+            CYButton("playkit.accusation.collapse", variant: .secondary, size: .m) { openClue = nil }
                 .accessibilityIdentifier("playkit.accusation.clueClose")
         }
         .accessibilityIdentifier("playkit.accusation.cluePanel")
@@ -768,21 +770,20 @@ typealias PlayKitAccusationWrite = (String) -> Void
 
 // MARK: - Shared pieces
 
-/// Body of an MP popup shown as a native sheet (owner rule 2): centred content, medium / large detents, the system
-/// grabber and swipe-down dismiss. `dismiss` is kept for call sites; the sheet binding owns presentation.
-@MainActor struct PlayKitCenteredPanel<Content: View>: View {
+/// Body of an MP popup shown as the design-system sheet (G11 `CYSheet`): centred content, half / full detents,
+/// grab bar and ✕, the look's surface in theme play, and the popup's buttons pinned at the bottom (`footer`).
+@MainActor struct PlayKitCenteredPanel<Content: View, Footer: View>: View {
     let dismiss: () -> Void
     @ViewBuilder let content: () -> Content
+    @ViewBuilder let footer: () -> Footer
     var body: some View {
-        ScrollView {
+        CYSheet(detents: [.half, .full], onClose: dismiss) {
             VStack(spacing: CYSpacing.md, content: content)
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, CYSpacing.pageHorizontal)
-                .padding(.vertical, CYSpacing.xl)
+                .padding(.vertical, CYSpacing.lg)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2, content: footer)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
         .accessibilityElement(children: .contain)
     }
 }

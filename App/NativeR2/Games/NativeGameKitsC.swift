@@ -600,27 +600,48 @@ extension PlayKitScreen {
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
         .sensoryFeedback(.error, trigger: projection.wrongAttempt, condition: CYHapticTransition.turnedOn)
         .sensoryFeedback(.success, trigger: won, condition: CYHapticTransition.turnedOn)
-        .confirmationDialog(confirmTitle, isPresented: $confirmOpen, titleVisibility: .visible, presenting: suspect) { target in
-            Button("playkit.accusation.confirm", role: .destructive) {
-                guard let accuse else {
-                    unavailable = true
-                    IslandCenter.shared.status(.key("playkit.questo.unavailable"), tone: .warning)
-                    return
-                }
-                accuse(target.id)
-            }
-            .accessibilityIdentifier("playkit.accusation.confirm")
-            Button("playkit.accusation.thinkAgain", role: .cancel) {}
-                .accessibilityIdentifier("playkit.accusation.cancel")
-        } message: { target in
-            Text(verbatim: (target.identity.isEmpty ? "" : target.identity + " · ") + appLocalized("playkit.accusation.final", locale: locale))
+        // G11: 这是最终指认 is confirmed in a `CYSheet` with 确认指认 / 再想想 pinned at the bottom.
+        .cySheet(isPresented: $confirmOpen) {
+            if let target = suspect { confirmSheet(target) }
         }
         .cySheet(item: $openClue) { clue in clueSheet(clue) }
     }
 
-    private var confirmTitle: Text {
+    private var confirmTitle: String {
         let name = (suspect?.name).flatMap { $0.isEmpty ? nil : $0 } ?? appLocalized("playkit.accusation.someone", locale: locale)
-        return Text(verbatim: appLocalized("playkit.accusation.confirmTitle \(name)", locale: locale))
+        return appLocalized("playkit.accusation.confirmTitle \(name)", locale: locale)
+    }
+
+    private func confirmMessage(_ target: PlayKitAccusationProjection.Suspect) -> String {
+        let lead = target.identity.isEmpty ? "" : target.identity + " · "
+        return lead + appLocalized("playkit.accusation.final", locale: locale)
+    }
+
+    private func confirmSheet(_ target: PlayKitAccusationProjection.Suspect) -> some View {
+        CYSheet(verbatim: confirmTitle, onClose: { confirmOpen = false }) {
+            Text(verbatim: confirmMessage(target))
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYButton("playkit.accusation.confirm", size: .m) { confirmAccusation(target) }
+                    .accessibilityIdentifier("playkit.accusation.confirm")
+                CYButton("playkit.accusation.thinkAgain", variant: .secondary, size: .m) { confirmOpen = false }
+                    .accessibilityIdentifier("playkit.accusation.cancel")
+            }
+        }
+        .accessibilityIdentifier("playkit.accusation.confirmPanel")
+    }
+
+    private func confirmAccusation(_ target: PlayKitAccusationProjection.Suspect) {
+        confirmOpen = false
+        guard let accuse else {
+            unavailable = true
+            IslandCenter.shared.status(.key("playkit.questo.unavailable"), tone: .warning)
+            return
+        }
+        accuse(target.id)
     }
 
     // MARK: Investigation
@@ -757,31 +778,28 @@ extension PlayKitScreen {
     }
 
     private func clueSheet(_ clue: PlayKitAccusationProjection.Clue) -> some View {
-        NavigationStack {
-            List {
-                // MP clue popup: 线索 heading, then image, name, text, 收起.
-                Section {
-                    if let image = clue.image {
-                        PlayKitArtwork(source: image, approvedHosts: approvedHosts).frame(maxWidth: .infinity).accessibilityHidden(true)
-                    }
-                } header: {
-                    Text("playkit.accusation.clue").accessibilityAddTraits(.isHeader)
+        // MP clue popup: 线索 heading, then image, name, text, 收起. G11: the one `CYSheet`, 收起 pinned at the bottom.
+        let title = clue.name.isEmpty ? appLocalized("playkit.accusation.clue", locale: locale) : clue.name
+        return CYSheet(verbatim: title, detents: [.half, .full], onClose: { openClue = nil }) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                CYSectionHeader("playkit.accusation.clue")
+                if let image = clue.image {
+                    PlayKitArtwork(source: image, approvedHosts: approvedHosts)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
                 }
                 if !clue.text.isEmpty {
-                    Section { Text(verbatim: clue.text).fixedSize(horizontal: false, vertical: true) }
+                    Text(verbatim: clue.text)
+                        .cyText(.body)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .listStyle(.insetGrouped)
-            .navigationTitle(Text(verbatim: clue.name.isEmpty ? appLocalized("playkit.accusation.clue", locale: locale) : clue.name))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("playkit.accusation.collapse") { openClue = nil }
-                        .accessibilityIdentifier("playkit.accusation.clueClose")
-                }
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, CYDS.Space.x4)
+        } footer: {
+            CYButton("playkit.accusation.collapse", variant: .secondary, size: .m) { openClue = nil }
+                .accessibilityIdentifier("playkit.accusation.clueClose")
         }
-        .presentationDetents([.medium, .large])
         .accessibilityIdentifier("playkit.accusation.cluePanel")
     }
 

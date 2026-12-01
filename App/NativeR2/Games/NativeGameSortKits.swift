@@ -444,22 +444,21 @@ extension PlayKitScreen {
         .accessibilityValue(filled ? Text("nativeGames.bingo.filled") : (how.map { Text(verbatim: $0) } ?? Text("playkit.bingo.howDefault")))
         .accessibilityAddTraits(filled ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("playkit.bingo.cell.\(index)")
-        .sheet(isPresented: Binding(get: { nativeIndex == index }, set: { if !$0 { nativeIndex = nil } })) {
-            NavigationStack {
-                List {
-                    Section {
-                        if scan { Text("playkit.bingo.panel.scan") }
-                        else if let how { Text("playkit.bingo.panel.play \(how)") }
-                        else { Text("playkit.bingo.panel.playDefault") }
-                    }
+        // G11: the cell explains itself in the one `CYSheet`, 知道了 pinned at the bottom.
+        .cySheet(isPresented: Binding(get: { nativeIndex == index }, set: { if !$0 { nativeIndex = nil } })) {
+            CYSheet(verbatim: board.title(at: index), onClose: { nativeIndex = nil }) {
+                Group {
+                    if scan { Text("playkit.bingo.panel.scan") }
+                    else if let how { Text("playkit.bingo.panel.play \(how)") }
+                    else { Text("playkit.bingo.panel.playDefault") }
                 }
-                .navigationTitle(Text(verbatim: board.title(at: index)))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("playkit.bingo.panel.ok") { nativeIndex = nil } }
-                }
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                CYButton("playkit.bingo.panel.ok", size: .m) { nativeIndex = nil }
+                    .accessibilityIdentifier("playkit.bingo.panel.ok")
             }
-            .presentationDetents([.medium])
         }
     }
 
