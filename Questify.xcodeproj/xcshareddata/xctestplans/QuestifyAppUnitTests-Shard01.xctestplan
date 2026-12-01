@@ -103,6 +103,7 @@
         "ClubNextActivityTests",
         "ClubNotificationAudienceTests",
         "ClubOccurrenceCancellationReturnTests",
+        "ClubOpsCustomerPagerDepthTests",
         "ClubOrdinaryAdmissionCompositionTests",
         "ClubOwnerFundsFlowTests",
         "ClubPostDiscussionFullListTests",

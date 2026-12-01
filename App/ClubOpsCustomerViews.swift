@@ -54,9 +54,26 @@ struct ClubOpsFailureSection: View {
     private var base: ClubOpsCustomerListPresentation?
     private var page = 1
     private var epoch = 0
-    func adopt(_ first: ClubOpsCustomerListPresentation) {
+    private var filterKey: String?
+    /// Rows to load back to after a same-filter re-read (MP wave2 9bbbb769 `restoreTail`); nil = nothing to restore.
+    private(set) var restoreTarget: Int?
+    func adopt(_ first: ClubOpsCustomerListPresentation, filterKey key: String? = nil) {
         guard first != base else { return }
+        let previous = list?.rows.count ?? 0
+        let sameFilter = key != nil && key == filterKey && base != nil
         epoch &+= 1; base = first; list = first; page = 1; hasMore = first.hasMoreAfterFirstPage; loadingMore = false; failed = false
+        filterKey = key
+        restoreTarget = sameFilter && previous > first.rows.count ? previous : nil
+    }
+    /// MP wave2 9bbbb769: after a save brings the owner back, a re-read of the same filter loads pages again until the
+    /// list is as deep as before (or there is no more, or a page fails). The rows on screen stay while it does.
+    func restoreDepth(_ read: @escaping (Int) async throws -> ClubGovernanceValue) async {
+        guard let target = restoreTarget else { return }
+        restoreTarget = nil
+        let ticket = epoch
+        while ticket == epoch, hasMore, !failed, (list?.rows.count ?? 0) < target, !Task.isCancelled {
+            await loadMore(read)
+        }
     }
     func loadMore(_ read: @escaping (Int) async throws -> ClubGovernanceValue) async {
         guard hasMore, !loadingMore, let current = list else { return }
@@ -78,14 +95,22 @@ struct ClubOpsFailureSection: View {
 @MainActor struct ClubOpsCustomerListContent: View {
     let first: ClubOpsCustomerListPresentation
     let filtered: Bool
+    /// The filter + keyword this first page was read with; a re-read of the same key restores the loaded depth.
+    var filterKey: String? = nil
     @ObservedObject var pager: ClubOpsCustomerPager
     let readPage: (Int) async throws -> ClubGovernanceValue
     let destination: (Int) -> AnyView
     private var list: ClubOpsCustomerListPresentation { pager.list ?? first }
     var body: some View {
         content
-            .onAppear { pager.adopt(first) }
-            .onChange(of: first) { _, value in pager.adopt(value) }
+            .onAppear {
+                pager.adopt(first, filterKey: filterKey)
+                Task { await pager.restoreDepth(readPage) }
+            }
+            .onChange(of: first) { _, value in
+                pager.adopt(value, filterKey: filterKey)
+                Task { await pager.restoreDepth(readPage) }
+            }
     }
     @ViewBuilder private var content: some View {
         // The count is data (it follows the filter), so it heads the list rather than sitting alone.

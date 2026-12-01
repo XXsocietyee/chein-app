@@ -1573,7 +1573,8 @@ struct ClubGovernanceReadView: View {
             if operation == .customers {
                 if let list = try? ClubOpsCustomerListPresentation(value: value) {
                     let pageFilters = snapshotCustomerFilters ?? customerFilters
-                    ClubOpsCustomerListContent(first: list, filtered: snapshotCustomerFilters?.isFiltered == true, pager: customerPager,
+                    ClubOpsCustomerListContent(first: list, filtered: snapshotCustomerFilters?.isFiltered == true,
+                        filterKey: pageFilters.filter + "|" + pageFilters.keyword, pager: customerPager,
                         readPage: { pageNum in
                             try await access.read(.customers, scope: scope, options: [
                                 "filter": .string(pageFilters.filter), "keyword": .string(pageFilters.keyword),
