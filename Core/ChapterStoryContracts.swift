@@ -459,3 +459,68 @@ public enum PlayStoryScene: String, CaseIterable, Sendable {
                      vy: mix(from.vy, to.vy), alpha: mix(from.alpha, to.alpha))
     }
 }
+
+/// MP pages/play/utils/npc-figure.js: the shop avatar's low-poly figure, generated in code (no model asset) — head,
+/// torso, shoulders, neck and two arms; rotated about Y, weak-perspective projected, back faces culled, painter-sorted
+/// and shaded by one light from the upper left front. Pure geometry: colours stay at the call site.
+public enum PlayNPCFigure {
+    public struct Face: Equatable { public let points: [(x: Double, y: Double)]; public let shade: Double
+        public static func == (a: Face, b: Face) -> Bool { a.shade == b.shade && a.points.count == b.points.count } }
+    public typealias Vec = (x: Double, y: Double, z: Double)
+
+    public static let model: (verts: [Vec], faces: [[Int]]) = {
+        var verts: [Vec] = [], faces: [[Int]] = []
+        func ring(_ n: Int) -> [(Double, Double)] { (0..<n).map { let a = Double($0) / Double(n) * 2 * .pi; return (cos(a), sin(a)) } }
+        func tube(_ cx: Double, _ cz: Double, _ y0: Double, _ r0: Double, _ y1: Double, _ r1: Double, _ seg: Int, top: Bool, bottom: Bool) {
+            let c = ring(seg), base = verts.count
+            for i in 0..<seg { verts.append((cx + c[i].0 * r0, y0, cz + c[i].1 * r0)) }
+            for i in 0..<seg { verts.append((cx + c[i].0 * r1, y1, cz + c[i].1 * r1)) }
+            for i in 0..<seg { let j = (i + 1) % seg; faces.append([base + i, base + j, base + seg + j]); faces.append([base + i, base + seg + j, base + seg + i]) }
+            if top { let t = verts.count; verts.append((cx, y1, cz)); for i in 0..<seg { faces.append([base + seg + i, base + seg + (i + 1) % seg, t]) } }
+            if bottom { let b = verts.count; verts.append((cx, y0, cz)); for i in 0..<seg { faces.append([base + (i + 1) % seg, base + i, b]) } }
+        }
+        func sphere(_ cx: Double, _ cy: Double, _ cz: Double, _ r: Double, _ seg: Int, _ rings: Int) {
+            let base = verts.count
+            for k in 0...rings {
+                let phi = Double(k) / Double(rings) * .pi, y = cos(phi) * r, rr = sin(phi) * r
+                for i in 0..<seg { let a = Double(i) / Double(seg) * 2 * .pi; verts.append((cx + cos(a) * rr, cy + y, cz + sin(a) * rr)) }
+            }
+            for k in 0..<rings { for i in 0..<seg {
+                let j = (i + 1) % seg, r0 = base + k * seg, r1 = base + (k + 1) * seg
+                faces.append([r0 + i, r0 + j, r1 + j]); faces.append([r0 + i, r1 + j, r1 + i])
+            } }
+        }
+        sphere(0, 0.74, 0, 0.185, 14, 10)
+        tube(0, 0, -0.60, 0.235, 0.30, 0.255, 16, top: false, bottom: true)
+        tube(0, 0, 0.30, 0.255, 0.46, 0.215, 16, top: true, bottom: false)
+        tube(0, 0, 0.46, 0.09, 0.58, 0.085, 10, top: true, bottom: false)
+        tube(-0.255, 0, -0.22, 0.05, 0.34, 0.062, 10, top: true, bottom: true)
+        tube(0.255, 0, -0.22, 0.05, 0.34, 0.062, 10, top: true, bottom: true)
+        return (verts, faces)
+    }()
+
+    /// Visible faces, far to near, for a turn of `degrees` (clamped by the caller to ±38) in a `width`×`height` box.
+    public static func faces(degrees: Double, width: Double, height: Double, lift: Double = 0) -> [Face] {
+        let rad = degrees * .pi / 180, cs = cos(rad), sn = sin(rad)
+        let s = min(width, height) * 0.55, cx = width / 2, cy = height / 2 + lift, dist = 4.2
+        let projected: [(x: Double, y: Double, z: Double)] = model.verts.map { v in
+            let x = v.x * cs + v.z * sn, zz = -v.x * sn + v.z * cs, k = dist / (dist - zz)
+            return (cx + x * s * k, cy - v.y * s * k, -zz)
+        }
+        let light = (x: -0.45, y: 0.78, z: 0.44)
+        var out: [(z: Double, face: Face)] = []
+        for f in model.faces {
+            let a = projected[f[0]], b = projected[f[1]], c = projected[f[2]]
+            let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
+            guard area < 0 else { continue }
+            let A = model.verts[f[0]], B = model.verts[f[1]], C = model.verts[f[2]]
+            let ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z, vx = C.x - A.x, vy = C.y - A.y, vz = C.z - A.z
+            let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+            let rx = nx * cs + nz * sn, rz = -nx * sn + nz * cs
+            let len = max(1e-9, (rx * rx + ny * ny + rz * rz).squareRoot())
+            let d = (rx * light.x + ny * light.y + rz * light.z) / len
+            out.append(((a.z + b.z + c.z) / 3, Face(points: [(a.x, a.y), (b.x, b.y), (c.x, c.y)], shade: max(0, min(1, 0.26 + max(0, d) * 0.74)))))
+        }
+        return out.sorted { $0.z > $1.z }.map(\.face)
+    }
+}

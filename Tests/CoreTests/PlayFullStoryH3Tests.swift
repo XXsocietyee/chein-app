@@ -139,3 +139,15 @@ final class PlayStorySceneTests: XCTestCase {
         XCTAssertEqual(PlayStoryScene.afternoon.params.density, 0.95)
     }
 }
+
+/// MP pages/play/utils/npc-figure.js.
+final class PlayNPCFigureTests: XCTestCase {
+    func testFigureProjectsCullsAndSortsWithinBounds() {
+        let front = PlayNPCFigure.faces(degrees: 0, width: 200, height: 260)
+        XCTAssertFalse(front.isEmpty)
+        XCTAssertLessThan(front.count, PlayNPCFigure.model.faces.count)       // back faces culled
+        XCTAssertTrue(front.allSatisfy { (0.26...1).contains($0.shade) })
+        XCTAssertTrue(front.allSatisfy { $0.points.allSatisfy { (0...200).contains($0.x) && (0...260).contains($0.y) } })
+        XCTAssertNotEqual(front.map(\.shade), PlayNPCFigure.faces(degrees: 38, width: 200, height: 260).map(\.shade))
+    }
+}

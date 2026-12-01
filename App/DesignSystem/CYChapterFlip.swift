@@ -275,3 +275,39 @@ struct CYPackSquashButtonStyle: ButtonStyle {
             .animation(enabled ? .spring(response: 0.26, dampingFraction: 0.45) : nil, value: configuration.isPressed)
     }
 }
+
+/// MP index.js:2132-2200 「门店分身」 figure: opaque grey faces (28…114) so overlaps leave no seams, a breathing float
+/// (±5 pt, ~8.8 s cycle) and a drag to turn ±38°. Reduce Motion draws it still; the drag still turns it.
+struct CYNPCFigure: View {
+    var reduceMotion = false
+    @State private var turn: Double = 0
+    @State private var dragStart: Double?
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+            Canvas { canvas, size in
+                let lift = reduceMotion ? 0 : sin(context.date.timeIntervalSinceReferenceDate / 1.4) * 5
+                for face in PlayNPCFigure.faces(degrees: turn, width: size.width, height: size.height, lift: lift) {
+                    var path = Path()
+                    // Grow each triangle 0.4 pt from its centroid to cover anti-aliasing hairlines.
+                    let mx = face.points.map { $0.x }.reduce(0, +) / 3, my = face.points.map { $0.y }.reduce(0, +) / 3
+                    for (index, point) in face.points.enumerated() {
+                        let dx = point.x - mx, dy = point.y - my, length = max(1, (dx * dx + dy * dy).squareRoot())
+                        let p = CGPoint(x: point.x + dx / length * 0.4, y: point.y + dy / length * 0.4)
+                        if index == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                    }
+                    path.closeSubpath()
+                    let grey = (28 + face.shade * 86) / 255
+                    canvas.fill(path, with: .color(Color(white: grey)))
+                }
+            }
+        }
+        .gesture(DragGesture(minimumDistance: 2)
+            .onChanged { value in
+                let start = dragStart ?? turn
+                dragStart = start
+                turn = max(-38, min(38, start + value.translation.width * 0.35))
+            }
+            .onEnded { _ in dragStart = nil })
+        .accessibilityHidden(true)
+    }
+}
