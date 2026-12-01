@@ -17,7 +17,8 @@ final class ProfileCasePictureRemovalTests: XCTestCase {
         XCTAssertEqual(payload.casePics, ""); XCTAssertTrue(payload.removesCasePictures)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any])
         XCTAssertEqual(object["casePics"] as? String, ""); XCTAssertNil(object["removesCasePictures"])
-        XCTAssertEqual(Set(object.keys), Set(["name", "introduction", "avatar", "wechat", "casePics", "tagIds"]))
+        // MP gerenziliao.js:709 omits `name` when the nickname is unchanged (6f93d297b).
+        XCTAssertEqual(Set(object.keys), Set(["introduction", "avatar", "wechat", "casePics", "tagIds"]))
     }
     func testClearPreservesDescriptionQRAvatarAndPreferences() throws {
         let original = try snapshot(); var draft = original.draft; draft.removesCasePictures = true; draft.caseIntroduction = " New case "
