@@ -102,7 +102,13 @@ struct IMInboxRow: View {
         HStack(alignment: .center) {
             IMRemoteAvatar(url: conversation.kind == .system ? nil : IMRemoteAvatar<EmptyView>.url(conversation.counterparty?.avatar)) {
                 // MP im/list/index.wxml:138-141: the system row keeps its glyph; a person falls back to `/images/d_profile.png`.
-                if conversation.kind == .system || conversation.kind == .group {
+                if conversation.kind == .system {
+                    // G8 messages-square (MP im/list/index.wxss:51-55 `.sys-avatar`): bell in `--cy-info` on the raised card fill.
+                    ZStack {
+                        CYColor.bgRaised
+                        Image(systemName: "bell.fill").font(.title2).foregroundStyle(CYColor.infoText)
+                    }
+                } else if conversation.kind == .group {
                     CYIMCoverArt(seed: "\(conversation.id)", systemImage: symbol, symbolSize: avatarSize * 0.4)
                 } else {
                     MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
@@ -110,12 +116,7 @@ struct IMInboxRow: View {
             }
                 .frame(width: typeSize.isAccessibilitySize ? 44 : avatarSize, height: typeSize.isAccessibilitySize ? 44 : avatarSize)
                 .clipShape(Circle())
-                .overlay(alignment: .topTrailing) {
-                    // Unread dot on the avatar; the count badge stays on the preview line.
-                    if (conversation.unread ?? 0) > 0 && conversation.muted != true {
-                        Circle().fill(CYColor.brand).frame(width: 12, height: 12).offset(x: 2, y: -2)
-                    }
-                }
+                // G8 messages-square: MP im/list has no avatar dot; the unread count is the red pill on the preview line.
                 .accessibilityHidden(true)
             VStack(alignment: .leading) {
                 if typeSize >= .xxLarge {
@@ -147,7 +148,9 @@ struct IMInboxRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(typeSize >= .xxLarge ? 3 : 1)
                     Spacer(minLength: 4)
-                    IMUnreadBadge(count: conversation.unread, muted: conversation.muted == true, unknownAsDash: true)
+                    // G8 messages-square (MP im/list/index.wxml:152, index.wxss:71-77,125-127): `unread > 0` only, a red
+                    // `--cy-danger` pill with white digits (99+), the quiet grey pill on a muted conversation.
+                    CYUnreadBadge(count: conversation.unread, style: conversation.muted == true ? .muted : .danger)
                 }
             }
         }
@@ -155,9 +158,12 @@ struct IMInboxRow: View {
     }
     @ViewBuilder private var officialChip: some View {
         if conversation.kind == .merchant {
+            // G8 messages-square (MP im/list/index.wxss:103-110 `.official-tag`): `--cy-color-status-info` on its soft fill.
             Text("im.inbox.officialTag")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(CYColor.infoText)
+                .padding(.horizontal, CYSpacing.xs)
+                .background(CYColor.infoSoft, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                 .accessibilityIdentifier("im.inbox.official.\(conversation.id)")
         }
     }
