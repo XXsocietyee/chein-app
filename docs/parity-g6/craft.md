@@ -43,6 +43,9 @@ Bar items: 1 native not ported, 2 delight with restraint, 4 visual craft, 5 stat
 | Time capsule seal | sealing succeeded silently (the sibling goals form has a haptic) | 2 | success haptic | 96864f33f |
 | Time capsule locked row, goal row, session-detail medal rows | plain buttons were tappable only on the drawn text | 1 | full-row hit area | 96864f33f |
 | Stamp collage tile | a failed photo left a blank cell | 5 | falls back to the generated cover art | 96864f33f |
+| Territory | three fixed rows of two pill buttons cut their labels at accessibility sizes | 4 | the page's existing stacking layout | d92b2a196 |
+| Territory (accepted claim / check-in, tab change), POI favourite, POI place extras (four copy actions, accepted review) | silent; one copy action had no feedback of any kind | 2 | haptics | d92b2a196 |
+| Medal share | render-failed line was primary-coloured, unlike the sibling status lines | 4 | secondary | d92b2a196 |
 | **City / map (subfolders)** | | | | |
 | Play lead bar, roam map home camera, city map cluster zoom, city claim sheet, city hold button, topic template deck flip | animations with no Reduce Motion fallback | 2 | `CYMotion.resolve` / nil animation | d39a936dd, 7c78ee2f0 |
 | AI guide toolbar sparkle, read-aloud button | symbol effects looped or bounced under Reduce Motion | 2 | gated on Reduce Motion | 7c78ee2f0 |
@@ -79,6 +82,11 @@ Bar items: 1 native not ported, 2 delight with restraint, 4 visual craft, 5 stat
 | Channel chat transcript | opened at the oldest message and did not follow your own send; keyboard could not be dragged away | 1 | opens at and follows the newest message (no glide under Reduce Motion); `.scrollDismissesKeyboard(.interactively)` | 6ef30ffc6 |
 | Check-in detail status | system green / red / orange as text (about 2:1 on a light row) | 4 | `CYColor` success / danger / warning text | 6ef30ffc6 |
 | Enrollment roster, check-in chip | about 20 pt hit area | 4 | 44 pt | 6ef30ffc6 |
+| Club manage, scan to redeem; club tab inline join refused | result was only an alert or a footnote | 2 | success / error / warning haptics | 7e3e23cfd |
+| Post image preview | previous / next, double-tap zoom and reset snapped | 2 | eased (instant under Reduce Motion) | 7e3e23cfd |
+| Next-activity card, date tile | `.background.secondary` equals the grouped row colour in dark mode, so the tile vanished (reasoned from system colours, not seen on a device) | 4 | `.fill.tertiary`, the fill the club list thumbnail uses | 7e3e23cfd |
+| Club calendar sessions | no pull to refresh; month header was plain body text | 1, 4 | `.refreshable`; headline with monospaced digits like the sibling calendar | 7e3e23cfd |
+| Merchant discovery rows | full-size tinted chevron | 4 | footnote tertiary chevron, as on other club rows | 7e3e23cfd |
 | **Ticket wallet, orders, wallet, coupons, invoices** | | | | |
 | Ticket pass "present" | the venue scan flipped the pass to verified with no haptic | 2 | success haptic | 77bebf88d |
 | Ticket detail, present-cover fallback | hard black surface flashed in light mode | 4 | page background | 77bebf88d |
@@ -100,17 +108,27 @@ Bar items: 1 native not ported, 2 delight with restraint, 4 visual craft, 5 stat
 | My participation rows, completed rows, records stamp tile, badge row | plain buttons tappable only on drawn content | 1 | full hit area | 7efe779fa |
 | Self profile, orders preview | titles drew in the accent tint, unlike the projects rows beside them | 4 | primary ink | 7efe779fa |
 | Self orders / projects after an account change | a bare line of text as a whole page | 5 | `ContentUnavailableView`, same key | 7efe779fa |
+| Post governance | meta line wrapped column by column; failed appeal was silent | 4, 2 | one text line; warning haptic | c14142af0 |
+| My pending media | only a toolbar refresh | 1 | `.refreshable` | c14142af0 |
+| Team invite QR | a small spinner, then a 180 pt code (rows below jumped) | 4 | reserved 180 pt placeholder | c14142af0 |
+| Club lead arrive / broadcast, favourite places (confirmed removal), merchant node favourite star, participant delete | silent results | 2 | haptics on the server-confirmed result | c14142af0 |
+| Invite latest-earn card | the time could truncate beside a wrapping nickname | 4 | `layoutPriority` | c14142af0 |
+| Favourites route card | 64 pt thumbnail was square with a glyph floating on nothing | 4 | fill and continuous rounded clip (visible change: owner to confirm) | c14142af0 |
+| Lead member ticket scan | haptic used an untyped `.sensoryFeedback` closure (failed the design-consistency check) | 2 | typed `cyHaptic` | e07dc4dd5 |
 | **Messages, square, public profile** | | | | |
 | Public profile image pager | loading / unavailable labels were dark on the always-black stage in light mode; the "full-screen" image was capped at 240 pt | 4 | dark colour scheme on the stage; `SquareImage(maxHeight:)` | f345a8d69 |
 | Square report, post / comment deletion (new and legacy paths), workspace failure alert | no haptics | 2 | success / error haptics | f345a8d69, c3cd35365 |
 | IM photo composer | unlabelled spinner | 5 | VoiceOver label | f345a8d69 |
-| Play guide thumbnail | literal radii | 4 | tokens | f345a8d69 |
 | IM conversation controls, location / route / file / video / voice compose | a confirmed or refused send was silent | 2 | haptic only after this screen's own submit | c3cd35365 |
 | Social action review sheet | no detents, grabber or theming; silent result | 1, 2 | `.cySheet(detents: [.large])`; haptics | c3cd35365 |
 | Square detail deletion sheet, feed report sheet, workspace picker and drafts sheets | no drag indicator | 1 | drag indicator | c3cd35365 |
 | Square detail, comment time | could wrap or be squeezed by a long name | 4 | one fixed line | c3cd35365 |
 | IM flow status line | raw red / green text | 4 | `CYColor` text tokens | c3cd35365 |
 
+| Square governance | a failed load had no retry; cancel landed on the trailing side; confirmed action was silent | 5, 1, 2 | retry row; `.cancellationAction`; success haptic | c14142af0 |
+| Square post actions sheet, report reason sheet, UGC report and support sheets | no drag indicator | 1 | drag indicator | c14142af0 |
+| Square route map, cleared-activity picker, post video poster | loaded map square while its placeholder is rounded; picker loaded with a spinner and an empty hole for the cover | 4, 5 | matching continuous clips; row skeleton; surface placeholder | c14142af0 |
+| Square report (refused), UGC report and block / unblock (the review-footer block had no feedback at all), IM safety review, blacklist, friend removal, friend notes, friend picker | silent results and picks | 2 | haptics; UGC report form dismisses the keyboard on scroll | c14142af0 |
 
 ## Recorded, not fixed
 
@@ -124,6 +142,15 @@ it is too risky to make blind.
 | Nearby team review sheet | presenter sets `[.large]` and a hidden indicator, the body sets `[.medium, .large]` | 1 | apply the large / hidden trio only in the apply branch | precedence needs a device |
 | Template shelf, featured game eyebrow | raw orange / blue / green caption text, likely under 4.5:1 in light mode | 4 | `CYColor` text tokens | approved prototype colours; owner |
 | Discovery loader | pull to refresh flashes the skeleton (`value = nil`) | 5 | keep the old value while reloading | shared loader behaviour; compiler |
+| Play guide (list, article, docs sheet) | no pull to refresh, docs sheet without a drag indicator, literal radii | 1, 4 | `.refreshable`, drag indicator, tokens | `SocialGuideViews.swift` is pinned by `test_social_guide_templates.py` (base sha256 plus byte-offset hunks). An early token edit there was reverted in `c14142af0`; the pin needs its owner |
+| Territory | failed claim / check-in / roll and a successful roll are silent; the claim form is an inline card with no transition; the distance chip is `"\(Int(dist))m"` (not locale-formatted, and `Int(dist)` traps on NaN or infinity) | 2, 1, 4 | counters plus `.cyHaptic`; a real sheet; `Measurement` formatting behind an `isFinite` guard | compiler; the sheet changes the hierarchy UI tests use; the chip changes copy. The trap is also a stability item for the perf lane |
+| Club calendar month grid | the selected-day circle grows to 49–59 pt in about 41 pt columns at xL–xxxL text and bleeds into neighbours | 4 | size from the column width or cap the grid's Dynamic Type | changes approved sizing; needs a device |
+| Feed post images | loading placeholder is a small spinner, then the row jumps to image height | 4 | reserve an aspect box | the post model carries no image dimensions |
+| Club members chooser, notification delivery log filter | hand-built two-option list in a sheet; text field plus a separate search button | 1 | `confirmationDialog`; `.searchable` | UI test identifiers; removes a visible control |
+| Square governance rows | raw server codes (`type`, `status`, "UNKNOWN", `#id`) | 4 | map through the existing `mpd.postGov.*` keys | owner (changes what is shown) |
+| Account deletion flow | application accepted and withdraw confirmed have no haptic | 2 | outcome ticks on the view model | the step also becomes pending on a plain load; compiler |
+| Roam share revoke, club follow in order detail | a failed action shows nothing | 5 | failure line with retry / toast | needs new strings |
+| Server passport history | a permanent "Retry" button duplicates pull to refresh | 1 | show it only on a page error | UI test anchor |
 | Whole app, sheets | Owner rule of 11-26 ("all pop-ups must have this animation"): `python3 tools/codemod_cy_sheet.py --check` still reports 50 `.sheet(` and 3 `.fullScreenCover(` call sites in 35 files | 1 | run the codemod per lane | It touches files owned by running lanes and out-of-scope files. Map screens with an always-on sheet (roam live session, free-explore map, city orientation run) need a device check first: the backdrop blur would sit on the map (`cySheetBackdropExempt` exists) |
 | Square workspace | Reads as an engineering form: boundary note, lane picker, raw storage key, "type #id" rows, `#id` mention chips, city-code text field, three stacked text buttons per draft; discard is immediate with no undo | 1, 4 | product redesign: hide wire facts, swipe actions for resume / discard, toolbar primary action | owner (changes what the screen contains) |
 | Square feed filters | nearby / topic / community modes ask for a raw city code, topic code or community ID in text fields | 1 | pickers fed by real lists | owner |
