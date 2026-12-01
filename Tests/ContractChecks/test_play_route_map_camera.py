@@ -8,7 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 def controls_have_independent_list_button_style(source):
     """Require the style on the controls container, not an unrelated child."""
     body = source.split('    var body: some View {', 1)[1].split('    private func focusButton(', 1)[0]
-    return re.search(r'}\s*\.buttonStyle\(\s*\.borderless\s*\)\s*}\s*$', body) is not None
+    # G11: the container style is `.plain` (the design lint bans the system `.borderless`); any explicit
+    # non-automatic style keeps each control its own tap target inside a List row.
+    return re.search(r'}\s*\.buttonStyle\(\s*\.plain\s*\)\s*}\s*$', body) is not None
 
 class PlayRouteMapCameraContracts(unittest.TestCase):
     @classmethod
@@ -45,13 +47,13 @@ class PlayRouteMapCameraContracts(unittest.TestCase):
         self.assertTrue(controls_have_independent_list_button_style(self.controls))
         self.assertIn('let choice = request(action)', self.controls)
         self.assertIn('Button { if let choice { onFocus(choice) } }', self.controls)
-        self.assertIn('.buttonStyle(.bordered).frame(minHeight: 44)', self.controls)
+        self.assertIn('.buttonStyle(.cy(.secondary, .s, fullWidth: false))', self.controls)  # G11: DS S button, 44 pt target
 
     def test_camera_container_style_guard_rejects_missing_automatic_and_misplaced_styles(self):
-        missing = self.controls.replace('}.buttonStyle(.borderless)', '}')
-        automatic = self.controls.replace('.buttonStyle(.borderless)', '.buttonStyle(.automatic)')
+        missing = self.controls.replace('}.buttonStyle(.plain)', '}')
+        automatic = self.controls.replace('.buttonStyle(.plain)', '.buttonStyle(.automatic)')
         misplaced = missing.replace('}.disabled(choice == nil).accessibilityIdentifier(key)',
-            '}.buttonStyle(.borderless).disabled(choice == nil).accessibilityIdentifier(key)')
+            '}.buttonStyle(.plain).disabled(choice == nil).accessibilityIdentifier(key)')
         for name, source in [('missing', missing), ('automatic', automatic), ('child-only', misplaced)]:
             with self.subTest(name=name):
                 self.assertNotEqual(source, self.controls)
@@ -63,7 +65,7 @@ class PlayRouteMapCameraContracts(unittest.TestCase):
         self.assertNotIn('model.load(', self.core + self.controls)
         self.assertIn('presentation.stops.filter { $0.state != .locked }', self.controls)
         self.assertNotIn('.lineLimit(', self.controls)
-        self.assertIn('.frame(minHeight: 44', self.controls)
+        self.assertIn('minHeight: 44', self.controls)  # the control label keeps its 44 pt row height
 
     def test_all_added_labels_are_bilingual_with_explicit_no_camera_fallback(self):
         catalog = json.loads((ROOT / 'Resources/Localizable.xcstrings').read_text())['strings']

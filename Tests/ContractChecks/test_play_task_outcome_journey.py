@@ -72,7 +72,9 @@ class PlayTaskOutcomeJourneyChecks(unittest.TestCase):
         self.assertIn('if let issue = model.issue { PlayExperienceIssueView(issue: issue) }', source)
         self.assertIn('guard actions.accepts(ticket, model: model, nodeID: nodeID) else { return }\n                    dismiss()', source)
         self.assertIn('table: "PlayTaskOutcome", locale: locale', source)
-        self.assertEqual(source.count('.buttonStyle(.borderless)'), 2)
+        # G11: the two row actions are design-system M buttons (secondary 刷新, text 返回).
+        self.assertEqual(source.count('.buttonStyle(.cy('), 2)
+        self.assertNotIn('.buttonStyle(.borderless)', source)
 
     def test_native_cases_cover_exact_state_and_owner_negatives(self):
         core = self.read('Tests/CoreTests/PlayTaskOutcomePresentationTests.swift')

@@ -17,7 +17,7 @@ projection=read('Core/ChapterStoryContracts.swift')
 for source in ['raw["imgArr"]','activeInlineNodeID', '!snapshot.isLocked(node) else { return result }', 'if !snapshot.isDone(node)', 'thoughts.first(where:', 'substitute']:
  assert source in projection,source
 chapter=read('App/ChapterStoryView.swift')
-for source in ['PlayKitInlineHost(', 'if state.inline', 'advanced.isCurrent', 'model.hasCurrentMediaSnapshot', 'confirmationDialog(', 'scrollDismissesKeyboard', 'nodeDestination(id)', 'variables(state.storyVariables)', 'reader.image(url: source)']:
+for source in ['PlayKitInlineHost(', 'if state.inline', 'advanced.isCurrent', 'model.hasCurrentMediaSnapshot', 'PlayConfirmSheet(', 'scrollDismissesKeyboard', 'nodeDestination(id)', 'variables(state.storyVariables)', 'reader.image(url: source)']:
  assert source in chapter,source
 assert 'ChapterStoryView(chapterID:' in read('App/PlayExperienceView.swift')
 assert 'storyThoughts = snapshot.route?.thoughts' in read('Core/PlayExperienceCoordinator.swift')

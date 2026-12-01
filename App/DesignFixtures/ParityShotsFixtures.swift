@@ -55,6 +55,9 @@ private enum ParityShotsData {
 
     /// One look_json per route look, as the publish page saves it (MP theme-look.js `serializeLook`). Each names its own
     /// story font so the four shots differ in face as well as colour; paper uses its light 黄 palette.
+    /// G11: the HUD, dock and station shots run inside theme play with the STARDUST ("universe") look, as a run of a
+    /// STARDUST route does, so the shots show the glass controls and the transparent jelly-glass pop-ups.
+    static let playLook = CYThemeLook(style: .stardust)
     static let lookStardust = #"{"style":"STARDUST","storyFont":"KAI"}"#
     static let lookPaper = #"{"style":"PAPER","palette":"YELLOW","storyFont":"SONG"}"#
     static let lookSurvival = #"{"style":"SURVIVAL","params":{"climate":"CLEAR","volatility":"CALM"},"storyFont":"HEI"}"#
@@ -209,8 +212,10 @@ private enum ParityShotsData {
         }
         .cySheet(isPresented: $drawerOpen) {
             PlayHelpLadderPanel(model: help, close: { drawerOpen = false })
+                .cyLookSheetSurface() // G11: the product hint sheet's look surface (CityOrientationHintSheet)
         }
         .task { await help.load() }
+        .cyThemePlay(ParityShotsData.playLook) // G11: theme play, STARDUST (glass dock controls, jelly-glass pop-up)
     }
 }
 
@@ -247,6 +252,7 @@ private enum ParityShotsData {
             .navigationTitle(Text("playx.title"))
             .navigationBarTitleDisplayMode(.inline)
         }
+        .cyThemePlay(ParityShotsData.playLook) // G11: theme play, STARDUST
     }
 }
 
@@ -305,6 +311,7 @@ private enum ParityShotsData {
             await model.load()
             open = true
         }
+        .cyThemePlay(ParityShotsData.playLook) // G11: the station half-sheet as a STARDUST jelly-glass pop-up
     }
 }
 
