@@ -33,6 +33,12 @@ S = {
     'g8jj.settle.nextRoute': ('Next route', '推荐下一程'),
     'g8jj.settle.nextRouteA11y %@': ('Next route: %@', '推荐下一程：%@'),
     # subpackageJourney/pages/promo/index.js:29 requireLogin reason
+    # pages/team/utils/team-seats.js:15 BLOCKER_TEXT.INVITE_EXPIRED (join hint)
+    'g8jj.team.inviteExpired': ('Invite expired', '邀请已过期'),
+    # pages/team/detail/index.js:235 refused read (TEAM_INFO_REFUSED) fallback title
+    'g8jj.team.refused': ("Can't view this team", '无法查看这支队伍'),
+    # pages/team/join/index.js:167 refused invitation sub line
+    'g8jj.team.reshare': ('Ask the captain to share it again', '请让队长重新分享'),
     'g8jj.promo.signInReason': ('Sign in to see earnings', '登录后查看收益'),
 }
 

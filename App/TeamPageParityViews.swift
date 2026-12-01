@@ -112,7 +112,8 @@ struct TeamPageStateView: View {
     }
     /// G1-team-journey keys (`g1tj.`) live in their own table.
     private static func text(_ key: String) -> Text {
-        key.hasPrefix("g1tj.") ? G1TJ.text(LocalizedStringKey(key)) : Text(LocalizedStringKey(key))
+        if key.hasPrefix("g8jj.") { return G8JJ.text(LocalizedStringKey(key)) }
+        return key.hasPrefix("g1tj.") ? G1TJ.text(LocalizedStringKey(key)) : Text(LocalizedStringKey(key))
     }
     private var handler: (() -> Void)? {
         switch state.action {

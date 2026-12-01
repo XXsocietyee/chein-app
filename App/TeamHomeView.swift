@@ -152,7 +152,8 @@ private struct TeamHomeRow: View {
             }
             if !model.running, let state = TeamPagePresentation.blockingState(kind: pageKind, messageKey: model.coordinator.messageKey,
                                                                             hasDetail: model.coordinator.detail != nil, legacyTeamID: legacyTeamID,
-                                                                            failure: model.coordinator.readFailure) {
+                                                                            failure: model.coordinator.readFailure,
+                                                                            refused: model.coordinator.readRefused) {
                 TeamPageStateView(state: state, signIn: onLogin, reload: stateReload)
             }
             // pages/team/join readout: no detail, no failure, not loading is the empty invitation, never a blank page.
@@ -334,12 +335,13 @@ private struct TeamHomeRow: View {
     /// C-J5 (MP team/join `.tj-bar`): the invitation's one action sits in the bottom bar, outside the scroll.
     @ViewBuilder private func invitationActions(detail: TeamDetail, invitationCode: String) -> some View {
         let retry = TeamPagePresentation.showsJoinRetry(model.coordinator.writeState, page: pageKind)
-        let blocker = TeamSeatPresentation.blockerKey(detail.viewer, entry: .join)
+        let blockerCopy = TeamJoinBlockerCopy.first(detail.viewer)
+        let blocker = blockerCopy?.key
         // MP join wxml:52-53: the refused-join error, else the server's join hint while not joined.
         if retry, model.coordinator.postJoinDetailID == nil, detail.joined != true, TeamPagePresentation.invitationCTA(detail) == .join {
             TeamJoinRetryNotice(reasonKey: model.coordinator.rejectionCode.map { TeamSeatPresentation.rejectionKey($0) })
         } else if detail.joined != true, model.coordinator.postJoinDetailID == nil, let blocker {
-            Label(LocalizedStringKey(blocker), systemImage: "exclamationmark.circle")
+            Label { Text(LocalizedStringKey(blocker), tableName: blockerCopy?.table) } icon: { Image(systemName: "exclamationmark.circle") }
                 .font(.subheadline).foregroundStyle(CYColor.warningText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -495,6 +497,19 @@ private struct TeamHomeRow: View {
                     TeamConfirmedWriteFollowUp.readsBack(model.coordinator.writeState) { _ = await model.coordinator.readBackConfirmedWrite() }
             else { await model.coordinator.loadDetail(lookup, requireMembership: requiresMembership) }
         }
+    }
+}
+
+/// G8-J (MP pages/team/utils/team-seats.js:5-16, 48-51 `blockerText`): the first join blocker that has copy, in the
+/// server's order. Besides Core's known blockers it covers INVITE_REVOKED (邀请已失效) and INVITE_EXPIRED (邀请已过期).
+enum TeamJoinBlockerCopy {
+    static func first(_ viewer: TeamViewerFacts?) -> (key: String, table: String?)? {
+        for code in viewer?.joinBlockers ?? [] {
+            if TeamSeatPresentation.knownBlockers.contains(code) { return ("team.blocker.\(code)", nil) }
+            if code == "INVITE_REVOKED" { return ("team.blocker.INVITE_UNAVAILABLE", nil) }
+            if code == "INVITE_EXPIRED" { return ("g8jj.team.inviteExpired", G8JJ.table) }
+        }
+        return nil
     }
 }
 

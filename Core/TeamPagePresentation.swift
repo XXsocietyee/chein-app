@@ -131,7 +131,7 @@ public enum TeamPagePresentation {
     }
 
     /// Full-page state when there is no snapshot. `legacyTeamID` is the old `?teamId=` join link.
-    public static func blockingState(kind page: TeamPageKind, messageKey: String?, hasDetail: Bool, legacyTeamID: Bool = false, failure: TeamReadFailureKind? = nil) -> TeamPageState? {
+    public static func blockingState(kind page: TeamPageKind, messageKey: String?, hasDetail: Bool, legacyTeamID: Bool = false, failure: TeamReadFailureKind? = nil, refused: Bool = false) -> TeamPageState? {
         guard !hasDetail, let messageKey else { return nil }
         // P0-8: a confirmed quit / disband retires the team; the page shows that result and returns, not an error.
         if TeamAction.confirmedKeys.contains(messageKey) { return nil }
@@ -157,6 +157,12 @@ public enum TeamPagePresentation {
             if failure == .forbidden {
                 return .init(kind: .noPermission, titleKey: join ? "team.page.signInInvite" : "team.page.signInTeam",
                              detailKey: join ? "team.page.signInInvite.detail" : "team.page.signInTeam.detail", action: .reload)
+            }
+            // G8-J (MP team/detail index.js:228-240, team/join index.js:158-168): a server refusal (not 401/403) is a
+            // business answer, not a load failure: 无法查看这支队伍 / 邀请已失效 · 请让队长重新分享, with 返回上一页.
+            if refused, failure != .network {
+                return .init(kind: .missingParameter, titleKey: join ? "team.invite.unavailable" : "g8jj.team.refused",
+                             detailKey: join ? "g8jj.team.reshare" : "", action: .goBack)
             }
             if failure == .network {
                 return .init(kind: .network, titleKey: "team.page.offline", detailKey: "team.page.offline.detail", action: .reload)
