@@ -94,4 +94,32 @@ final class WP07CommerceClientTests: XCTestCase {
         }
         XCTAssertTrue(transport.requests.isEmpty)
     }
+
+    /// G2-wp-commerce: a refused group quote carries the backend `reasonCode` (MP shows the reason, no retry).
+    func testRefusedGroupQuoteCarriesTheReasonCodeAndUnauthorizedStaysUnauthorized() async throws {
+        let transport = Transport()
+        transport.payload = try JSONSerialization.data(withJSONObject: [
+            "code": 409, "msg": "商品当前未在售", "reasonCode": "PRODUCT_NOT_ON_SALE"
+        ])
+        do {
+            _ = try await client(transport).quote(productID: 15)
+            XCTFail("a refused quote must throw")
+        } catch let rejection as WP07CommerceRejection {
+            XCTAssertEqual(rejection, WP07CommerceRejection(code: 409, reasonCode: "PRODUCT_NOT_ON_SALE"))
+        }
+        transport.payload = try JSONSerialization.data(withJSONObject: ["code": 500, "msg": "x", "reasonCode": "not a code; drop"])
+        do {
+            _ = try await client(transport).quote(productID: 15)
+            XCTFail("a refused quote must throw")
+        } catch let rejection as WP07CommerceRejection {
+            XCTAssertNil(rejection.reasonCode)
+        }
+        transport.payload = try JSONSerialization.data(withJSONObject: ["code": 401, "msg": "请先登录"])
+        do {
+            _ = try await client(transport).quote(productID: 15)
+            XCTFail("401 must throw")
+        } catch {
+            XCTAssertEqual(error as? APIError, .unauthorized)
+        }
+    }
 }

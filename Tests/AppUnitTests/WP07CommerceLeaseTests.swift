@@ -63,4 +63,14 @@ import XCTest
         XCTAssertFalse(accepts(request("api/marketing/group-checkout/create", body: ["productId": 15])))
         XCTAssertFalse(accepts(request("api/marketing/product/activate", body: ["topicId": 3])))
     }
+
+    /// G2-wp-commerce: MP `market/pass` index.js:100-104. A refused group/school quote is a reason with no retry button.
+    func testRefusedGroupQuoteIsUnavailableWithTheReasonNotRequote() {
+        let known = MPParityPassDetailModel.refusedQuote(WP07CommerceRejection(code: 409, reasonCode: "PRODUCT_NOT_ON_SALE"))
+        guard case .unavailable(let reason) = known else { return XCTFail("expected unavailable, got \(known)") }
+        XCTAssertNotNil(reason)
+        XCTAssertNotEqual(known, .requote)
+        let generic = MPParityPassDetailModel.refusedQuote(WP07CommerceRejection(code: 500, reasonCode: nil))
+        XCTAssertEqual(generic, .unavailable(reason: nil))
+    }
 }

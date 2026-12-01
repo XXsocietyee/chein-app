@@ -7,6 +7,7 @@ public struct AccountCollectionService {
     private let transport: any HTTPTransport
     /// Favorite topics and posts share one in-flight body. Coupon reads stay outside the join.
     private let reads = InFlightReadCoalescer<InFlightHTTPBody>()
+    private let bookmarkPages = AccountCollectionBookmarkCursors()
     public init(configuration: APIConfiguration, transport: any HTTPTransport) {
         self.configuration = configuration; self.transport = transport
     }
@@ -18,10 +19,39 @@ public struct AccountCollectionService {
     }
     public func favoritePosts(pageNumber: Int = 1, pageSize: Int = 10, token: String) async throws -> AccountCollectionPostPage {
         guard pageNumber > 0, (1...100).contains(pageSize) else { throw APIError.invalidRequest }
-        let data = try await post("api/creativesquare/list", fields: ["favorite_only": "1", "pageNum": String(pageNumber), "pageSize": String(pageSize)], token: token)
-        let envelope = try decode(FavoritePostsEnvelope.self, data)
-        guard envelope.data.rows.count <= pageSize else { throw APIError.malformedResponse }
-        return AccountCollectionPostPage(rows: envelope.data.rows.map { $0.post.qualified(as: .legacySquare) }, pageNumber: pageNumber, pageSize: pageSize, rawPayload: data)
+        if !bookmarkPages.legacyRetired {
+            do {
+                let data = try await post("api/creativesquare/list", fields: ["favorite_only": "1", "pageNum": String(pageNumber), "pageSize": String(pageSize)], token: token)
+                let envelope = try decode(FavoritePostsEnvelope.self, data)
+                guard envelope.data.rows.count <= pageSize else { throw APIError.malformedResponse }
+                return AccountCollectionPostPage(rows: envelope.data.rows.map { $0.post.qualified(as: .legacySquare) }, pageNumber: pageNumber, pageSize: pageSize, rawPayload: data)
+            } catch APIError.httpStatus(410) {
+                bookmarkPages.retireLegacy()
+            } catch AccountCollectionReadFailure.rejected(let code, _) where code == 410 {
+                // `ApiCreativeSquareController` retired the legacy list (HTTP 410 GONE, body code 410).
+                bookmarkPages.retireLegacy()
+            }
+        }
+        return try await communityBookmarks(pageNumber: pageNumber, pageSize: pageSize, token: token)
+    }
+    /// MP `pages/mylike/mylike.js:187-197` through `utils/community-post-api.js:229-249`: `favorite_only=1` is
+    /// `GET api/v1/community/me/bookmarks {limit, cursor?}`. Numbered pages map onto the server cursors; a page
+    /// whose cursor is unknown (not read in order, or another account) is refused, like MP 分页游标已失效.
+    private func communityBookmarks(pageNumber: Int, pageSize: Int, token: String) async throws -> AccountCollectionPostPage {
+        let cursor: SquareCursor?
+        if pageNumber == 1 {
+            bookmarkPages.reset(token: token); cursor = nil
+        } else {
+            guard let stored = bookmarkPages.cursor(for: pageNumber, token: token) else { throw APIError.malformedResponse }
+            cursor = stored
+        }
+        let page = try await SquareService(configuration: configuration, transport: transport)
+            .mine(.bookmarks, cursor: cursor, pageSize: min(pageSize, 50), token: token)
+        guard page.items.count <= pageSize,
+              page.items.allSatisfy({ $0.id > 0 && $0.generation == .communityV1 }) else { throw APIError.malformedResponse }
+        let more = page.hasMore && page.nextCursor != nil
+        bookmarkPages.store(more ? page.nextCursor : nil, for: pageNumber + 1, token: token)
+        return AccountCollectionPostPage(rows: page.items, pageNumber: pageNumber, pageSize: pageSize, rawPayload: nil, serverHasMore: more)
     }
     public func ownCreativeSquareIDs(token: String) async throws -> [Int] {
         try await CreativeSquareAuthorDeleteClient(configuration: configuration, transport: transport).ownIDs(token: token)
@@ -116,5 +146,27 @@ public struct AccountCollectionService {
             if let array = try? c.decode([TopicSummary].self, forKey: .data) { rows = array }
             else { rows = try c.decode(Page.self, forKey: .data).rows }
         }
+    }
+}
+
+/// Cursor memory for the v1 bookmark pages, per token. `legacyRetired` is set once the backend answers 410 for
+/// `api/creativesquare/list`, so later pages go straight to v1.
+final class AccountCollectionBookmarkCursors: @unchecked Sendable {
+    private let lock = NSLock()
+    private var retired = false
+    private var token: String?
+    private var cursors: [Int: SquareCursor] = [:]
+    var legacyRetired: Bool { lock.lock(); defer { lock.unlock() }; return retired }
+    func retireLegacy() { lock.lock(); retired = true; lock.unlock() }
+    func reset(token: String) { lock.lock(); self.token = token; cursors = [:]; lock.unlock() }
+    func cursor(for page: Int, token: String) -> SquareCursor? {
+        lock.lock(); defer { lock.unlock() }
+        guard self.token == token else { return nil }
+        return cursors[page]
+    }
+    func store(_ cursor: SquareCursor?, for page: Int, token: String) {
+        lock.lock(); defer { lock.unlock() }
+        guard self.token == token else { return }
+        cursors[page] = cursor
     }
 }
