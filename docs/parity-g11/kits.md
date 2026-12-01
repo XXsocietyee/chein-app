@@ -38,6 +38,22 @@ Total in the lane's files: 94 → 0 (system button style 88 → 0, light backgro
 | `nativeGamePaper(_:in:)`, `nativeGamePaperInk()` | Game artwork on its own paper (receipt slip, QR card, scan reply bubble). Replaces the three forced-light scopes in kit files. |
 | Removed `NativeGamePrimaryButtonStyle` | The 56 pt capsule was a fourth button size. |
 
+## 2b. Owner verdicts (DESIGN-SYSTEM.md §6, 2026-12-01), applied before DS v2
+
+These override the sizes named in the table above (M / S there are now all 52 pt).
+
+| §6 rule | In the kits | State |
+|---|---|---|
+| 1. One button size (52 pt), full width or equal pair | Every kit button uses the default size: no `.m` / `.s` and no `size:` argument is left in the lane's files (82 `.cy(…)` call sites). Stand-alone buttons are full width; only inline text links, preset chips and the hangman mode link stay hug-width. Letter-pool keys are key tiles (`NativeGameChoiceCardStyle`), card pager and sort arrows are 44 pt `CYGlassIconButton`s. | Done |
+| 1. Text link blue, no underline | Call sites use the `.text` kind; the colour is the DS button's. | Needs DS v2 |
+| 3. Floating bottom primary | The shell's bottom action has no bar or background behind it. | Done |
+| 4. Floating inset sheets, no ✕ | All kit pop-ups go through `CYSheet` (verdict, submit confirm, discard, accusation, clue, bingo help, upload / skip-photo / reload confirm via `PlayKitConfirmSheet`). Each has a pinned Cancel / Done, so dropping the ✕ needs no call-site change. | Needs DS v2 |
+| 7. No stroke on theme cards and pop-ups | Stroke removed from the answer card style and the cooldown notice. Pop-up rims are DS (`CYPopSurface`). | Kit side done; rim needs DS v2 |
+| 8. PAPER aged, SURVIVAL minimal metal, CYBER refined | DS pop-up surfaces only; kits draw none of their own. | Needs DS v2 |
+| 10. Glowing pill toast for completed / sent | A pass still announces through the island status. | Needs DS v2 |
+
+Further screens moved since the first pass: journey check reopen, daily-sign save retry, profile previous, strike-through restore, barter undo, image-guess reveal, compare reload, accusation next suspect, sensor skip / stop, stopwatch pause / abort, camera overlay open / settings / close, spatial settings, silent-order start, legacy image retry.
+
 ## 3. Checks run here
 
 | Check | Result |
