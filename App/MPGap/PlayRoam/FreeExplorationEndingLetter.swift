@@ -90,7 +90,7 @@ private struct FreeExplorationFootprintCard: View {
         }
         .padding(CYSpacing.xl)
         .frame(width: 375, alignment: .leading)
-        .background(Color(uiColor: .systemBackground))
+        .background(.white)
         .environment(\.colorScheme, .light)
     }
 }

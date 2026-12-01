@@ -831,7 +831,6 @@ import UIKit
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("chapterStory.reveal")
         case .dream(let title, let images):
             let albumTitle = title.flatMap { $0.isEmpty ? nil : $0 } ?? appLocalized("chapterStory.album.untitled", locale: .current)
@@ -846,7 +845,7 @@ import UIKit
                                     .frame(width: 200, height: 150)
                                 if let line = item.line, !line.isEmpty {
                                     Text(verbatim: line).font(.footnote).foregroundStyle(.secondary)
-                                        .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                                        .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                                 }
                             }
                             .frame(width: 200, alignment: .leading)
@@ -856,6 +855,7 @@ import UIKit
                 .scrollClipDisabled()
                 Text("chapterStory.album.caption \(albumTitle) \(images.count)")
                     .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    .accessibilityAddTraits(.isHeader)
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("chapterStory.album")
