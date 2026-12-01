@@ -957,7 +957,8 @@ struct DiscoveryTopicTemplateDeckHost: View {
                 ContentUnavailableView("discovery.templateSessionChanged", systemImage: "person.crop.circle.badge.exclamationmark",
                                        description: Text("discovery.templateReopen"))
             } else if let error = detail.error, detail.value == nil {
-                DiscoveryErrorView(error: error, failureTitle: "discovery.topicTemplate.openFailed", showsBackOnRefusal: true) { Task { await detail.load() } }
+                // G8-journey T (MP topic-preview/index.js:116,138): the preview's own failure line is 主题模板加载失败.
+                DiscoveryErrorView(error: error, failureTitle: "discovery.topicsFailed", showsBackOnRefusal: true) { Task { await detail.load() } }
             } else if let item = detail.value {
                 TopicTemplateDeckPreviewView(preview: Self.previewData(item, readonly: readonly),
                                              onViewDetail: { showsDetail = true },
