@@ -168,6 +168,16 @@ import FoundationNetworking
         XCTAssertTrue(try lead(#"{"exists":true,"status":2,"freeEntry":true,"sessionEnded":true}"#).showsLeadBar)
         XCTAssertFalse(try lead(#"{"exists":false,"sessionEnded":true}"#).showsLeadBar)
     }
+    /// MP index.wxml:1103 (`leadStart`): the leader starts from the gathering screen too; never a member, never after it.
+    func testLeaderStartsWhileTheTeamGathers() throws {
+        func lead(_ text: String) throws -> PlayLeadProgress { try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(text)) }
+        let gathering = try lead(#"{"exists":true,"status":1,"isLeader":true,"leaderMemberId":7}"#)
+        XCTAssertTrue(gathering.isGathering); XCTAssertTrue(gathering.allows(.start, accountID: 7))
+        XCTAssertFalse(gathering.allows(.start, accountID: 8))
+        XCTAssertFalse(try lead(#"{"exists":true,"status":2,"isLeader":true,"leaderMemberId":7}"#).allows(.start, accountID: 7))
+        XCTAssertFalse(try lead(#"{"exists":true,"status":1,"freeEntry":true,"isLeader":true,"leaderMemberId":7}"#).allows(.start, accountID: 7))
+        XCTAssertTrue(try lead(#"{"exists":false,"isLeader":true,"leaderMemberId":7}"#).allows(.start, accountID: 7))
+    }
     /// mp-journey-b r3: MP 集合屏 `lg-members` shows `item.avatar` only when the server sent one.
     func testGatherMembersCarryTheMPAvatar() throws {
         let progress = try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(

@@ -500,6 +500,8 @@ public struct PlayLeadProgress: Equatable {
         public let memberID: Int; public let nodeID: Int; public let nickname: String?
     }
     public var allArrived: Bool { !members.isEmpty && (arrived ?? -1) >= members.count }
+    /// MP 集合屏 (`index.wxml:1090`): the team is gathering and not a free-entry team.
+    public var isGathering: Bool { exists && status == 1 && !freeEntry }
     init(_ raw: PlayWireValue) throws {
         guard let exists = raw["exists"].bool else { throw PlayExperienceError.malformed }
         self.exists = exists; isLeader = raw["isLeader"].bool == true; leaderMemberID = raw["leaderMemberId"].integer
@@ -522,7 +524,9 @@ public struct PlayLeadProgress: Equatable {
     public func allows(_ action: PlayLeadAction, accountID: Int) -> Bool {
         if action == .arrive { return exists && !meArrived }
         guard isLeader, leaderMemberID == accountID else { return false }
-        if action == .start { return !exists }
+        // MP index.wxml:1103 / index.js:6189 (`leadStart`): the leader also starts from the gathering screen
+        // (`lead.exists && status == 1 && !freeEntry`) with 开始行程.
+        if action == .start { return !exists || isGathering }
         guard exists else { return false }
         return action != .unlockChapter || ChapterArrivalLock.opens(arrivedAtStop: meArrived && allArrived, chapterLocked: false)
     }

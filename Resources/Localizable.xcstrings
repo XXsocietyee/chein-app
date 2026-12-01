@@ -192735,13 +192735,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start leading"
+            "value": "Start the journey"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始带队"
+            "value": "开始行程"
           }
         }
       }
@@ -392706,6 +392706,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "这条线有 %lld 种结局。"
+          }
+        }
+      }
+    },
+    "playx.run.end.remaining %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld stops are not done yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还有 %lld 站未完成"
           }
         }
       }

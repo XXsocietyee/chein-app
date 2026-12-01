@@ -310,7 +310,8 @@ extension EnvironmentValues {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         } else {
-                            Text("nativeR2.city.banner.to \(stop.order) \(stopTitle(stop))")
+                            // MP index.wxml:665 (`.navtop` title line): the target name only.
+                            Text(verbatim: stopTitle(stop))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
@@ -540,6 +541,8 @@ private struct CityMapControlMaterial: ViewModifier {
     let distance: Double?
     let onPunch: () -> Void
     let onHint: () -> Void
+    /// MP 「导航过去」 (`index.wxml:255`, `openNextStopNav` → `wx.openLocation`): the reviewed external-maps seam. Nil hides it.
+    var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
     @Environment(\.locale) private var locale
     var body: some View {
         Section("nativeR2.city.next") {
@@ -568,9 +571,49 @@ private struct CityMapControlMaterial: ViewModifier {
                 Label { Text(verbatim: reason) } icon: { Image(systemName: "lock") }
                     .foregroundStyle(.secondary)
             }
+            if let makeExternalMaps {
+                let destination = PlatformMapDestination(name: node.name ?? "", address: node.addressHidden == true ? nil : node.address,
+                                                         latitude: node.latitude, longitude: node.longitude)
+                if destination.hasCoordinates {
+                    CityOrientationNavigateRow(destination: destination, makeModel: makeExternalMaps)
+                }
+            }
             Button(action: onHint) { Label("playHUD.hint", systemImage: "lightbulb") }
                 .accessibilityIdentifier("playHUD.hint")
         }
+    }
+}
+
+/// MP 「导航过去」 (`index.wxml:255`): hands the next stop to a map app (Apple Maps through MapKit, or an installed AMap /
+/// Baidu Maps), after the same review dialog as every other external-maps hand-off. Gated like `PlatformExternalMapHost`.
+@MainActor struct CityOrientationNavigateRow: View {
+    let destination: PlatformMapDestination
+    let makeModel: @MainActor () -> PlatformExternalMaps
+    @State private var model: PlatformExternalMaps?
+    @State private var review = false
+    var body: some View {
+        Button { review = true } label: {
+            Label("im.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
+        }
+        .disabled(model == nil || model?.state == .gated || model?.state == .opening)
+        .accessibilityIdentifier("nativeR2.city.navigate")
+        .confirmationDialog(PlatformMapApp.reviewTitle(model?.apps ?? []), isPresented: $review, titleVisibility: .visible) {
+            if let model {
+                ForEach(model.apps, id: \.self) { app in
+                    Button(PlatformMapApp.label(app, among: model.apps)) {
+                        let selected = destination
+                        Task { await model.openReviewedDestination(selected, in: app) }
+                    }
+                }
+            }
+            Button("platform.cancel", role: .cancel) {}
+        } message: { Text(verbatim: destination.copyText) }
+        .onAppear {
+            if model == nil { model = makeModel() }
+            model?.select(destination)
+        }
+        .onChange(of: destination) { _, next in review = false; model?.select(next) }
+        .onDisappear { review = false; model?.invalidate(); model = nil }
     }
 }
 

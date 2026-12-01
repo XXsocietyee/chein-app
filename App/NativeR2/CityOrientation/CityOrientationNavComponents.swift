@@ -48,9 +48,12 @@ struct CityOrientationETAText: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        if let minutes = CityOrientationETA.minutes(forMeters: meters) {
+        if let minutes = CityOrientationETA.minutes(forMeters: meters), let meters {
             TimelineView(.everyMinute) { context in
-                Text("nativeR2.city.eta \(CityOrientationETA.durationText(minutes: minutes, locale: locale)) \(CityOrientationETA.clockText(minutes: minutes, from: context.date, locale: locale))")
+                // MP index.wxml:669-671 (`.navtop__meta`): 「{{km}} 公里」 then 预计 · 到达; km = (m/1000).toFixed(1) (index.js:4937).
+                (Text("playx.finishRoute.km \(String(format: "%.1f", meters / 1000))")
+                    + Text(verbatim: " · ")
+                    + Text("nativeR2.city.eta \(CityOrientationETA.durationText(minutes: minutes, locale: locale)) \(CityOrientationETA.clockText(minutes: minutes, from: context.date, locale: locale))"))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .lineLimit(2)

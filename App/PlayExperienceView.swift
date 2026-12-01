@@ -227,14 +227,16 @@ struct PlayThemeMusicKey: Equatable {
         .modifier(PlaySystemConfirm(
             isPresented: confirmEnd,
             title: appLocalized("playx.run.end", locale: locale),
-            message: appLocalized("playx.run.end.detail", locale: locale),
+            message: cityEndRemaining > 0
+                ? appLocalized("playx.run.end.remaining \(cityEndRemaining)", locale: locale) + "\n" + appLocalized("playx.run.end.detail", locale: locale)
+                : appLocalized("playx.run.end.detail", locale: locale),
             cancelTitle: appLocalized("playx.cancel", locale: locale),
             confirmTitle: appLocalized("playx.run.end", locale: locale),
             isDestructive: true,
             onCancel: { confirmEnd = false },
             onConfirm: {
                 confirmEnd = false
-                Task { await model.endRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds) }
+                Task { await endRunAndOpenFinish() }
             }
         ))
         .cySheet(isPresented: $showEmergencyHelp) {
@@ -972,7 +974,8 @@ struct PlayThemeMusicKey: Equatable {
                             node: node, snapshot: snapshot,
                             distance: cityLocation.distance(toLatitude: node.latitude, longitude: node.longitude),
                             onPunch: { cityPunchNode = CityOrientationPunchTarget(id: id) },
-                            onHint: { openCityHint(id) })
+                            onHint: { openCityHint(id) },
+                            makeExternalMaps: makeExternalMaps)
                     }
                     if let snapshot = model.snapshot, let route = PlayRouteMapPresentation(snapshot: snapshot) {
                         CityOrientationStepChecklistSection(route: route) { cityPunchNode = CityOrientationPunchTarget(id: $0) } // R-steps
@@ -1009,12 +1012,29 @@ struct PlayThemeMusicKey: Equatable {
         }
         .confirmationDialog(Text("playx.run.end"), isPresented: $cityEndDialog, titleVisibility: .visible) {
             Button("playx.run.end", role: .destructive) {
-                Task { await model.endRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds) }
+                Task { await endRunAndOpenFinish() }
             }
             Button("playx.cancel", role: .cancel) {}
         } message: {
-            Text("playx.run.end.detail")
+            // MP index.wxml:458: the end hold reads 「还有 N 站未完成」 while stops are left.
+            if cityEndRemaining > 0 {
+                Text("playx.run.end.remaining \(cityEndRemaining)") + Text(verbatim: "\n") + Text("playx.run.end.detail")
+            } else {
+                Text("playx.run.end.detail")
+            }
         }
+    }
+    /// MP `runHoldLeft`: the stops not yet done (index.js:1577).
+    private var cityEndRemaining: Int {
+        guard let snapshot = model.snapshot else { return 0 }
+        return snapshot.visibleNodes.filter { !snapshot.isDone($0) }.count
+    }
+    /// MP `_finishRun` (index.js:1596-1600): ending the run hands over to the finish screen. The finish view already
+    /// words a run that is not all done (`finishResultKey`).
+    private func endRunAndOpenFinish() async {
+        await model.endRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds)
+        guard model.clock.phase == .ended, model.hasCurrentMediaSnapshot else { return }
+        finishShownFor = model.identity; finishScreen = true
     }
     /// design-r2-play P1: metres to the current stop, so the paused peek leads with a real value instead of "—".
     private var cityNextStopMeters: Double? {
@@ -1033,7 +1053,8 @@ struct PlayThemeMusicKey: Equatable {
     }
     /// Same actions and identifiers as `runPrimary`, drawn with system button styles.
     @ViewBuilder private var cityRunPrimary: some View {
-        if model.snapshot != nil {
+        // MP index.wxml:453: the run toggle is gone once every stop is done (`!allDone`).
+        if model.snapshot != nil, model.snapshot?.result.allDone != true {
             if model.clock.phase == .running {
                 Button { Task { await model.pauseRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds) } } label: {
                     Label("playx.run.pause", systemImage: "pause.fill")
@@ -2191,7 +2212,7 @@ struct PlayExperienceIssueView: View {
                 // the one number (P1), 已到集合点, then 已签到 for me and 等队长开始行程… for members.
                 // mp-journey-b r3: hidden for a free-entry team (MP `!lead.freeEntry`, P-13); the count is over the
                 // whole team (`lead.total`, members are capped at eight); member avatars under 已到集合点.
-                let gathering = lead.exists && lead.status == 1 && !lead.freeEntry
+                let gathering = lead.isGathering
                 if gathering {
                     VStack(spacing: CYSpacing.xs) {
                         // MP P-13 `lg-wait`: three dots breathing in turn while the team gathers; still under Reduce Motion.
@@ -2246,8 +2267,9 @@ struct PlayExperienceIssueView: View {
                         .accessibilityIdentifier("playx.lead.showGroupCode")
                     }
                     TextField("playx.lead.text", text: $text, axis: .vertical).accessibilityIdentifier("playx.lead.text")
-                    if !lead.exists { actionButton(context: context, .start) }
-                    else {
+                    // MP index.wxml:1103: the leader's 开始行程 is offered before a lead exists and while the team gathers.
+                    if !lead.exists || gathering { actionButton(context: context, .start) }
+                    if lead.exists {
                         actionButton(context: context, .broadcast)
                         PlayLeadChapterTools(model: model, lead: lead, context: context)
                         actionButton(context: context, .settle)
