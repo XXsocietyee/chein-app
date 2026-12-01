@@ -60,6 +60,7 @@ import SwiftUI
                     .accessibilityIdentifier("profile.orderMap.result")
             }
         }
+        .cyHaptic(.warning, trigger: model.outcome == .failed, where: CYHapticTransition.turnedOn)
     }
 }
 

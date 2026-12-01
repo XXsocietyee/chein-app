@@ -6,6 +6,8 @@ import SwiftUI
     @State private var deleteID: Int64?
     @State private var adding = false
     @State private var toast: String?
+    /// Bumped once per confirmed delete, for the success haptic.
+    @State private var deletedCount = 0
     private var titleFacts: InvoiceLaunchTitlesPage.Facts {
         InvoiceLaunchTitlesPage.facts(.init(
             signedIn: model.issue != "session",
@@ -80,7 +82,7 @@ import SwiftUI
         .cySheet(isPresented: Binding(
             get: { deleteID != nil }, set: { if !$0 { deleteID = nil } })) {
             MemberInvoiceTitleDeleteConfirmSheet {
-                if let id = deleteID { Task { _ = await model.delete(id) } }
+                if let id = deleteID { Task { if await model.delete(id) { deletedCount += 1 } } }
                 deleteID = nil
             }
         }
@@ -90,6 +92,8 @@ import SwiftUI
             toast = invoiceString(notice.kind == .unknown ? "toast.deleteUnknown" : "write.delete.failed")
         }
         .cyToast(verbatimMessage: $toast, tone: .warning)
+        .cyHaptic(.success, trigger: deletedCount)
+        .cyHaptic(.warning, trigger: model.writeNotice, where: CYHapticTransition.isSet)
         .cyPushedChrome(domain: .player)
         .cyDomainScreen(.player)
     }

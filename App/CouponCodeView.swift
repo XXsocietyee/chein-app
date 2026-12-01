@@ -136,7 +136,7 @@ extension EnvironmentValues {
                 else if let bytes = model.imageBytes, let image = UIImage(data: bytes) {
                     Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
                         .overlay { CouponQRLogoMark() }
-                        .padding(CYSpacing.xxl).background(.white).accessibilityLabel("couponCode.image")
+                        .padding(CYSpacing.xxl).background(.white, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)).accessibilityLabel("couponCode.image")
                         .frame(maxWidth: .infinity)
                 } else { CouponQRRenderFailed() }
                 // Source: 二维码 Ns 后自动刷新 under the code. Page model countdown: hidden or unknown is an em dash, a displayed 0 stays 0.
@@ -277,7 +277,7 @@ extension CouponCodeView {
         if let image {
             Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
                 .overlay { CouponQRLogoMark() }
-                .padding(CYSpacing.xxl).background(.white).accessibilityLabel("couponCode.image").accessibilityIdentifier("couponCode.qr")
+                .padding(CYSpacing.xxl).background(.white, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)).accessibilityLabel("couponCode.image").accessibilityIdentifier("couponCode.qr")
         } else { CouponQRRenderFailed() }
     }
 }

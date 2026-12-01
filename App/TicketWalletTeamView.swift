@@ -227,17 +227,27 @@ struct TicketWalletTeamContext: Hashable {
                     Section("ticketTeam.choose") {
                         ForEach(model.rows) { team in
                             Button { model.scheduleDetail(team, presentation: offeredPresentation) } label: {
-                                VStack(alignment: .leading) {
-                                    if team.title.isEmpty { Text("team.untitled") }
-                                    else { Text(verbatim: team.title) }
-                                    Text(LocalizedStringKey(team.status.key))
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                HStack(spacing: CYSpacing.md) {
+                                    VStack(alignment: .leading) {
+                                        if team.title.isEmpty { Text("team.untitled") }
+                                        else { Text(verbatim: team.title) }
+                                        Text(LocalizedStringKey(team.status.key))
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    // The team whose detail is shown below carries the system list checkmark.
+                                    if model.selectedID == team.id {
+                                        Image(systemName: "checkmark")
+                                            .fontWeight(.semibold)
+                                            .foregroundStyle(CYColor.brand)
+                                            .accessibilityHidden(true)
+                                    }
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                             }
                             .tint(.primary)
+                            .accessibilityAddTraits(model.selectedID == team.id ? .isSelected : [])
                             .disabled(model.loading).accessibilityIdentifier("ticketTeam.row.\(team.id)")
                         }
                     }
@@ -278,6 +288,7 @@ struct TicketWalletTeamContext: Hashable {
             guard let current else { return }
             await model.refreshList(current)
         }
+        .cyHaptic(.selection, trigger: model.selectedID, where: CYHapticTransition.isSet)
         .accessibilityIdentifier("ticketTeam.view")
     }
     private func issueKey(_ issue: TicketWalletTeamModel.Issue) -> String {

@@ -37,6 +37,22 @@ struct InvoiceLaunchApplyGroup: Identifiable {
     }
 }
 
+/// Haptics for 申请开票: a row pick, a confirmed apply, and a refused / unconfirmed / blocked one. Kept out of the page
+/// body so its modifier chain stays short.
+private struct InvoiceLaunchApplyHaptics: ViewModifier {
+    let submittedCount: Int
+    let notice: InvoiceLaunchWriteNotice?
+    let blocked: Bool
+    let selected: Set<Int64>
+    func body(content: Content) -> some View {
+        content
+            .cyHaptic(.selection, trigger: selected)
+            .cyHaptic(.success, trigger: submittedCount)
+            .cyHaptic(.warning, trigger: notice, where: CYHapticTransition.isSet)
+            .cyHaptic(.warning, trigger: blocked, where: CYHapticTransition.turnedOn)
+    }
+}
+
 @MainActor struct InvoiceLaunchApplyView: View {
     @ObservedObject var model: InvoiceLaunchPresentation
     var onSignIn: (() -> Void)? = nil
@@ -52,6 +68,8 @@ struct InvoiceLaunchApplyGroup: Identifiable {
     @State private var overMax = false
     @State private var toastMessage: LocalizedStringKey?
     @State private var toastTone: CYToastTone = .warning
+    /// Bumped once per confirmed apply, for the success haptic.
+    @State private var submittedCount = 0
     private static let maxOrders = 50
     private var title: InvoiceLaunchTitle? { model.overview?.titles.first { $0.id == titleID } }
     /// Host switches only. A missing read stays hidden. Apply stays off unless the existing permit is on.
@@ -161,7 +179,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                                 Task {
                                     if await intent.submit(currentRevision: model.identityRevision, operation: { title, orders in
                                         await model.apply(titleID: title, orderIDs: orders)
-                                    }) { dismiss() } else { keepValidSelection() }
+                                    }) { submittedCount += 1; dismiss() } else { keepValidSelection() }
                                 }
                             } label: {
                                 Text("submit", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity)
@@ -200,6 +218,8 @@ struct InvoiceLaunchApplyGroup: Identifiable {
             else { preselectTitle() }
         }
         .cyToast(message: $toastMessage, tone: toastTone)
+        .modifier(InvoiceLaunchApplyHaptics(submittedCount: submittedCount, notice: model.writeNotice,
+                                            blocked: overMax || toastMessage != nil, selected: selected))
     }
 
     /// Source picks the default title, else the first one, unless an original request is pending (FIN-13-3).

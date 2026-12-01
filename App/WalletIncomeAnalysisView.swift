@@ -213,6 +213,7 @@ import Accessibility
             text("income").tag(WalletIncomeAnalysisPresentation.Mode.income)
             text("withdrawal").tag(WalletIncomeAnalysisPresentation.Mode.withdrawal)
         } label: { text("mode") }
+        .sensoryFeedback(.selection, trigger: mode)
     }
     private func load() async {
         guard visible, phase == .active, !Task.isCancelled else { return }

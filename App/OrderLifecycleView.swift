@@ -13,6 +13,23 @@ import SwiftUI
     func agreeToSignupNotice(orderID: Int) async { revision += 1; await coordinator.agreeToSignupNotice(orderID: orderID); revision += 1 }
 }
 
+/// Haptic transitions for a cancel / refund attempt: only an outcome that follows this screen's own submit counts, so
+/// an attempt restored on appearance (nil to acknowledged / unknown) stays silent.
+private enum OrderLifecycleAttemptHaptic {
+    private static func wasSubmitted(_ state: OrderLifecycleAttemptState?) -> Bool {
+        if case .some(.submitted) = state { return true }
+        return false
+    }
+    static func acknowledged(_ old: OrderLifecycleAttemptState?, _ new: OrderLifecycleAttemptState?) -> Bool {
+        if case .some(.acknowledged) = new { return wasSubmitted(old) }
+        return false
+    }
+    static func outcomeUnknown(_ old: OrderLifecycleAttemptState?, _ new: OrderLifecycleAttemptState?) -> Bool {
+        if case .some(.outcomeUnknown) = new { return wasSubmitted(old) }
+        return false
+    }
+}
+
 /// A retained session-owned coordinator is injected; no view constructs a live writer.
 @MainActor struct OrderLifecycleView: View {
     let id: Int
@@ -125,6 +142,9 @@ import SwiftUI
             #endif
         }
         .refreshable { await model.load(id: id) }
+        .cyHaptic(.success, trigger: coordinator.attempt(orderID: id), where: OrderLifecycleAttemptHaptic.acknowledged)
+        // A payment hand-off also parks the attempt as unknown while the provider sheet is open: that is not a warning.
+        .cyHaptic(.warning, trigger: coordinator.paymentReturn == nil ? coordinator.attempt(orderID: id) : nil, where: OrderLifecycleAttemptHaptic.outcomeUnknown)
         .onDisappear { model.dismiss() }
         .onChange(of: phase) { _, value in
             if value != .active { model.invalidate() }

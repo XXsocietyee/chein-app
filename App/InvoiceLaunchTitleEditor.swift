@@ -10,6 +10,8 @@ import SwiftUI
     @State private var tax = ""
     @State private var isDefault: Bool
     @State private var invalid = false
+    /// Bumped once per confirmed save, for the success haptic.
+    @State private var savedCount = 0
     var onSignIn: (() -> Void)? = nil
     private var screen: InvoiceLaunchTitleEditorScreen {
         let source: InvoiceLaunchTitleEditorSource
@@ -50,6 +52,7 @@ import SwiftUI
                     invoiceText("COMPANY").tag("COMPANY")
                     invoiceText("PERSONAL").tag("PERSONAL")
                 } label: { requiredLabel("titleType") }.cyAdaptiveSegmented()
+                    .sensoryFeedback(.selection, trigger: type)
                 TextField(text: $name) { requiredLabel("titleName") }
                     .accessibilityIdentifier("invoice.title.name")
                 if type == "COMPANY" {
@@ -94,7 +97,7 @@ import SwiftUI
                             let draft = try InvoiceLaunchTitleRules.draft(id: title?.id, type: type,
                                 name: name, tax: tax, isDefault: isDefault)
                             invalid = false
-                            Task { if await model.save(draft) { tax = ""; dismiss() } }
+                            Task { if await model.save(draft) { savedCount += 1; tax = ""; dismiss() } }
                         } catch { invalid = true }
                     } label: {
                         Text("save", tableName: "InvoiceLaunchUI")
@@ -105,6 +108,9 @@ import SwiftUI
                 }
             }
         }
+        .cyHaptic(.success, trigger: savedCount)
+        .cyHaptic(.warning, trigger: model.writeNotice, where: CYHapticTransition.isSet)
+        .cyHaptic(.warning, trigger: invalid, where: CYHapticTransition.turnedOn)
         .cyPushedChrome(domain: .player)
         // MP invoice-title-edit: `cy-page-title title="发票抬头"` for both new and edit.
         .cyPageTitle(verbatim: invoiceString("titles"))

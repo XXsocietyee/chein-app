@@ -132,6 +132,7 @@ struct ProfileOrderTeamSeatClubSection: View {
             if let club = order.club {
                 Section("orderDetail.club.section") {
                     clubRow(club)
+                        .cyHaptic(.success, trigger: followed, where: CYHapticTransition.turnedOn)
                     if let leader = club.leaderMemberID, leader > 0, !followed {
                         Button("orderDetail.club.follow") { Task { await follow(leader) } }
                             .accessibilityIdentifier("profile.order.follow")

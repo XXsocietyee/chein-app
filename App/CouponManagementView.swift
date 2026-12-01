@@ -192,6 +192,8 @@ import SwiftUI
         }
         .onChange(of: sessionKey) { _, _ in creating = false; detailItem = nil; model.synchronize() }
         .onChange(of: isSourceVisible) { _, visible in if !visible { creating = false; detailItem = nil; model.core.leave(); model.revision += 1 } }
+        // A publish / stop the server acknowledged (or the fixture simulated) is this screen's one success moment.
+        .cyHaptic(.success, trigger: model.core.acknowledged || model.core.simulated, where: CYHapticTransition.turnedOn)
     }
 }
 extension CouponManagementView {

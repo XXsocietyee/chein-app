@@ -32,6 +32,7 @@ import SwiftUI
                             invoiceText("history")
                         }
                         .cyAdaptiveSegmented()
+                        .sensoryFeedback(.selection, trigger: filter)
                         .labelsHidden()
                         .accessibilityIdentifier("invoice.history.filter")
                     }
@@ -115,6 +116,8 @@ import SwiftUI
             toast = invoiceString(notice.kind == .unknown ? "toast.cancelUnknown" : "write.cancel.failed")
         }
         .cyToast(verbatimMessage: $toast, tone: .warning)
+        .cyHaptic(.success, trigger: withdraw.succeeded, where: CYHapticTransition.isSet)
+        .cyHaptic(.warning, trigger: model.writeNotice, where: CYHapticTransition.isSet)
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.invalidate() }
             else { Task { await model.refresh() } }
