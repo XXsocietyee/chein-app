@@ -392726,6 +392726,40 @@
           }
         }
       }
+    },
+    "nativeR2.city.follow %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随%@"
+          }
+        }
+      }
+    },
+    "nativeR2.city.unfollow %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop following %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再跟随%@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

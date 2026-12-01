@@ -11,6 +11,9 @@ S = {
     'playx.run.end.remaining %lld': ('%lld stops are not done yet', '还有 %lld 站未完成'),
     # pages/play/index.wxml:1103 (leader on the gathering screen, `leadStart`)
     'playx.lead.start': ('Start the journey', '开始行程'),
+    # pages/play/index.wxml:236 (team rail aria-label: 跟随 / 不再跟随 + name), index.js:5925 onTeamRailTap
+    'nativeR2.city.follow %@': ('Follow %@', '跟随%@'),
+    'nativeR2.city.unfollow %@': ('Stop following %@', '不再跟随%@'),
 }
 
 

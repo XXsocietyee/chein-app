@@ -55,6 +55,8 @@ extension EnvironmentValues {
     private var peek: CGFloat { model.clock.phase == .paused ? peekHeight + pausedHeaderHeight : peekHeight }
     /// a11y-dt r3: teammate map marker grows with Dynamic Type, capped like Maps pins so it never covers the route.
     @ScaledMetric(relativeTo: .caption) private var teammateMarkerSize: CGFloat = 28
+    /// MP `teamFollowKey`: the team the map camera follows, if any.
+    @State private var followedTeamID: String?
     /// P-052: a tapped control-point marker opens its punch sheet.
     @State private var selectedStop: Int?
     /// Motion r1: the route and team trails draw on when the run map appears.
@@ -188,6 +190,11 @@ extension EnvironmentValues {
                           radius: model.clock.phase == .idle ? PlayArrivalPolicy.startRadiusMeters : PlayArrivalPolicy.stationHighlightMeters)
                     .foregroundStyle(CYColor.brand.opacity(0.15))
             }
+            // MP `trail-polyline={{fmTrail}}` (index.wxml:237): the player's own walked path.
+            if location.walkedPath.count > 1 {
+                MapPolyline(coordinates: location.walkedPath.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) })
+                    .stroke(Color.secondary, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+            }
             if NativeR2Flags.motion {
                 ForEach(teammates) { team in
                     if team.points.count > 1 {
@@ -234,7 +241,27 @@ extension EnvironmentValues {
             onPunch(id)
         }
         .task(id: route?.segments.count ?? 0) { await draw.run(reduceMotion: reduceMotion) }
+        // MP `_flushTrail`: each poll moves the camera to the followed team's newest point.
+        .onChange(of: teammates) { _, teams in
+            guard let id = followedTeamID else { return }
+            if let team = teams.first(where: { $0.id == id }) { centre(on: team) } else { followedTeamID = nil }
+        }
         .accessibilityIdentifier("nativeR2.city.map")
+    }
+
+    /// MP `onTeamRailTap`: centre on the team's last point; the same team again stops following.
+    private func follow(_ team: TeamTrailTeam) {
+        if followedTeamID == team.id { followedTeamID = nil; return }
+        followedTeamID = team.id
+        centre(on: team)
+    }
+    private func centre(on team: TeamTrailTeam) {
+        guard let last = team.points.last else { return }
+        let center = CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude)
+        guard CYMapRegion.isValid(center) else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
+            camera = .region(CYMapRegion.region(center: center, span: 0.01))
+        }
     }
 
     private func fitCamera() {
@@ -354,7 +381,26 @@ extension EnvironmentValues {
         HStack(spacing: 8) {
             // Design pass roam (P6): the other teams on this route sit next to the map controls.
             if !teammates.isEmpty {
-                CityOrientationTeamStack(teams: teammates)
+                // MP `.team-rail` (index.wxml:234-240, `onTeamRailTap` index.js:5925): pick a team and the map follows
+                // it; pick it again to stop.
+                Menu {
+                    ForEach(teammates.filter { !$0.points.isEmpty }) { team in
+                        Button {
+                            follow(team)
+                        } label: {
+                            if followedTeamID == team.id {
+                                Label("nativeR2.city.unfollow \(team.name)", systemImage: "location.slash")
+                            } else {
+                                Label("nativeR2.city.follow \(team.name)", systemImage: "location")
+                            }
+                        }
+                    }
+                } label: {
+                    CityOrientationTeamStack(teams: teammates)
+                }
+                .labelStyle(.titleAndIcon)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("nativeR2.city.teamFollow")
             }
             Spacer(minLength: 0)
             // MP pages/roam/index.wxml:150: the only location control is 开启定位, shown while location is off.

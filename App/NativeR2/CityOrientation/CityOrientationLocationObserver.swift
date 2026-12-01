@@ -29,6 +29,10 @@ import UIKit
 
     @Published private(set) var fix: Fix?
     @Published private(set) var walkedMeters: Double = 0
+    /// MP `fmTrail` (`trail-polyline`, pages/play/index.wxml:194, 237): the player's own walked path on the run map,
+    /// built from the same accepted steps as `walkedMeters`. In memory only; never stored or uploaded.
+    @Published private(set) var walkedPath: [Fix] = []
+    static let walkedPathLimit = 2000
     @Published private(set) var access: Access = .notDetermined
     /// True while a city orientation run is active: the only time tracking may continue in the background.
     private(set) var runActive = false
@@ -151,6 +155,8 @@ import UIKit
                 walkedMeters += step
             }
             lastWalked = next
+            walkedPath.append(next)
+            if walkedPath.count > Self.walkedPathLimit { walkedPath.removeFirst(walkedPath.count - Self.walkedPathLimit) }
         }
     }
 
