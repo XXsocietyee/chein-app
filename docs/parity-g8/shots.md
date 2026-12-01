@@ -24,19 +24,20 @@ All PNGs are taken in zh-Hans. Each row is captured twice (light, dark). Fixture
 |---|---|---|---|---|
 | 01-home | Home | `d2-home` | `D2Fixture(.home)` (App Store screenshot `home`) | existing |
 | 02-route-detail | Route detail | `e1-route-detail` | `OfficialRouteDetailView` on `E1Fixture.routeReader` | existing |
-| 03-play-map-hud | Play map + HUD (+ station half-sheet at the medium detent) | `d2-play` | `PlayExperienceFixtureHostView(designLocalized: true)` → `PlayExperienceView` (`CYMapScaffold` map, HUD floating area, station list panel) | existing |
-| 04-play-hud | Play HUD close-up (下一站 card, 线索 3 / 6, 提示 / 队伍 / 背包 dock) | `r4-play-hud` | `PlayHUDNextStopCard` + `PlayHUDBar` over the map scaffold | existing; the fixture forces dark (player domain), so light = dark |
-| 05-station-half-sheet | Station card / half-sheet | `d2-play` + step | as 03, then taps `referenceTask.open` or `playHUD.nextStop` if present, else swipes the sheet up | best effort; `manifest.json` records the step actually taken |
+| 03-play-map-hud | Play map + HUD (run map, next-stop banner, run sheet at the peek detent) | `shots-play-map` **G10** | `PlayExperienceFixtureHostView(designLocalized: true, teamGathering: false)` → `PlayExperienceView` → `CityOrientationRunView` | G10-fixtures: team progress answers no team, so the gathering curtain (r1) no longer covers the map |
+| 04-play-hud | Play HUD close-up (下一站 card, 线索 3 / 6, run primary, 提示 / 队伍 / 背包 dock) | `shots-play-hud` **G10** | `PlayHUDNextStopCard` + `PlayHUDBar` over the map scaffold, station list in the panel | G10-fixtures: no FIXTURE title or debug turn rows (r1 used `r4-play-hud`) |
+| 05-station-half-sheet | Station card / half-sheet | `shots-station` **G10** | `CityOrientationPunchSheet` (medium detent) on stop 2 of a synthetic 3-stop route, over the map scaffold | cover 第 2 站, meta line, description, game title + story lede, 要求 / 去完成任务, 到达 section; no tap step |
 | 06-story-stardust | Story reader, STARDUST look | `shots-story-stardust` **new** | `ChapterStoryView` on a `PlayExperienceCoordinator` with one synthetic chapter (cap open/end, text, divider, node gate); look injected through `\.playThemePresentationReader` | look = `CYThemeLook(style: .stardust)` (default palette) |
 | 07-story-paper | Story reader, PAPER look | `shots-story-paper` **new** | same | `.paper` |
 | 08-story-survival | Story reader, SURVIVAL look | `shots-story-survival` **new** | same | `.survival` |
 | 09-story-cyber | Story reader, CYBER look | `shots-story-cyber` **new** | same | `.cyber` |
 | 10-dock-clue-drawer | Dock + clue drawer | `shots-dock-clue` **new** | `PlayHUDNextStopCard` + `PlayHUDBar` (dock) over `CYMapScaffold`, with `PlayHelpLadderPanel` (要点提示 ladder: 2 free, TEXT / IMAGE / LOCATION layers, skip) open in `cySheet`, as `PlayExperienceView` presents it | synthetic `PlayHelpClient`; use/skip/receipt answer `.unknown`, nothing is written |
 | 11-game-qa | Mini-game: qa (单选) | `shots-game-qa` **new** | `PlayKitScreen(kind: .qa)` on `PlayAdvancedCoordinator`, `playKit.qa` mode PICK, 4 options | every `/action` is refused by the fixture transport |
+| 11b-game-qa-result | Mini-game: qa result | `shots-game-qa-result` **G10** | same, `finished` + `passed`, `answerId` b, server feedback | result state |
 | 12-game-sort | Mini-game: sort | `shots-game-sort` **new** | `PlayKitScreen(kind: .sort)`, 4 items | |
-| 13-game-hangman | Mini-game: hangman (字池猜字) | `shots-game-hangman` **new** | `PlayKitScreen(kind: .qa)` with `letterPool` (6 chars, answer length 2) → `PlayKitQuestionLetterPoolView` | same segment shape as `Tests/CoreTests/HangmanPoolTests.swift` |
-| 14-game-compass | Mini-game: compass | `shots-game-compass` **new** | `PlayKitScreen(kind: .compass)`, `bearing` 250 | the simulator has no heading sensor: the idle/how-to state is what renders |
-| 15-game-photo-check | Mini-game: photo check | `shots-game-photo` **new** | `PlayKitScreen(kind: .photoCheck)`, requirement + 3 tries | camera is not opened |
+| 13-game-hangman | Mini-game: hangman (UG-01 逐字猜词, 字池) | `shots-game-hangman` **new** | `PlayKitHangmanView` on `playKit.hangman` (4 slots, 1 prefilled, `inputMode` pool, 8 candidates), qadark stage, as `PlayAdvancedView` mounts it | G10-fixtures: r1 used a qa letter pool; this is the real hangman kit |
+| 14-game-compass | Mini-game: compass | `shots-game-compass` **new** | `PlayKitScreen(kind: .compass)`, `bearing` 250, `tolerance` 15, `holdSeconds` 3 | the simulator has no heading sensor: the idle/how-to state is what renders |
+| 15-game-photo-check | Mini-game: photo check | `shots-game-photo` **new** | `PlayKitScreen(kind: .photoCheck)`, `shotNote` + 0 / 3 tries, synthetic camera seam (`PlaySyntheticDeviceProvider`, photo) | camera is not opened |
 | 16-game-scratch | Mini-game: scratch card | `shots-game-scratch` **new** | `PlayKitScreen(kind: .scratchCard)`, unrevealed | same shape as `hfeat-playkit-scratchcard` |
 | 17-finish-settle | Finish / settle (战报 + 结算) | `t5-settle` | `JourneyReport` settle page | existing |
 | 18-finish-report | Finish report, unscored run | `r4-report-unscored` | `JourneyReportView` | existing; forces dark |
@@ -55,7 +56,7 @@ inside the story reader, as on the real play page.
 
 1. GitHub → Actions → **Parity screenshots (MP vs app)** → *Run workflow*, branch `parity/g8-shots`
    (or any branch that contains these files).
-   Optional input `only`: comma list of shot ids, e.g. `06-story-stardust,10-dock-clue-drawer`; empty renders all 23.
+   Optional input `only`: comma list of shot ids, e.g. `06-story-stardust,10-dock-clue-drawer`; empty renders all 24.
    API equivalent: `gh api -X POST repos/XXsocietyee/chein-app/actions/workflows/parity-shots.yml/dispatches -f ref=parity/g8-shots`.
 2. Wait for both matrix jobs (`shots (light)`, `shots (dark)`) and `merge`. Each job's summary prints its `manifest.json`.
 3. Download the artifact **`parity-shots`**: `light/NN-id.png`, `dark/NN-id.png`, `*/manifest.json`.
@@ -92,3 +93,8 @@ It has not been compiled here; the first workflow run is the compile check.
   G8 lanes.
 
 STATUS: DONE - workflow, gated UI test and 11 synthetic fixtures added for 23 screens × light/dark (zh-Hans); not yet dispatched, first run is the compile check
+
+## G10-fixtures update (2026-12-01)
+
+Run r1 (contact sheets `docs/parity-g10/shots-r1/` on `parity/g1-briefs`) showed fixture faults, fixed on `parity/g10-fixtures`;
+see `docs/parity-g10/fixtures.md`. Rows 03, 04, 05, 11b, 13, 14 and 15 above are the current fixtures.
