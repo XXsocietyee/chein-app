@@ -38,13 +38,13 @@ enum ClubR1Status: String, CaseIterable, Sendable {
     var symbol: String { tagState.systemImage }
 }
 
-/// `spring(response: 0.38, dampingFraction: 0.86)` between detents and for state morphs; nil under Reduce Motion.
+/// `CYMotion.smooth` between detents and for state changes; nil under Reduce Motion.
 enum ClubR1Motion {
     static func spring(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.86)
+        reduceMotion ? nil : CYMotion.smooth
     }
     static func fade(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .linear(duration: 0.12) : .easeOut(duration: 0.22)
+        CYMotion.token(.exit, reduceMotion: reduceMotion)
     }
 }
 

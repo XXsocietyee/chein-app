@@ -52,7 +52,7 @@ import SwiftUI
             // The bar empties once a second (linear; Reduce Motion: it steps).
             ProgressView(value: Double(clock.percent), total: 100)
                 .tint(fill)
-                .animation(reduceMotion ? nil : .linear(duration: 1), value: clock.left)
+                .animation(reduceMotion ? nil : CYMotion.second, value: clock.left)
                 .accessibilityHidden(true)
         }
         .padding(CYSpacing.md)

@@ -209,7 +209,7 @@ extension FreeExplorationCardBrowser {
         }
         if reduceMotion { dealt = count; packOpen = true; return }
         packStartedAt = Date()
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.45)) { tearing = true }
+        withAnimation(CYMotion.celebrate) { tearing = true }
         packTask = Task { @MainActor in
             defer { packTask = nil; packStartedAt = nil }
             try? await Task.sleep(for: .milliseconds(320))
@@ -925,7 +925,7 @@ struct FreeExplorationFragmentCard: View {
         .accessibilityIdentifier("playFree.fragment")
         .onAppear {
             guard !reduceMotion else { flipped = true; return }
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { flipped = true }
+            withAnimation(CYMotion.morph) { flipped = true }
         }
         .sensoryFeedback(.success, trigger: flipped)
     }

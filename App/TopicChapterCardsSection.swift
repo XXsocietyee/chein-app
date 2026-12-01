@@ -32,7 +32,7 @@ struct TopicChapterCardsSection: View {
         let next = TopicChapterCards.toggle(open: openID, tapped: id)
         // Reduce Motion: the description is simply there (plan C9: "instant under Reduce Motion").
         guard !reduceMotion else { openID = next; return }
-        withAnimation { openID = next }
+        withAnimation(CYMotion.smooth) { openID = next }
     }
 }
 

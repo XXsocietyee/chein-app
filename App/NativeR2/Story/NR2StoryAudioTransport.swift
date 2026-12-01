@@ -333,7 +333,7 @@ enum NR2StoryAudioTime {
 
     private func setRate(_ value: Float) {
         transport?.setPlaybackRate(value)
-        if reduceMotion { rate = value } else { withAnimation(.smooth) { rate = value } }
+        if reduceMotion { rate = value } else { withAnimation(CYMotion.smooth) { rate = value } }
         NR2StoryNowPlaying.shared.refreshPosition()
     }
 }

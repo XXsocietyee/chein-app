@@ -258,7 +258,7 @@ import MapKit
         }
         .accessibilityIdentifier("medalScreen")
         .motionR2EdgeGlowOnAppear()
-        .overlay { if burst { CYBurst(origin: UnitPoint(x: 0.5, y: 0.22), count: 60, duration: 1.4, style: .confetti, reach: 220) } }
+        .overlay { if burst { CYBurst(origin: UnitPoint(x: 0.5, y: 0.22), count: 60, duration: CYMotion.Duration.burst, style: .confetti, reach: 220) } }
         // P30: the finish moment fires one success haptic when the record is revealed (also under Reduce Motion,
         // where the reveal is instant).
         .cyHaptic(.success, trigger: revealed, where: CYHapticTransition.turnedOn)
@@ -370,7 +370,7 @@ import MapKit
     private func reveal() async {
         guard !revealed else { return }
         guard NativeR2Flags.motion, !reduceMotion else { revealed = true; await draw.run(reduceMotion: true); return }
-        withAnimation(.smooth(duration: 1.2)) { revealed = true }
+        withAnimation(CYMotion.reveal) { revealed = true }
         burst = true
         await draw.run(reduceMotion: reduceMotion)
         try? await Task.sleep(for: .seconds(1.6))

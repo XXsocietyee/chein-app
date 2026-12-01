@@ -152,7 +152,7 @@ struct NativeGameHUDModel: Equatable {
         .frame(height: 96)
         .overlay {
             if bursting {
-                CYBurst(origin: .center, count: 36, duration: 1.15, style: .dust, reach: 80)
+                CYBurst(origin: .center, count: 36, duration: CYMotion.Duration.burst, style: .dust, reach: 80)
                     .frame(width: 240, height: 180)
             }
         }
@@ -162,8 +162,8 @@ struct NativeGameHUDModel: Equatable {
     private func play() {
         guard animates else { landed = true; return }
         landed = false; ripple = false
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.55)) { landed = true }
-        withAnimation(.easeOut(duration: 0.9).delay(0.12)) { ripple = true }
+        withAnimation(CYMotion.celebrate) { landed = true }
+        withAnimation(CYMotion.reveal.delay(CYMotion.Delay.beat)) { ripple = true }
         bursting = true
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.3))

@@ -109,7 +109,7 @@ struct NativeR2RouteLeg: Identifiable {
         guard !Task.isCancelled else { return }
         shownLegs = legs.count
         if let last = legs.last {
-            withAnimation(reduceMotion ? nil : .smooth(duration: 0.8)) {
+            withAnimation(reduceMotion ? nil : CYMotion.revealOver(CYMotion.Duration.countUp)) {
                 camera = .camera(MapCamera(centerCoordinate: last.end, distance: 900))
             }
         }
@@ -119,7 +119,7 @@ struct NativeR2RouteLeg: Identifiable {
 
     private func follow(_ index: Int) {
         guard legs.indices.contains(index) else { return }
-        withAnimation(reduceMotion ? nil : .smooth(duration: max(0.4, duration / Double(max(1, legs.count))))) {
+        withAnimation(reduceMotion ? nil : CYMotion.revealOver(max(CYMotion.Delay.totalRoll, duration / Double(max(1, legs.count))))) {
             camera = .camera(MapCamera(centerCoordinate: legs[index].end, distance: 1500))
         }
     }

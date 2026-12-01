@@ -398,7 +398,7 @@ extension PlayKitScreen {
                 ZStack {
                     Circle().strokeBorder(.white.opacity(0.35), lineWidth: 2)
                         .scaleEffect(reduceMotion ? 1 : (left % 2 == 0 ? 1.08 : 0.92))
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 1), value: left)
+                        .animation(reduceMotion ? nil : CYMotion.second, value: left)
                     if left > 0 {
                         Text(verbatim: "\(left)").font(.largeTitle.bold()).monospacedDigit()
                             .contentTransition(.numericText(countsDown: true))

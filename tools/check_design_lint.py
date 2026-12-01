@@ -621,8 +621,10 @@ RAW_CURVE_PATTERNS = (
     re.compile(r'\bwithAnimation\s*(?:\(\s*\))?\s*\{'),
 )
 RAW_DURATION_PATTERNS = (
-    re.compile(r'\b(?:duration|withDuration|response)\s*:\s*-?(?:\d+\.?\d*|\.\d+)(?![\w.])'),
-    re.compile(r'\.delay\s*\(\s*(?:\d+\.?\d*|\.\d+)(?![\w.])'),
+    # a labelled argument (`duration: 0.2`), not the else arm of a ternary (`ok ? duration : 4`)
+    re.compile(r'\b(?:duration|withDuration|response):\s*-?(?:\d+\.?\d*|\.\d+)(?![\w.])'),
+    # `.delay(0.1)` on an animation, not `CYMotion.Stagger.delay(3)` (an index)
+    re.compile(r'(?<!Stagger)\.delay\s*\(\s*(?:\d+\.?\d*|\.\d+)(?![\w.])'),
 )
 
 
@@ -716,6 +718,8 @@ def motion_check_rules():
         'withAnimation(CYMotion.progress(seconds)) { progress = 1 }': [],
         '.animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: on)': [],
         'await draw.run(duration: seconds, reduceMotion: reduceMotion)': [],
+        'let seconds = max(4, duration.isFinite ? duration : 4)': [],
+        'try? await Task.sleep(for: .seconds(CYMotion.Stagger.delay(3)))': [],
         'ProgressView().progressViewStyle(.linear)': [],
         '// withAnimation(.easeOut(duration: 0.2)) was here': [],
         'let style = LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)': [],

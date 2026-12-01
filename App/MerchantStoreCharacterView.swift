@@ -892,7 +892,7 @@ private struct StoreCharacterReformSection: View {
                 .tabViewStyle(.page(indexDisplayMode: .always))
                 .indexViewStyle(.page(backgroundDisplayMode: .always))
                 CYPillButton(isLast ? "merchantCoop.aiNpc.intro.done" : "merchantCoop.aiNpc.intro.next") {
-                    if isLast { onDone() } else if reduceMotion { step += 1 } else { withAnimation { step += 1 } }
+                    if isLast { onDone() } else if reduceMotion { step += 1 } else { withAnimation(CYMotion.smooth) { step += 1 } }
                 }
                 .padding(.horizontal, CYSpacing.pageHorizontal)
                 .padding(.bottom, CYSpacing.lg)

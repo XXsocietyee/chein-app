@@ -69,7 +69,7 @@ import SwiftUI
                 value = step
                 try? await Task.sleep(for: .milliseconds(620))
             }
-            withAnimation(.easeOut(duration: 0.26)) { value = nil }
+            withAnimation(CYMotion.exit) { value = nil }
         }
     }
 }

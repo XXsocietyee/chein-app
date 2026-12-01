@@ -166,7 +166,7 @@ struct RoamMapHomeDependencies {
             minLng = min(minLng, c.longitude); maxLng = max(maxLng, c.longitude)
         }
         let span = MKCoordinateSpan(latitudeDelta: max(0.005, (maxLat - minLat) * 1.6), longitudeDelta: max(0.005, (maxLng - minLng) * 1.6))
-        withAnimation {
+        withAnimation(CYMotion.smooth) {
             position = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2), span: span))
         }
     }

@@ -624,7 +624,7 @@ import VisionKit
         .privacySensitive()
         .accessibilityIdentifier("playCard.reveal")
         .sensoryFeedback(.success, trigger: appeared, condition: CYHapticTransition.isOn)
-        .onAppear { withAnimation(.easeOut) { appeared = true } }
+        .onAppear { withAnimation(CYMotion.enter) { appeared = true } }
         .onDisappear { scope = UUID() }
     }
 

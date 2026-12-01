@@ -120,7 +120,7 @@ import SwiftUI
         ZStack {
             Circle().stroke(CYColor.bgRaised, lineWidth: 14)
             Circle().trim(from: 0, to: clockProgress).stroke(timing.phase == .measured ? (resultTone ?? CYColor.textPrimary) : CYColor.textPrimary, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                .rotationEffect(.degrees(-90)).animation(reduceMotion ? nil : .linear(duration: 0.05), value: clockProgress)
+                .rotationEffect(.degrees(-90)).animation(reduceMotion ? nil : CYMotion.clock, value: clockProgress)
             Text(verbatim: clockLabel).cyText(.data2XL)
                 .foregroundStyle(CYColor.textPrimary).minimumScaleFactor(0.5).lineLimit(1).padding(CYSpacing.xl)
         }

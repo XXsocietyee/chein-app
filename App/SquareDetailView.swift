@@ -409,7 +409,7 @@ import SwiftUI
                     }
                 }
             }
-            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7), value: post.isLiked)
+            .animation(reduceMotion ? nil : CYMotion.snappy, value: post.isLiked)
             .tint(post.isLiked == 1 ? .red : .primary)
             .disabled(instantBusy)
             .accessibilityLabel(Text(post.isLiked == 1 ? LocalizedStringKey("square.unlike") : LocalizedStringKey("square.like")))

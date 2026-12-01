@@ -828,7 +828,7 @@ struct MerchantOnboardingProgressBar: View {
                     .frame(height: 4)
             }
         }
-        .animation(CYMotion.resolve(.easeOut(duration: 0.22), reduceMotion: reduceMotion), value: step)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: step)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("merchant.onboarding.progress \(min(step, count)) \(count)"))
         .accessibilityIdentifier("merchant.onboarding.progress")

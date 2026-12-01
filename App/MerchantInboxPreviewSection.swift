@@ -115,7 +115,7 @@ struct MerchantInboxPreviewSection: View {
             .onChange(of: settled) { _, done in if done { lastItems = items(limit: MerchantInboxPreview.previewLimit) } }
             .confirmationDialog(Text("merchant.inbox.clear.confirmTitle"), isPresented: $confirmsClear, titleVisibility: .visible) {
                 Button("merchant.inbox.clear.confirm", role: .destructive) {
-                    withAnimation(.easeOut(duration: 0.2)) { markRead(items(limit: 50)) }
+                    withAnimation(CYMotion.smooth) { markRead(items(limit: 50)) }
                 }
                 Button("action.cancel", role: .cancel) {}
             }
@@ -151,7 +151,7 @@ struct MerchantInboxPreviewSection: View {
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button { withAnimation(.easeOut(duration: 0.2)) { markRead([item]) } } label: {
+            Button { withAnimation(CYMotion.smooth) { markRead([item]) } } label: {
                 Label("merchant.inbox.markRead", systemImage: "envelope.open")
             }
             .tint(CYColor.textSecondary)

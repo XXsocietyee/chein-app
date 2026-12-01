@@ -713,7 +713,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
                 }
                 .frame(width: 168, height: 168)
                 .scaleEffect(active && !reduceMotion ? 1.04 : 1)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: active)
+                .animation(reduceMotion ? nil : CYMotion.smooth, value: active)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.updatesFrequently)
                 hint

@@ -332,7 +332,7 @@ struct ClubOperationsWorkspaceView: View {
             }
         }
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: loading)
+        .animation(reduceMotion ? nil : CYMotion.fade, value: loading)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 // verify-r1 2.2 (Figma `204:24591`): a round ✕, not a grey 关闭 text pill; the system draws the glass.
@@ -1389,7 +1389,7 @@ private struct ClubOperationsProfileForm: View {
         createBar.editName = { setCreateStep(3) }
     }
     private func setCreateStep(_ next: Int) {
-        if reduceMotion { createStep = next } else { withAnimation(.smooth(duration: 0.35)) { createStep = next } }
+        if reduceMotion { createStep = next } else { withAnimation(CYMotion.smooth) { createStep = next } }
     }
     private func advanceCreate() {
         switch createStep {

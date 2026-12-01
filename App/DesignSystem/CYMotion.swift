@@ -165,6 +165,19 @@ enum CYMotion {
         static let reducedExit: Double = 0.15
         /// A value that follows a sensor or a clock tick (compass needle, level band, timer ring).
         static let track: Double = 0.16
+        /// A ring redrawn on every clock frame (timed challenge): short enough not to lag the clock.
+        static let clock: Double = 0.05
+        /// A keyframe that jumps to its value at once (the first frame of a flash).
+        static let jump: Double = 0.001
+        /// The lifetime of one particle burst (dust, confetti).
+        static let burst: Double = 1.2
+        /// Chance games: the coin or wheel spin, and a dice tumble or deck advance.
+        static let spin: Double = 2.2
+        static let tumble: Double = 0.9
+        /// A sample route drawing itself on a map.
+        static let routeDraw: Double = 2.0
+        /// One turn of an idle 3D turntable (badge wall).
+        static let turntable: Double = 12
         /// A once-per-second countdown bar: one linear second per tick.
         static let second: Double = 1.0
         /// A long reveal of a result number or a drawn route (count-up, score, fog report).
@@ -210,6 +223,8 @@ enum CYMotion {
         static let beat: Double = 0.12
         /// Content that waits for its container to finish arriving (sheet body, history list after the hero).
         static let afterEnter: Double = 0.25
+        /// The settle glow fades in 400 ms after the result lands.
+        static let glow: Double = 0.40
         /// Onboarding copy: one line every 80 ms (§6.3).
         static let line: Double = 0.08
     }
@@ -280,6 +295,8 @@ enum CYMotion {
     static let fade = Animation.easeInOut(duration: Duration.quick)
     /// A value that follows a sensor or a clock tick (compass, level band, timer ring): linear, 0.16 s.
     static let track = Animation.linear(duration: Duration.track)
+    /// A ring redrawn on every clock frame: linear, 0.05 s.
+    static let clock = Animation.linear(duration: Duration.clock)
     /// A countdown bar that loses one step per second: linear, 1 s.
     static let second = Animation.linear(duration: Duration.second)
     /// A long reveal: count-up, score, drawn route, fog report. No bounce.
@@ -295,8 +312,22 @@ enum CYMotion {
     static func progress(_ seconds: Double) -> Animation { Animation.linear(duration: max(0, seconds)) }
     /// A long move that decelerates into its resting place over a time the caller owns (wheel, slot, route camera).
     static func settle(_ seconds: Double) -> Animation { Animation.timingCurve(0.2, 0.62, 0.14, 1, duration: max(0, seconds)) }
+    /// A move that accelerates away over a time the caller owns (the first half of a flip).
+    static func accelerate(_ seconds: Double) -> Animation { Animation.easeIn(duration: max(0, seconds)) }
+    /// `breathe` for item `index` of a group, each on its own period so the group never moves in step.
+    static func breathe(index: Int) -> Animation {
+        let slower = Double(abs(index) % 3) * 0.15
+        return breathe.speed(1 - slower)
+    }
     /// `reveal` over a time the caller owns (a replay leg, a score that scales with its size).
     static func revealOver(_ seconds: Double) -> Animation { Animation.smooth(duration: max(0, seconds)) }
+
+    /// A dragged row settling with the gesture's release velocity handed over (interruptible, no jump on reverse).
+    /// `relativeVelocity` is the release velocity divided by the distance still to travel.
+    static func handoff(relativeVelocity: Double) -> Animation {
+        let clamped = min(max(relativeVelocity, -20), 20)
+        return Animation.interpolatingSpring(mass: 1, stiffness: 300, damping: 26, initialVelocity: clamped)
+    }
 
     // Old names. They compile and point at the token that now does their job.
 

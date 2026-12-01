@@ -227,7 +227,7 @@ struct E3FollowButton: View {
         }
         .buttonBorderShape(.capsule)
         .sensoryFeedback(.success, trigger: state)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: state)
+        .animation(reduceMotion ? nil : CYMotion.snappy, value: state)
     }
 
     private var button: some View {
@@ -427,7 +427,7 @@ struct E3MonthGrid: View {
             LazyVGrid(columns: cols, spacing: 4) {
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
                     if let day {
-                        Button { withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.75)) { selected = day } } label: {
+                        Button { withAnimation(reduceMotion ? nil : CYMotion.snappy) { selected = day } } label: {
                             VStack(spacing: 3) {
                                 Text(verbatim: "\(day)").font(.body.weight(selected == day || today == day ? .semibold : .regular)).monospacedDigit()
                                     .foregroundStyle(selected == day ? CYColor.textInverse : (today == day ? CYChat.sent : CYColor.textPrimary))

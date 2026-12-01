@@ -418,7 +418,7 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                         }
                         // Source 更多: jumps to the remaining tools group below.
                         MerchantQuickCircleAction(title: "merchant.workbench.more", systemImage: "ellipsis") {
-                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { scrollProxy.scrollTo("merchant.workbench.moreSection", anchor: .top) }
+                            withAnimation(reduceMotion ? nil : CYMotion.smooth) { scrollProxy.scrollTo("merchant.workbench.moreSection", anchor: .top) }
                         }
                         .accessibilityIdentifier("merchant.workbench.more.action")
                     }

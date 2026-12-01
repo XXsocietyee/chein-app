@@ -50,7 +50,7 @@ private struct PlayNavBubbleHost: ViewModifier {
                     .accessibilityIdentifier("journey.companion.bubble")
                 }
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: model.line)
+            .animation(reduceMotion ? nil : CYMotion.enter, value: model.line)
             .onChange(of: meters) { _, value in report(value) }
             .onChange(of: model.line) { _, value in
                 guard let value else { return }

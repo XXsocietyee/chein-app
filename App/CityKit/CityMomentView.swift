@@ -88,7 +88,7 @@ struct CityMomentView<Stage: View>: View {
         .contentShape(Rectangle())
         .onTapGesture { skip() }
         .onAppear {
-            withAnimation(.easeOut(duration: CYMotion.Duration.quick)) { groundShown = true }
+            withAnimation(CYMotion.fade) { groundShown = true }
             play()
         }
         .onDisappear { task?.cancel() }

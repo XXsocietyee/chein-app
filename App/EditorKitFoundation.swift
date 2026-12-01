@@ -57,31 +57,25 @@ enum EditorKitMetric {
     static let sheetCornerRadius: CGFloat = 24
 }
 
-/// Section 3.2 and CF-64 as SwiftUI animations. Reduce Motion turns springs into 200 ms cross-fades.
+/// Section 3.2 and CF-64 on the one token set (`CYMotion`). Each token brings its own Reduce Motion fallback.
 enum EditorKitMotion {
     static func detent(reduceMotion: Bool) -> Animation {
-        reduceMotion
-            ? .easeInOut(duration: EditorMotionSpec.reduceMotionCrossFade)
-            : .spring(response: EditorMotionSpec.detentResponse, dampingFraction: EditorMotionSpec.detentDamping)
+        CYMotion.token(.smooth, reduceMotion: reduceMotion)
     }
     static func reveal(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: EditorMotionSpec.reduceMotionCrossFade) : .easeOut(duration: EditorMotionSpec.revealSeconds)
+        CYMotion.token(.enter, reduceMotion: reduceMotion)
     }
     static func collapse(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: EditorMotionSpec.reduceMotionCrossFade) : .easeOut(duration: EditorMotionSpec.collapseSeconds)
+        CYMotion.token(.smooth, reduceMotion: reduceMotion)
     }
     static func move(reduceMotion: Bool) -> Animation {
-        reduceMotion
-            ? .easeInOut(duration: EditorMotionSpec.reduceMotionCrossFade)
-            : .spring(response: EditorMotionSpec.moveResponse, dampingFraction: EditorMotionSpec.moveDamping)
+        CYMotion.token(.smooth, reduceMotion: reduceMotion)
     }
     static func drop(reduceMotion: Bool) -> Animation {
-        reduceMotion
-            ? .easeInOut(duration: EditorMotionSpec.reduceMotionCrossFade)
-            : .spring(response: EditorMotionSpec.dropResponse, dampingFraction: EditorMotionSpec.dropDamping)
+        CYMotion.token(.smooth, reduceMotion: reduceMotion)
     }
     static func press(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pressSeconds)
+        reduceMotion ? nil : CYMotion.press
     }
 }
 

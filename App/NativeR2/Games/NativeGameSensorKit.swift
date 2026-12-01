@@ -253,8 +253,8 @@ import SwiftUI
                         .keyframeAnimator(initialValue: reduceMotion ? 1.0 : 0.0, trigger: stage.ball.hits) { [reduceMotion] content, value in
                             content.opacity(reduceMotion ? 1 : value)
                         } keyframes: { _ in
-                            LinearKeyframe(1.0, duration: 0.001)
-                            CubicKeyframe(0.0, duration: 0.42)
+                            LinearKeyframe(1.0, duration: CYMotion.Duration.jump)
+                            CubicKeyframe(0.0, duration: CYMotion.Duration.glowOut)
                         }
                 }
                 ForEach(Array(trail.enumerated()), id: \.offset) { index, point in
@@ -339,7 +339,7 @@ import SwiftUI
         .background(LinearGradient(colors: NativeSensorTone.quietGround(band == .hot ? 2 : band == .mid ? 1 : 0),
                                    startPoint: .top, endPoint: .bottom),
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .animation(reduceMotion ? nil : .linear(duration: 0.2), value: band)
+        .animation(reduceMotion ? nil : CYMotion.fade, value: band)
         .environment(\.colorScheme, .dark)
         .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
     }
@@ -472,7 +472,7 @@ import SwiftUI
             .monospacedDigit()
             .contentTransition(.numericText())
             .foregroundStyle(color)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: color)
+            .animation(reduceMotion ? nil : CYMotion.fade, value: color)
             .frame(maxWidth: .infinity)
             .accessibilityLabel(Text("playkit.sensor.secondsLeft"))
             .accessibilityValue(Text(verbatim: value))
@@ -725,14 +725,14 @@ extension NativeGameVerdictLine {
                 .padding(10)
             rose
                 .rotationEffect(.degrees(compass.roseDegrees))
-                .animation(reduceMotion ? nil : .linear(duration: 0.16), value: compass.roseDegrees)
+                .animation(reduceMotion ? nil : CYMotion.track, value: compass.roseDegrees)
             VStack {
                 Capsule().fill(.primary).frame(width: 3, height: 18)
                 Spacer()
             }
             arrow
                 .rotationEffect(.degrees(hasHeading ? compass.needleDegrees : 0))
-                .animation(reduceMotion ? nil : .linear(duration: 0.16), value: compass.needleDegrees)
+                .animation(reduceMotion ? nil : CYMotion.track, value: compass.needleDegrees)
                 .opacity(hasHeading ? 1 : 0.35)
             Circle().fill(.primary).frame(width: 12, height: 12)
         }

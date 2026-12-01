@@ -49,9 +49,9 @@ struct AIPresenceBreathing: ViewModifier {
 
     private func breathe(_ on: Bool) {
         if on {
-            withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { inhale = true }
+            withAnimation(CYMotion.breathe) { inhale = true }
         } else {
-            withAnimation(.easeOut(duration: 0.2)) { inhale = false }
+            withAnimation(CYMotion.exit) { inhale = false }
         }
     }
 }

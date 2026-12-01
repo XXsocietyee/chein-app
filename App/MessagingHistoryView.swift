@@ -351,7 +351,7 @@ struct MessagingHistoryView: View {
             var next = history
             guard try next.mergeLatest(page) else { return true }
             if page.blocked != pageBlocked || page.blockedByMe != pageBlockedByMe { replyAuthority.invalidate() }
-            withAnimation(CYMotion.resolve(.easeInOut(duration: CYMotion.Duration.standard), reduceMotion: reduceMotion)) {
+            withAnimation(CYMotion.token(.smooth, reduceMotion: reduceMotion)) {
                 history = next
                 pageBlocked = page.blocked; pageBlockedByMe = page.blockedByMe
                 sessionPage = IMChatSessionWire.fromReader(conversation: conversation, page: page)
@@ -504,7 +504,7 @@ struct MessagingHistoryView: View {
             }
             // An earlier-page read started meanwhile would prepend onto the old cursor: drop it, as reload() does.
             if isLoadingEarlier { generation &+= 1 }
-            withAnimation(CYMotion.resolve(.easeInOut(duration: CYMotion.Duration.standard), reduceMotion: reduceMotion)) {
+            withAnimation(CYMotion.token(.smooth, reduceMotion: reduceMotion)) {
                 history = next
                 pageBlocked = page.blocked; pageBlockedByMe = page.blockedByMe
                 sessionPage = IMChatSessionWire.fromReader(conversation: conversation, page: page)

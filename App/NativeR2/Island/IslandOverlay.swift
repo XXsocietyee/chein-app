@@ -11,7 +11,7 @@ import UIKit
     @State private var dragOffset: CGFloat = 0
 
     /// Spec M4 morph spring.
-    static let spring = Animation.spring(response: 0.42, dampingFraction: 0.78)
+    static let spring = CYMotion.morph
 
     var body: some View {
         GeometryReader { proxy in
@@ -34,8 +34,8 @@ import UIKit
             .padding(.top, hasIsland ? 11 : max(proxy.safeAreaInsets.top, 20) + 4)
             .ignoresSafeArea(edges: .top)
         }
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Self.spring, value: center.current?.id)
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Self.spring, value: center.isExpanded)
+        .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: center.current?.id)
+        .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: center.isExpanded)
         .sensoryFeedback(.impact(weight: .light), trigger: center.presentationCount)
         .onChange(of: center.presentationCount) { _, _ in announce() }
     }
@@ -60,7 +60,7 @@ import UIKit
             .onEnded { value in
                 let y = value.translation.height
                 let predicted = value.predictedEndTranslation.height
-                withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : Self.spring) {
+                withAnimation(CYMotion.token(.morph, reduceMotion: reduceMotion)) {
                     if y < -28 || predicted < -90 {
                         center.dismiss()
                     } else if y > 20 {

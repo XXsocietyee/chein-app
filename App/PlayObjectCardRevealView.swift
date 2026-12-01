@@ -75,6 +75,6 @@ extension PlayKitScreen {
     private func move(_ delta: Int) {
         guard isCurrent(), card.hasRotationFrames else { return }
         let next = ((frame + delta) % card.frames.count + card.frames.count) % card.frames.count
-        if reduceMotion { frame = next } else { withAnimation(.easeOut(duration: 0.12)) { frame = next } }
+        if reduceMotion { frame = next } else { withAnimation(CYMotion.snappy) { frame = next } }
     }
 }

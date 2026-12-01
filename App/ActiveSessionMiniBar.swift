@@ -358,7 +358,7 @@ struct ActiveSessionExpandedHUD: View {
         }
         .opacity(reduceMotion && !shown ? 0 : 1)
         .onAppear {
-            if reduceMotion { withAnimation(.easeInOut(duration: 0.2)) { shown = true } } else { shown = true }
+            if reduceMotion { withAnimation(CYMotion.fade) { shown = true } } else { shown = true }
         }
     }
 }

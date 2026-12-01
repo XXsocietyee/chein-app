@@ -130,7 +130,7 @@ import SwiftUI
         }
         turns += 6 + Int.random(in: 0...2)
         spinning = true
-        withAnimation(.timingCurve(0.2, 0.62, 0.14, 1, duration: 2.2)) { angle = Double(turns * 360) + land }
+        withAnimation(CYMotion.settle(CYMotion.Duration.spin)) { angle = Double(turns * 360) + land }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(2200))
             spinning = false
@@ -311,7 +311,7 @@ private struct ChanceCoinFace: View, Animatable {
     private func tumble(old: [Int], next: [Int]) {
         guard !next.isEmpty, old != next, !reduceMotion else { return }
         rolling = true
-        withAnimation(.timingCurve(0.3, 0.1, 0.3, 1, duration: 0.9)) { spin += 720 }
+        withAnimation(CYMotion.settle(CYMotion.Duration.tumble)) { spin += 720 }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             rolling = false
@@ -555,7 +555,7 @@ private struct ChanceDie: View {
                     .listRowBackground(theme)
                     .listRowInsets(EdgeInsets())
                     // MP: the field colour sweeps over (.95 s); Reduce Motion swaps it at once.
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.95), value: current)
+                    .animation(reduceMotion ? nil : CYMotion.reveal, value: current)
                 }
             }
         }
@@ -589,7 +589,7 @@ private struct ChanceDie: View {
                     .accessibilityHidden(position != 0)
             }
         }
-        .animation(reduceMotion ? nil : .timingCurve(0.5, 0.05, 0.25, 1, duration: 0.9), value: current)
+        .animation(reduceMotion ? nil : CYMotion.settle(CYMotion.Duration.tumble), value: current)
         .gesture(
             DragGesture(minimumDistance: 12)
                 .onChanged { value in
@@ -598,7 +598,7 @@ private struct ChanceDie: View {
                 }
                 .onEnded { _ in
                     let dx = drag
-                    withAnimation(reduceMotion ? nil : .timingCurve(0.5, 0.05, 0.25, 1, duration: 0.35)) { drag = 0 }
+                    withAnimation(reduceMotion ? nil : CYMotion.smooth) { drag = 0 }
                     if dx < -deckWidth * Self.swipeRatio { next(cards.count, from: current) }
                     else if dx > deckWidth * Self.swipeRatio { open(cards[current]) }
                 }

@@ -85,7 +85,7 @@ private struct EditorToastModifier: ViewModifier {
                 }
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.revealSeconds), value: request)
+        .animation(reduceMotion ? nil : CYMotion.enter, value: request)
     }
 }
 

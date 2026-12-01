@@ -320,7 +320,7 @@ struct JourneyRankBoardView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, CYSpacing.md)
         .onAppear {
-            withAnimation(CYMotion.resolve(.spring(response: 0.5, dampingFraction: 0.6).delay(0.12), reduceMotion: reduceMotion)) { heroOn = true }
+            withAnimation(CYMotion.resolve(CYMotion.celebrate.delay(CYMotion.Delay.beat), reduceMotion: reduceMotion)) { heroOn = true }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: heroOn) { _, on in on && !reduceMotion }
     }
@@ -1136,7 +1136,7 @@ struct JourneySettleView: View {
                     }
                     .opacity(overviewOn ? 1 : 0)
                     .scaleEffect(overviewOn || reduceMotion ? 1 : 0.6)
-                    .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion).delay(0.4), value: overviewOn)
+                    .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion).delay(CYMotion.Delay.glow), value: overviewOn)
                 }
                 // P30: the seal bounces once with the success haptic; Reduce Motion keeps it still.
                 .symbolEffect(.bounce, value: reduceMotion ? false : sealSuccess)
@@ -1230,7 +1230,7 @@ struct JourneySettleView: View {
         // P39: one confetti burst with the seal. CYBurst draws nothing under Reduce Motion; the success haptic still fires.
         .overlay {
             if sealSuccess && !reduceMotion {
-                CYBurst(origin: UnitPoint(x: 0.5, y: 0.28), count: 48, duration: 1.3, style: .confetti, reach: 180)
+                CYBurst(origin: UnitPoint(x: 0.5, y: 0.28), count: 48, duration: CYMotion.Duration.burst, style: .confetti, reach: 180)
             }
         }
         .cyHaptic(.success, trigger: sealSuccess, where: CYHapticTransition.isOn)

@@ -10,7 +10,7 @@ struct ClubJoinCelebrationMark: View {
     var body: some View {
         ZStack {
             if arrived && !reduceMotion {
-                CYBurst(origin: .center, count: 32, duration: 1.15, style: .dust, reach: 84,
+                CYBurst(origin: .center, count: 32, duration: CYMotion.Duration.burst, style: .dust, reach: 84,
                         colors: [CYNight.lantern, CYNight.lanternHot, CYColor.brand])
                     .frame(maxWidth: .infinity)
                     .frame(height: 120)
@@ -32,6 +32,6 @@ struct ClubJoinCelebrationMark: View {
     private func land() {
         guard !arrived else { return }
         if reduceMotion { arrived = true }
-        else { withAnimation(.spring(response: 0.5, dampingFraction: 0.62)) { arrived = true } }
+        else { withAnimation(CYMotion.celebrate) { arrived = true } }
     }
 }

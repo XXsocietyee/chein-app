@@ -52,7 +52,7 @@ extension EnvironmentValues {
                         .transition(.opacity)
                 }
             }
-            .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: active)
+            .animation(reduceMotion ? nil : CYMotion.smooth, value: active)
             .animation(reduceMotion ? nil : .smooth, value: fraction)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hostHeight = $0 }
             .onChange(of: isPresented) { _, shown in if !shown { tracker.sheetHeight = 0 } }

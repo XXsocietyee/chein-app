@@ -43,7 +43,7 @@ struct CityHoldButton: View {
             guard enabled, !reduceMotion else { return }
             holding = pressing
             if pressing {
-                withAnimation(.linear(duration: Self.duration)) { progress = 1 }
+                withAnimation(CYMotion.progress(Self.duration)) { progress = 1 }
             } else if !done {
                 withAnimation(CityTokens.pressSpring) { progress = 0 }
             }

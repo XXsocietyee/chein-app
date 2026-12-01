@@ -672,7 +672,7 @@ struct RoamPOIMissingView: View {
                 let over = overBox(value.location)
                 noteGrabbed = false
                 boxArmed = false
-                withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.6)) {
+                withAnimation(reduceMotion ? nil : CYMotion.snappy) {
                     noteDrag = .zero
                 }
                 if over && (canSend || fixtureReceipt != nil) {

@@ -634,7 +634,7 @@ extension EnvironmentValues {
         }
             .onAppear {
                 guard historyWaitsForZoom, !historyArrived else { return }
-                withAnimation(.easeOut(duration: CYMotion.Duration.quick).delay(0.25)) { historyArrived = true }
+                withAnimation(CYMotion.enter.delay(CYMotion.Delay.afterEnter)) { historyArrived = true }
             }
             .appNavigationTitle(key: income ? "wallet.income" : points ? "wallet.pointsLedger" : "wallet.balanceLedger").navigationBarTitleDisplayMode(.inline)
             .cyHideTabBar()

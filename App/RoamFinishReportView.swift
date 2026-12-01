@@ -102,7 +102,7 @@ struct RoamFinishReport: Equatable {
         .accessibilityIdentifier("roam.finishReport")
         .task {
             guard !revealed else { return }
-            if reduceMotion { revealed = true } else { withAnimation(.smooth(duration: 1.0)) { revealed = true } }
+            if reduceMotion { revealed = true } else { withAnimation(CYMotion.reveal) { revealed = true } }
         }
         .onAppear {
             guard !trackedRouteStory, report.story?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return }

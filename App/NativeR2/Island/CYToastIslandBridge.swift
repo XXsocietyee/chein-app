@@ -9,7 +9,7 @@ import SwiftUI
         if let undoTitle, let onUndo {
             actions.append(IslandAction(title: .localized(undoTitle), systemImage: "arrow.uturn.backward", prominent: true) { onUndo() })
         }
-        let seconds = max(4, duration.isFinite ? duration : 4)
+        let seconds = max(CYMotion.Duration.toastUndo, duration.isFinite ? duration : CYMotion.Duration.toastUndo)
         IslandCenter.shared.show(IslandItem(kind: .status(islandTone(tone)), title: text,
                                             systemImage: tone == .undoable ? tone.systemImage : nil,
                                             actions: actions,

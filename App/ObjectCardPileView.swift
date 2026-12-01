@@ -42,7 +42,7 @@ import SwiftUI
 
     private var gatherButton: some View {
         Button {
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.25)) {
+            withAnimation(reduceMotion ? nil : CYMotion.morph) {
                 gathered.toggle(); moved.removeAll()
             }
         } label: {
@@ -85,7 +85,7 @@ import SwiftUI
                                              y: base.y + prior.height + value.translation.height + fling.height), in: size)
                 moved[index] = prior + value.translation
                 dragIndex = nil; dragTranslation = .zero
-                withAnimation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.3)) {
+                withAnimation(reduceMotion ? nil : CYMotion.morph) {
                     moved[index] = CGSize(width: target.x - base.x, height: target.y - base.y)
                 }
             }

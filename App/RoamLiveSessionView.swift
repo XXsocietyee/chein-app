@@ -319,7 +319,7 @@ import QuestifyCore
         if reduceMotion {
             mapCamera = .region(region)
         } else {
-            withAnimation(.easeInOut(duration: 0.35)) { mapCamera = .region(region) }
+            withAnimation(CYMotion.smooth) { mapCamera = .region(region) }
         }
         if let placeID = row.localPlaceID { mapPick = .place(placeID) }
         else if let shopID = row.shopID { mapPick = .shop(shopID) }
@@ -612,7 +612,7 @@ import QuestifyCore
         let duration: Duration = reduceMotion ? .milliseconds(220) : .milliseconds(4200)
         Task { @MainActor in
             try? await Task.sleep(for: duration)
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { openingShown = false }
+            withAnimation(reduceMotion ? nil : CYMotion.exit) { openingShown = false }
         }
     }
     private func beginStart() {
@@ -1226,7 +1226,7 @@ struct RoamLiveStatTile: View {
             Text(verbatim: value).monospacedDigit()
                 // PL-20 / PL-48: live numbers roll instead of jumping.
                 .contentTransition(.numericText())
-                .animation(.snappy, value: value)
+                .animation(CYMotion.smooth, value: value)
         } label: {
             Text(label)
         }

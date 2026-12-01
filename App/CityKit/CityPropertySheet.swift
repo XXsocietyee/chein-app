@@ -474,7 +474,7 @@ struct CityPropertyDrawer: View {
     private func open() {
         closing = false
         if reduceMotion {
-            withAnimation(.easeInOut(duration: 0.18)) { shown = true; contentShown = true }
+            withAnimation(CYMotion.fade) { shown = true; contentShown = true }
             landed = true
         } else {
             withAnimation(CYMotion.smooth) { shown = true }
@@ -488,7 +488,7 @@ struct CityPropertyDrawer: View {
                 }
             } else { landed = true }
             // Content that exists only at the end fades in after about half the move.
-            withAnimation(.easeOut(duration: CYMotion.Duration.quick).delay(0.22)) { contentShown = true }
+            withAnimation(CYMotion.enter.delay(CYMotion.Delay.afterEnter)) { contentShown = true }
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(0.5))
                 if !closing { landed = true }
@@ -501,7 +501,7 @@ struct CityPropertyDrawer: View {
         guard !closing else { return }
         closing = true
         if reduceMotion {
-            withAnimation(.easeInOut(duration: 0.18)) { shown = false; contentShown = false }
+            withAnimation(CYMotion.fade) { shown = false; contentShown = false }
         } else {
             landed = false
             withAnimation(CYMotion.exit) { contentShown = false }

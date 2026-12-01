@@ -757,11 +757,11 @@ typealias PlayKitAccusationWrite = (String) -> Void
         let count = projection.suspects.count
         guard count > 1, !flipping, !confirmOpen else { return }
         let half = reduceMotion ? 0.01 : 0.24
-        withAnimation(.easeIn(duration: half)) { flipping = true }
+        withAnimation(CYMotion.accelerate(half)) { flipping = true }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(half))
             current = (current + 1) % count
-            withAnimation(.easeOut(duration: half)) { flipping = false }
+            withAnimation(CYMotion.settle(half)) { flipping = false }
         }
     }
 }

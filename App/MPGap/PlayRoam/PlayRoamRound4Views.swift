@@ -159,7 +159,7 @@ public struct ObjectCardPileAndGridView: View {
                                 dragOffsets[item.id] = value.translation
                             }
                             .onEnded { value in
-                                withAnimation(.spring(duration: 0.3)) {
+                                withAnimation(CYMotion.smooth) {
                                     dragOffsets[item.id] = CGSize(
                                         width: offset.width + value.translation.width * 0.4,
                                         height: offset.height + value.translation.height * 0.4
@@ -173,7 +173,7 @@ public struct ObjectCardPileAndGridView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    withAnimation(.spring(duration: 0.35)) {
+                    withAnimation(CYMotion.smooth) {
                         isGathered.toggle()
                         if isGathered { dragOffsets.removeAll() }
                     }

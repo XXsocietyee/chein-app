@@ -222,7 +222,7 @@ extension EnvironmentValues {
     private func flashWrong(_ next: String?) {
         guard let next, !next.isEmpty, !reduceMotion else { return }
         wrongFlash = true
-        withAnimation(.easeOut(duration: 0.42).delay(0.06)) { wrongFlash = false }
+        withAnimation(CYMotion.exit.delay(CYMotion.Delay.beat)) { wrongFlash = false }
     }
 
     /// The host's server values plus the question progress and the hint ladder's revealed / total layers.
@@ -427,7 +427,7 @@ extension EnvironmentValues {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             if verdict == .passed { celebration += 1 }
-            if let score { withAnimation(.smooth(duration: 0.8)) { shownScore = score } }
+            if let score { withAnimation(CYMotion.revealOver(CYMotion.Duration.countUp)) { shownScore = score } }
         }
     }
 

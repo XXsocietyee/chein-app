@@ -545,7 +545,7 @@ struct PlayCorridorCueOverlay: ViewModifier {
         content
             .overlay(alignment: .top) {
                 if let cue {
-                    Button { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { self.cue = nil } } label: {
+                    Button { withAnimation(reduceMotion ? nil : CYMotion.exit) { self.cue = nil } } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             if !cue.speaker.isEmpty {
                                 Text(verbatim: cue.speaker).font(.caption.bold()).foregroundStyle(.secondary)
@@ -569,13 +569,13 @@ struct PlayCorridorCueOverlay: ViewModifier {
             .onChange(of: PlayCorridorCueFix(latitude: latitude, longitude: longitude)) { _, fix in
                 guard let hit = sync.update(latitude: fix.latitude, longitude: fix.longitude, progress: progress,
                                             now: Date().timeIntervalSince1970), !hit.text.isEmpty else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { cue = hit }
+                withAnimation(reduceMotion ? nil : CYMotion.enter) { cue = hit }
                 AccessibilityNotification.Announcement(hit.speaker.isEmpty ? hit.text : hit.speaker + ", " + hit.text).post()
                 cueToken += 1
                 let token = cueToken
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(7))
-                    if cueToken == token { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { cue = nil } }
+                    if cueToken == token { withAnimation(reduceMotion ? nil : CYMotion.exit) { cue = nil } }
                 }
             }
     }

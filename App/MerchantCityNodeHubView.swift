@@ -114,7 +114,7 @@ struct MerchantCityNodeInlineError: View {
         .onChange(of: c.snapshot) { _, _ in retirePoster() }
         .onChange(of: c.isCurrent) { _, current in if !current { retirePoster() } }
         .onChange(of: canVerify) { _, allowed in if !allowed { retirePoster() } }
-        .cyToast(verbatimMessage: $toast, tone: .info, duration: 4.0)
+        .cyToast(verbatimMessage: $toast, tone: .info, duration: CYMotion.Duration.toastUndo)
         .cyModalConfirm(
             isPresented: showsInfo,
             title: MerchantCityNodeCopy.string("merchantCityNode.info.title"),

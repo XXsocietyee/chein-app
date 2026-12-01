@@ -104,8 +104,8 @@ struct E1MotionLabFixture: View {
                         Text(verbatim: "Sticky header").cyText(.sectionTitle).padding(.vertical, CYSpacing.sm)
                     }
                     .onChange(of: step) { _, s in
-                        if s == 1 { withAnimation(.easeInOut(duration: 2.2)) { proxy.scrollTo(8, anchor: .bottom) } }
-                        if s == 2 { withAnimation(.easeInOut(duration: 1.6)) { proxy.scrollTo("top", anchor: .top) } }
+                        if s == 1 { withAnimation(CYMotion.reveal) { proxy.scrollTo(8, anchor: .bottom) } }
+                        if s == 2 { withAnimation(CYMotion.reveal) { proxy.scrollTo("top", anchor: .top) } }
                     }
                 }
             }

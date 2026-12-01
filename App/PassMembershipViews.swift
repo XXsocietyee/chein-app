@@ -811,7 +811,7 @@ struct PassKeyFrames: View {
                 ], startPoint: .top, endPoint: .bottom)
                 .frame(width: proxy.size.width, height: height)
                 .offset(y: proxy.size.height - height + height * (step >= 4 ? 0.22 : 1.0))
-                .animation(reduceMotion ? nil : .timingCurve(0.2, 0.7, 0.2, 1, duration: 1.1), value: step >= 4)
+                .animation(reduceMotion ? nil : CYMotion.reveal, value: step >= 4)
             }
         }
         .ignoresSafeArea()
@@ -850,7 +850,7 @@ struct PassKeyFrames: View {
                 try? await Task.sleep(nanoseconds: (item.ms - elapsed) * 1_000_000)
                 elapsed = item.ms
                 if Task.isCancelled { return }
-                withAnimation(.easeOut(duration: 0.35)) { step = max(step, item.step) }
+                withAnimation(CYMotion.enter) { step = max(step, item.step) }
             }
         }
     }
@@ -864,7 +864,7 @@ struct PassKeyFrames: View {
         timeline?.cancel()
         skipVisible = false
         if introStart != nil { introStart = nil; idleStart = Date() }
-        withAnimation(CYMotion.resolve(.easeOut(duration: 0.3), reduceMotion: reduceMotion)) { step = 8 }
+        withAnimation(CYMotion.token(.enter, reduceMotion: reduceMotion)) { step = 8 }
     }
 
     private func go() {
@@ -880,7 +880,7 @@ private extension View {
     /// System cross-fade only (no slide); Reduce Motion shows the end state at once.
     func revealIn(_ on: Bool, reduceMotion: Bool) -> some View {
         opacity(on ? 1 : 0)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: on)
+            .animation(reduceMotion ? nil : CYMotion.fade, value: on)
     }
 }
 

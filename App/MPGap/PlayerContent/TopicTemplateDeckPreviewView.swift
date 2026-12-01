@@ -127,7 +127,7 @@ public struct TopicTemplateDeckPreviewView: View {
     private func deckCard(_ card: TopicTemplatePreviewCard) -> some View {
         let isFlipped = flippedCardID == card.id
         Button {
-            withAnimation {
+            withAnimation(CYMotion.morph) {
                 flippedCardID = isFlipped ? nil : card.id
             }
         } label: {

@@ -46,7 +46,7 @@ struct RegistrationPaidTicketMoment: View {
         .frame(width: 48, height: 40)
         .background {
             if landed && !reduceMotion {
-                CYBurst(origin: .center, count: 24, duration: 1.1, style: .dust, reach: 54,
+                CYBurst(origin: .center, count: 24, duration: CYMotion.Duration.burst, style: .dust, reach: 54,
                         colors: [CYColor.brand, CYColor.successText, .white])
                     .frame(width: 140, height: 110)
             }
@@ -56,7 +56,7 @@ struct RegistrationPaidTicketMoment: View {
 
     private func land() {
         guard !landed else { return }
-        let animation = CYMotion.resolve(CYMotion.morph.delay(0.12), reduceMotion: reduceMotion)
+        let animation = CYMotion.resolve(CYMotion.morph.delay(CYMotion.Delay.beat), reduceMotion: reduceMotion)
         withAnimation(animation) { landed = true }
     }
 }
@@ -76,7 +76,7 @@ struct RegistrationPayCancelledLine: View {
 
     private func shake() {
         guard !reduceMotion, shakes == 0 else { return }
-        withAnimation(.linear(duration: 0.36)) { shakes = 3 }
+        withAnimation(CYMotion.progress(CYMotion.Duration.standard)) { shakes = 3 }
     }
 }
 

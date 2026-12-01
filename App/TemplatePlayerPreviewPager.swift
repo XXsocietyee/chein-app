@@ -35,7 +35,7 @@ struct TemplatePlayerPreviewPager: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(minHeight: 340)
-            .animation(.default, value: step)
+            .animation(CYMotion.smooth, value: step)
         }
         .accessibilityIdentifier("config.preview.pager")
     }

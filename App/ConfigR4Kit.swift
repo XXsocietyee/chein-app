@@ -42,8 +42,7 @@ enum EditorDragReorderMotion {
     static func settle(residual: CGFloat, releaseVelocity: CGFloat, reduceMotion: Bool) -> Animation {
         if reduceMotion { return CYMotion.fade }
         let relative: Double = abs(residual) < 1 ? 0 : Double(-releaseVelocity / residual)
-        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping,
-                                    initialVelocity: min(max(relative, -20), 20))
+        return CYMotion.handoff(relativeVelocity: relative)
     }
 
     /// Where the dragged row lands: the number of other rows whose midpoint is above the dragged row's midpoint.
