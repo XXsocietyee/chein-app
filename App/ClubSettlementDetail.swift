@@ -338,6 +338,11 @@ import UIKit
             guard sourceIsCurrent(), let permit = model.activate(expected) else { return }
             await model.load(permit, target: target, access: access, current: sourceIsCurrent)
         }
+        // Pull to refresh runs the same guarded read as the 刷新 row.
+        .refreshable {
+            guard sourceIsCurrent(), let permit = model.permit(in: expected) else { return }
+            await model.load(permit, target: target, access: access, current: sourceIsCurrent)
+        }
         .onDisappear { model.leave(expected) }
     }
 

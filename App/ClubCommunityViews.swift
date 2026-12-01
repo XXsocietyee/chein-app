@@ -368,6 +368,7 @@ struct ClubCommunityFeedView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
     @Environment(\.clubPostPlayHost) private var discussionHost
+    @QuestifyReduceMotion private var reduceMotion
     /// CLB-detail-31: scroll to this post once it is in the loaded feed (one time per appearance).
     private let focusPostID: Int?
     /// CLB-detail-14 (MP detail wxml:96-158): on the club page the feed sits inline under 帖文, so the page header and
@@ -482,7 +483,9 @@ struct ClubCommunityFeedView: View {
             guard !didFocusPost, let focusPostID, let ids,
                   let target = model.snapshot?.feedItems.first(where: { $0.post.id == focusPostID }), ids.contains(target.id) else { return }
             didFocusPost = true
-            withAnimation { proxy.scrollTo(target.id, anchor: .top) }
+            // Reduce Motion: jump to the focused post instead of an animated scroll.
+            if reduceMotion { proxy.scrollTo(target.id, anchor: .top) }
+            else { withAnimation { proxy.scrollTo(target.id, anchor: .top) } }
         }
         }
         .modifier(ClubCommunityPushedTitle(title: clubID == nil || leading != nil ? nil : LocalizedStringKey("club.community.posts")))

@@ -223,6 +223,12 @@ enum ClubOwnerStageNow {
             guard let permit = model.activate(scope) else { return }
             await model.load(permit, clubReader: clubReader, reader: reader, access: access, projects: projects)
         }
+        // Pull to refresh runs the same guarded read as the 刷新 row.
+        .refreshable {
+            guard context == scope, scope.matches(clubReader: clubReader, reader: reader, access: access, projects: projects),
+                  let permit = model.permit(in: scope) else { return }
+            await model.load(permit, clubReader: clubReader, reader: reader, access: access, projects: projects)
+        }
         .onChange(of: scope) { _, _ in expanded = false }
         .onDisappear { model.leave(scope) }
     }

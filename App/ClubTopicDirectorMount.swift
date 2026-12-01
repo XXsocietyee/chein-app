@@ -367,6 +367,7 @@ struct ClubTopicMoreRoute: Hashable {
             .sheet(isPresented: $showingTeams) {
                 ClubDirectorTeamSheet(teams: ClubDirectorTeamSheetRows.teams(projection),
                                       broadcasts: ClubDirectorTeamSheetRows.broadcasts(projection))
+                    .presentationDragIndicator(.visible)
             }
         }
         if let visible = projection.leaderboardVisible, !finished {
