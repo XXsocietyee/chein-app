@@ -237,7 +237,7 @@ Run on the final tree. None of this compiles Swift.
 | `python3 tools/check_a11y.py` | PASS |
 | `python3 tools/current_ci.py check` | PASS after `refresh --base 6014efdb9` (ledger committed) |
 | `Tests/ContractChecks` (`python3 -m unittest discover`, 6231 tests) | base commit: 30 failures, 30 errors. Head: same set, except one base failure now passes (`FPM5Pasteboard.test_no_plain_pasteboard_string_assignment_in_app`). Two `test_c07_fulfillment_projections` git-history tests moved from error to failure only because this clone fetched the commits they diff against; they do not depend on this branch's files |
-| standalone `tools/check_*.py` and `Tests/ContractChecks/check_*.py`, exit codes head vs base | CHECKS-RESULT |
+| standalone `tools/check_*.py` and `Tests/ContractChecks/check_*.py`, exit codes head vs base | 95 scripts: identical exit codes on head and base (37 pass on both; the other 58 already exit non-zero on the base commit) |
 | brace / paren / bracket balance of all 153 changed App files vs base | unchanged |
 
 Caught and fixed by these checks during the lane: an untyped haptic closure (design consistency), a `.cySheet` on
@@ -256,4 +256,4 @@ Caught and fixed by these checks during the lane: an untyped haptic closure (des
 6. Which haptic, if any, for the order cancel response; remove duplicate refresh controls.
 7. A build on Xcode plus a device pass in light and dark at default and AX sizes: nothing in this lane was compiled.
 
-STATUS-LINE
+STATUS: PARTIAL - every in-scope screen group audited (about 230 files read in full, the rest pattern-swept) and about 230 craft fixes landed in 153 files with all repo checks at baseline, but nothing was compiled or seen on a device, club owner/ops forms got the pattern sweep only, and the recorded items (pinned files, sheet codemod, owner-visual and content decisions) remain open.
