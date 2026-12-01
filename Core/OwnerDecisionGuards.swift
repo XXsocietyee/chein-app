@@ -16,6 +16,23 @@ public enum OwnerDecisionAILabel {
         return text.isEmpty ? assistedMark : text + "  " + assistedMark
     }
 
+    /// `aiPlanToDraft.js:36` (`r.traceId || (r.plan ? 'ai' : '')`): AI output that arrives without a trace id still
+    /// carries the mark. The sentinel only switches the mark on; it is never sent or shown as a trace id.
+    public static let sentinelTraceID = "ai"
+
+    /// The draft's trace switch: the server trace id, or the sentinel when there is AI content but no trace id.
+    public static func draftTraceID(_ raw: String?, hasAIContent: Bool) -> String? {
+        if let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty { return raw }
+        return hasAIContent ? sentinelTraceID : nil
+    }
+
+    /// A real server trace id, or nil for the sentinel and blanks. Only this goes into the saved draft.
+    public static func persistedTraceID(_ traceID: String?) -> String? {
+        guard let value = traceID?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty,
+              value != sentinelTraceID else { return nil }
+        return value
+    }
+
     /// Adopted templates show the author's name only. AI marks are not copied onto the credit.
     public static func adoptedAuthorName(_ name: String?) -> String? {
         guard var value = name?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
