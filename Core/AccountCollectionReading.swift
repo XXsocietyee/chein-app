@@ -121,23 +121,29 @@ public extension AccountCollectionReading {
     public private(set) var isLoadingMore = false
     private var generation: UInt64 = 0
     public init() {}
+    /// MP wave2 6bb7318d: a refresh that fails while saved posts are shown keeps them and reports inline.
+    public private(set) var refreshIssue: AccountCollectionIssue?
     public func visibleRows(scope: UUID) -> [SquarePost] { loadedScope == scope ? pagination.rows : [] }
     public func invalidate() {
-        generation &+= 1; pagination = AccountCollectionPostPagination(); issue = nil; moreIssue = nil
+        generation &+= 1; pagination = AccountCollectionPostPagination(); issue = nil; moreIssue = nil; refreshIssue = nil
         loadedScope = nil; isLoading = false; isLoadingMore = false
     }
     public func cancelPending() { generation &+= 1; isLoading = false; isLoadingMore = false }
     public func refresh(scope: UUID, currentScope: () -> UUID, operation: () async throws -> AccountCollectionPostPage) async {
-        invalidate()
+        let keepsRows = loadedScope == scope && issue == nil && !pagination.rows.isEmpty
+        if keepsRows { generation &+= 1; moreIssue = nil; isLoadingMore = false } else { invalidate() }
         let captured = generation
         isLoading = true
         defer { if captured == generation { isLoading = false } }
         do {
             let page = try await operation()
             guard !Task.isCancelled, captured == generation, currentScope() == scope else { return }
-            try pagination.accept(page); loadedScope = scope
+            var fresh = AccountCollectionPostPagination(); try fresh.accept(page)
+            pagination = fresh; loadedScope = scope; refreshIssue = nil
         } catch {
             guard !Task.isCancelled, !(error is CancellationError), captured == generation, currentScope() == scope else { return }
+            if keepsRows, error as? APIError != .unauthorized { refreshIssue = AccountCollectionIssue(error); return }
+            pagination = AccountCollectionPostPagination(); refreshIssue = nil
             issue = AccountCollectionIssue(error); loadedScope = scope
         }
     }

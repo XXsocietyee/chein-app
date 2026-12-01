@@ -294,7 +294,7 @@ private struct AccountCollectionFavoriteCard: View {
     @StateObject private var model = AccountCollectionPostsScreenModel()
     private var key: AccountCollectionLoadKey { AccountCollectionLoadKey(reader: reader) }
     @State private var skeletonShown = false
-    private var isLoadingNow: Bool { model.state.isLoading || model.state.loadedScope != key.scope }
+    private var isLoadingNow: Bool { (model.state.isLoading && model.state.visibleRows(scope: key.scope).isEmpty) || model.state.loadedScope != key.scope }
     var body: some View {
         let renderedScope = key.scope
         List {
@@ -325,6 +325,11 @@ private struct AccountCollectionFavoriteCard: View {
                 } }
                 .accessibilityIdentifier("accountCollection.posts.unknown").listRowBackground(Color.clear)
             } else {
+                // MP wave2 6bb7318d (mylike.wxml:18): a failed refresh keeps the saved posts and says so inline.
+                if model.state.refreshIssue != nil {
+                    CYInlineError("accountCollection.favorites.postsRefreshFailed", retryTitle: "action.retry", onRetry: { Task { await refresh() } })
+                        .accessibilityIdentifier("accountCollection.posts.refreshFailed")
+                }
                 if model.state.visibleRows(scope: key.scope).isEmpty {
                     ContentUnavailableView {
                         Label { Text("member.favorites.postsEmpty", tableName: "MemberProfile") } icon: { Image(systemName: "tray") }

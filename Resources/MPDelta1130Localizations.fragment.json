@@ -368,6 +368,22 @@
           }
         }
       }
+    },
+    "accountCollection.favorites.postsRefreshFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load saved posts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏帖文加载失败"
+          }
+        }
+      }
     }
   }
 }
