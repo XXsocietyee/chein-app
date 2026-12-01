@@ -143874,13 +143874,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Blue"
+            "value": "Green"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "蓝"
+            "value": "绿"
           }
         }
       }

@@ -55,11 +55,14 @@ public struct PlayThemeLookTokens: Equatable, Sendable {
     /// MP theme-look.js `resolveTransition`: the chapter transition; AUTO (or unknown) follows the style
     /// (星尘 IRIS, 纸本 PAGE, 末世 GUST, 夜城 SURGE).
     public let transition: String
+    /// MP theme-look.js:45-47 STORY_FONTS (HAND / SONG / KAI / HEI / BOLD), default HAND.
+    public let storyFont: String
 
     public init?(style raw: String?, palette: String?, neon: String?, climate: String? = nil, volatility: String? = nil,
-                 transition: String? = nil) {
-        guard let style = raw?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
-              Self.styles.contains(style) else { return nil }
+                 transition: String? = nil, storyFont: String? = nil) {
+        // MP theme-look.js:101: a look with an unknown or missing style is STARDUST; only an absent look is legacy.
+        guard let given = raw?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() else { return nil }
+        let style = Self.styles.contains(given) ? given : "STARDUST"
         let palette = palette?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let neon = neon?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         self.style = style
@@ -71,6 +74,8 @@ public struct PlayThemeLookTokens: Equatable, Sendable {
         self.volatility = style == "SURVIVAL" ? (Self.volatilities.contains(volatility ?? "") ? volatility! : "SHIFTING") : nil
         let chosen = transition?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? "AUTO"
         self.transition = Self.transitions.contains(chosen) ? chosen : (Self.styleTransition[style] ?? "IRIS")
+        let font = storyFont?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? "HAND"
+        self.storyFont = ["HAND", "SONG", "KAI", "HEI", "BOLD"].contains(font) ? font : "HAND"
     }
 
     public static func read<K: CodingKey>(_ container: KeyedDecodingContainer<K>, _ key: K) -> PlayThemeLookTokens? {
@@ -86,7 +91,8 @@ public struct PlayThemeLookTokens: Equatable, Sendable {
 
     private init?(_ wire: Wire) {
         self.init(style: wire.style, palette: wire.palette, neon: wire.params?.neon ?? wire.neon,
-                  climate: wire.params?.climate, volatility: wire.params?.volatility, transition: wire.transition)
+                  climate: wire.params?.climate, volatility: wire.params?.volatility, transition: wire.transition,
+                  storyFont: wire.storyFont)
     }
 
     private static let styles: Set<String> = ["STARDUST", "PAPER", "SURVIVAL", "CYBER"]
@@ -103,6 +109,7 @@ public struct PlayThemeLookTokens: Equatable, Sendable {
         let palette: String?
         let neon: String?
         let transition: String?
+        let storyFont: String?
         let params: Params?
         struct Params: Decodable { let neon: String?; let climate: String?; let volatility: String? }
     }

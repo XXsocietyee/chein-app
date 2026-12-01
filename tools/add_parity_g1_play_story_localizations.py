@@ -105,6 +105,8 @@ S = {
     'playHelp.charge.orb %lld': ('Tap the signal orb to charge, now %lld%%', '轻点信号球充能，当前进度 %lld%%'),
     'playHelp.charge.prompt %lld': ('Shake the phone or tap the orb %lld times to charge', '摇一摇手机或轻点光球 %lld 次充能'),
     'playHelp.charge.cancel': ('Cancel', '取消'),
+    # pages/play/utils/theme-look.js:50 PALETTES (BLUE slot is pine green since 2026-11-24)
+    'mpd.look.palette.blue': ('Green', '绿'),
 }
 
 

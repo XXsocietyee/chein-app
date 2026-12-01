@@ -378,3 +378,20 @@ struct CYLookTransition: View {
         .accessibilityHidden(true)
     }
 }
+
+/// MP look-tokens / theme-look.js STORY_FONTS and story-font.js: the story paragraph font.
+/// `[手写]` notes always use the hand face (Long Cang, `CyStoryHand`); otherwise the route's `storyFont`
+/// (HAND / SONG / KAI / HEI / BOLD, default HAND). A face that is not installed falls back to the system body font,
+/// exactly as the MP does when its font file fails to load. Size and line spacing stay the body text's.
+enum CYStoryFont {
+    static func font(storyFont: String?, hand: Bool) -> Font {
+        if hand { return .custom("LongCang-Regular", size: 17, relativeTo: .body) }
+        switch storyFont?.uppercased() {
+        case "SONG": return .system(.body, design: .serif)
+        case "KAI": return .custom("Kaiti SC", size: 17, relativeTo: .body)
+        case "HEI": return .system(.body, design: .default)
+        case "BOLD": return .system(.body, design: .default).weight(.black).italic()
+        default: return .custom("LongCang-Regular", size: 17, relativeTo: .body)
+        }
+    }
+}
