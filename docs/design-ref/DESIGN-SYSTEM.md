@@ -18,8 +18,8 @@ Owner: "The app as a whole feels like a hodgepodge, lacking a standardized and c
 ## 3. Modes share the system
 City orienteering (城市定向), free explore (自由探索), roam (漫游) with fog (迷雾), and City Monopoly (城市大富翁) all use the player shell above, with route looks only inside their play surfaces.
 
-## 4. Theme editor (owner: "refer to the design of Trip Way")
-On Mobbin the closest trip planners are Mindtrip, Wanderlog and Expedia. Itinerary layout: a large title + sections per chapter (like days); each stop is a card (photo thumbnail, place name, time/type line, ⋯ menu: edit / move up / move down / move to another chapter / remove in red); a "+ 添加" pill under each section; editing opens a bottom sheet with grouped fields; a map toggle floats bottom-right. Keep the owner's editor rules (templates only, one location per game, image groups drag as one).
+## 4. Theme editor
+Owner, 2026-12-01: "You don't need to refer to other apps. If there's a mini-program, then refer to that mini-program." The theme editor follows OUR mini-program editor (chengyinhub-xcx pages/publishkit, pages/publish/*, the template authoring screens) in structure, fields, order and copy, rendered on this design system in native SwiftUI. Keep the owner's editor rules: authors pick from templates, they don't configure; one location per game; image groups drag as one. No external app is a reference for any screen that exists in the mini-program.
 
 ## 5. Enforcement
 tools/check_design_lint.py must fail on raw Color(hex)/Font sizes/custom button styles outside App/DesignSystem, and on light backgrounds in player views.
