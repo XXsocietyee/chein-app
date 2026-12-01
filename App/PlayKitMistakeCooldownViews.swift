@@ -36,7 +36,7 @@ import SwiftUI
     let clock: PlayKitCooldownClock
     var answer = false
     @QuestifyReduceMotion private var reduceMotion
-    /// G8-kits: MP play-surface.wxss `.pk-cd` — pale red on dark skins, deep red #7B1212 on light skins (>= 7:1).
+    /// G8-kits: MP play-surface.wxss `.pk-cd` — pale red on dark skins, deep red on light skins (>= 7:1).
     @Environment(\.nativeGameSkin) private var skin
     private var light: Bool { skin?.colorScheme == .light }
     private var tone: Color { skin == nil ? CYColor.dangerText : CYGameCooldownPalette.text(light: light) }

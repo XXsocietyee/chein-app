@@ -366,6 +366,37 @@
     },
     "App/WorkshopCreatorPendingView.swift": {
       "section failure": "workshop submission issue (a write) with the saved attempt and its own retry below; not a section load (run 69)"
+    },
+    "App/NativeMotionReminderViews.swift": {
+      "status capsule": "G8-kits: mini-program walk step panel pill (playkit-walk/index.wxss)",
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/CameraKits.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/ChanceKits.swift": {
+      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
+      "line spacing": "G8-kits: mini-program kit paper slip / card copy (line-height from the kit wxss)",
+      "font design": "G8-kits: mini-program kit face (serif / rounded type on coin, dice and slip art per kit wxss)",
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/ChoiceKits.swift": {
+      "line spacing": "G8-kits: mini-program kit paper slip / card copy (line-height from the kit wxss)",
+      "font design": "G8-kits: mini-program kit face (serif / rounded type on coin, dice and slip art per kit wxss)"
+    },
+    "App/NativeR2/Games/NativeGameBarterMixerKits.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/NativeGameSensorKit.swift": {
+      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/NativeGameSortKits.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/NativeGameTimedKit.swift": {
+      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
     }
   },
   "baseline": {
