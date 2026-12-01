@@ -802,9 +802,10 @@ struct RoamAnniversaryReadIntent {
                 }.cyAdaptiveSegmented().disabled(loading)
                     .accessibilityIdentifier("roam.tools.recap.kindPicker")
             }
-            if let page, !page.weeks.isEmpty {
+            // MP 6b0b4bbb: bars counted across all pages read (Core dedupes by id), shown once the last page is in.
+            if page != nil, !model.weeks.isEmpty {
                 Section(header: Text(weeklyKey(kind)).textCase(nil)) {
-                    RoamRecapWeekChart(weeks: page.weeks, picked: $pickedWeek)
+                    RoamRecapWeekChart(weeks: model.weeks, picked: $pickedWeek)
                 }
             }
             if let page {

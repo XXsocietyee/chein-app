@@ -325,4 +325,27 @@ import XCTest
         await flow.shiftMonth(by: -1)
         XCTAssertEqual(reader.queries.count, 1)
     }
+
+    /// MP 6b0b4bbb: week bars count every page read (deduped by id) and show once the last page is in.
+    func testWeekBarsCountAcrossPagesAndDedupeRereads() async throws {
+        let reader = MonthlyRecapFlowReader()
+        let recap = model(reader)
+        let month = recap.month
+        reader.response = { query in
+            query.beforeID == nil
+                ? try self.page(.init(month: month), ids: [90], total: 2, more: true, cursor: 90)
+                : try self.page(.init(month: month, beforeID: "90"), ids: [80], total: 2)
+        }
+        await recap.activate()
+        XCTAssertTrue(recap.weeks.isEmpty, "more pages to come: no partial chart")
+        await recap.nextPage()
+        XCTAssertEqual(recap.weeks.map(\.count), [2, 0, 0, 0, 0])
+        XCTAssertEqual(recap.weeks.map(\.isMax), [true, false, false, false, false])
+        await recap.activate()
+        XCTAssertEqual(recap.weeks.map(\.count), [2, 0, 0, 0, 0], "a re-read of the visible cursor does not count twice")
+        await recap.refresh()
+        XCTAssertTrue(recap.weeks.isEmpty, "a first-page read starts a new count")
+        XCTAssertEqual(RoamRecapWeek.bars([0, 0, 0, 0, 0]), [])
+        XCTAssertEqual(RoamRecapWeek.slot(dayOfMonth: 31), 4)
+    }
 }

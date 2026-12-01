@@ -587,6 +587,15 @@ enum JourneySeatsPhase: Equatable {
     func editMe()
     /// JSEAT-r8-1b (MP seats index.js:161-180): 转赠第 N 席 by phone. nil hides 转赠给同伴.
     var transferSeat: ((Int, String, String) async -> JourneySeatTransferOutcome)? { get }
+    /// wave2 (MP seats `onShareAppMessage`): the held seat link was handed to the share sheet.
+    func inviteShared()
+    /// wave2 (MP seats `onShow`, skipping the first): back from another page or the background.
+    func reloadOnShow()
+}
+
+extension JourneySeatsBinding {
+    func inviteShared() {}
+    func reloadOnShow() { load() }
 }
 
 @MainActor struct JourneySeatsHost: View {
@@ -596,11 +605,18 @@ enum JourneySeatsPhase: Equatable {
         guard let transfer = binding.transferSeat else { return nil }
         return { seatNo, name, phone, _ in await transfer(seatNo, name, phone) }
     }
+    @Environment(\.scenePhase) private var scenePhase
+    /// MP `_deferShowRefresh`: the first show follows the load and does not read the seats twice.
+    @State private var shown = false
     var body: some View {
         JourneySeatsView(phase: binding.phase, onRetry: { binding.load() }, onInvite: { binding.requestInvite() },
                          onCancel: { binding.cancelInvitation($0) }, onStart: { binding.goToStart() }, onEditMe: { binding.editMe() },
-                         onSignIn: { PlayerJourneySignInBridge.shared.request() }, onTransfer: transferHandler)
-            .task { binding.load() }
+                         onSignIn: { PlayerJourneySignInBridge.shared.request() }, onTransfer: transferHandler,
+                         onInviteShared: { binding.inviteShared() })
+            .onAppear {
+                if shown { binding.reloadOnShow() } else { shown = true; binding.load() }
+            }
+            .onChange(of: scenePhase) { was, now in if now == .active && was == .background { binding.reloadOnShow() } }
             // JSEAT-6: re-read once the shared sign-in sheet closes (MP onShow re-reads after login).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
             .mpParityRouteDestination(Binding(get: { binding.route }, set: { binding.route = $0 }))
@@ -620,6 +636,8 @@ struct JourneySeatsView: View {
     var onSignIn: () -> Void = {}
     /// JSEAT-r8-1: `POST /api/play/seat-invitations/transfer-phone` (seat no, 称呼, phone, request id). nil hides 转赠给同伴.
     var onTransfer: ((Int, String, String, String) async -> JourneySeatTransferOutcome)? = nil
+    /// wave2: the seat link went out through the share sheet (one token per empty seat).
+    var onInviteShared: () -> Void = {}
     @State private var inviteShown = false
     @State private var cancelTarget: JourneyInvitedRow?
     @State private var transferSeat: JourneyTransferSeat?
@@ -790,7 +808,7 @@ struct JourneySeatsView: View {
         .cyHaptic(.success, trigger: content.inviteShareURL, where: Self.inviteIssued)
         .cyHaptic(.success, trigger: content.invited.count, where: Self.invitationWithdrawn)
         .cyHaptic(.warning, trigger: content.actionError, where: Self.seatActionRefused)
-        .cySheet(isPresented: $inviteShown) { JourneyInviteSheet(content: content) }
+        .cySheet(isPresented: $inviteShown) { JourneyInviteSheet(content: content, onShared: onInviteShared) }
         .cySheet(item: $transferSeat) { seat in
             if let onTransfer {
                 JourneySeatTransferSheet(seatNo: seat.no, submit: { name, phone, id in await onTransfer(seat.no, name, phone, id) },
@@ -920,6 +938,10 @@ struct JourneyLobbyHowToCard: View {
 /// Unified invite card (cover, inviter, seats left) with a system share for the seat link.
 private struct JourneyInviteSheet: View {
     let content: JourneySeatsContent
+    /// wave2 (MP seats `onShareAppMessage`): called after the system share completes with the current link.
+    var onShared: () -> Void = {}
+    /// The link handed to the open share sheet; it stays fixed while the next seat's link is requested.
+    @State private var sharing: JourneySharedLink?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     /// seats-save (r10): the invite card rendered once for the system share sheet (Save Image lives there).
@@ -929,7 +951,8 @@ private struct JourneyInviteSheet: View {
         VStack(spacing: CYSpacing.lg) {
             inviteCard
             if let url = content.inviteShareURL {
-                ShareLink(item: url, subject: Text("mp.seats.invite.fallbackTitle")) {
+                // wave2: a system share with a completion, so a sent link is spent and the next empty seat gets a new one.
+                Button { sharing = JourneySharedLink(url: url) } label: {
                     Label("mp.seats.invite.send", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -953,6 +976,13 @@ private struct JourneyInviteSheet: View {
             Button("action.close") { dismiss() }.frame(minHeight: CYSpacing.minTouchTarget)
         }
         .padding(CYSpacing.pageHorizontal)
+        .sheet(item: $sharing) { link in
+            JourneyCompletingShareSheet(items: [link.url]) { completed in
+                sharing = nil
+                if completed { onShared() }
+            }
+            .presentationDetents([.medium, .large])
+        }
         .task(id: content) { await renderInviteImage() }
         // JSEAT-10: large Dynamic Type can grow the card past half height.
         .cySheet(detents: [.medium, .large])

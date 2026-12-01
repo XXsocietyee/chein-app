@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 // Mini-program `subpackageJourney/pages/report` (P7 battle report + P8 run memory + P9 board sheet),
-// `pages/settle` (four steps: overview -> board -> rate -> share) and `components/rank-board`.
+// `pages/settle` (wave2 four steps: overview -> rate -> share -> board) and `components/rank-board`.
 // Read-only: opening a report never finishes a run, grants rewards or creates a run. Unknown values are an em dash.
 
 // MARK: - Shared facts
@@ -67,6 +67,12 @@ struct JourneyReport: Equatable {
     var assistedCount: Int = 0
     /// 桌面完成 / 替代站开局. Nil hides the start-mode cell.
     var startModeText: String? = nil
+    /// wave2 settle hero: the 3D finish medal (`medalImg || finishMedalImg`, https only). Nil keeps the seal.
+    var medalImageURL: String? = nil
+    /// `medalName || finishMedalName`; the ticket badge (sliced to 16).
+    var medalName: String? = nil
+    /// `endingQuote || quote`; the ticket quote (whitespace collapsed, sliced to 44).
+    var endingQuote: String? = nil
     var showsAssistedCount: Bool { assistedCount > 0 }
     var showsStartMode: Bool { startModeText != nil }
 }
@@ -896,7 +902,8 @@ struct JourneySettleView: View {
     /// JREF-r11-1: issues the referral link on tap; nil shares `shareURL` as is.
     var onIssueShare: (@MainActor () async -> URL?)? = nil
 
-    enum Step: Int, CaseIterable { case overview, rank, rate, share }
+    /// wave2 MP `STEPS = ['overview', 'rate', 'share', 'rank']`: 5 秒评价与分享 leads from the overview; the board is last.
+    enum Step: Int, CaseIterable { case overview, rate, share, rank }
     enum ShareKind: String, CaseIterable, Identifiable { case post, story; var id: String { rawValue } }
 
     /// Rating chips (submitted ahead of the text, joined by the server-side format the mini-program uses).
@@ -904,7 +911,10 @@ struct JourneySettleView: View {
     static let reviewMax = 500
 
     @State private var step: Step = .overview
-    @State private var stars = 0
+    /// wave2 overall stars + 3 quick dimensions + spoiler (Core `JourneySettleReview`, MP `_reviewText`).
+    @State private var draft = JourneySettleReview()
+    private var stars: Int { draft.stars }
+    @State private var dimTaps = 0
     @State private var tags: Set<Int> = []
     @State private var review = ""
     @State private var localError: LocalizedStringKey?
@@ -929,6 +939,15 @@ struct JourneySettleView: View {
     }
     @Environment(\.dismiss) private var dismiss
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    /// wave2 3D finish medal (hero + poster), fetched once per URL; nil keeps the seal (MP `medalImgBroken` → trophy).
+    @State private var medalImage: UIImage?
+    @State private var medalLoadedFor: String?
+    /// The rendered cinema-ticket poster (MP `shareImage`): the overview thumbnail and the saved image.
+    @State private var ticketImage: UIImage?
+    @StateObject private var posterSaver = JourneySettlePosterSaver()
+    @State private var posterToast: String?
+    @State private var posterToastTone: CYToastTone = .info
 
     var body: some View {
         Group {
@@ -1020,6 +1039,25 @@ struct JourneySettleView: View {
                 .presentationDragIndicator(.hidden)
                 .interactiveDismissDisabled()
         }
+        // wave2 `_resolveHeroMedal` / `_loadMedal` then `_paintCard`: the poster is painted once the medal read settles.
+        .task(id: posterKey(report)) { await paintTicket(report) }
+        .onChange(of: posterSaver.notice) { _, notice in
+            guard let notice else { return }
+            switch notice {
+            case .rendering: posterToastTone = .info; posterToast = G5J.string("g5j.settle.posterRendering", locale: locale)
+            case .saved: posterToastTone = .success; posterToast = G5J.string("g5j.settle.saved", locale: locale)
+            case .failed: posterToastTone = .warning; posterToast = G5J.string("g5j.settle.saveFailed", locale: locale)
+            }
+            posterSaver.notice = nil
+        }
+        .cyToast(verbatimMessage: $posterToast, tone: posterToastTone)
+        .alert(Text("g5j.settle.photosTitle", tableName: G5J.table), isPresented: $posterSaver.permissionPrompt) {
+            Button { posterSaver.openSettings() } label: { G5J.text("g5j.settle.openSettings") }
+            Button(role: .cancel) { posterSaver.dropPending() } label: { G5J.text("g5j.settle.notNow") }
+        } message: {
+            G5J.text("g5j.settle.photosBody")
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { posterSaver.resumeAfterSettings() } }
         .onChange(of: rate) { _, value in
             if value == .thanks && step == .rate {
                 // Motion r3: the rating landed (MP 谢谢 pop) — one success tap.
@@ -1084,9 +1122,11 @@ struct JourneySettleView: View {
             Spacer(minLength: CYSpacing.sm).frame(maxHeight: CYSpacing.lg)
             // 结算 (204:15096, skill-r2 SR2-07): the `Moment/Art` seal lands over the stop count (6 / 6).
             // N-JOURNEY-3 (r10): an SF Symbol seal instead of the drawn moment art (MP subpackageJourney/pages/settle).
-            Image(systemName: "checkmark.seal.fill")
-                .resizable()
-                .scaledToFit()
+            // wave2 (MP settle wxml:18): the 3D finish medal replaces the trophy; no image or a failed load keeps the seal.
+            Group {
+                if let medalImage { Image(uiImage: medalImage).resizable().scaledToFit() }
+                else { Image(systemName: "checkmark.seal.fill").resizable().scaledToFit() }
+            }
                 .frame(minHeight: min(sealSize, 200) * 0.75, maxHeight: 300)
                 .padding(CYSpacing.xl)
                 .foregroundStyle(CYColor.brand)
@@ -1161,6 +1201,22 @@ struct JourneySettleView: View {
                 }
             }
             .settleRise(overviewOn, 3, skipped: skipped, reduceMotion: reduceMotion)
+            // wave2 (MP settle wxml:33-36 `st-ticket-mini`): once the poster is painted, its thumbnail opens the share step.
+            if let ticketImage {
+                Button { go(.share) } label: {
+                    VStack(spacing: CYSpacing.xs) {
+                        Image(uiImage: ticketImage).resizable().scaledToFit().frame(maxHeight: 120)
+                            .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                        G5J.text("g5j.settle.ticketCaption").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(G5J.text("g5j.settle.ticketA11y"))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("journeySettle.ticketMini")
+                .settleRise(overviewOn, 4, skipped: skipped, reduceMotion: reduceMotion)
+            }
             // JSETTLE-r7-1: name and price as the server sent them; purchase stays gated (money TEST-only, owner #12).
             if let offer = finishOffer {
                 JourneyFinishOfferCardView(offer: offer, purchaseGated: !PlatformPass.writesReachable,
@@ -1215,7 +1271,7 @@ struct JourneySettleView: View {
                 HStack(spacing: CYSpacing.md) {
                     ForEach(1...5, id: \.self) { value in
                         Button {
-                            stars = value; localError = nil
+                            draft.pickStar(value); localError = nil
                         } label: {
                             Image(systemName: value <= stars ? "star.fill" : "star")
                                 .font(.title)
@@ -1229,6 +1285,7 @@ struct JourneySettleView: View {
                     }
                 }
                 .cyHaptic(.impactLight, trigger: stars)
+                if stars > 0 { dimensionRows.transition(.opacity.combined(with: .move(edge: .top))) }
                 if stars > 0 {
                     FlowChips(count: Self.tagKeys.count) { index in
                         let on = tags.contains(index)
@@ -1246,6 +1303,7 @@ struct JourneySettleView: View {
                     }
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
+                spoilerToggle
                 VStack(alignment: .trailing, spacing: CYSpacing.xs) {
                     TextField(text: $review, axis: .vertical) { Text("mp.settle.rate.placeholder") }
                         .lineLimit(3...6)
@@ -1274,9 +1332,19 @@ struct JourneySettleView: View {
             } label: { Text("mp.settle.share.kind") }
             .cyAdaptiveSegmented()
             .accessibilityIdentifier("journeySettle.shareKind")
-            JourneyShareCard(report: report, topicName: topicName, story: shareKind == .story)
+            JourneyShareCard(report: report, topicName: topicName, story: shareKind == .story, medalImage: medalImage)
                 .frame(maxWidth: shareKind == .story ? 260 : .infinity)
                 .cyAnimation(value: shareKind)
+            // wave2 (MP settle wxml:94-96 `st-save`): 保存纪念海报 / 正在保存….
+            Button { posterSaver.save(ticketImage) } label: {
+                Label { G5J.text(posterSaver.busy ? "g5j.settle.saving" : "g5j.settle.savePoster") }
+                    icon: { Image(systemName: "square.and.arrow.down") }
+                    .frame(minHeight: CYSpacing.minTouchTarget)
+            }
+            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+            .disabled(posterSaver.busy)
+            .accessibilityLabel(G5J.text("g5j.settle.savePoster"))
+            .accessibilityIdentifier("journeySettle.savePoster")
             Spacer(minLength: 0)
         }
         .padding(.horizontal, CYSpacing.pageHorizontal)
@@ -1287,13 +1355,20 @@ struct JourneySettleView: View {
         MPBottomBar {
             switch step {
             case .overview:
-                // mp-journey r3 (MP settle wxml footer, overview): 看排行榜 is the one primary, 完成 under it.
-                // Sweep 05:50 (P30, OWNER RULE 2 one button system): 完成 is the `.bordered` secondary, not plain text;
-                // stacked so "See the leaderboard" never truncates in English or at large type.
-                CYPillButton("mp.settle.toRank", size: .moment) { go(.rank) }.accessibilityIdentifier("journeySettle.toRank")
-                CYPillButton("action.done", style: .secondary, action: onDone).accessibilityIdentifier("journeySettle.done")
+                // wave2 (MP settle wxml footer, overview): 5 秒评价与分享 is the one primary; 看排行榜 and 完成 are links under it.
+                CYPillButton("g5j.settle.rateAndShare5s", size: .moment, tableName: G5J.table) { go(.rate) }
+                    .accessibilityIdentifier("journeySettle.toRate")
+                HStack(spacing: CYSpacing.xl) {
+                    Button("mp.settle.toRank") { go(.rank) }.accessibilityIdentifier("journeySettle.toRank")
+                    Button("action.done", action: onDone).accessibilityIdentifier("journeySettle.done")
+                }
+                .cyText(.label).foregroundStyle(CYColor.textSecondary)
+                .frame(minHeight: CYSpacing.minTouchTarget)
             case .rank:
-                CYPillButton("mp.settle.toRate") { go(.rate) }.accessibilityIdentifier("journeySettle.toRate")
+                // wave2 rank step: 评价与分享 primary, 完成 link.
+                CYPillButton("mp.settle.toRate") { go(.rate) }.accessibilityIdentifier("journeySettle.rankToRate")
+                Button("action.done", action: onDone).cyText(.label).foregroundStyle(CYColor.textSecondary)
+                    .frame(minHeight: CYSpacing.minTouchTarget).accessibilityIdentifier("journeySettle.rankDone")
             case .rate:
                 // 提交 → 正在提交 → 已提交 in the button, then the MP 谢谢 pop (st-pop) with 去分享 over the page
                 // (mp-journey r3: MP behaviour wins over the earlier in-place hold).
@@ -1320,8 +1395,9 @@ struct JourneySettleView: View {
     /// The share card as an image (post or story size), the same face the step shows.
     /// JREF-r11-1: a `UIImage` for the system share sheet.
     @MainActor private func cardUIImage(_ report: JourneyReport) -> UIImage? {
-        let card = JourneyShareCard(report: report, topicName: topicName, story: shareKind == .story)
-            .frame(width: shareKind == .story ? 270 : 360)
+        let size = shareKind == .story ? CYCinemaTicket.storySize : CYCinemaTicket.postSize
+        let card = JourneyShareCard(report: report, topicName: topicName, story: shareKind == .story, medalImage: medalImage)
+            .frame(width: size.width, height: size.height)
             .environment(\.locale, locale)
             .environment(\.colorScheme, .dark)
         let renderer = ImageRenderer(content: card)
@@ -1344,10 +1420,95 @@ struct JourneySettleView: View {
         }
         guard stars > 0 else { localError = "mp.settle.rate.needStars"; HapticsService.shared.play(.warning); return }
         let picked = Self.tagKeys.indices.filter { tags.contains($0) }.map { String(localized: Self.tagResource[$0], locale: locale) }
-        let text = review.trimmingCharacters(in: .whitespacesAndNewlines)
-        let joined = [picked.joined(separator: "，"), text].filter { !$0.isEmpty }.joined(separator: "。")
-        guard !joined.isEmpty else { localError = "mp.settle.rate.needText"; HapticsService.shared.play(.warning); return }
-        onSubmitRating(stars, String(joined.prefix(Self.reviewMax)))
+        // wave2 `_reviewText`: [剧透] and [氛围s/玩法p/实景r] prefix tokens, then tags。text, sliced to 500.
+        let contents = draft.contents(tags: picked, text: review)
+        guard !contents.isEmpty else { localError = "mp.settle.rate.needText"; HapticsService.shared.play(.warning); return }
+        onSubmitRating(stars, contents)
+    }
+
+    /// wave2 3 quick dimensions (MP wxml st-dims): label + five numbered dots; aria `{label} {n} 分`.
+    private var dimensionRows: some View {
+        VStack(spacing: CYSpacing.sm) {
+            ForEach(JourneySettleReview.Dimension.allCases, id: \.rawValue) { dimension in
+                HStack(spacing: CYSpacing.sm) {
+                    Self.dimLabel(dimension).cyText(.label).foregroundStyle(CYColor.textSecondary)
+                    Spacer(minLength: CYSpacing.xs)
+                    ForEach(1...5, id: \.self) { n in
+                        let on = n <= draft.value(dimension)
+                        Button {
+                            draft.pickDim(dimension, n); localError = nil; dimTaps += 1
+                        } label: {
+                            Text(verbatim: String(n)).cyText(.label).monospacedDigit()
+                                .foregroundStyle(on ? CYColor.textOnAccent : CYColor.textSecondary)
+                                .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                                .background(Circle().fill(on ? CYColor.brand : CYColor.borderSubtle).padding(CYSpacing.xs))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(G5J.text("g5j.settle.dimScore \(G5J.string(Self.dimKey(dimension), locale: locale)) \(n)"))
+                        .accessibilityAddTraits(on ? [.isSelected] : [])
+                        .accessibilityIdentifier("journeySettle.dim.\(dimension.rawValue).\(n)")
+                    }
+                }
+            }
+        }
+        .cyHaptic(.impactLight, trigger: dimTaps)
+    }
+
+    /// wave2 spoiler checkbox (MP wxml st-spoiler).
+    private var spoilerToggle: some View {
+        Button {
+            draft.spoiler.toggle(); localError = nil
+        } label: {
+            Label { G5J.text("g5j.settle.spoiler").multilineTextAlignment(.leading) }
+                icon: { Image(systemName: draft.spoiler ? "checkmark.square.fill" : "square") }
+                .cyText(.label)
+                .foregroundStyle(draft.spoiler ? CYColor.brand : CYColor.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(G5J.text("g5j.settle.spoilerA11y"))
+        .accessibilityAddTraits(draft.spoiler ? [.isSelected] : [])
+        .accessibilityIdentifier("journeySettle.spoiler")
+    }
+
+    private static func dimKey(_ d: JourneySettleReview.Dimension) -> String.LocalizationValue {
+        switch d {
+        case .story: return "g5j.settle.dim.story"
+        case .play: return "g5j.settle.dim.play"
+        case .route: return "g5j.settle.dim.route"
+        }
+    }
+
+    private static func dimLabel(_ d: JourneySettleReview.Dimension) -> Text {
+        switch d {
+        case .story: G5J.text("g5j.settle.dim.story")
+        case .play: G5J.text("g5j.settle.dim.play")
+        case .route: G5J.text("g5j.settle.dim.route")
+        }
+    }
+
+    private func posterKey(_ report: JourneyReport) -> String {
+        [report.medalImageURL ?? "", report.medalName ?? "", report.endingQuote ?? "", topicName ?? "", shareKind.rawValue].joined(separator: "|")
+    }
+
+    /// MP `_loadMedal` (5 s cap; a failure paints without the medal) then `_paintCard` → `shareImage`.
+    private func paintTicket(_ report: JourneyReport) async {
+        if medalLoadedFor != report.medalImageURL {
+            var loaded: UIImage?
+            if let raw = report.medalImageURL, let url = URL(string: raw) {
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 5
+                if let (data, response) = try? await URLSession.shared.data(for: request),
+                   (response as? HTTPURLResponse)?.statusCode == 200 {
+                    loaded = UIImage(data: data)
+                }
+            }
+            guard !Task.isCancelled else { return }
+            medalImage = loaded
+            medalLoadedFor = report.medalImageURL
+        }
+        guard !Task.isCancelled else { return }
+        ticketImage = cardUIImage(report)
     }
 
     private static let tagResource: [String.LocalizationValue] = ["mp.settle.tag.story", "mp.settle.tag.places", "mp.settle.tag.puzzles", "mp.settle.tag.far", "mp.settle.tag.hints", "mp.settle.tag.hard"]
@@ -1397,39 +1558,148 @@ private struct FlowLayoutMP: Layout {
     }
 }
 
-/// Share card: cover wash, badge, "cleared", topic, nodes / score / rank line, the 城瘾 mark.
+/// wave2 cinema-ticket memorial poster (MP `subpackageJourney/utils/share-card.js` `cardLines` + `draw`, aligned with
+/// `pages/play/utils/route-card.js`): dark theatre top with the gold route trail and the 3D medal (or the gold seal),
+/// the ticket stub arc with the 城瘾 mark, a perforated split with notches, then badge (medal name or 已通关 / result),
+/// title, the ending quote and the facts line, and the gold 城瘾 word. Only server facts; a missing line is not drawn.
+/// Post 4:5, story 9:16. It is drawn at its final frame (the MP export is `t = 1`), so Reduce Motion needs nothing.
 struct JourneyShareCard: View {
     let report: JourneyReport
     let topicName: String?
     let story: Bool
+    var medalImage: UIImage? = nil
 
     var body: some View {
-        ZStack {
-            if report.coverURL != nil {
-                CYCachedAsyncImage(report.coverURL, role: .cover).scaledToFill().opacity(0.35).accessibilityHidden(true)
-            }
-            LinearGradient(colors: [CYNight.indigo, CYNight.ink0], startPoint: .top, endPoint: .bottom).opacity(0.85)
-            VStack(spacing: CYSpacing.md) {
-                Image(systemName: "rosette").font(CYTypography.display).foregroundStyle(CYNight.lanternHot)
-                    .background { Circle().fill(CYNight.glow(radius: 40)).frame(width: 140, height: 140) }
-                    .accessibilityHidden(true)
-                if report.result?.win == true { Text("mp.report.result.legit").cyText(.label).foregroundStyle(CYNight.lanternHot) }
-                (topicName.map { Text(verbatim: $0) } ?? Text("mp.settle.thisRun")).cyText(.sectionTitle).multilineTextAlignment(.center)
-                HStack(spacing: CYSpacing.xs) {
-                    Text("mp.settle.share.nodes \(MPText.orDash(report.nodesText))")
-                    if let score = report.score { Text(verbatim: "·").accessibilityHidden(true); Text("mp.settle.share.score \(score)") }
-                    if let rank = report.rank { Text(verbatim: "·").accessibilityHidden(true); Text("mp.report.rank \(rank)") }
+        let size = story ? CYCinemaTicket.storySize : CYCinemaTicket.postSize
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let artH = h * 0.48
+            let lift = artH * 0.12
+            let by = artH - lift
+            let bs = w * 0.175
+            ZStack(alignment: .top) {
+                Canvas { ctx, canvas in Self.drawArt(ctx, w: canvas.width, h: canvas.height, medal: medalImage != nil) }
+                if let medalImage {
+                    let mr = min(w, h) * 0.175
+                    Image(uiImage: medalImage).resizable().scaledToFill()
+                        .frame(width: mr * 2, height: mr * 2).clipShape(Circle())
+                        .position(x: w / 2, y: artH * 0.44)
                 }
-                .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                RoundedRectangle(cornerRadius: bs * 0.27, style: .continuous).fill(Color.white)
+                    .frame(width: bs, height: bs)
+                    .overlay { MPAsset.BrandLogo.cyLogoMark.resizable().scaledToFit().frame(width: bs * 0.72, height: bs * 0.72) }
+                    .shadow(color: .black.opacity(0.45), radius: 6, y: 5)
+                    .position(x: w / 2, y: by)
+                VStack(spacing: 0) {
+                    if let badge = badgeText {
+                        badge.font(CYCinemaTicket.font(.badge))
+                            .foregroundStyle(CYCinemaTicket.gold).lineLimit(1)
+                            .padding(.horizontal, w * 0.04).frame(height: w * 0.082)
+                            .background(Capsule().fill(CYCinemaTicket.goldSoft))
+                            .padding(.bottom, w * 0.045)
+                    }
+                    title.font(CYCinemaTicket.font(.title))
+                        .foregroundStyle(CYCinemaTicket.text).multilineTextAlignment(.center).lineLimit(2)
+                        .frame(maxWidth: w * 0.82)
+                    if let quote = report.endingQuote.flatMap(PostGameRunReport.shareQuote) {
+                        Text(verbatim: "“" + quote + "”").font(CYCinemaTicket.font(.quote))
+                            .foregroundStyle(CYCinemaTicket.muted).lineLimit(1).truncationMode(.tail)
+                            .frame(maxWidth: w * 0.8).padding(.top, w * 0.03)
+                    }
+                    if let meta = metaText {
+                        meta.font(CYCinemaTicket.font(.meta))
+                            .foregroundStyle(CYCinemaTicket.muted).lineLimit(1).minimumScaleFactor(0.7)
+                            .padding(.top, w * 0.03)
+                    }
+                }
+                .frame(width: w)
+                .padding(.top, by + bs / 2 + w * 0.065)
+                Text("mp.brand").font(CYCinemaTicket.font(.mark))
+                    .foregroundStyle(CYCinemaTicket.gold)
+                    .position(x: w / 2, y: h - w * 0.065)
             }
-            .padding(CYSpacing.xl)
-            VStack { Spacer(); Text("mp.brand").cyText(.label).foregroundStyle(CYColor.textTertiary).padding(.bottom, CYSpacing.md) }
         }
-        .aspectRatio(story ? 9.0 / 16.0 : 4.0 / 5.0, contentMode: .fit)
+        .aspectRatio(size.width / size.height, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-        .cyFoil(cornerRadius: CYRadius.lg, strength: 0.4)
+        .environment(\.colorScheme, .dark)
+        .dynamicTypeSize(CYCinemaTicket.typeSize(story: story))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("journeySettle.card")
+    }
+
+    /// MP `cardLines.title`: topic name sliced to 24; no name → 本局.
+    private var title: Text {
+        guard let topicName, !topicName.isEmpty else { return Text("mp.settle.thisRun") }
+        return Text(verbatim: String(topicName.prefix(24)))
+    }
+
+    /// MP `card.medal || card.kicker`: medal name (16) or 已通关 for a win, else the result word.
+    private var badgeText: Text? {
+        if let medal = report.medalName?.trimmingCharacters(in: .whitespacesAndNewlines), !medal.isEmpty {
+            return Text(verbatim: String(medal.prefix(16)))
+        }
+        if report.result?.win == true { return G5J.text("g5j.ticket.cleared") }
+        return report.result.map { Text($0.label) }
+    }
+
+    /// MP `cardLines.meta`: 节点 a/b · N 分 · 第 N 名 (rank only with its basis), joined by ` · `.
+    private var metaText: Text? {
+        var parts: [Text] = []
+        if let nodes = report.nodesText { parts.append(G5J.text("g5j.ticket.nodes \(nodes)")) }
+        if let score = report.score { parts.append(G5J.text("g5j.ticket.score \(score)")) }
+        if let rank = report.rank, report.rankBasisCount != nil { parts.append(G5J.text("g5j.ticket.rank \(rank)")) }
+        guard let first = parts.first else { return nil }
+        return parts.dropFirst().reduce(first) { $0 + Text(verbatim: " · ") + $1 }
+    }
+
+    /// MP `draw` art layer at t = 1: theatre light, gold route trail, medal ring or gold seal, ticket stub arc,
+    /// thin gold frame, perforated split and notches.
+    static func drawArt(_ ctx: GraphicsContext, w: CGFloat, h: CGFloat, medal: Bool) {
+        let cx = w / 2, artH = h * 0.48, pad = (w * 0.036).rounded()
+        ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .color(CYCinemaTicket.page))
+        ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: artH)),
+                 with: .linearGradient(Gradient(colors: [CYCinemaTicket.topLight, CYCinemaTicket.page]),
+                                       startPoint: .zero, endPoint: CGPoint(x: 0, y: artH)))
+        var route = Path()
+        route.move(to: CGPoint(x: w * 0.12, y: artH * 0.8))
+        route.addCurve(to: CGPoint(x: w * 0.62, y: artH * 0.48), control1: CGPoint(x: w * 0.3, y: artH * 0.34), control2: CGPoint(x: w * 0.45, y: artH * 0.88))
+        route.addCurve(to: CGPoint(x: w * 0.88, y: artH * 0.18), control1: CGPoint(x: w * 0.75, y: artH * 0.2), control2: CGPoint(x: w * 0.84, y: artH * 0.34))
+        ctx.stroke(route, with: .color(CYCinemaTicket.route), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [2, 8]))
+        for point in [CGPoint(x: w * 0.12, y: artH * 0.8), CGPoint(x: w * 0.88, y: artH * 0.18)] {
+            ctx.fill(Path(ellipseIn: CGRect(x: point.x - 4, y: point.y - 4, width: 8, height: 8)), with: .color(CYCinemaTicket.text))
+        }
+        let sy = artH * 0.44
+        func circle(_ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: cx - r, y: sy - r, width: r * 2, height: r * 2)) }
+        if medal {
+            let mr = min(w, h) * 0.175
+            ctx.fill(circle(mr + 7), with: .color(CYCinemaTicket.goldSoft))
+            ctx.stroke(circle(mr + 2), with: .color(CYCinemaTicket.goldLine), lineWidth: 1.5)
+        } else {
+            let r = min(w, h) * 0.13
+            ctx.fill(circle(r + 8), with: .color(CYCinemaTicket.goldSoft))
+            ctx.stroke(circle(r + 4), with: .color(CYCinemaTicket.goldLine), lineWidth: 1.5)
+            ctx.fill(circle(r), with: .color(CYCinemaTicket.gold))
+            ctx.stroke(circle(r * 0.78), with: .color(CYCinemaTicket.page), lineWidth: 1.5)
+            var check = Path()
+            check.move(to: CGPoint(x: cx - r * 0.34, y: sy))
+            check.addLine(to: CGPoint(x: cx - r * 0.06, y: sy + r * 0.28))
+            check.addLine(to: CGPoint(x: cx + r * 0.38, y: sy - r * 0.26))
+            ctx.stroke(check, with: .color(CYCinemaTicket.page), style: StrokeStyle(lineWidth: r * 0.14, lineCap: .round, lineJoin: .round))
+        }
+        let lift = artH * 0.12, rx = w * 0.82, ry = lift / 0.22, ey = artH - lift + ry
+        ctx.fill(Path(ellipseIn: CGRect(x: cx - rx, y: ey - ry, width: rx * 2, height: ry * 2)), with: .color(CYCinemaTicket.stub))
+        ctx.fill(Path(CGRect(x: 0, y: ey, width: w, height: max(0, h - ey))), with: .color(CYCinemaTicket.stub))
+        let line = GraphicsContext.Shading.color(CYCinemaTicket.goldLine)
+        ctx.fill(Path(CGRect(x: pad, y: pad, width: w - pad * 2, height: 1)), with: line)
+        ctx.fill(Path(CGRect(x: pad, y: h - pad, width: w - pad * 2, height: 1)), with: line)
+        ctx.fill(Path(CGRect(x: pad, y: pad, width: 1, height: h - pad * 2)), with: line)
+        ctx.fill(Path(CGRect(x: w - pad - 1, y: pad, width: 1, height: h - pad * 2)), with: line)
+        let splitY = (artH + w * 0.01).rounded()
+        var dx = pad + 18
+        while dx < w - pad - 18 { ctx.fill(Path(CGRect(x: dx, y: splitY, width: 6, height: 1.5)), with: line); dx += 12 }
+        for x in [pad, w - pad] {
+            ctx.fill(Path(ellipseIn: CGRect(x: x - 9, y: splitY + 1 - 9, width: 18, height: 18)), with: .color(CYCinemaTicket.notch))
+        }
     }
 }
 

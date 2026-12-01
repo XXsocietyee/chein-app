@@ -150,6 +150,9 @@ public struct PlayNodeExtras: Equatable {
     public let audioURL: String?
     public let medalName: String?
     public let medalImage: String?
+    /// MP `pages/play/index.js:5296` `medalStyle: n.medalStyle || 'glow'`: `glow` (二维发光) or `enamel` (3D 珐琅).
+    public let medalStyle: String
+    public var medalIsEnamel: Bool { medalStyle == "enamel" }
     public let couponID: Int?
     public let dispatchedTask: PlayRandomDispatchedTask?
     /// `photoCheck.mode`. `"RECORD"` is the skippable photo record; anything else is an ordinary photo.
@@ -162,7 +165,8 @@ public struct PlayNodeExtras: Equatable {
         puzzleScoreCap = raw["puzzleScoreCap"].tolerantInteger
         usedHints = raw["usedHints"].array?.compactMap(\.text) ?? []
         sensorConfig = raw["sensorConfig"]; uploadedImage = raw["imgUrl"].text; storyImage = raw["storyImg"].text; audioURL = raw["audioUrl"].text
-        medalName = raw["medalName"].text; medalImage = raw["medalImg"].text; couponID = raw["couponId"].tolerantInteger
+        medalName = raw["medalName"].text; medalImage = raw["medalImg"].text
+        medalStyle = raw["medalStyle"].text.flatMap { $0.isEmpty ? nil : $0 } ?? "glow"; couponID = raw["couponId"].tolerantInteger
         dispatchedTask = PlayRandomDispatchedTask(wire: raw["dispatchedTask"])
         photoCheckMode = raw["photoCheck"]["mode"].text
     }

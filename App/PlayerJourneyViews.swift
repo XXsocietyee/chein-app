@@ -430,20 +430,28 @@ private struct ParticipationRow: View {
                     if let name = record.name { Text(verbatim: name) } else { Text("playerJourney.sourceUntitled") }
                 }
                 .cyText(.cardTitle).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                Label {
-                    if let range = ParticipationDateText.range(start: record.order.ownerStartDate, end: record.order.ownerEndDate) { Text(verbatim: range).monospacedDigit() }
-                    else { Text("playerJourney.timeTBD") }
-                } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon) }
-                .cyText(.meta).foregroundStyle(.secondary)
+                // MP f5e68c10 B7: a completed row without dates hides the date line (no 时间待定).
+                let finished = record.participationStatus().state == .completed
+                let range = ParticipationDateText.range(start: record.order.ownerStartDate, end: record.order.ownerEndDate)
+                if range != nil || !finished {
+                    Label {
+                        if let range { Text(verbatim: range).monospacedDigit() }
+                        else { Text("playerJourney.timeTBD") }
+                    } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon) }
+                    .cyText(.meta).foregroundStyle(.secondary)
+                }
                 Label {
                     Text(LocalizedStringKey(record.modeKey))
                         + Text(verbatim: " · ")
                         + (record.address.map { Text(verbatim: $0) } ?? Text("playerJourney.placeTBD"))
                 } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon2) }
                 .cyText(.meta).foregroundStyle(.secondary)
-                // MP verification badge 已核销 / 未核销 / — (mycanyu.js:113-114, PLY-22-2).
-                CYStatusChip(LocalizedStringKey(record.verificationKey))
-                    .accessibilityIdentifier("playerJourney.row.verification")
+                // MP verification badge 已核销 / 未核销 / — (mycanyu.js:113-114, PLY-22-2). f5e68c10 B7: a completed row
+                // shows only 已核销; 未核销 and — are hidden there.
+                if !finished || record.order.verificationStatus == 1 {
+                    CYStatusChip(LocalizedStringKey(record.verificationKey))
+                        .accessibilityIdentifier("playerJourney.row.verification")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

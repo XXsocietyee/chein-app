@@ -529,7 +529,11 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
             if millis > 0 { tileSeenAt[tile] = millis }
         }
         try persist(draft)
-        track.append(RoamHistoryPoint(coordinate: fix.coordinate)); if track.count > 2000 { track.removeFirst() }
+        track.append(RoamHistoryPoint(coordinate: fix.coordinate))
+        // MP 72d72eb7 (L05-068, roam-track-simplify.js `limitTrack`): past 180 points the live track is simplified
+        // (both ends kept, largest deviations first, 8 m epsilon), never by dropping the oldest point. The newest
+        // fix is the tail, so it stays. Distance lives on `record.distanceMeters`, not on the track.
+        if track.count > RoamLiveTrackBudget.maxPoints { track = RoamLiveTrackBudget.limit(track) }
         updateGrid(fix.coordinate)
         return true
     }
@@ -676,4 +680,20 @@ public struct RoamLivePlaceMemory: Equatable, Identifiable {
     public let poiID: Int
     public let placeName: String
     public let text: String
+}
+
+/// MP `utils/roam-track-simplify.js` `limitTrack` (`DEFAULT_MAX_POINTS` 180, `DEFAULT_EPSILON_METERS` 8), sharing the
+/// `TeamWalkedTrail.simplify` port of `simplifyTrack`.
+public enum RoamLiveTrackBudget {
+    public static let maxPoints = 180
+    public static let epsilonMeters = 8.0
+
+    public static func limit(_ track: [RoamHistoryPoint]) -> [RoamHistoryPoint] {
+        guard track.count > maxPoints else { return track }
+        let points = track.map { TeamTrailPoint(latitude: $0.lat, longitude: $0.lng) }
+        let kept = TeamWalkedTrail.simplify(points, maxPoints: maxPoints, epsilonMeters: epsilonMeters)
+        return kept.compactMap { point in
+            RoamCoordinate(latitude: point.latitude, longitude: point.longitude).map(RoamHistoryPoint.init(coordinate:))
+        }
+    }
 }

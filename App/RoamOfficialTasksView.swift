@@ -173,10 +173,13 @@ import SwiftUI
             if let snapshot = model.snapshot {
                 let rows = snapshot.visible(query)
                 // MP order: `task-summary` (进行中 · 共 N 个活动), then the stale / refreshing line, then the list.
-                Section {
-                    summary(count: rows.count)
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("roam.tasks.results")
+                // MP f5e68c10 B5: the summary line only with visible rows; the empty state carries the copy.
+                if !rows.isEmpty {
+                    Section {
+                        summary(count: rows.count)
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("roam.tasks.results")
+                    }
                 }
                 if let error = model.error, OfficialScreenIssue(error).isFailed {
                     // MP wxml:11 `task-stale`: one line 活动列表更新失败，请稍后重试 · 重试 above the kept list.

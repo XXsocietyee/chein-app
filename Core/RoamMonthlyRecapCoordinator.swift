@@ -21,6 +21,11 @@ public struct RoamMonthlyRecapPresentation: Equatable, Identifiable {
     public private(set) var error: Error?
     public private(set) var isLoading = false
     public private(set) var presentation: RoamMonthlyRecapPresentation?
+    /// MP 6b0b4bbb: week bars counted across every page read this snapshot (deduped by record id), shown once the
+    /// last page (`hasMore == false`) is in. Empty until then.
+    public private(set) var weeks: [RoamRecapWeek] = []
+    private var weekCounts = [0, 0, 0, 0, 0]
+    private var weekSeen: Set<String> = []
     private let reader: (any RoamPassportToolsReading)?
     private let readScope: UUID?
     private let now: () -> Date
@@ -97,6 +102,16 @@ public struct RoamMonthlyRecapPresentation: Equatable, Identifiable {
         generation += 1; owner = reader?.identity
         month = currentMonth; kind = .routes; page = nil; error = nil
         isLoading = false; presentation = nil; attempted = nil; visibleBeforeID = nil
+        resetWeeks()
+    }
+    private func resetWeeks() { weekCounts = [0, 0, 0, 0, 0]; weekSeen = []; weeks = [] }
+    /// A first-page read starts a new count; a re-read of the visible cursor (activate / return) adds nothing twice.
+    private func countWeeks(_ result: RoamMonthlyRecapPage, reset: Bool) {
+        if reset { resetWeeks() }
+        for item in result.items where weekSeen.insert(item.id).inserted {
+            weekCounts[RoamRecapWeek.slot(dayOfMonth: item.dayOfMonth)] += 1
+        }
+        weeks = result.hasMore ? (reset ? [] : weeks) : RoamRecapWeek.bars(weekCounts)
     }
     /// Read approval can disappear without changing account or session epoch. Retire the
     /// private presentation, but keep filters and the attempted cursor for an explicit retry.
@@ -146,6 +161,7 @@ public struct RoamMonthlyRecapPresentation: Equatable, Identifiable {
                   result.sourceBeforeID == query.beforeID else { throw APIError.malformedResponse }
             // Each response replaces the page. Older titles were not reauthorized by this response.
             page = result; visibleBeforeID = query.beforeID
+            countWeeks(result, reset: query.beforeID == nil)
         } catch {
             guard ticket == generation else { return }
             guard captured == reader.identity else { synchronizeIdentity(); return }
