@@ -62,7 +62,7 @@ control; the write is refused by the closed switch).
 | 24 | Seat packs (加座) | Filtered from the shop | already-off | — |
 | 25 | Coupon purchase / activation (`App/WP07CommerceViews.swift:97`, `/api/marketing/product/activate`) | `MPCommerceGate.purchasesEnabled == false` | already-off; route refused by the switch | — |
 | 26 | Coupon wallet, coupon QR, usability read | Live | unchanged-owned-use | — |
-| 27 | Free-explore bundle 续期意向 (`App/BundleCommerceMount.swift`, `shows`) | Entry to an unavailable renewal screen | hidden | this commit |
+| 27 | Free-explore bundle 续期意向 (`App/BundleCommerceMount.swift`, `shows`) | Entry to an unavailable renewal screen | hidden | 07edb0114 |
 | 28 | Free-explore bundle voucher, transfer, reservation, refund quote, receipt | Live | unchanged-owned-use | — |
 | 29 | Host tip rows 打赏设置 / 我的打赏 (`App/MPParityAccountLinks.swift:13`) | Shown, no gate | hidden (needs payment and payout) | f3c8ef282 |
 | 30 | External game "TEST 解锁购买" / "当前环境未开启支付" (`App/ExternalGameReviewScreens.swift:121`) | Button on any host | hidden; price label info-only; owned/free install unchanged | f3c8ef282 |
