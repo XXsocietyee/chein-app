@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(QuestifyCore)
+import QuestifyCore
+#endif
 
 /// Chapter opening gate (mini-program `publish/components/chapter-gate` + `play/components/chapter-flip` gate mode):
 /// big chapter number, "Chapter N of T", title, optional line, progress bars, "Tap to continue".
@@ -188,5 +191,47 @@ struct CYChapterEndCard: View {
                 ForEach(shown) { stat in statCell(stat, axis: axis, labelLines: labelLines) }
             }
         }
+    }
+}
+
+/// MP story-scene.js: slow particles behind the reading column that cross-fade (≈1.5 s) to the current scene.
+/// Reduce Motion (system or the play setting) draws a still field at the target scene; nothing moves.
+@MainActor struct NR2StorySceneLayer: View {
+    let scene: PlayStoryScene
+    var reduceMotion = false
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var from = PlayStoryScene.city.params
+    @State private var changedAt = Date.distantPast
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+            Canvas { canvas, size in
+                let elapsed = reduceMotion ? 1 : context.date.timeIntervalSince(changedAt) / 1.5
+                let p = PlayStoryScene.blend(from, scene.params, elapsed)
+                let count = Int(p.density * 70)
+                let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+                // Light mode darkens the same hue so the motes stay visible on a light page.
+                let shade = colorScheme == .dark ? 1.0 : 0.55
+                let tint = Color(red: p.red / 255 * shade, green: p.green / 255 * shade, blue: p.blue / 255 * shade)
+                for index in 0..<count {
+                    // Deterministic seeds per particle: stable positions, drift by the scene's velocity.
+                    let seedX = Double((index &* 7919) % 1000) / 1000, seedY = Double((index &* 104_729) % 1000) / 1000
+                    var x = (seedX + p.vx * time * 0.02).truncatingRemainder(dividingBy: 1)
+                    var y = (seedY + p.vy * time * 0.02).truncatingRemainder(dividingBy: 1)
+                    if x < 0 { x += 1 }; if y < 0 { y += 1 }
+                    let radius = (1 + Double(index % 3)) * p.size
+                    let rect = CGRect(x: x * size.width, y: y * size.height, width: radius * 2, height: radius * 2)
+                    let alpha = p.alpha * (0.4 + 0.6 * Double((index &* 31) % 10) / 10) * (colorScheme == .dark ? 1 : 0.55)
+                    canvas.fill(Path(ellipseIn: rect), with: .color(tint.opacity(alpha)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: scene) { old, _ in
+            from = PlayStoryScene.blend(from, old.params, reduceMotion ? 1 : Date().timeIntervalSince(changedAt) / 1.5)
+            changedAt = Date()
+        }
+        .onAppear { from = scene.params }
     }
 }

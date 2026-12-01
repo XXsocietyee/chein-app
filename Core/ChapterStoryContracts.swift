@@ -420,3 +420,42 @@ public enum ChapterStoryProjection {
         return result
     }
 }
+
+/// MP pages/play/utils/story-scene.js: the particle layer behind the story flow changes with the plot. Parameters are
+/// the prototype's SC table (density, colour, size, drift, alpha). Atmosphere → scene; a dream block → `awake`.
+public enum PlayStoryScene: String, CaseIterable, Sendable {
+    case void, awake, city, afternoon, hush, grown, office
+    public struct Params: Equatable, Sendable {
+        public let density: Double, red: Double, green: Double, blue: Double, size: Double, vx: Double, vy: Double, alpha: Double
+    }
+    public var params: Params {
+        switch self {
+        case .void: return .init(density: 0.06, red: 255, green: 255, blue: 255, size: 0.9, vx: 0, vy: -0.04, alpha: 0.35)
+        case .awake: return .init(density: 0.4, red: 200, green: 215, blue: 255, size: 1, vx: 0, vy: -0.12, alpha: 0.6)
+        case .city: return .init(density: 0.35, red: 255, green: 225, blue: 190, size: 1, vx: 0.05, vy: -0.05, alpha: 0.5)
+        case .afternoon: return .init(density: 0.95, red: 255, green: 212, blue: 140, size: 1.7, vx: 0.04, vy: -0.2, alpha: 0.85)
+        case .hush: return .init(density: 0.8, red: 236, green: 240, blue: 246, size: 1.2, vx: 0, vy: 0.01, alpha: 0.45)
+        case .grown: return .init(density: 0.5, red: 210, green: 215, blue: 220, size: 1, vx: 0, vy: -0.3, alpha: 0.5)
+        case .office: return .init(density: 0.9, red: 190, green: 236, blue: 255, size: 1.1, vx: 0, vy: 0, alpha: 0.55)
+        }
+    }
+    /// `sceneFor(mood, inDream)`: DEFAULT city, BLUE hush, RED grown, YELLOW afternoon, WHITE office.
+    public static func scene(for atmosphere: ProjectChapterAtmosphere?, inDream: Bool) -> PlayStoryScene {
+        if inDream { return .awake }
+        switch atmosphere {
+        case .blue?: return .hush
+        case .red?: return .grown
+        case .yellow?: return .afternoon
+        case .white?: return .office
+        default: return .city
+        }
+    }
+    /// `step(cur, name, k)`: one interpolation step toward the target; k ≥ 1 lands at once (Reduce Motion).
+    public static func blend(_ from: Params, _ to: Params, _ k: Double) -> Params {
+        let t = max(0, min(1, k))
+        func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * t }
+        return .init(density: mix(from.density, to.density), red: mix(from.red, to.red), green: mix(from.green, to.green),
+                     blue: mix(from.blue, to.blue), size: mix(from.size, to.size), vx: mix(from.vx, to.vx),
+                     vy: mix(from.vy, to.vy), alpha: mix(from.alpha, to.alpha))
+    }
+}

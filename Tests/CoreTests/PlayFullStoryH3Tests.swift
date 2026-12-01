@@ -126,3 +126,16 @@ final class PlayFullStoryH3Tests: XCTestCase {
         XCTAssertNil(ChapterStoryVoice(block: try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"type":"text","voice":"ftp://x"}"#.utf8)), chapterID: 8))
     }
 }
+
+/// MP pages/play/utils/story-scene.js.
+final class PlayStorySceneTests: XCTestCase {
+    func testSceneForAtmosphereAndDreamAndBlend() {
+        XCTAssertEqual(PlayStoryScene.scene(for: nil, inDream: false), .city)
+        XCTAssertEqual(PlayStoryScene.scene(for: .blue, inDream: false), .hush)
+        XCTAssertEqual(PlayStoryScene.scene(for: .yellow, inDream: false), .afternoon)
+        XCTAssertEqual(PlayStoryScene.scene(for: .white, inDream: true), .awake)
+        XCTAssertEqual(PlayStoryScene.blend(PlayStoryScene.city.params, PlayStoryScene.office.params, 1), PlayStoryScene.office.params)
+        XCTAssertEqual(PlayStoryScene.blend(PlayStoryScene.city.params, PlayStoryScene.office.params, 0), PlayStoryScene.city.params)
+        XCTAssertEqual(PlayStoryScene.afternoon.params.density, 0.95)
+    }
+}

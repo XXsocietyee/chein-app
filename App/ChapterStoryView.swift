@@ -37,6 +37,8 @@ import UIKit
     @State private var castCard: ChapterStoryCastCard?
     /// MP story-narration.js: one narrator per open reader; read lines are remembered for this visit.
     @State private var narrator: PlayStoryNarrator?
+    /// The play page's own 减少动态效果 switch (MP motion-preference.js).
+    @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
     @State private var viewportHeight: CGFloat = 0
     private var sound: PlaySoundSettings { PlaySoundSettings.shared }
     /// MP story-kit-card.js `storyTasks.show`: the 延伸任务 half sheet.
@@ -313,13 +315,27 @@ import UIKit
     }
 
     @ViewBuilder private var chapterStoryBackground: some View {
-        if NativeR2Flags.storyFlow {
-            Color(uiColor: .systemBackground).ignoresSafeArea()
-        } else if visible, let atmosphere = chapter?.atmosphere {
-            ChapterAtmosphereFill(atmosphere).ignoresSafeArea()
-        } else {
-            CYColor.bgPage.ignoresSafeArea()
+        Group {
+            if NativeR2Flags.storyFlow {
+                Color(uiColor: .systemBackground).ignoresSafeArea()
+            } else if visible, let atmosphere = chapter?.atmosphere {
+                ChapterAtmosphereFill(atmosphere).ignoresSafeArea()
+            } else {
+                CYColor.bgPage.ignoresSafeArea()
+            }
         }
+        .overlay {
+            // MP story-scene.js: particles follow the paragraph being read (a dream block switches to 苏醒).
+            if visible { NR2StorySceneLayer(scene: storyScene, reduceMotion: reduceMotion || playReducedMotion).ignoresSafeArea() }
+        }
+    }
+
+    /// The scene for the paragraph at the top of the reader: the chapter atmosphere, or `awake` inside a dream block.
+    private var storyScene: PlayStoryScene {
+        let reading = segments.first { $0.id == readingSegmentID }
+        var inDream = false
+        if let reading, case .dream = reading.content { inDream = true }
+        return PlayStoryScene.scene(for: chapter?.atmosphere, inDream: inDream)
     }
 
     private var chapterScroll: some View {
